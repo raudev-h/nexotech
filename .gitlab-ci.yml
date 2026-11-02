@@ -1,0 +1,109 @@
+# Pipeline inicial de NEXOTECH.
+# Los jobs de backend y frontend solo se activan cuando existan esas carpetas,
+# así el pipeline funciona desde el primer commit y crece con el proyecto.
+
+stages:
+  - check
+  - lint
+  - test
+  - build
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# --- Siempre ---------------------------------------------------------------
+
+docs:
+  stage: check
+  image: alpine:3.20
+  script:
+    - test -f README.md || (echo "Falta README.md" && exit 1)
+    - test -f THIRD_PARTY.md || (echo "Falta THIRD_PARTY.md" && exit 1)
+    - echo "Documentación obligatoria presente"
+
+# --- Backend (Python / FastAPI) --------------------------------------------
+
+.backend:
+  image: python:3.12-slim
+  before_script:
+    - cd backend
+    - pip install --quiet --upgrade pip
+    - pip install --quiet -r requirements.txt -r requirements-dev.txt
+  cache:
+    key: pip-$CI_COMMIT_REF_SLUG
+    paths:
+      - .cache/pip
+  variables:
+    PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
+  rules:
+    - exists:
+        - backend/requirements.txt
+
+backend-lint:
+  extends: .backend
+  stage: lint
+  script:
+    - ruff check .
+    - ruff format --check .
+
+backend-licencias:
+  extends: .backend
+  stage: lint
+  script:
+    - pip install --quiet pip-licenses
+    - pip-licenses --format=markdown --with-urls
+    - pip-licenses --partial-match --fail-on="GPL"
+
+backend-test:
+  extends: .backend
+  stage: test
+  script:
+    - pytest -q
+
+# --- Frontend (React) -------------------------------------------------------
+
+.frontend:
+  image: node:22-alpine
+  before_script:
+    - cd frontend
+    - npm ci
+  cache:
+    key: npm-$CI_COMMIT_REF_SLUG
+    paths:
+      - frontend/node_modules
+  rules:
+    - exists:
+        - frontend/package.json
+
+frontend-lint:
+  extends: .frontend
+  stage: lint
+  script:
+    - npm run lint
+
+frontend-licencias:
+  extends: .frontend
+  stage: lint
+  script:
+    - npx --yes license-checker --production --summary
+    - npx --yes license-checker --production --failOn "GPL;AGPL;LGPL"
+
+frontend-build:
+  extends: .frontend
+  stage: build
+  script:
+    - npm run build
+
+# --- Docker -----------------------------------------------------------------
+
+compose-config:
+  stage: build
+  image: docker:27-cli
+  script:
+    - cp .env.example .env
+    - docker compose config --quiet
+  rules:
+    - exists:
+        - docker-compose.yml
