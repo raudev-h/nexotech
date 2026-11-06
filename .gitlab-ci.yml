@@ -27,40 +27,39 @@ docs:
 
 .backend:
   image: python:3.12-slim
-  before_script:
-    - cd backend
-    - pip install --quiet --upgrade pip
-    - pip install --quiet -r requirements.txt -r requirements-dev.txt
-  cache:
-    key: pip-$CI_COMMIT_REF_SLUG
-    paths:
-      - .cache/pip
   variables:
-    PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
+    UV_CACHE_DIR: $CI_PROJECT_DIR/.cache/uv
+  before_script:
+    - pip install --quiet uv==0.13.6   # misma versión que el Dockerfile
+    - cd backend
+    - uv sync --locked                 # instala también el grupo dev
+  cache:
+    key: uv-$CI_COMMIT_REF_SLUG
+    paths:
+      - .cache/uv
   rules:
     - exists:
-        - backend/requirements.txt
+        - backend/uv.lock
 
 backend-lint:
   extends: .backend
   stage: lint
   script:
-    - ruff check .
-    - ruff format --check .
+    - uv run ruff check .
+    - uv run ruff format --check .
 
 backend-licencias:
   extends: .backend
   stage: lint
   script:
-    - pip install --quiet pip-licenses
-    - pip-licenses --format=markdown --with-urls
-    - pip-licenses --partial-match --fail-on="GPL"
+    - uv run pip-licenses --format=markdown --with-urls
+    - uv run pip-licenses --partial-match --fail-on="GPL"
 
 backend-test:
   extends: .backend
   stage: test
   script:
-    - pytest -q
+    - uv run pytest -q
 
 # --- Frontend (React) -------------------------------------------------------
 
