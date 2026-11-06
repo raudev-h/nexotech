@@ -68,11 +68,11 @@ backend-test:
   image: node:22-alpine
   before_script:
     - cd frontend
-    - npm ci
+    - npm ci -cache .npm --prefer-offline
   cache:
     key: npm-$CI_COMMIT_REF_SLUG
     paths:
-      - frontend/node_modules
+      - frontend/.npm
   rules:
     - exists:
         - frontend/package.json
