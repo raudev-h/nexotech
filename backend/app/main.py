@@ -1,7 +1,6 @@
 from fastapi import FastAPI
+from .routers import health
 
 app = FastAPI(title="NEXOTECH API")
 
-@app.get("/health")
-def health():
-    return {"status": "funcionando"}
+app.include_router(health.router)
