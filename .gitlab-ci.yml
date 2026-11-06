@@ -28,7 +28,7 @@ docs:
 # --- Backend (Python / FastAPI) --------------------------------------------
 
 .backend:
-  image: ghcr.io/astral-sh/uv:0.13.6-python3.12-bookworm-slim
+  image: ghcr.io/astral-sh/uv:0.13.6-python3.12-trixie-slim
   variables:
     UV_CACHE_DIR: $CI_PROJECT_DIR/.cache/uv
     UV_HTTP_TIMEOUT: "120"
