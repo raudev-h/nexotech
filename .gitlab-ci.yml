@@ -7,6 +7,8 @@ stages:
   - lint
   - test
   - build
+  - smoke
+  - publish
 
 workflow:
   rules:
@@ -26,41 +28,44 @@ docs:
 # --- Backend (Python / FastAPI) --------------------------------------------
 
 .backend:
-  image: python:3.12-slim
+  image: ghcr.io/astral-sh/uv:0.13.6-python3.12-trixie-slim
+  variables:
+    UV_CACHE_DIR: $CI_PROJECT_DIR/.cache/uv
+    UV_HTTP_TIMEOUT: "120"
+    UV_LINK_MODE: copy
   before_script:
     - cd backend
-    - pip install --quiet --upgrade pip
-    - pip install --quiet -r requirements.txt -r requirements-dev.txt
+    - uv sync --locked
   cache:
-    key: pip-$CI_COMMIT_REF_SLUG
+    key:
+      files:
+        - backend/uv.lock
     paths:
-      - .cache/pip
-  variables:
-    PIP_CACHE_DIR: $CI_PROJECT_DIR/.cache/pip
+      - .cache/uv
+  retry: 2
   rules:
     - exists:
-        - backend/requirements.txt
+        - backend/uv.lock
 
 backend-lint:
   extends: .backend
   stage: lint
   script:
-    - ruff check .
-    - ruff format --check .
+    - uv run ruff check .
+    - uv run ruff format --check .
 
 backend-licencias:
   extends: .backend
   stage: lint
   script:
-    - pip install --quiet pip-licenses
-    - pip-licenses --format=markdown --with-urls
-    - pip-licenses --partial-match --fail-on="GPL"
+    - uv run pip-licenses --format=markdown --with-urls
+    - uv run pip-licenses --partial-match --fail-on="GPL"
 
 backend-test:
   extends: .backend
   stage: test
   script:
-    - pytest -q
+    - uv run pytest -q
 
 # --- Frontend (React) -------------------------------------------------------
 
@@ -68,11 +73,11 @@ backend-test:
   image: node:22-alpine
   before_script:
     - cd frontend
-    - npm ci
+    - npm ci -cache .npm --prefer-offline
   cache:
     key: npm-$CI_COMMIT_REF_SLUG
     paths:
-      - frontend/node_modules
+      - frontend/.npm
   rules:
     - exists:
         - frontend/package.json
@@ -106,4 +111,40 @@ compose-config:
     - docker compose config --quiet
   rules:
     - exists:
+        - docker-compose.yml
+
+docker-smoke:
+  stage: smoke
+  image: docker:27-cli
+  variables:
+    COMPOSE_PROJECT_NAME: nexotech-ci-$CI_PIPELINE_ID
+    COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
+    IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  before_script:
+    - cp .env.example .env
+  script:
+    - docker compose up -d --build --wait --wait-timeout 120
+    - docker compose ps
+  after_script:
+    - docker compose logs --no-color --tail=50
+    - docker compose down -v
+  rules:
+    - exists:
+        - docker-compose.yml
+  
+docker-publish:
+  stage: publish
+  image: docker:27-cli
+  variables:
+    IMAGE: $CI_REGISTRY_IMAGE/api
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - docker tag "nexotech-api:$CI_COMMIT_SHORT_SHA" "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker tag "nexotech-api:$CI_COMMIT_SHORT_SHA" "$IMAGE:latest"
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:latest"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      exists:
         - docker-compose.yml
