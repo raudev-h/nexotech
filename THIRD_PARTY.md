@@ -6,7 +6,11 @@ Lista de librerías, frameworks, imágenes y recursos de terceros usados en NEXO
 
 ## Backend
 
-Python 3.12. Dependencias directas: `fastapi[standard]` y `asyncpg`; grupo de desarrollo (`dev`): `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`. Licencias leídas de los metadatos de los paquetes instalados. `certifi` es MPL-2.0 (copyleft débil a nivel de archivo, se usa sin modificar y no obliga a publicar el código propio). Las dependencias `colorama` (solo Windows) y `httpx2-jsfetch` (solo emscripten) están en el lock pero no se instalan en la imagen Linux.
+Python 3.12. Dependencias directas: `fastapi[standard]` y `asyncpg`; grupo de desarrollo (`dev`): `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`. Versiones y licencias obtenidas con `uv run pip-licenses --format=markdown --with-urls` (en `backend/`); las de `pip-licenses` y sus dependencias (`prettytable`, `wcwidth`), que la herramienta se excluye a sí misma, con `--with-system`. Ninguna es GPL, AGPL ni LGPL. `certifi` es MPL-2.0 (copyleft débil a nivel de archivo, se usa sin modificar y no obliga a publicar el código propio). Las dependencias `colorama` (solo Windows) y `httpx2-jsfetch` (solo emscripten) están en el lock pero no se instalan en la imagen Linux.
+
+### Dependencias de ejecución
+
+Se instalan en la imagen de la API (`uv sync --locked --no-dev`).
 
 | Componente | Versión | Titular | Licencia | Uso |
 |---|---|---|---|---|
@@ -33,7 +37,6 @@ Python 3.12. Dependencias directas: `fastapi[standard]` y `asyncpg`; grupo de de
 | httpx | 0.28.1 | Encode / Tom Christie | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
 | httpx2 | 2.16.0 | Encode / Tom Christie | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
 | idna | 3.20 | Kim Davies | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
-| iniconfig | 2.3.1 | Ronny Pfannschmidt | MIT | **Desarrollo.** Transitiva de pytest. Solo desarrollo/CI (no va en la imagen) |
 | Jinja2 | 3.1.6 | Pallets | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
 | markdown-it-py | 4.2.0 | Chris Sewell | MIT | Dependencia transitiva de `fastapi[standard]` |
 | MarkupSafe | 3.0.4 | Pallets | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
@@ -46,17 +49,12 @@ Python 3.12. Dependencias directas: `fastapi[standard]` y `asyncpg`; grupo de de
 | opentelemetry-proto | 1.45.2 | OpenTelemetry Authors (CNCF) | Apache-2.0 | Dependencia transitiva de `fastapi[standard]` |
 | opentelemetry-sdk | 1.45.2 | OpenTelemetry Authors (CNCF) | Apache-2.0 | Dependencia transitiva de `fastapi[standard]` |
 | opentelemetry-semantic-conventions | 0.66b2 | OpenTelemetry Authors (CNCF) | Apache-2.0 | Dependencia transitiva de `fastapi[standard]` |
-| packaging | 26.3 | Donald Stufft | Apache-2.0 OR BSD-2-Clause | **Desarrollo.** Transitiva de pytest. Solo desarrollo/CI (no va en la imagen) |
-| pip-licenses | 5.5.5 | raimon49 | MIT | **Desarrollo.** Revisión de licencias en el CI. Solo desarrollo/CI (no va en la imagen) |
-| pluggy | 1.7.0 | Holger Krekel | MIT | **Desarrollo.** Transitiva de pytest. Solo desarrollo/CI (no va en la imagen) |
-| prettytable | 3.18.0 | Luke Maurits | BSD-3-Clause | **Desarrollo.** Transitiva de pip-licenses. Solo desarrollo/CI (no va en la imagen) |
 | protobuf | 7.36.2 | Google LLC | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
 | pydantic | 2.14.2 | Pydantic (Samuel Colvin et al.) | MIT | Dependencia transitiva de `fastapi[standard]` |
 | pydantic_core | 2.50.2 | Pydantic (Samuel Colvin et al.) | MIT | Dependencia transitiva de `fastapi[standard]` |
 | pydantic-extra-types | 2.11.1 | Pydantic (Samuel Colvin et al.) | MIT | Dependencia transitiva de `fastapi[standard]` |
 | pydantic-settings | 2.16.2 | Pydantic (Samuel Colvin et al.) | MIT | Dependencia transitiva de `fastapi[standard]` |
 | Pygments | 2.21.0 | Georg Brandl | BSD-2-Clause | Dependencia transitiva de `fastapi[standard]` |
-| pytest | 9.2.0 | Holger Krekel y colaboradores | MIT | **Desarrollo.** Tests del backend. Solo desarrollo/CI (no va en la imagen) |
 | python-dotenv | 1.2.4 | Saurabh Kumar | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
 | python-multipart | 0.0.33 | Andrew Dunham | Apache-2.0 | Dependencia transitiva de `fastapi[standard]` |
 | PyYAML | 6.0.3 | Kirill Simonov | MIT | Dependencia transitiva de `fastapi[standard]` |
@@ -64,7 +62,6 @@ Python 3.12. Dependencias directas: `fastapi[standard]` y `asyncpg`; grupo de de
 | rich | 15.0.0 | Will McGugan | MIT | Dependencia transitiva de `fastapi[standard]` |
 | rich-toolkit | 0.20.6 | Mantenedores del proyecto | MIT | Dependencia transitiva de `fastapi[standard]` |
 | rignore | 0.8.1 | Patrick Arminio | MIT | Dependencia transitiva de `fastapi[standard]` |
-| ruff | 0.17.4 | Astral | MIT | **Desarrollo.** Linter y formateador. Solo desarrollo/CI (no va en la imagen) |
 | sentry-sdk | 2.73.0 | Sentry | MIT | Dependencia transitiva de `fastapi[standard]` |
 | shellingham | 1.5.4 | Tzu-ping Chung | ISC | Dependencia transitiva de `fastapi[standard]` |
 | starlette | 1.10.0 | Encode / Tom Christie | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
@@ -74,11 +71,25 @@ Python 3.12. Dependencias directas: `fastapi[standard]` y `asyncpg`; grupo de de
 | typing-inspection | 0.4.5 | Victorien Plot | MIT | Dependencia transitiva de `fastapi[standard]` |
 | urllib3 | 2.8.0 | Andrey Petrov | MIT | Dependencia transitiva de `fastapi[standard]` |
 | uvicorn | 0.54.0 | Encode / Tom Christie | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
-| uvloop | 0.23.0 | Yury Selivanov | MIT | Dependencia transitiva de `fastapi[standard]` |
+| uvloop | 0.23.0 | Yury Selivanov | MIT OR Apache-2.0 | Dependencia transitiva de `fastapi[standard]` |
 | watchfiles | 1.3.0 | Samuel Colvin | MIT | Dependencia transitiva de `fastapi[standard]` |
-| wcwidth | 0.9.4 | Jeff Quast | MIT | **Desarrollo.** Transitiva de prettytable. Solo desarrollo/CI (no va en la imagen) |
 | websockets | 17.4 | Aymeric Augustin | BSD-3-Clause | Dependencia transitiva de `fastapi[standard]` |
-| uv (solo build, no va en runtime) | 0.13.6 | Astral | MIT OR Apache-2.0 | Gestor de dependencias; versiones fijadas en `backend/uv.lock` |
+
+### Dependencias de desarrollo
+
+Grupo `dev` de `backend/pyproject.toml` y sus transitivas. Solo se usan en local y en el CI; no van en la imagen.
+
+| Componente | Versión | Titular | Licencia | Uso |
+|---|---|---|---|---|
+| iniconfig | 2.3.1 | Ronny Pfannschmidt | MIT | Transitiva de pytest |
+| packaging | 26.3 | Donald Stufft | Apache-2.0 OR BSD-2-Clause | Transitiva de pytest |
+| pip-licenses | 5.5.5 | raimon49 | MIT | Revisión de licencias en el CI |
+| pluggy | 1.7.0 | Holger Krekel | MIT | Transitiva de pytest |
+| prettytable | 3.18.0 | Luke Maurits | BSD-3-Clause | Transitiva de pip-licenses |
+| pytest | 9.2.0 | Holger Krekel y colaboradores | MIT | Tests del backend |
+| ruff | 0.17.4 | Astral | MIT | Linter y formateador |
+| wcwidth | 0.9.4 | Jeff Quast | MIT | Transitiva de prettytable |
+| uv | 0.13.6 | Astral | MIT OR Apache-2.0 | Gestor de dependencias: `uv sync` en la imagen y en el CI. Solo se usa al construir; versiones fijadas en `backend/uv.lock` |
 
 ## Frontend
 
@@ -86,13 +97,20 @@ Python 3.12. Dependencias directas: `fastapi[standard]` y `asyncpg`; grupo de de
 |---|---|---|---|---|
 | <!-- ej. React --> | | | | |
 
-## Infraestructura e imágenes Docker
+## Sistema base de las imágenes Docker
 
-| Componente | Versión | Titular | Licencia | Uso |
-|---|---|---|---|---|
-| python:3.12-slim | 3.12 | Python Software Foundation / Docker Official Images | PSF-2.0 (Python); paquetes Debian con licencias propias | Imagen base del backend (`backend/Dockerfile`) |
-| postgres:17 | 17 | PostgreSQL Global Development Group / Docker Official Images | PostgreSQL License (permisiva); paquetes Debian con licencias propias | Base de datos (`docker-compose.yml`, servicio `db`) |
-| ghcr.io/astral-sh/uv | 0.13.6 | Astral | MIT OR Apache-2.0 | Se copia solo el binario `uv` en la etapa de build |
+Las imágenes base utilizadas son las oficiales y se usan sin modificar. Su software principal tiene licencia permisiva. Como cualquier distribución Linux, incluyen utilidades del sistema operativo con licencias copyleft (por ejemplo, BusyBox en Alpine o bash y coreutils en Debian, bajo GPL-2.0/GPL-3.0). Estas utilidades son programas independientes: el código de NEXOTECH no las importa, no las enlaza ni las modifica, por lo que su licencia no se extiende a nuestro código (agregación de obras independientes). El código fuente de esos paquetes lo publican Debian y Alpine en sus repositorios oficiales.
+
+| Imagen | Software principal | Licencia principal | Uso en el proyecto |
+|---|---|---|---|
+| python:3.12-slim (Debian trixie) | Python | PSF-2.0 | Base de la imagen de la API |
+| postgres:17 (Debian) | PostgreSQL | PostgreSQL License | Servicio de base de datos, sin modificar |
+| ghcr.io/astral-sh/uv:0.13.6 | uv | MIT / Apache-2.0 | Solo build: `backend/Dockerfile` copia el binario `uv`; no va en la imagen final como dependencia del código |
+| ghcr.io/astral-sh/uv:0.13.6-python3.12-trixie-slim | uv | MIT / Apache-2.0 | Solo CI (lint, licencias, tests) |
+| docker:27-cli (Alpine) | Docker CLI | Apache-2.0 | Solo CI (smoke test y publicación) |
+| alpine:3.20 | Alpine Linux | Varias (BusyBox GPL-2.0) | Solo CI (job de documentación) |
+
+La verificación automática de licencias del pipeline (`pip-licenses`, `license-checker`) se aplica a las dependencias del código, que son las que se integran en el producto.
 
 ## Recursos (fuentes, íconos, imágenes)
 
