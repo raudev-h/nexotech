@@ -7,8 +7,8 @@ stages:
   - lint
   - test
   - build
-  -smoke
-  -publish
+  - smoke
+  - publish
 
 workflow:
   rules:
@@ -113,7 +113,7 @@ compose-config:
     - exists:
         - docker-compose.yml
 
-  docker-smoke:
+docker-smoke:
   stage: smoke
   image: docker:27-cli
   variables:
@@ -132,7 +132,7 @@ compose-config:
     - exists:
         - docker-compose.yml
   
-  docker-publish:
+docker-publish:
   stage: publish
   image: docker:27-cli
   variables:
