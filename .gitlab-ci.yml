@@ -7,6 +7,7 @@ stages:
   - lint
   - test
   - build
+  -smoke
 
 workflow:
   rules:
@@ -103,6 +104,25 @@ compose-config:
   script:
     - cp .env.example .env
     - docker compose config --quiet
+  rules:
+    - exists:
+        - docker-compose.yml
+
+  docker-smoke:
+  stage: smoke
+  image: docker:27-cli
+  variables:
+    COMPOSE_PROJECT_NAME: nexotech-ci-$CI_PIPELINE_ID
+    COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
+    IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  before_script:
+    - cp .env.example .env
+  script:
+    - docker compose up -d --build --wait --wait-timeout 120
+    - docker compose ps
+  after_script:
+    - docker compose logs --no-color --tail=50
+    - docker compose down -v
   rules:
     - exists:
         - docker-compose.yml
