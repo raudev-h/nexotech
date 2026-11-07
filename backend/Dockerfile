@@ -20,8 +20,9 @@ WORKDIR /app
 RUN useradd --create-home appuser
 
 COPY --from=builder /app/.venv /app/.venv
+COPY pyproject.toml ./
 COPY app ./app
 
 USER appuser
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["fastapi", "run", "--port", "8000"]
