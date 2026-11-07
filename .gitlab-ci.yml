@@ -154,3 +154,5 @@ docker-publish:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       exists:
         - docker-compose.yml
+      when: manual
+      allow_failure: true
