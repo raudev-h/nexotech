@@ -127,13 +127,13 @@ El pipeline está en [.gitlab-ci.yml](.gitlab-ci.yml) y corre en los merge reque
 | build | `frontend-build` | `npm run build`. |
 | build | `compose-config` | Valida la sintaxis de Compose con `docker compose config`. |
 | smoke | `docker-smoke` | Construye la imagen y levanta el stack completo como prueba de integración. |
-| publish | `docker-publish` | Publica la imagen de la API en el Container Registry de GitLab (solo en `main`). |
+| publish | `docker-publish` | Publica la imagen de la API en el Container Registry de GitLab (solo en `main`, manual). |
 
 Los jobs de backend usan la imagen de uv (`ghcr.io/astral-sh/uv:0.13.6-python3.12-trixie-slim`), instalan con `uv sync --locked` y cachean las descargas por el hash de `backend/uv.lock`.
 
 **`docker-smoke`.** Levanta `docker-compose.yml` + `docker-compose.ci.yml` con un nombre de proyecto único por pipeline (`nexotech-ci-$CI_PIPELINE_ID`), para que dos pipelines simultáneos no compartan contenedores, red ni volumen. Usa `docker compose up -d --build --wait --wait-timeout 120`: `--wait` no termina hasta que todos los servicios están *healthy*, así que el job comprueba de verdad que la API arranca y se conecta a PostgreSQL. La imagen se etiqueta como `nexotech-api:<hash corto del commit>`. Al terminar, pase lo que pase, muestra los logs y ejecuta `docker compose down -v`.
 
-**`docker-publish`.** Solo corre en `main`. No reconstruye la imagen: reetiqueta la misma `nexotech-api:<hash>` que ya pasó el smoke test y la sube al Container Registry como `$CI_REGISTRY_IMAGE/api:<hash corto>` y `$CI_REGISTRY_IMAGE/api:latest`.
+**`docker-publish`.** Solo está disponible en `main` y es **manual**: no se ejecuta solo, hay que lanzarlo con el botón ▶ del pipeline en GitLab. Tiene `allow_failure: true`, así que el pipeline de `main` no queda bloqueado a la espera ni se marca como fallido si no se publica o la publicación falla. No reconstruye la imagen: reetiqueta la misma `nexotech-api:<hash>` que ya pasó el smoke test y la sube al Container Registry como `$CI_REGISTRY_IMAGE/api:<hash corto>` y `$CI_REGISTRY_IMAGE/api:latest`.
 
 ### Decisiones técnicas
 
