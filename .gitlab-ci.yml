@@ -71,13 +71,18 @@ backend-test:
 
 .frontend:
   image: node:22-alpine
+  variables:
+    npm_config_cache: $CI_PROJECT_DIR/.npm
   before_script:
     - cd frontend
-    - npm ci -cache .npm --prefer-offline
+    - npm ci --prefer-offline --no-audit --no-fund
   cache:
-    key: npm-$CI_COMMIT_REF_SLUG
+    key:
+      files:
+        - frontend/package-lock.json
     paths:
-      - frontend/.npm
+      - .npm
+  retry: 2
   rules:
     - exists:
         - frontend/package.json
@@ -135,6 +140,7 @@ docker-smoke:
 docker-publish:
   stage: publish
   image: docker:27-cli
+  retry: 2
   variables:
     IMAGE: $CI_REGISTRY_IMAGE/api
   before_script:
