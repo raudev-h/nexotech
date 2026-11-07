@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'react'
+
+type Estado = 'cargando' | 'conectada' | 'caida'
+
+
+export function ApiStatus() {
+  const [estado, setEstado] = useState<Estado>('cargando')
+  const [intento, setIntento] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function comprobar() {
+      setEstado('cargando')
+      try {
+        const res = await fetch('/api/health', { signal: controller.signal })
+        setEstado(res.ok ? 'conectada' : 'caida')
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setEstado('caida')
+      }
+    }
+
+    comprobar()
+    return () => controller.abort()
+  }, [intento])
+
+  const estilos: Record<Estado, string> = {
+    cargando: 'bg-slate-700 text-slate-200',
+    conectada: 'bg-emerald-600 text-white',
+    caida: 'bg-red-600 text-white',
+  }
+
+  const textos: Record<Estado, string> = {
+    cargando: 'Comprobando API…',
+    conectada: 'API conectada',
+    caida: 'API caída',
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <span className={`rounded-full px-6 py-2 text-lg font-semibold ${estilos[estado]}`}>
+        {textos[estado]}
+      </span>
+      <button
+        onClick={() => setIntento((n) => n + 1)}
+        className="rounded-lg border border-slate-500 px-4 py-2 text-slate-200 hover:bg-slate-800"
+      >
+        Comprobar de nuevo
+      </button>
+    </div>
+  )
+}
