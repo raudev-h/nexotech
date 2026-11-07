@@ -60,7 +60,23 @@ Grupo `dev` de `backend/pyproject.toml` y sus transitivas. Solo se usan en local
 
 | Componente | Versión | Titular | Licencia | Uso |
 |---|---|---|---|---|
-| <!-- ej. React --> | | | | |
+| React | 19.3.1 | Meta Platforms, Inc. | MIT | Producción: biblioteca de interfaz |
+| React DOM | 19.3.1 | Meta Platforms, Inc. | MIT | Producción: renderizado de React en el navegador |
+| Tailwind CSS | 4.3.5 | Tailwind Labs, Inc. | MIT | Producción: estilos con clases utilitarias |
+| @tailwindcss/vite | 4.3.5 | Tailwind Labs, Inc. | MIT | Compilación: plugin de Tailwind para Vite |
+| Lightning CSS (transitiva de Tailwind) | 1.33.0 | Devon Govett y colaboradores | MPL-2.0 | Compilación: procesa el CSS. Solo se ejecuta al compilar, no se modifica y no forma parte de `dist/` |
+| Vite | 8.3.6 | VoidZero Inc. y colaboradores de Vite | MIT | Desarrollo y compilación: servidor de desarrollo y empaquetado |
+| @vitejs/plugin-react | 6.2.1 | VoidZero Inc. y colaboradores de Vite | MIT | Compilación: soporte de React en Vite |
+| TypeScript | 6.0.3 | Microsoft Corporation | Apache-2.0 | Desarrollo: tipado estático |
+| ESLint | 10.14.0 | OpenJS Foundation y colaboradores | MIT | Desarrollo: análisis estático del código |
+| @eslint/js | 10.0.1 | OpenJS Foundation y colaboradores | MIT | Desarrollo: reglas base de ESLint |
+| typescript-eslint | 8.72.1 | Colaboradores de typescript-eslint | MIT | Desarrollo: ESLint para TypeScript |
+| eslint-plugin-react-hooks | 7.1.1 | Meta Platforms, Inc. | MIT | Desarrollo: reglas de los hooks de React |
+| eslint-plugin-react-refresh | 0.5.7 | Arnaud Barré | MIT | Desarrollo: reglas para la recarga en caliente |
+| globals | 17.14.0 | Sindre Sorhus | MIT | Desarrollo: variables globales para ESLint |
+| @types/react | 19.3.0 | Colaboradores de DefinitelyTyped | MIT | Desarrollo: tipos de React |
+| @types/react-dom | 19.3.0 | Colaboradores de DefinitelyTyped | MIT | Desarrollo: tipos de React DOM |
+| @types/node | 24.19.2 | Colaboradores de DefinitelyTyped | MIT | Desarrollo: tipos de Node.js |
 
 ## Sistema base de las imágenes Docker
 
