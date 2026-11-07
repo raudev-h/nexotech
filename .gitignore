@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# FastAPI Cloud (enlace local con la app desplegada)
+.fastapicloud/
+
 # Python
 __pycache__/
 *.py[cod]
