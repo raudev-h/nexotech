@@ -6,55 +6,94 @@ Lista de librerías, frameworks, imágenes y recursos de terceros usados en NEXO
 
 ## Backend
 
-Python 3.12. Dependencias directas: `fastapi`, `uvicorn[standard]` y `asyncpg`; grupo de desarrollo (`dev`): `httpx`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`. Versiones y licencias obtenidas con `uv run pip-licenses --format=markdown --with-urls` (en `backend/`); las de `pip-licenses` y sus dependencias (`prettytable`, `wcwidth`), que la herramienta se excluye a sí misma, con `--with-system`. La separación entre ejecución y desarrollo sale de `uv export --no-dev` y `uv export --only-dev`. Ninguna es GPL, AGPL ni LGPL. `certifi` es MPL-2.0 (copyleft débil a nivel de archivo, se usa sin modificar y no obliga a publicar el código propio); solo se usa en los tests. `colorama` (solo Windows, transitiva de pytest) está en el lock pero no se instala en Linux.
+Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `uvicorn[standard]` y `asyncpg`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `httpx`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
+
+**Origen de los datos.** Versiones, titulares y licencias obtenidos con `uv run pip-licenses --with-system --with-authors` (en `backend/`), la misma herramienta del job `backend-licencias`; `--with-system` incluye `pip-licenses` y sus dependencias, que la herramienta se excluye a sí misma. Cuando el paquete no declara autor se toma el campo `Maintainer` (`click`) o el aviso de copyright de su archivo `LICENSE` (`rich-toolkit`). La separación entre ejecución y desarrollo sale de `uv export --no-dev` y `uv export --only-dev`, y quién trae cada transitiva, de `uv tree`.
+
+**Licencias no permisivas.** Ninguna dependencia es GPL, AGPL ni LGPL. La única que no es permisiva es `certifi` (**MPL-2.0**, copyleft débil a nivel de archivo): se usa sin modificar, no obliga a publicar el código propio y **no va en la imagen de la API** (solo tests y despliegue). Todas las dependencias de ejecución tienen licencia permisiva.
 
 ### Dependencias de ejecución
 
-Se instalan en la imagen de la API (`uv sync --locked --no-dev`).
+Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que usa FastAPI Cloud para ejecutar la aplicación con `fastapi run`.
 
 | Componente | Versión | Titular | Licencia | Uso |
 |---|---|---|---|---|
-| annotated-doc | 0.0.5 | Sebastián Ramírez | MIT | Transitiva de `fastapi` |
+| annotated-doc | 0.0.5 | Sebastián Ramírez | MIT | Transitiva de `fastapi` y de `fastapi-cli` (vía typer) |
 | annotated-types | 0.8.0 | Adrian Garcia Badaracco | MIT | Transitiva de `fastapi` (vía pydantic) |
 | anyio | 4.16.0 | Alex Grönholm | MIT | Transitiva de `fastapi` (vía starlette) y de `uvicorn[standard]` (vía watchfiles) |
 | asyncpg | 0.32.0 | MagicStack Inc | Apache-2.0 | **Directa.** Driver asíncrono de PostgreSQL |
-| click | 8.5.1 | Pallets | BSD-3-Clause | Transitiva de `uvicorn[standard]` |
+| click | 8.5.1 | Pallets | BSD-3-Clause | Transitiva de `uvicorn[standard]` y de `fastapi-cli` (vía rich-toolkit) |
+| colorama | 0.4.6 | Jonathan Hartley | BSD (según PyPI) | Transitiva de `click`, **solo en Windows**: está en el lock pero no se instala en Linux ni en la imagen |
 | fastapi | 0.162.0 | Sebastián Ramírez | MIT | **Directa.** Framework web de la API |
+| fastapi-cli | 0.0.32 | Sebastián Ramírez | MIT | **Directa.** Comando `fastapi run` con el que arrancan la imagen y FastAPI Cloud |
 | h11 | 0.16.0 | Nathaniel J. Smith | MIT | Transitiva de `uvicorn[standard]` |
 | httptools | 0.9.0 | Yury Selivanov | MIT | Transitiva de `uvicorn[standard]` |
-| idna | 3.20 | Kim Davies | BSD-3-Clause | Transitiva de `fastapi` y `uvicorn[standard]` (vía anyio) |
+| idna | 3.20 | Kim Davies | BSD-3-Clause | Transitiva de `fastapi` (vía anyio) |
+| markdown-it-py | 4.2.0 | Chris Sewell | MIT | Transitiva de `fastapi-cli` (vía rich) |
+| mdurl | 0.1.2 | Taneli Hukkinen | MIT | Transitiva de `fastapi-cli` (vía markdown-it-py) |
 | opentelemetry-api | 1.45.2 | OpenTelemetry Authors (CNCF) | Apache-2.0 | Transitiva de `fastapi` |
-| pydantic | 2.14.3 | Pydantic (Samuel Colvin et al.) | MIT | Transitiva de `fastapi` |
-| pydantic_core | 2.50.4 | Pydantic (Samuel Colvin et al.) | MIT | Transitiva de `fastapi` (vía pydantic) |
+| pydantic | 2.14.3 | Samuel Colvin, Eric Jolibois y colaboradores | MIT | Transitiva de `fastapi` |
+| pydantic_core | 2.50.4 | Samuel Colvin, Adrian Garcia Badaracco y colaboradores | MIT | Transitiva de `fastapi` (vía pydantic) |
+| Pygments | 2.21.0 | Georg Brandl | BSD-2-Clause | Transitiva de `fastapi-cli` (vía rich); también la usa pytest |
 | python-dotenv | 1.2.4 | Saurabh Kumar | BSD-3-Clause | Transitiva de `uvicorn[standard]` |
 | PyYAML | 6.0.3 | Kirill Simonov | MIT | Transitiva de `uvicorn[standard]` |
-| starlette | 1.10.0 | Encode / Tom Christie | BSD-3-Clause | Transitiva de `fastapi` |
-| typing_extensions | 4.16.0 | Guido van Rossum | PSF-2.0 | Transitiva de `fastapi` |
+| rich | 15.0.0 | Will McGugan | MIT | Transitiva de `fastapi-cli` (vía typer y rich-toolkit) |
+| rich-toolkit | 0.20.6 | Patrick Arminio | MIT | Transitiva de `fastapi-cli` |
+| shellingham | 1.5.4 | Tzu-ping Chung | ISC | Transitiva de `fastapi-cli` (vía typer) |
+| starlette | 1.10.0 | Tom Christie | BSD-3-Clause | Transitiva de `fastapi` |
+| typer | 0.28.0 | Sebastián Ramírez | MIT | Transitiva de `fastapi-cli` |
+| typing_extensions | 4.16.0 | Guido van Rossum, Jukka Lehtosalo, Łukasz Langa y otros | PSF-2.0 | Transitiva de `fastapi` |
 | typing-inspection | 0.4.5 | Victorien Plot | MIT | Transitiva de `fastapi` |
-| uvicorn | 0.54.0 | Encode / Tom Christie | BSD-3-Clause | **Directa** (`uvicorn[standard]`). Servidor ASGI que ejecuta la API |
+| uvicorn | 0.54.0 | Tom Christie | BSD-3-Clause | **Directa** (`uvicorn[standard]`). Servidor ASGI; también lo usa `fastapi-cli` |
 | uvloop | 0.23.0 | Yury Selivanov | MIT OR Apache-2.0 | Transitiva de `uvicorn[standard]` (no se instala en Windows) |
 | watchfiles | 1.3.0 | Samuel Colvin | MIT | Transitiva de `uvicorn[standard]` (recarga con `--reload` en desarrollo) |
 | websockets | 17.4 | Aymeric Augustin | BSD-3-Clause | Transitiva de `uvicorn[standard]` |
 
 ### Dependencias de desarrollo
 
-Grupo `dev` de `backend/pyproject.toml` y sus transitivas. Solo se usan en local y en el CI; no van en la imagen.
+Grupo `dev` de `backend/pyproject.toml` y sus transitivas, salvo las de despliegue (tabla siguiente). Solo se usan en local y en el CI; no van en la imagen.
 
 | Componente | Versión | Titular | Licencia | Uso |
 |---|---|---|---|---|
-| certifi | 2026.10.23 | Kenneth Reitz | MPL-2.0 | Transitiva de httpx |
-| httpcore | 1.0.9 | Encode / Tom Christie | BSD-3-Clause | Transitiva de httpx |
-| httpx | 0.28.1 | Encode / Tom Christie | BSD-3-Clause | Cliente HTTP que necesita el `TestClient` de FastAPI en los tests |
-| iniconfig | 2.3.1 | Ronny Pfannschmidt | MIT | Transitiva de pytest |
+| certifi | 2026.10.23 | Kenneth Reitz | ⚠️ MPL-2.0 (copyleft débil) | Transitiva de httpx y de sentry-sdk |
+| httpcore | 1.0.9 | Tom Christie | BSD-3-Clause | Transitiva de httpx |
+| httpx | 0.28.1 | Tom Christie | BSD-3-Clause | Cliente HTTP que necesita el `TestClient` de FastAPI en los tests; también lo usa `fastapi-cloud-cli` |
+| iniconfig | 2.3.1 | Ronny Pfannschmidt, Holger Krekel | MIT | Transitiva de pytest |
 | packaging | 26.3 | Donald Stufft | Apache-2.0 OR BSD-2-Clause | Transitiva de pytest |
 | pip-licenses | 5.5.5 | raimon49 | MIT | Revisión de licencias en el CI |
 | pluggy | 1.7.0 | Holger Krekel | MIT | Transitiva de pytest |
 | prettytable | 3.18.0 | Luke Maurits | BSD-3-Clause | Transitiva de pip-licenses |
-| Pygments | 2.21.0 | Georg Brandl | BSD-2-Clause | Transitiva de pytest |
 | pytest | 9.2.0 | Holger Krekel y colaboradores | MIT | Tests del backend |
-| ruff | 0.17.4 | Astral | MIT | Linter y formateador |
+| ruff | 0.17.4 | Astral Software Inc. | MIT | Linter y formateador |
 | wcwidth | 0.9.4 | Jeff Quast | MIT | Transitiva de prettytable |
 | uv | 0.13.6 | Astral | MIT OR Apache-2.0 | Gestor de dependencias: `uv sync` en la etapa `builder` de la imagen y en el CI. No va en la imagen final; versiones fijadas en `backend/uv.lock` |
+
+### Herramientas de despliegue
+
+`fastapi-cloud-cli` está en el grupo `dev`: solo se usa en local para ejecutar `fastapi deploy`. Ni ella ni sus dependencias exclusivas van en la imagen ni en la aplicación desplegada.
+
+| Componente | Versión | Titular | Licencia | Uso |
+|---|---|---|---|---|
+| fastapi-cloud-cli | 0.26.0 | Patrick Arminio (FastAPI Labs) | MIT | **Directa** (`dev`). Comando `fastapi deploy` para subir la API a FastAPI Cloud |
+| agent-detector | 2.0.0 | Patrick Arminio | MIT | Transitiva de fastapi-cloud-cli |
+| detect-installer | 0.2.1 | Patrick Arminio | 0BSD | Transitiva de fastapi-cloud-cli |
+| dnspython | 2.9.2 | Bob Halley | ISC | Transitiva de fastapi-cloud-cli (vía email-validator) |
+| email-validator | 2.3.0 | Joshua Tauberer | Unlicense (dominio público) | Transitiva de fastapi-cloud-cli (vía `pydantic[email]`) |
+| fastar | 0.12.0 | Jonathan Ehwald | MIT | Transitiva de fastapi-cloud-cli (empaqueta el código a subir) |
+| rignore | 0.8.1 | Patrick Arminio | MIT | Transitiva de fastapi-cloud-cli (decide qué archivos se suben) |
+| sentry-sdk | 2.74.0 | Sentry Team and Contributors | MIT | Transitiva de fastapi-cloud-cli (telemetría de errores del propio CLI) |
+| urllib3 | 2.8.0 | Andrey Petrov | MIT | Transitiva de fastapi-cloud-cli (vía sentry-sdk) |
+
+`fastapi-cloud-cli` también usa `httpx`, `certifi`, `typer`, `rich-toolkit` y `uvicorn[standard]`, ya listadas arriba.
+
+### Servicios externos
+
+Servicios de terceros que se usan como plataforma, no como código integrado en el proyecto. No se distribuye su software; su uso se rige por los términos de servicio de cada proveedor.
+
+| Servicio | Titular | Condiciones | Uso en el proyecto |
+|---|---|---|---|
+| FastAPI Cloud | FastAPI Labs | Términos de servicio del proveedor | Alojamiento y ejecución de la API (`fastapi deploy`) |
+| Supabase | Supabase Inc. | Términos de servicio del proveedor | Base de datos PostgreSQL gestionada en producción |
 
 ## Frontend
 
