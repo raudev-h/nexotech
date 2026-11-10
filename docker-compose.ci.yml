@@ -1,3 +1,5 @@
 services:
   api:
     ports: !reset []
+  web:
+    ports: !reset []
