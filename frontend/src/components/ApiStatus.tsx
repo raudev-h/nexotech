@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { API_URL } from '../lib/api'
 
 type Estado = 'cargando' | 'conectada' | 'caida'
 
@@ -13,7 +14,7 @@ export function ApiStatus() {
     async function comprobar() {
       setEstado('cargando')
       try {
-        const res = await fetch('/api/health', { signal: controller.signal })
+        const res = await fetch(`${API_URL}/health`, { signal: controller.signal })
         setEstado(res.ok ? 'conectada' : 'caida')
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
