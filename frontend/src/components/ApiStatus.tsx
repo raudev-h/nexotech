@@ -15,7 +15,11 @@ export function ApiStatus() {
       setEstado('cargando')
       try {
         const res = await fetch(`${API_URL}/health`, { signal: controller.signal })
-        setEstado(res.ok ? 'conectada' : 'caida')
+        const esJson = res.headers.get('content-type')?.includes('application/json')
+        if (!res.ok || !esJson) throw new Error(`Respuesta inesperada: ${res.status}`)
+        const data: unknown = await res.json()
+        const valido = typeof data === 'object' && data !== null && 'status' in data
+        setEstado(valido ? 'conectada' : 'caida')
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setEstado('caida')
