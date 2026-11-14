@@ -189,17 +189,29 @@ smoke-prod:
   script:
     - |
       python3 - <<'PY'
-      import os, sys, time, urllib.request
+      import os, sys, time, urllib.error, urllib.request
+
       base = os.environ["PROD_URL"]
-      for path in ("/health", "/health/db"):
+      HEADERS = {"User-Agent": "nexotech-smoke-prod/1.0 (GitLab CI)"}
+
+      def check(path):
           for intento in range(1, 6):
+              req = urllib.request.Request(base + path, headers=HEADERS)
               try:
-                  with urllib.request.urlopen(base + path, timeout=30) as r:
+                  with urllib.request.urlopen(req, timeout=30) as r:
                       print(f"{path} -> {r.status}")
-                      break
+                      return
+              except urllib.error.HTTPError as e:
+                  body = e.read(200).decode(errors="replace")
+                  print(f"{path} intento {intento}: HTTP {e.code} "
+                        f"server={e.headers.get('server')} body={body!r}")
+                  if 400 <= e.code < 500:
+                      sys.exit(1)  # un 4xx no se arregla reintentando
               except Exception as e:
                   print(f"{path} intento {intento} falló: {e}")
-                  time.sleep(10)
-          else:
-              sys.exit(1)
+              time.sleep(10)
+          sys.exit(1)
+
+      for path in ("/health", "/health/db"):
+          check(path)
       PY
