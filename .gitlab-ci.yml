@@ -9,6 +9,8 @@ stages:
   - build
   - smoke
   - publish
+  - deploy
+  - verify
 
 workflow:
   rules:
@@ -156,3 +158,48 @@ docker-publish:
         - docker-compose.yml
       when: manual
       allow_failure: true
+
+# --- Producción (FastAPI Cloud) ---------------------------------------------
+# Solo en main. FASTAPI_CLOUD_TOKEN y FASTAPI_CLOUD_APP_ID son variables de
+# CI/CD protegidas: un pipeline de MR no las recibe y no puede desplegar.
+
+.produccion:
+  variables:
+    PROD_URL: https://nexotech-backend.fastapicloud.dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy:
+  extends: [.backend, .produccion]
+  stage: deploy
+  needs: [docker-smoke]
+  resource_group: production
+  environment:
+    name: production
+    url: $PROD_URL
+  script:
+    # before_script de .backend ya hace cd backend y uv sync --locked
+    - uv run --locked fastapi deploy
+
+smoke-prod:
+  extends: .produccion
+  stage: verify
+  image: !reference [.backend, image]
+  needs: [deploy]
+  script:
+    - |
+      python3 - <<'PY'
+      import os, sys, time, urllib.request
+      base = os.environ["PROD_URL"]
+      for path in ("/health", "/health/db"):
+          for intento in range(1, 6):
+              try:
+                  with urllib.request.urlopen(base + path, timeout=30) as r:
+                      print(f"{path} -> {r.status}")
+                      break
+              except Exception as e:
+                  print(f"{path} intento {intento} falló: {e}")
+                  time.sleep(10)
+          else:
+              sys.exit(1)
+      PY
