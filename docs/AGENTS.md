@@ -1,0 +1,62 @@
+# AGENTS.md — NEXOTECH
+
+## Proyecto
+
+NEXOTECH es el módulo de reclutamiento técnico de Avangenio y Yarey Tech (AvanCode Challenge 2026). Su tesis es **contratar por evidencia, no por CV**. Sobre un ATS mínimo (vacantes y postulaciones), el MVP añade tres funcionalidades: perfil verificado desde GitHub/GitLab (F1), matching explicable (F3) y retroalimentación al candidato descartado (F6). La interfaz está en español e inglés.
+
+Monorepo:
+
+- `backend/`: API en **FastAPI** (Python 3.12, uv), PostgreSQL 17 con asyncpg y migraciones versionadas. En producción corre en FastAPI Cloud (`https://nexotech-backend.fastapicloud.dev`) con la base en Supabase.
+- `frontend/`: SPA en **React + Vite + Tailwind** (TypeScript). En producción está en Cloudflare Pages (`https://nexotech-3ii.pages.dev`).
+- `docs/`: `constitution.md` (principios no negociables), `producto.md` (visión, demo, alcance y mapa de features) y los RNF (`rnf-backend.md`, `rnf-frontend.md`).
+- `specs/NNN-nombre/`: una carpeta por feature, con `spec.md`, `plan.md` y `tasks.md`.
+- CI/CD en GitLab: `check → lint → test → build → smoke → deploy → smoke-prod`. Cada merge a `main` con el pipeline en verde despliega el backend.
+
+## Comandos
+
+Backend (desde `backend/`):
+
+* Ejecutar: `uv run fastapi dev` (o `docker compose up` desde la raíz: API + Postgres)
+* Tests: `uv run pytest`
+* Lint/formato: `uv run ruff check . && uv run ruff format --check .`
+* Comprobar el arranque de producción: `uv run fastapi run`
+
+Frontend (desde `frontend/`):
+
+* Ejecutar: `npm run dev` (el proxy de Vite reenvía `/api/*` al backend de `API_TARGET`; por defecto `http://localhost:8000`)
+* Tests: `npm run test`
+* Lint/formato: `npm run lint`
+* Build: `npm run build`
+
+## Estilo y convenciones
+
+* **Identificadores en inglés y autodescriptivos**: variables, funciones, clases, tablas, columnas, endpoints, enums y códigos de error. Los términos del dominio se traducen según el glosario de `docs/constitution.md` (p. ej. vacante → `JobPosting`, postulación → `Application`).
+* **Ningún texto visible en el código.** Todo texto de la interfaz va en los archivos de idioma (español e inglés) y se usa por su clave. Los errores de la API llevan un `code` estable que el frontend traduce. Ver el principio IX de la constitución.
+* Python 3.12 con tipado completo; toda entrada y salida de la API se declara con modelos Pydantic. TypeScript en el frontend; la URL de la API solo se lee en `src/lib/api.ts`, y los tipos de la API se generan desde `/openapi.json`.
+* Specs, documentación, commits y MRs en español. Commits con Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`…).
+* Ramas: `feat/NNN-nombre-backend` y `feat/NNN-nombre-frontend` (p. ej. `feat/001-vacantes-backend`), `fix/…` y `docs/…`. Todo entra por MR; nunca hagas push directo a `main`.
+
+## Reglas
+
+* Antes de tocar código, lee `docs/constitution.md`, `docs/producto.md`, los RNF de tu parte y la carpeta de la feature activa en `specs/`.
+* Flujo de cada feature: **`spec.md` → `plan.md` → `tasks.md` → código**.
+  * Si la feature no tiene `plan.md`, genéralo a partir de la spec y **detente** para que lo revisemos.
+  * Si no tiene `tasks.md`, genéralo a partir del plan y **detente** de nuevo.
+  * Después, implementa una tarea cada vez y márcala como hecha en `tasks.md`.
+* Si la spec no cubre algo o se contradice, **pregunta**: no improvises ni amplíes el alcance. No construyas nada de "Fuera del alcance" en `docs/producto.md`.
+* **No instales dependencias sin preguntar**, y pregunta solo si son estrictamente necesarias (principio X de la constitución).
+* Pregunta también antes de:
+  * cambiar el contrato de la API de forma incompatible;
+  * tocar `.gitlab-ci.yml`, la configuración de despliegue (`[tool.fastapi]`, `.python-version`, Dockerfile, `docker-compose.yml`) o los archivos de ignore;
+  * modificar los archivos compartidos (`docs/`, `AGENTS.md` y la `spec.md` de una feature). Esos cambios van en un MR propio, sin código.
+* No leas ni modifiques `.env.production`. Ningún secreto va al repo ni a los logs. Si añades una variable de entorno, documéntala en `.env.example` sin valor real.
+* Solo datos sintéticos o públicos.
+
+## Al terminar cualquier tarea
+
+* Ejecuta los tests y el lint de la parte que tocaste y deja todo en verde.
+* Cada criterio de aceptación que implementaste tiene al menos un test.
+* Todo texto nuevo de la interfaz existe en los dos idiomas.
+* Si cambiaste endpoints, comprueba `/openapi.json` y regenera los tipos del frontend.
+* Si añadiste variables de entorno, dependencias aprobadas o migraciones, confirma que están en `.env.example`, `THIRD_PARTY.md` y la carpeta de migraciones.
+* Marca la tarea en `tasks.md` y resume qué cambiaste, qué requisito cubre (`RF-…` / `RNF-…`) y qué quedó pendiente.
