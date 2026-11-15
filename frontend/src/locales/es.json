@@ -1,0 +1,62 @@
+{
+  "common": {
+    "appName": "NEXOTECH",
+    "language": "Idioma",
+    "languages": {
+      "es": "Español",
+      "en": "English"
+    },
+    "loading": "Cargando…",
+    "retry": "Reintentar",
+    "cancel": "Cancelar",
+    "emptyTitle": "No hay resultados",
+    "emptyDescription": "Todavía no hay contenido para mostrar.",
+    "errorTitle": "Algo salió mal",
+    "errorDescription": "No se pudo completar la operación."
+  },
+  "auth": {
+    "loginTitle": "Login",
+    "welcome": "Bienvenido de nuevo, inicia sesión en tu cuenta",
+    "email": "Email",
+    "password": "Contraseña",
+    "rememberMe": "Recuérdame",
+    "submit": "Login",
+    "submitting": "Entrando…",
+    "noAccount": "¿No tienes una cuenta?",
+    "signup": "Regístrate"
+  },
+  "panel": {
+    "title": "Panel",
+    "signedInAs": "Sesión iniciada como"
+  },
+  "errors": {
+    "invalidCredentials": "Email o contraseña incorrectos.",
+    "tooManyAttempts": "Demasiados intentos. Espera 15 minutos.",
+    "authenticationRequired": "Necesitas iniciar sesión.",
+    "validation": "Revisa los campos marcados.",
+    "htmlNotAllowed": "No se permiten etiquetas HTML.",
+    "invalidRequirements": "Revisa los requisitos de la vacante.",
+    "jobPostingNotFound": "La vacante no existe.",
+    "jobPostingNotEditable": "La vacante ya no se puede editar.",
+    "transitionConflict": "La acción ya se había aplicado.",
+    "serviceUnavailable": "El servicio no está disponible.",
+    "network": "No se pudo conectar con el servidor.",
+    "unknown": "Ocurrió un error inesperado.",
+    "sessionExpired": "Tu sesión ha caducado."
+  },
+  "validation": {
+    "emailInvalid": "Introduce un email válido.",
+    "passwordLength": "La contraseña debe tener entre 8 y 128 caracteres.",
+    "required": "Este campo es obligatorio."
+  },
+  "skills": {
+    "category": {
+      "language": "Lenguaje",
+      "framework": "Framework",
+      "database": "Base de datos",
+      "tool": "Herramienta"
+    }
+  },
+  "jobPosting": {},
+  "publicJobs": {}
+}

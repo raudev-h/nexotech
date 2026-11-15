@@ -1,0 +1,62 @@
+{
+  "common": {
+    "appName": "NEXOTECH",
+    "language": "Language",
+    "languages": {
+      "es": "Spanish",
+      "en": "English"
+    },
+    "loading": "Loading…",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "emptyTitle": "No results",
+    "emptyDescription": "There is no content to show yet.",
+    "errorTitle": "Something went wrong",
+    "errorDescription": "The operation could not be completed."
+  },
+  "auth": {
+    "loginTitle": "Login",
+    "welcome": "Welcome back please login your account",
+    "email": "Email",
+    "password": "Password",
+    "rememberMe": "Remember me",
+    "submit": "Login",
+    "submitting": "Signing in…",
+    "noAccount": "Don't have an account?",
+    "signup": "Signup"
+  },
+  "panel": {
+    "title": "Panel",
+    "signedInAs": "Signed in as"
+  },
+  "errors": {
+    "invalidCredentials": "Incorrect email or password.",
+    "tooManyAttempts": "Too many attempts. Wait 15 minutes.",
+    "authenticationRequired": "You need to sign in.",
+    "validation": "Review the marked fields.",
+    "htmlNotAllowed": "HTML tags are not allowed.",
+    "invalidRequirements": "Review the job requirements.",
+    "jobPostingNotFound": "The job posting does not exist.",
+    "jobPostingNotEditable": "The job posting can no longer be edited.",
+    "transitionConflict": "The action had already been applied.",
+    "serviceUnavailable": "The service is unavailable.",
+    "network": "Could not connect to the server.",
+    "unknown": "An unexpected error occurred.",
+    "sessionExpired": "Your session has expired."
+  },
+  "validation": {
+    "emailInvalid": "Enter a valid email.",
+    "passwordLength": "The password must be between 8 and 128 characters.",
+    "required": "This field is required."
+  },
+  "skills": {
+    "category": {
+      "language": "Language",
+      "framework": "Framework",
+      "database": "Database",
+      "tool": "Tool"
+    }
+  },
+  "jobPosting": {},
+  "publicJobs": {}
+}
