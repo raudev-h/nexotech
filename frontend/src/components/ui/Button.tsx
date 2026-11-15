@@ -8,7 +8,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-blue-600 text-white hover:bg-blue-500',
+  primary: 'bg-blue-800 text-white hover:bg-blue-700',
   secondary: 'border border-slate-500 text-slate-100 hover:bg-slate-800',
   danger: 'bg-red-600 text-white hover:bg-red-500',
   ghost: 'text-slate-100 hover:bg-slate-800',
