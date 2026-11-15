@@ -3,7 +3,7 @@
 Fecha de la revisión: 14 de noviembre de 2026
 Fecha de resolución: 14 de noviembre de 2026
 Documento revisado originalmente: `specs/000-mvp/Spec 001.md` (v0.1, borrador; ruta histórica)
-Ubicación nueva de la spec: `specs/001-vacantes/spec.md` (v0.2)
+Ubicación nueva de la spec: `specs/001-vacantes/spec.md` (v0.3, criterios en EARS)
 Contrastado con: `docs/constitution.md` (v0.2), `docs/producto.md` (v0.3), `docs/AGENTS.md`, `docs/decisions.md`, `specs/000-mvp/rnf-backend.md`, `specs/000-mvp/rnf-frontend.md`
 
 Este informe detecta los hallazgos y registra la decisión tomada para cada uno. Las decisiones se reflejan en la spec y en los documentos compartidos correspondientes, aplicados en MR de docs propio (constitución XII y AGENTS).
@@ -82,6 +82,7 @@ Este informe detecta los hallazgos y registra la decisión tomada para cada uno.
 
 ## Notas
 
-- Las decisiones se reflejan en `specs/001-vacantes/spec.md` (v0.2).
+- Las decisiones se reflejan en `specs/001-vacantes/spec.md` (v0.3).
 - No queda ningún hallazgo abierto: 43 de 43 resueltos.
+- La spec v0.3 redacta los 60 criterios en EARS, con sujeto explícito y verbo `debe`.
 - Los cambios en archivos compartidos se aplican en MR de docs, separado del código (constitución XII y AGENTS).

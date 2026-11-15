@@ -1,11 +1,11 @@
 # Spec 001 · Vacantes
 
-Versión 0.2 · 14 de noviembre de 2026 · Raúl y Aniel
+Versión 0.3 · 14 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `specs/001-vacantes/spec.md`
 
 Estado: **en revisión** (pasa a *aprobada* cuando los dos la aprueben en el MR)
 
-Los cambios de esta versión resuelven los hallazgos de `specs/001-vacantes/archive/findings-r1.md`. Las decisiones que tocan documentos compartidos se aplican en su MR de docs propio.
+Esta versión redacta los 60 criterios en formato EARS y resuelve los hallazgos de `specs/001-vacantes/archive/findings-r1.md`. Las decisiones que tocan documentos compartidos se aplican en su MR de docs propio.
 
 ## Objetivo
 
@@ -40,97 +40,97 @@ Esta feature también deja montadas tres piezas que usan todas las demás: la au
 - Los valores de enum siguen el glosario de la constitución: nivel `junior` / `mid` / `senior`, modalidad `remote` / `onsite` / `hybrid`, estado `draft` / `published` / `closed`. La interfaz muestra "semi-senior" para `mid`.
 - Todo identificador es interno; ningún texto visible se escribe en el código (constitución IX).
 
+### Formato EARS
+
+Todos los criterios son enunciados EARS con sujeto explícito (`El sistema`, `La API`, `La interfaz`, `La landing`, `El panel`, `La vista de detalle`) y el verbo normativo `debe`. Se usan estos patrones:
+
+- **Ubicuo:** «El sistema debe …».
+- **Evento:** «Cuando …, el sistema debe …».
+- **Estado:** «Mientras …, el sistema debe …».
+- **No deseado:** «Si …, entonces el sistema debe …».
+- **Opcional:** «Donde …, el sistema debe …».
+
 ## Requisitos
 
 ### RF-B-01 · Inicio y cierre de sesión del reclutador · I
 
 **Por qué:** es la puerta de todas las pantallas de reclutador y debe ser segura sin registro público.
 
-**Reglas:** la cuenta se crea con un script o con datos semilla; las contraseñas iniciales se pasan por variable de entorno o prompt y nunca van al repo ni a los logs. La sesión usa un token opaco de al menos 256 bits generado con `secrets`; se guarda solo su hash SHA-256 y caduca como máximo a las 8 horas. El logout borra el registro del token en el servidor.
-
 **Criterios de aceptación:**
 
-- CA-B-01-01 · Con email y contraseña válidos, el reclutador entra en el panel.
-- CA-B-01-02 · Con credenciales inválidas ve un mensaje genérico con código `invalid_credentials`, que no indica qué campo falló.
-- CA-B-01-03 · Sin sesión válida, las pantallas del panel redirigen al login y los endpoints de reclutador responden `401` con código `authentication_required`.
-- CA-B-01-04 · Al cerrar sesión, el token se invalida en el servidor (se borra su hash) y cualquier uso posterior responde `401`.
-- CA-B-01-05 · No hay registro público; las cuentas se crean con el script o con los datos semilla.
-- CA-B-01-06 · El token de sesión es opaco, de al menos 256 bits, se guarda solo como hash SHA-256 y caduca como máximo a las 8 horas; nunca se guarda en claro.
-- CA-B-01-07 · Tras cinco intentos fallidos por email más IP en 15 minutos, el login responde `429` con código `too_many_attempts` y no acepta intentos hasta pasados 15 minutos.
-- CA-B-01-08 · El email se valida con un formato RFC 5322 simplificado y se normaliza a minúsculas; la contraseña tiene entre 8 y 128 caracteres.
-- CA-B-01-09 · El login ejecuta una verificación de hash ficticia cuando el email no existe, para no revelar cuentas por el tiempo de respuesta.
-- CA-B-01-10 · Tras iniciar sesión se vuelve a la pantalla interna del panel que se había pedido; si no había ninguna, se entra al panel.
-- CA-B-01-11 · Si la sesión caduca durante la edición, se avisa y se redirige al login; el formulario se conserva en el navegador hasta un nuevo login.
+- CA-B-01-01 · Cuando el reclutador envía un email y una contraseña válidos, el sistema debe permitirle entrar en el panel.
+- CA-B-01-02 · Si las credenciales son inválidas, entonces la interfaz debe mostrar un mensaje genérico con código `invalid_credentials` y no debe indicar qué campo falló.
+- CA-B-01-03 · Si no hay una sesión válida, entonces el panel debe redirigir al login y la API de reclutador debe responder `401` con código `authentication_required`.
+- CA-B-01-04 · Cuando el reclutador cierra sesión, el sistema debe borrar el registro del token en el servidor y la API debe responder `401` a cualquier uso posterior de ese token.
+- CA-B-01-05 · El sistema no debe ofrecer registro público; las cuentas de reclutador se crean con el script o con los datos semilla, y el script debe leer las contraseñas iniciales de una variable de entorno o de un prompt, sin escribirlas en el repositorio ni en los logs.
+- CA-B-01-06 · El sistema debe usar un token de sesión opaco de al menos 256 bits, generado con `secrets`, y debe almacenarlo solo como hash SHA-256, con una caducidad máxima de 8 horas y sin guardarlo nunca en claro.
+- CA-B-01-07 · Cuando un email y una IP acumulan cinco intentos fallidos en 15 minutos, la API debe responder `429` con código `too_many_attempts` y no debe aceptar nuevos intentos hasta pasados 15 minutos.
+- CA-B-01-08 · Cuando el reclutador inicia sesión, el sistema debe validar el email con un formato RFC 5322 simplificado, normalizarlo a minúsculas y exigir una contraseña de entre 8 y 128 caracteres.
+- CA-B-01-09 · Cuando el email no existe, el sistema debe ejecutar igualmente una verificación de hash ficticia para no revelar cuentas por el tiempo de respuesta.
+- CA-B-01-10 · Cuando el reclutador inicia sesión y había pedido una pantalla interna del panel, el sistema debe devolverlo a esa pantalla; en caso contrario, debe llevarlo al panel.
+- CA-B-01-11 · Si la sesión caduca mientras el reclutador edita, entonces la interfaz debe avisar, redirigir al login y conservar el formulario en el navegador hasta un nuevo login.
 
 ### RF-B-02 · Catálogo de habilidades · I
 
 **Por qué:** es la fuente común de requisitos de vacante y de detección de F1; sin un catálogo cerrado no hay matching comparable.
 
-**Reglas:** el catálogo es cerrado y se carga con datos semilla idempotentes (upsert por clave natural). En el MVP no se edita desde la interfaz. Los nombres de las habilidades no se traducen; las categorías sí, porque son valores fijos de la interfaz.
-
 **Criterios de aceptación:**
 
-- CA-B-02-01 · El sistema tiene un catálogo cerrado de habilidades técnicas.
-- CA-B-02-02 · Cada habilidad tiene nombre, categoría y los alias que usará la detección de F1.
-- CA-B-02-03 · Las categorías son cuatro y cerradas: `language`, `framework`, `database`, `tool`; se traducen en la interfaz.
-- CA-B-02-04 · Los alias son únicos en todo el catálogo, en minúsculas y sin espacios; un alias nunca pertenece a dos habilidades y las semillas lo validan.
-- CA-B-02-05 · Cada habilidad tiene de 1 a 3 recursos de aprendizaje con título y URL, escritos solo en inglés; la URL se valida y debe usar `https`.
-- CA-B-02-06 · Las semillas cubren como mínimo 30 habilidades y todas las de las vacantes de la demo.
-- CA-B-02-07 · Ejecutar el script de semillas dos veces no duplica ni borra datos.
+- CA-B-02-01 · El sistema debe mantener un catálogo cerrado de habilidades técnicas y no debe permitir editarlo desde la interfaz.
+- CA-B-02-02 · El sistema debe almacenar para cada habilidad un nombre, una categoría y los alias que usará la detección de F1.
+- CA-B-02-03 · El sistema debe usar cuatro categorías cerradas (`language`, `framework`, `database`, `tool`), debe traducirlas en la interfaz y no debe traducir los nombres de las habilidades.
+- CA-B-02-04 · Cuando se cargan las semillas del catálogo, el sistema debe rechazar alias repetidos, en mayúsculas o con espacios, y debe garantizar que cada alias pertenezca a una sola habilidad.
+- CA-B-02-05 · El sistema debe asociar a cada habilidad de 1 a 3 recursos de aprendizaje con título y URL, escritos solo en inglés, y debe validar que la URL use `https`.
+- CA-B-02-06 · El sistema debe cargar con las semillas al menos 30 habilidades y todas las habilidades de las vacantes de la demo.
+- CA-B-02-07 · Cuando el script de semillas se ejecuta dos veces, el sistema debe evitar duplicados y no debe borrar datos existentes.
 
 ### RF-B-03 · Crear y editar vacantes · I
 
 **Por qué:** es el paso 1 de la demo y el origen de todo el contenido que ve el visitante.
 
-**Reglas:** una vacante tiene título, descripción, nivel, modalidad, ubicación y requisitos. Título, descripción, nivel, modalidad y al menos un requisito obligatorio son obligatorios; no hay valores por defecto. La ubicación es obligatoria para modalidad presencial o híbrida y opcional para remota. Título y descripción son texto plano: se escapan en el frontend y el backend rechaza etiquetas HTML.
-
 **Criterios de aceptación:**
 
-- CA-B-03-01 · Los campos son título, descripción, nivel, modalidad, ubicación y requisitos.
-- CA-B-03-02 · No se guarda sin título, descripción, nivel, modalidad y al menos un requisito obligatorio.
-- CA-B-03-03 · El nivel acepta `junior`, `mid` o `senior`; la modalidad acepta `remote`, `onsite` o `hybrid`.
-- CA-B-03-04 · La ubicación es obligatoria para `onsite` y `hybrid`, y opcional para `remote`.
-- CA-B-03-05 · El título tiene de 3 a 120 caracteres y la descripción de 20 a 5000; se recortan los espacios y un valor de solo espacios cuenta como vacío.
-- CA-B-03-06 · Cada requisito es una habilidad del catálogo marcada como obligatoria o deseable; una habilidad no se repite en la vacante, hay como máximo 20 requisitos y los deseables son opcionales.
-- CA-B-03-07 · Los errores se muestran junto a cada campo y la API responde `422` con código `validation_error` y detalle por campo.
-- CA-B-03-08 · Una vacante nueva se crea en estado `draft`.
-- CA-B-03-09 · El título y la descripción se muestran tal como los escribió la reclutadora, en cualquier idioma de la interfaz; no se traducen.
-- CA-B-03-10 · Título y descripción son texto plano: el backend rechaza etiquetas HTML con `422` y código `html_not_allowed`; el frontend escapa todo y se permiten saltos de línea en la descripción.
-- CA-B-03-11 · En `draft` todo es editable; en `published` solo cambian título y descripción, los requisitos quedan bloqueados; en `closed` nada es editable. Editar un campo bloqueado responde `409` con código `job_posting_not_editable`.
-- CA-B-03-12 · Ante dos ediciones concurrentes gana el último guardado; no hay detección de conflicto de edición.
+- CA-B-03-01 · El sistema debe modelar una vacante con título, descripción, nivel, modalidad, ubicación y requisitos.
+- CA-B-03-02 · Si falta título, descripción, nivel, modalidad o al menos un requisito obligatorio, entonces el sistema debe rechazar el guardado y no debe aplicar valores por defecto.
+- CA-B-03-03 · El sistema debe aceptar solo los niveles `junior`, `mid` y `senior`, y las modalidades `remote`, `onsite` y `hybrid`.
+- CA-B-03-04 · Mientras la modalidad sea `onsite` o `hybrid`, el sistema debe exigir la ubicación; mientras sea `remote`, debe aceptarla como opcional.
+- CA-B-03-05 · Cuando el sistema guarda una vacante, debe recortar los espacios, exigir un título de 3 a 120 caracteres y una descripción de 20 a 5000, y tratar un valor de solo espacios como vacío.
+- CA-B-03-06 · El sistema debe exigir que cada requisito sea una habilidad del catálogo marcada como obligatoria o deseable, debe impedir que una habilidad se repita en la vacante y debe limitar la vacante a 20 requisitos; los deseables son opcionales.
+- CA-B-03-07 · Si la validación falla, entonces la interfaz debe mostrar el error junto a cada campo y la API debe responder `422` con código `validation_error` y detalle por campo.
+- CA-B-03-08 · Cuando se crea una vacante, el sistema debe asignarle el estado `draft`.
+- CA-B-03-09 · El sistema debe mostrar el título y la descripción tal como los escribió la reclutadora, en cualquier idioma de la interfaz, y no debe traducirlos.
+- CA-B-03-10 · Si el título o la descripción contienen etiquetas HTML, entonces la API debe responder `422` con código `html_not_allowed` y la interfaz debe escapar el contenido; la descripción puede contener saltos de línea.
+- CA-B-03-11 · Mientras la vacante esté en `draft`, el sistema debe permitir editar todos los campos; mientras esté en `published`, solo el título y la descripción, con los requisitos bloqueados; mientras esté en `closed`, no debe permitir editar ningún campo. Si se intenta editar un campo bloqueado, la API debe responder `409` con código `job_posting_not_editable`.
+- CA-B-03-12 · Cuando dos reclutadores editan la misma vacante, el sistema debe conservar el último guardado y no debe detectar conflictos de edición.
 
 ### RF-B-04 · Publicar, cerrar y eliminar vacantes · I
 
 **Por qué:** el visitante solo debe ver vacantes vigentes, y el ciclo de vida debe ser predecible y sin retrocesos.
 
-**Reglas:** los estados avanzan `draft` → `published` → `closed` y no se puede volver atrás. El equipo comparte las vacantes: todo reclutador autenticado ve y gestiona todas. Cerrar no borra datos; el efecto sobre postulaciones se define en la spec de postulaciones (dependencia futura).
-
 **Criterios de aceptación:**
 
-- CA-B-04-01 · Los estados son `draft` → `published` → `closed` y ninguna transición vuelve atrás.
-- CA-B-04-02 · Solo las vacantes `published` aparecen en la landing y aceptan postulaciones.
-- CA-B-04-03 · Un borrador no se puede cerrar sin publicarse antes.
-- CA-B-04-04 · Un borrador se puede eliminar; una vacante publicada o cerrada no se elimina.
-- CA-B-04-05 · Cerrar una vacante conserva sus postulaciones; la spec de postulaciones define el resto del comportamiento.
-- CA-B-04-06 · El panel lista todas las vacantes con su estado.
-- CA-B-04-07 · Todo reclutador autenticado ve y gestiona todas las vacantes (equipo compartido).
-- CA-B-04-08 · El botón de publicar o cerrar se deshabilita mientras se procesa; si la transición ya se había aplicado, la API responde `409` con código `job_posting_transition_conflict`.
+- CA-B-04-01 · El sistema debe permitir solo las transiciones `draft` → `published` → `closed` y no debe permitir volver atrás.
+- CA-B-04-02 · Mientras una vacante esté en `published`, el sistema debe mostrarla en la landing y aceptar postulaciones.
+- CA-B-04-03 · Si un borrador no se ha publicado, entonces el sistema no debe permitir cerrarlo.
+- CA-B-04-04 · El sistema debe permitir eliminar un borrador y no debe permitir eliminar una vacante publicada o cerrada.
+- CA-B-04-05 · Cuando se cierra una vacante, el sistema debe conservar sus postulaciones y no debe borrar datos.
+- CA-B-04-06 · El panel debe listar todas las vacantes con su estado.
+- CA-B-04-07 · Mientras el reclutador tenga una sesión válida, el sistema debe permitirle ver y gestionar todas las vacantes del equipo.
+- CA-B-04-08 · Mientras una transición de publicar o cerrar esté en curso, la interfaz debe deshabilitar el botón. Si la transición ya se había aplicado, la API debe responder `409` con código `job_posting_transition_conflict`.
 
 ### RF-B-05 · Listado público de vacantes · I
 
 **Por qué:** es el paso 2 de la demo: la vacante publicada debe aparecer en la landing.
 
-**Reglas:** la landing solo muestra vacantes publicadas. El orden es por fecha de publicación descendente y, en empate, por `id` descendente, para que la paginación sea estable.
-
 **Criterios de aceptación:**
 
-- CA-B-05-01 · La landing muestra solo vacantes `published`.
-- CA-B-05-02 · El orden es por fecha de publicación de la más reciente a la más antigua y, en empate, por `id` descendente.
-- CA-B-05-03 · La paginación usa `page` y `page_size`, con `page_size` por defecto 20 y máximo 50; la landing permite avanzar con "Cargar más" o paginación.
-- CA-B-05-04 · Cada elemento muestra título, nivel, modalidad y habilidades obligatorias.
-- CA-B-05-05 · Si no hay vacantes publicadas, se muestra un estado vacío en lugar de un error.
-- CA-B-05-06 · Si falla la base de datos, la API responde `503` con código `service_unavailable` y la landing muestra un error con reintento, nunca un estado vacío.
-- CA-B-05-07 · (D) Se puede filtrar por nivel y por habilidad; el filtro por habilidad busca tanto en requisitos obligatorios como en deseables.
+- CA-B-05-01 · La landing debe mostrar solo vacantes en estado `published`.
+- CA-B-05-02 · El sistema debe ordenar el listado por fecha de publicación descendente y, en empate, por `id` descendente.
+- CA-B-05-03 · Cuando la landing solicita vacantes, la API debe paginar con `page` y `page_size`, usar 20 por defecto y 50 como máximo, y la landing debe permitir avanzar con "Cargar más" o paginación.
+- CA-B-05-04 · La landing debe mostrar por cada vacante el título, el nivel, la modalidad y las habilidades obligatorias.
+- CA-B-05-05 · Si no hay vacantes publicadas, entonces la landing debe mostrar un estado vacío en lugar de un error.
+- CA-B-05-06 · Si falla la base de datos, entonces la API debe responder `503` con código `service_unavailable` y la landing debe mostrar un error con reintento, nunca un estado vacío.
+- CA-B-05-07 · Donde el visitante active el filtro por nivel o por habilidad, la landing debe filtrar las vacantes y el filtro por habilidad debe buscar tanto en requisitos obligatorios como en deseables.
 
 ### RF-B-06 · Detalle público de vacante · I
 
@@ -138,27 +138,25 @@ Esta feature también deja montadas tres piezas que usan todas las demás: la au
 
 **Criterios de aceptación:**
 
-- CA-B-06-01 · El detalle muestra todos los campos y separa los requisitos en obligatorios y deseables.
-- CA-B-06-02 · Una vacante cerrada muestra el aviso "ya no acepta postulaciones".
-- CA-B-06-03 · Una vacante inexistente o en borrador responde `404` con código `job_posting_not_found`.
-- CA-B-06-04 · Una vacante cerrada no aparece en el listado, pero su detalle es accesible por URL y muestra el aviso.
+- CA-B-06-01 · La vista de detalle debe mostrar todos los campos y debe separar los requisitos en obligatorios y deseables.
+- CA-B-06-02 · Mientras una vacante esté en `closed`, la vista de detalle debe mostrar el aviso "ya no acepta postulaciones".
+- CA-B-06-03 · Si la vacante no existe o está en `draft`, entonces la API pública debe responder `404` con código `job_posting_not_found`.
+- CA-B-06-04 · El sistema no debe mostrar una vacante cerrada en el listado, pero debe mantener su detalle accesible por URL con el aviso.
 
 ### RF-B-07 · Interfaz bilingüe · I
 
 **Por qué:** la constitución IX exige español e inglés desde la primera feature, y esta monta la base que usan las demás.
 
-**Reglas:** el idioma por defecto es el español y se puede cambiar en cualquier pantalla. Ningún texto visible se escribe en el código: cada texto vive en un archivo por idioma y se usa por su clave. El contenido que escribe el usuario no se traduce. Los errores de la API se traducen a partir de su código.
-
 **Criterios de aceptación:**
 
-- CA-B-07-01 · La aplicación arranca en español.
-- CA-B-07-02 · Hay un selector de idioma accesible en cualquier pantalla.
-- CA-B-07-03 · La elección de idioma se conserva en el navegador entre visitas.
-- CA-B-07-04 · Ningún texto visible está escrito en los componentes; todos usan claves de los archivos `locales/es.json` y `locales/en.json`.
-- CA-B-07-05 · Un test automático comprueba que cada clave existe en los dos idiomas y su ausencia hace fallar el pipeline.
-- CA-B-07-06 · El frontend muestra los errores de la API por su `code`; el campo `message` no se muestra al usuario.
-- CA-B-07-07 · Fechas y números se formatean con `Intl` según el idioma activo.
-- CA-B-07-08 · El título y la descripción de las vacantes no se traducen.
+- CA-B-07-01 · El sistema debe arrancar la interfaz en español.
+- CA-B-07-02 · El sistema debe ofrecer un selector de idioma accesible en cualquier pantalla.
+- CA-B-07-03 · Cuando el usuario cambia de idioma, el sistema debe conservar la elección en el navegador entre visitas.
+- CA-B-07-04 · El sistema no debe escribir ningún texto visible en los componentes; cada texto debe resolverse por una clave de los archivos `locales/es.json` y `locales/en.json`.
+- CA-B-07-05 · Cuando se ejecuta la suite de tests, el sistema debe comprobar que cada clave existe en los dos idiomas y debe hacer fallar el pipeline si falta una.
+- CA-B-07-06 · La interfaz debe mostrar los errores de la API por su `code` y no debe mostrar el campo `message` al usuario.
+- CA-B-07-07 · El sistema debe formatear fechas y números con `Intl` según el idioma activo.
+- CA-B-07-08 · El sistema no debe traducir el título ni la descripción de las vacantes.
 
 ### RF-B-08 · Detalle de vacante en el panel · I
 
@@ -166,9 +164,9 @@ Esta feature también deja montadas tres piezas que usan todas las demás: la au
 
 **Criterios de aceptación:**
 
-- CA-B-08-01 · El panel tiene una vista de detalle de cualquier vacante, incluido un borrador.
-- CA-B-08-02 · El detalle muestra todos los campos y los requisitos separados en obligatorios y deseables.
-- CA-B-08-03 · La vista exige sesión; sin ella responde `401` con código `authentication_required`.
+- CA-B-08-01 · El panel debe ofrecer una vista de detalle de cualquier vacante, incluido un borrador.
+- CA-B-08-02 · La vista de detalle del panel debe mostrar todos los campos y los requisitos separados en obligatorios y deseables.
+- CA-B-08-03 · Si no hay una sesión válida, entonces la API del panel debe responder `401` con código `authentication_required` al solicitar el detalle.
 
 ## Códigos de error
 
@@ -192,4 +190,4 @@ Esta feature también deja montadas tres piezas que usan todas las demás: la au
 
 ## Trazabilidad
 
-Cada criterio `CA-B-XX-NN` se implementa con al menos un test. Los tests de F1, F3 y F6 no se incluyen aquí; los de esta feature cubren autenticación, catálogo, vacantes, listado público, detalle, bilingüismo y códigos de error.
+Cada criterio `CA-B-XX-NN` es un enunciado EARS y se implementa con al menos un test. Los tests de F1, F3 y F6 no se incluyen aquí; los de esta feature cubren autenticación, catálogo, vacantes, listado público, detalle, bilingüismo y códigos de error.
