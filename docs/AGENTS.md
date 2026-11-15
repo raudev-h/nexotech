@@ -8,8 +8,8 @@ Monorepo:
 
 - `backend/`: API en **FastAPI** (Python 3.12, uv), PostgreSQL 17 con asyncpg y migraciones versionadas. En producción corre en FastAPI Cloud (`https://nexotech-backend.fastapicloud.dev`) con la base en Supabase.
 - `frontend/`: SPA en **React + Vite + Tailwind** (TypeScript). En producción está en Cloudflare Pages (`https://nexotech-3ii.pages.dev`).
-- `docs/`: `constitution.md` (principios no negociables), `producto.md` (visión, demo, alcance y mapa de features) y los RNF (`rnf-backend.md`, `rnf-frontend.md`).
-- `specs/NNN-nombre/`: una carpeta por feature, con `spec.md`, `plan.md` y `tasks.md`.
+- `docs/`: `constitution.md` (principios no negociables), `producto.md` (visión, demo, alcance y mapa de features), `decisions.md` y `AGENTS.md`.
+- `specs/`: una carpeta por feature, con `spec.md`, `plan.md` y `tasks.md`. `specs/000-mvp/` guarda los RNF transversales (`rnf-backend.md`, `rnf-frontend.md`).
 - CI/CD en GitLab: `check → lint → test → build → smoke → deploy → smoke-prod`. Cada merge a `main` con el pipeline en verde despliega el backend.
 
 ## Comandos

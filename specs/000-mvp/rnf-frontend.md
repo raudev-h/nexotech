@@ -6,7 +6,7 @@ Las auditorías se hacen siempre sobre el build de producción, con el perfil m�
 
 | ID | Requisito | Criterio medible | Cómo se comprueba |
 |---|---|---|---|
-| RNF-FE-01 | Idiomas | Toda la interfaz en español e inglés; ningún texto visible fijo en los componentes | Cambiar de idioma y recorrer todas las pantallas |
+| RNF-FE-01 | Idiomas | Toda la interfaz en español e inglés; ningún texto visible fijo en los componentes; cada clave existe en los dos idiomas | Test automático de paridad de claves ES/EN en CI, que falla el pipeline si falta una clave |
 | RNF-FE-02 | Calidad del código | `npm run lint` y `npm run build` sin errores ni avisos | Pipeline de CI en verde |
 | RNF-FE-03 | Diseño adaptable | Sin scroll horizontal ni elementos solapados a 360, 768 y 1280 px de ancho | Modo dispositivo de DevTools |
 | RNF-FE-04 | Rendimiento | Lighthouse Performance ≥ 90 | Lighthouse |

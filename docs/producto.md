@@ -4,7 +4,7 @@ Versión 0.3 · 14 de noviembre de 2026 · Raúl y Aniel
 
 Ruta en el repo: `docs/producto.md`
 
-Este documento es la visión común del MVP: contexto, actores, recorrido de la demo, alcance y mapa de features. El detalle de cada feature vive en su carpeta de `specs/`. Cuando se escribe la spec de una feature, sus requisitos pasan del anexo de este documento a la `spec.md` y se borran del anexo, para que cada requisito esté en un solo sitio.
+Este documento es la visión común del MVP: contexto, actores, recorrido de la demo, alcance y mapa de features. El detalle de cada feature vive en su carpeta de `specs/`. Cuando se escribe la spec de una feature, sus requisitos pasan a la `spec.md` de esa feature, para que cada requisito esté en un solo sitio.
 
 ## 1. Contexto
 
@@ -67,6 +67,22 @@ El mini-reto técnico (**F2**) queda fuera hasta que F1, F3 y F6 estén terminad
 6. Descarta a otro candidato. El sistema propone una retroalimentación con ruta de aprendizaje; ella la revisa y la publica.
 
 7. El candidato descartado abre su enlace de seguimiento y lee la retroalimentación.
-   
-   
-   
+
+## 4. Alcance
+
+El MVP incluye:
+
+- La base mínima de ATS: vacantes y postulaciones, con landing pública, panel de reclutador y cuentas creadas por el equipo.
+- **F1** · Perfil verificado desde GitHub/GitLab.
+- **F3** · Matching explicable.
+- **F6** · Retroalimentación al candidato descartado.
+- La interfaz bilingüe en español e inglés.
+
+Los requisitos concretos de cada feature viven en su `spec.md`. Este documento no los duplica.
+
+## 5. Fuera del alcance
+
+- **F2** · Mini-reto técnico, hasta que F1, F3 y F6 estén terminadas.
+- El registro público de reclutadores y la recuperación de contraseña.
+- Cualquier requisito que no aparezca en el recorrido de la demo.
+- Las extensiones "preparadas" para el futuro (abstracciones, flags o tablas) que nadie pidió (constitución, principio II).
