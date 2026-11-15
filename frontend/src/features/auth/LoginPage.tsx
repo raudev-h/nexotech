@@ -36,7 +36,7 @@ export function LoginPage() {
         aria-hidden="true"
       />
 
-      <section className="relative z-10 w-full max-w-sm rounded-2xl border border-white/20 bg-white/10 p-6 text-slate-100 shadow-2xl backdrop-blur-3xl">
+      <section className="relative z-10 w-full max-w-sm rounded-2xl border border-white/20 bg-white/5 p-6 text-slate-100 shadow-2xl backdrop-blur-sm">
         <h1 className="text-2xl font-bold">{t('auth.loginTitle')}</h1>
         <p className="mt-1 mb-5 text-sm text-slate-200">{t('auth.welcome')}</p>
         <LoginForm />
