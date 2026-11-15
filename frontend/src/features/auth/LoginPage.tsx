@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import backgroundImage from '../../assets/image.jpg'
 import { useRouter } from '../../app/useRouter'
+import { ParticleBackground } from '../../components/ParticleBackground'
 import { useTranslation } from '../i18n/useTranslation'
 import { LoginForm } from './LoginForm'
 import { getReturnToFromLocation, resolveReturnTo } from './returnTo'
@@ -25,9 +26,9 @@ export function LoginPage() {
         aria-hidden="true"
         className="absolute inset-0 h-full w-full object-fill"
       />
-      <div
-        className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/35 to-slate-950/80"
-        aria-hidden="true"
+      <ParticleBackground
+        className="z-[1]"
+        overlayClassName="bg-gradient-to-b from-slate-950/60 via-slate-950/35 to-slate-950/80"
       />
 
       <section className="relative z-10 w-full max-w-sm rounded-2xl border border-white/20 bg-white/5 p-6 text-slate-100 shadow-2xl backdrop-blur-sm">
