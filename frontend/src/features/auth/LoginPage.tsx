@@ -23,13 +23,7 @@ export function LoginPage() {
         src={backgroundImage}
         alt=""
         aria-hidden="true"
-        className="absolute inset-0 h-full w-full scale-110 object-cover blur-2xl"
-      />
-      <img
-        src={backgroundImage}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-contain"
+        className="absolute inset-0 h-full w-full object-fill"
       />
       <div
         className="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/35 to-slate-950/80"

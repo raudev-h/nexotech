@@ -6,7 +6,7 @@ interface FormErrorProps extends HTMLAttributes<HTMLParagraphElement> {
 
 export function FormError({ children, className = '', ...props }: FormErrorProps) {
   return (
-    <p role="alert" className={`text-sm text-red-400 ${className}`} {...props}>
+    <p role="alert" className={`text-sm text-red-100 ${className}`} {...props}>
       {children}
     </p>
   )
