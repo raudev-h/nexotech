@@ -6,9 +6,9 @@ Lista de librerías, frameworks, imágenes y recursos de terceros usados en NEXO
 
 ## Backend
 
-Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `uvicorn[standard]` y `asyncpg`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `httpx`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
+Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `uvicorn[standard]`, `asyncpg`, `sqlalchemy[asyncio]` y `alembic`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `httpx`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
 
-**Origen de los datos.** Versiones, titulares y licencias obtenidos con `uv run pip-licenses --with-system --with-authors` (en `backend/`), la misma herramienta del job `backend-licencias`; `--with-system` incluye `pip-licenses` y sus dependencias, que la herramienta se excluye a sí misma. Cuando el paquete no declara autor se toma el campo `Maintainer` (`click`) o el aviso de copyright de su archivo `LICENSE` (`rich-toolkit`). La separación entre ejecución y desarrollo sale de `uv export --no-dev` y `uv export --only-dev`, y quién trae cada transitiva, de `uv tree`.
+**Origen de los datos.** Versiones, titulares y licencias obtenidos con `uv run pip-licenses --with-system --with-authors` (en `backend/`), la misma herramienta del job `backend-licencias`; `--with-system` incluye `pip-licenses` y sus dependencias, que la herramienta se excluye a sí misma. Cuando el paquete no declara autor se toma el campo `Maintainer` (`click`, `MarkupSafe`) o el aviso de copyright de su archivo `LICENSE` (`rich-toolkit`). La separación entre ejecución y desarrollo sale de `uv export --no-dev` y `uv export --only-dev`, y quién trae cada transitiva, de `uv tree`.
 
 **Licencias no permisivas.** Ninguna dependencia es GPL, AGPL ni LGPL. La única que no es permisiva es `certifi` (**MPL-2.0**, copyleft débil a nivel de archivo): se usa sin modificar, no obliga a publicar el código propio y **no va en la imagen de la API** (solo tests y despliegue). Todas las dependencias de ejecución tienen licencia permisiva.
 
@@ -18,6 +18,7 @@ Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que u
 
 | Componente | Versión | Titular | Licencia | Uso |
 |---|---|---|---|---|
+| alembic | 1.20.1 | Mike Bayer | MIT | **Directa.** Migraciones del esquema de la base de datos |
 | annotated-doc | 0.0.5 | Sebastián Ramírez | MIT | Transitiva de `fastapi` y de `fastapi-cli` (vía typer) |
 | annotated-types | 0.8.0 | Adrian Garcia Badaracco | MIT | Transitiva de `fastapi` (vía pydantic) |
 | anyio | 4.16.0 | Alex Grönholm | MIT | Transitiva de `fastapi` (vía starlette) y de `uvicorn[standard]` (vía watchfiles) |
@@ -26,10 +27,13 @@ Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que u
 | colorama | 0.4.6 | Jonathan Hartley | BSD (según PyPI) | Transitiva de `click`, **solo en Windows**: está en el lock pero no se instala en Linux ni en la imagen |
 | fastapi | 0.162.0 | Sebastián Ramírez | MIT | **Directa.** Framework web de la API |
 | fastapi-cli | 0.0.32 | Sebastián Ramírez | MIT | **Directa.** Comando `fastapi run` con el que arrancan la imagen y FastAPI Cloud |
+| greenlet | 3.5.6 | Alexey Borzenkov | MIT AND PSF-2.0 | Transitiva de `sqlalchemy[asyncio]` (puente entre la API asíncrona y el núcleo síncrono de SQLAlchemy) |
 | h11 | 0.16.0 | Nathaniel J. Smith | MIT | Transitiva de `uvicorn[standard]` |
 | httptools | 0.9.0 | Yury Selivanov | MIT | Transitiva de `uvicorn[standard]` |
 | idna | 3.20 | Kim Davies | BSD-3-Clause | Transitiva de `fastapi` (vía anyio) |
+| Mako | 1.4.3 | Mike Bayer | MIT | Transitiva de `alembic` (plantillas de los scripts de migración) |
 | markdown-it-py | 4.2.0 | Chris Sewell | MIT | Transitiva de `fastapi-cli` (vía rich) |
+| MarkupSafe | 3.0.4 | Pallets | BSD-3-Clause | Transitiva de `alembic` (vía Mako) |
 | mdurl | 0.1.2 | Taneli Hukkinen | MIT | Transitiva de `fastapi-cli` (vía markdown-it-py) |
 | opentelemetry-api | 1.45.2 | OpenTelemetry Authors (CNCF) | Apache-2.0 | Transitiva de `fastapi` |
 | pydantic | 2.14.3 | Samuel Colvin, Eric Jolibois y colaboradores | MIT | Transitiva de `fastapi` |
@@ -40,9 +44,10 @@ Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que u
 | rich | 15.0.0 | Will McGugan | MIT | Transitiva de `fastapi-cli` (vía typer y rich-toolkit) |
 | rich-toolkit | 0.20.6 | Patrick Arminio | MIT | Transitiva de `fastapi-cli` |
 | shellingham | 1.5.4 | Tzu-ping Chung | ISC | Transitiva de `fastapi-cli` (vía typer) |
+| SQLAlchemy | 2.1.8 | Mike Bayer | MIT | **Directa** (`sqlalchemy[asyncio]`). ORM y capa de acceso a la base de datos sobre `asyncpg` |
 | starlette | 1.10.0 | Tom Christie | BSD-3-Clause | Transitiva de `fastapi` |
 | typer | 0.28.0 | Sebastián Ramírez | MIT | Transitiva de `fastapi-cli` |
-| typing_extensions | 4.16.0 | Guido van Rossum, Jukka Lehtosalo, Łukasz Langa y otros | PSF-2.0 | Transitiva de `fastapi` |
+| typing_extensions | 4.16.0 | Guido van Rossum, Jukka Lehtosalo, Łukasz Langa y otros | PSF-2.0 | Transitiva de `fastapi`; también de `sqlalchemy` y `alembic` |
 | typing-inspection | 0.4.5 | Victorien Plot | MIT | Transitiva de `fastapi` |
 | uvicorn | 0.54.0 | Tom Christie | BSD-3-Clause | **Directa** (`uvicorn[standard]`). Servidor ASGI; también lo usa `fastapi-cli` |
 | uvloop | 0.23.0 | Yury Selivanov | MIT OR Apache-2.0 | Transitiva de `uvicorn[standard]` (no se instala en Windows) |
