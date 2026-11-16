@@ -3,7 +3,12 @@ FROM node:24.22-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+# Falla aquí (y no se cachea la capa) si npm omitió en silencio el binding
+# nativo de rolldown, que es una dependencia opcional.
+# La caché de npm persiste entre builds: si cambia el lock, solo se
+# descargan los paquetes nuevos.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci && ls node_modules/@rolldown | grep -q '^binding-'
 
 COPY . .
 RUN npm run build
