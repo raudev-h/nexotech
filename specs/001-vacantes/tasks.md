@@ -1,0 +1,503 @@
+# Tasks · 001 Vacantes · Frontend
+
+Versión 0.1 · 14 de noviembre de 2026 · Raúl y Aniel
+Ruta en el repo: `specs/001-vacantes/tasks.md`
+
+Fuente: `specs/001-vacantes/frontend_plan.md` (v0.1). El `backend_plan.md` todavía no existe, así que aquí solo se desglosa el frontend; las tareas de backend se añadirán cuando se apruebe aquel.
+
+Estado: **propuesta**. Solo se actualiza este `tasks.md`: `spec.md`, `frontend_plan.md` y la constitución no se tocan. Las fases 0 y 1 están preparadas para ejecutarse contra un contrato mock; el código no empieza hasta que `frontend_plan.md` esté aprobado (constitución I).
+
+Dependencia aprobada: `openapi-typescript` como `devDependency` (MIT). Pendiente reflejarla en `frontend_plan.md` y `THIRD_PARTY.md` en un MR de docs.
+
+## Convenciones
+
+- Cada tarea debe durar **menos de 30 min**.
+- El orden es el de dependencia: no se empieza una tarea hasta que la anterior esté en verde.
+- `[ ]` pendiente · `[x]` hecha.
+- **RF**: requisito funcional y criterios `CA` de `spec.md` que cubre.
+- **Hecho cuando**: condición verificable (test, comando o evidencia en el MR).
+- ⛔: depende del contrato real de `backend_plan.md` en fases posteriores. No se aplica al contrato mock de las fases 0 y 1.
+- Las tareas cerradas con el mock se marcan como **provisionales** hasta completar la Fase 13.
+
+## Contrato mock asumido (fases 0–1)
+
+| Elemento | Forma asumida |
+|---|---|
+| `POST /auth/login` | Cuerpo `{ email, password }`; respuesta `SessionResponse` |
+| `GET /auth/session` | Respuesta `SessionResponse` |
+| `POST /auth/logout` | `204` sin cuerpo; `401 authentication_required` si falta sesión |
+| `SessionResponse` | `{ token, expiresAt, recruiter }` |
+| `Recruiter` | `{ id, email, displayName? }`; nunca contraseña |
+| Errores | `{ code, message?, fieldErrors? }`; `message` nunca se muestra |
+| Token | `Authorization: Bearer`; `sessionStorage`; `expiresAt` ISO 8601 |
+| Fuera del mock | Registro público, recuperación de contraseña y refresh de token |
+
+El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job postings en las fases 5–9 y endpoints públicos en las fases 10–11. Si el contrato real difiere, se corrige en la Fase 13.
+
+## Fase 0 · Base compartida
+
+- [x] **T-FE-00.01 · Router mínimo**
+  - RF: RF-B-01 (CA-01-03, CA-01-10); RF-B-07 (CA-07-02).
+  - Depende de: —.
+  - Hecho cuando: `routes.test.ts` resuelve `/`, `/jobs/:id`, `/login`, `/panel`, `/panel/jobs/new`, `/panel/jobs/:id`, `/panel/jobs/:id/edit` y `*`; `npm run test` verde.
+
+- [x] **T-FE-00.02 · Errores normalizados**
+  - RF: RF-B-07 (CA-07-06); apoyo a RF-B-01 y RF-B-03 a RF-B-08.
+  - Depende de: —.
+  - Hecho cuando: un test unitario mapea los 10 `code` de la tabla de errores más `network` y `unknown`, conserva `fieldErrors` y nunca expone `message`.
+
+- [x] **T-FE-00.03 · Cliente HTTP**
+  - RF: RF-B-01 (CA-01-03, CA-01-04); RNF-FE-09.
+  - Depende de: T-FE-00.02.
+  - Hecho cuando: los tests cubren cabecera `Authorization`, timeout, respuesta no JSON y `401`; el token no viaja en la URL ni se escribe en logs.
+
+- [x] **T-FE-00.04 · i18n base y selector**
+  - RF: RF-B-07 (CA-07-01, CA-07-02, CA-07-03, CA-07-04).
+  - Depende de: T-FE-00.01.
+  - Hecho cuando: el test arranca en `es`, cambia a `en`, persiste tras recarga y el selector es accesible; no hay texto visible fuera de `locales` en el shell.
+
+- [x] **T-FE-00.05 · App shell y providers**
+  - RF: RF-B-07 (CA-07-02); RF-B-01 (CA-01-03).
+  - Depende de: T-FE-00.01, T-FE-00.04.
+  - Hecho cuando: `App` monta i18n y router; un test de humo renderiza `/` y `/login` sin errores y sin providers duplicados.
+
+- [x] **T-FE-00.06 · Primitivas UI**
+  - RF: RNF-FE-05, RNF-FE-06; apoyo a RF-B-03 y RF-B-07.
+  - Depende de: T-FE-00.04.
+  - Hecho cuando: los tests por rol y etiqueta cubren `Button`, `Field`, `FormError`, `LoadingState`, `EmptyState` y `ErrorState`; ninguno contiene texto fijo.
+
+- [x] **T-FE-00.07 · Contrato mock de autenticación**
+  - RF: RF-B-01 (CA-01-01, CA-01-02, CA-01-03, CA-01-04, CA-01-07, CA-01-08, CA-01-10); RF-B-07 (CA-07-06); RNF-BE-21.
+  - Depende de: T-FE-00.02.
+  - Hecho cuando: `frontend/openapi/openapi.mock.json` es un OpenAPI válido con `POST /auth/login`, `GET /auth/session`, `POST /auth/logout`, `SessionResponse`, `Recruiter` y el sobre de error; no incluye endpoints fuera de alcance y coincide con la tabla del contrato mock.
+
+- [x] **T-FE-00.08 · Generar tipos desde el mock**
+  - RF: RNF-BE-21; constitución XI.
+  - Depende de: T-FE-00.07 y aprobación de `openapi-typescript` (ya aprobada).
+  - Hecho cuando: `openapi-typescript` está en `devDependencies` y `package-lock.json`; `npm run generate:api` genera `src/lib/api/types.gen.ts` desde el mock; una segunda ejecución no produce diff; `tsc -b` pasa y no hay tipos de API escritos a mano.
+
+- [x] **T-FE-00.09 · Declarar la dependencia aprobada**
+  - RF: constitución X; RNF-BE-21.
+  - Depende de: T-FE-00.08.
+  - Hecho cuando: `THIRD_PARTY.md` incluye `openapi-typescript` con versión y licencia MIT (y MSW si falta); el job de licencias sigue verde. Va en un MR de docs separado.
+
+## Fase 1 · T-FE-01: login con contrato mock
+
+- [x] **T-FE-01.01 · Almacén de sesión**
+  - RF: RF-B-01 (CA-01-03, CA-01-04, CA-01-11); RNF-FE-09.
+  - Depende de: T-FE-00.05.
+  - Hecho cuando: los tests guardan, leen y borran en `sessionStorage`, no usan `localStorage` y nunca guardan la contraseña.
+
+- [x] **T-FE-01.02 · AuthProvider y useAuth**
+  - RF: RF-B-01 (CA-01-03).
+  - Depende de: T-FE-01.01, T-FE-00.08.
+  - Hecho cuando: el test recorre `checking → anonymous` y `checking → authenticated`; las guardas se prueban en T-FE-02.01.
+
+- [x] **T-FE-01.03 · Validación local del login**
+  - RF: RF-B-01 (CA-01-08); RF-B-07 (CA-07-06 parcial).
+  - Depende de: T-FE-00.06, T-FE-01.02.
+  - Hecho cuando: los tests marcan email inválido y contraseña fuera de 8–128; no se envía ninguna petición al servidor.
+
+- [x] **T-FE-01.04 · Enviar login y credenciales inválidas**
+  - RF: RF-B-01 (CA-01-01, CA-01-02); RF-B-07 (CA-07-06).
+  - Depende de: T-FE-01.03, T-FE-00.03, T-FE-00.08.
+  - Hecho cuando: contra MSW, el login correcto autentica; `invalid_credentials` muestra un mensaje genérico sin marcar ningún campo y el `message` del servidor no aparece; el handler usa los tipos generados.
+
+- [x] **T-FE-01.05 · Demasiados intentos (429)**
+  - RF: RF-B-01 (CA-01-07).
+  - Depende de: T-FE-01.04.
+  - Hecho cuando: un test de `429` muestra el aviso traducido de espera y deja el botón de envío deshabilitado.
+
+- [x] **T-FE-01.06 · returnTo seguro**
+  - RF: RF-B-01 (CA-01-10); reglas de rutas del plan.
+  - Depende de: T-FE-01.04.
+  - Hecho cuando: el test restaura `/panel/jobs/1/edit`; rechaza `https://externo` y `//externo` y redirige a `/panel`.
+
+- [x] **T-FE-01.07 · MSW de login y sesión**
+  - RF: RNF-FE-01; apoyo a RF-B-01.
+  - Depende de: T-FE-00.08, T-FE-01.04.
+  - Hecho cuando: hay handlers tipados de login, sesión y logout desde el mock; cubren `200`, `401`, `429`, `422` y `503`; el test falla si se intenta una petición de red real.
+
+- [x] **T-FE-01.08 · MSW en desarrollo**
+  - RF: RNF-FE-01; apoyo a RF-B-01.
+  - Depende de: T-FE-01.07.
+  - Hecho cuando: con `VITE_ENABLE_MOCKS=true npm run dev` se puede iniciar sesión sin backend; sin la variable no arranca el worker; `VITE_ENABLE_MOCKS` está documentada en `.env.example` sin valor real.
+
+- [x] **T-FE-01.09 · MSW fuera del build de producción**
+  - RF: RNF-FE-02, RNF-FE-09.
+  - Depende de: T-FE-01.08.
+  - Hecho cuando: `npm run build` pasa y `frontend/dist` no contiene el worker de MSW ni un chunk de mocks; si aparece, se ajusta el import condicional.
+
+- [x] **T-FE-01.10 · Cierre provisional de T-FE-01**
+  - RF: RF-B-01 (CA-01-01, CA-01-02, CA-01-03 parcial, CA-01-05, CA-01-07, CA-01-08, CA-01-10); RNF-FE-01, RNF-FE-02, RNF-FE-09.
+  - Depende de: T-FE-01.01 a T-FE-01.09.
+  - Hecho cuando: no existe enlace ni pantalla de registro; `npm run test`, `npm run lint` y `npm run build` están verdes; el token no aparece en URL ni en logs; se anota que el cierre es provisional y queda la Fase 13.
+  - Nota: cierre **provisional** contra el contrato mock; se reconfirma en la Fase 13. La invitación visual a registrarse no es un enlace ni abre pantalla, porque el registro sigue fuera de alcance.
+
+## Fase 2 · T-FE-02: sesión, guardas, logout y caducidad
+
+- [ ] **T-FE-02.01 · ProtectedRoute**
+  - RF: RF-B-01 (CA-01-03).
+  - Depende de: T-FE-01.02, T-FE-00.01.
+  - Hecho cuando: con `checking` no redirige; con `anonymous` redirige a `/login?returnTo=...`.
+
+- [ ] **T-FE-02.02 · Restaurar sesión al recargar**
+  - RF: RF-B-01 (CA-01-03).
+  - Depende de: T-FE-02.01, T-FE-01.07.
+  - Hecho cuando: un token válido más `GET /auth/session` autentica tras recargar; un token inválido limpia la sesión y redirige.
+
+- [ ] **T-FE-02.03 · Logout**
+  - RF: RF-B-01 (CA-01-04).
+  - Depende de: T-FE-02.02.
+  - Hecho cuando: llama a `POST /auth/logout`, borra `nexotech.session` y redirige; un uso posterior del token recibe `401` en MSW.
+
+- [ ] **T-FE-02.04 · Manejo global de 401**
+  - RF: RF-B-01 (CA-01-03); RF-B-08 (CA-08-03).
+  - Depende de: T-FE-02.02.
+  - Hecho cuando: cualquier llamada autenticada que recibe `401` limpia la sesión y redirige al login.
+
+- [ ] **T-FE-02.05 · Borrador del editor**
+  - RF: RF-B-01 (CA-01-11).
+  - Depende de: T-FE-01.01.
+  - Hecho cuando: los tests guardan, leen y borran el borrador por vacante en `sessionStorage`; no se guarda token ni contraseña.
+
+- [ ] **T-FE-02.06 · Aviso de caducidad**
+  - RF: RF-B-01 (CA-01-11).
+  - Depende de: T-FE-02.04, T-FE-02.05.
+  - Hecho cuando: al caducar mientras se edita se muestra el aviso, se guarda el borrador y se redirige al login.
+
+- [ ] **T-FE-02.07 · Restaurar borrador tras login**
+  - RF: RF-B-01 (CA-01-11, CA-01-10).
+  - Depende de: T-FE-02.06.
+  - Hecho cuando: tras un login correcto se ofrece recuperar el borrador y se vuelve a la pantalla de edición.
+
+- [ ] **T-FE-02.08 · Cierre de T-FE-02**
+  - RF: RF-B-01 (CA-01-03, CA-01-04, CA-01-10, CA-01-11); RF-B-08 (CA-08-03).
+  - Depende de: T-FE-02.01 a T-FE-02.07.
+  - Hecho cuando: los tests de sesión, guardas, logout y caducidad están verdes; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 3 · T-FE-03: interfaz bilingüe completa
+
+- [ ] **T-FE-03.01 · Claves completas por namespace**
+  - RF: RF-B-07 (CA-07-04).
+  - Depende de: T-FE-00.04.
+  - Hecho cuando: todos los textos actuales se resuelven por clave desde `es.json` y `en.json`, y la revisión no encuentra literales visibles.
+
+- [ ] **T-FE-03.02 · Prueba de paridad**
+  - RF: RF-B-07 (CA-07-05); RNF-FE-01.
+  - Depende de: T-FE-03.01.
+  - Hecho cuando: el test falla si falta una clave o está vacía, y forma parte de `npm run test`.
+
+- [ ] **T-FE-03.03 · Formato con Intl**
+  - RF: RF-B-07 (CA-07-07).
+  - Depende de: T-FE-00.04.
+  - Hecho cuando: los tests de fecha y número en `es` y `en` usan `Intl` y no formatos manuales con `/` o `,`.
+
+- [ ] **T-FE-03.04 · Contenido de usuario sin traducir**
+  - RF: RF-B-07 (CA-07-08); RF-B-03 (CA-03-09).
+  - Depende de: T-FE-03.03.
+  - Hecho cuando: al cambiar de idioma, el título y la descripción de la vacante no cambian; no hay literales visibles en componentes.
+
+- [ ] **T-FE-03.05 · Cierre de T-FE-03**
+  - RF: RF-B-07 (CA-07-01 a CA-07-08); RNF-FE-01.
+  - Depende de: T-FE-03.01 a T-FE-03.04.
+  - Hecho cuando: el selector es accesible en todas las rutas, la elección persiste, la paridad pasa y `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 4 · T-FE-04: catálogo de habilidades
+
+- [ ] **T-FE-04.01 · Cliente del catálogo** ⛔
+  - RF: RF-B-02; apoyo a RF-B-03 (CA-03-06) y RF-B-05 (CA-05-07).
+  - Depende de: T-FE-00.08 y contrato de `GET /skills`.
+  - Hecho cuando: MSW cubre carga, error y reintento, y los tipos vienen de `types.gen.ts`.
+
+- [ ] **T-FE-04.02 · Etiquetas de categoría**
+  - RF: RF-B-02 (CA-02-03).
+  - Depende de: T-FE-04.01.
+  - Hecho cuando: los tests traducen las cuatro categorías y no traducen los nombres de las habilidades.
+
+- [ ] **T-FE-04.03 · SkillPicker de solo lectura**
+  - RF: RF-B-02 (CA-02-01, CA-02-03).
+  - Depende de: T-FE-04.02, T-FE-00.06.
+  - Hecho cuando: se puede seleccionar por rol y etiqueta y no existe ninguna acción de edición del catálogo.
+
+- [ ] **T-FE-04.04 · Prevención de duplicados**
+  - RF: RF-B-03 (CA-03-06 parcial).
+  - Depende de: T-FE-04.03.
+  - Hecho cuando: un test impide añadir dos veces la misma habilidad.
+
+- [ ] **T-FE-04.05 · Cierre de T-FE-04**
+  - RF: RF-B-02 (CA-02-01, CA-02-03; lectura de CA-02-02 y CA-02-06).
+  - Depende de: T-FE-04.01 a T-FE-04.04.
+  - Hecho cuando: la suite del catálogo está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 5 · T-FE-05: listado del panel
+
+- [ ] **T-FE-05.01 · Cliente del listado del panel** ⛔
+  - RF: RF-B-04 (CA-04-06, CA-04-07).
+  - Depende de: T-FE-00.08.
+  - Hecho cuando: MSW devuelve vacantes en los tres estados y el cliente no filtra por propietario.
+
+- [ ] **T-FE-05.02 · StatusBadge**
+  - RF: RF-B-04 (CA-04-06); RF-B-07 (CA-07-04).
+  - Depende de: T-FE-00.06, T-FE-03.01.
+  - Hecho cuando: el test muestra `draft`, `published` y `closed` traducidos, sin texto fijo.
+
+- [ ] **T-FE-05.03 · Página de listado**
+  - RF: RF-B-04 (CA-04-06, CA-04-07).
+  - Depende de: T-FE-05.01, T-FE-05.02.
+  - Hecho cuando: los tests cubren carga, vacío, error y reintento, y se listan los tres estados.
+
+- [ ] **T-FE-05.04 · Tarjeta con acciones válidas**
+  - RF: RF-B-04 (CA-04-06, CA-04-08 parcial); RF-B-08 (CA-08-01 parcial).
+  - Depende de: T-FE-05.03.
+  - Hecho cuando: cada tarjeta enlaza al detalle y a la edición, y solo muestra las acciones válidas para su estado.
+
+- [ ] **T-FE-05.05 · Cierre de T-FE-05**
+  - RF: RF-B-04 (CA-04-06, CA-04-07); RF-B-08 (CA-08-01 parcial).
+  - Depende de: T-FE-05.01 a T-FE-05.04.
+  - Hecho cuando: los tests del listado están verdes; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 6 · T-FE-06: crear vacante
+
+- [ ] **T-FE-06.01 · Validadores puros**
+  - RF: RF-B-03 (CA-03-02, CA-03-03, CA-03-04, CA-03-05, CA-03-06 parcial, CA-03-10).
+  - Depende de: T-FE-03.01.
+  - Hecho cuando: los tests unitarios cubren obligatorios, enums, ubicación condicional, recorte y longitudes, y etiquetas HTML.
+
+- [ ] **T-FE-06.02 · Formulario de vacante**
+  - RF: RF-B-03 (CA-03-01 a CA-03-05, CA-03-09).
+  - Depende de: T-FE-06.01, T-FE-04.03, T-FE-00.06.
+  - Hecho cuando: el formulario es controlado, no aplica valores por defecto y exige ubicación con `onsite` y `hybrid`; los tests de campos pasan.
+
+- [ ] **T-FE-06.03 · Editor de requisitos**
+  - RF: RF-B-03 (CA-03-06).
+  - Depende de: T-FE-06.02, T-FE-04.04.
+  - Hecho cuando: los tests cubren mínimo un obligatorio, máximo 20, sin duplicados y deseables opcionales.
+
+- [ ] **T-FE-06.04 · Errores del formulario**
+  - RF: RF-B-03 (CA-03-07, CA-03-10); RF-B-07 (CA-07-06).
+  - Depende de: T-FE-06.03.
+  - Hecho cuando: un test pinta los `fieldErrors` junto a cada campo y maneja `html_not_allowed`; el `message` no se muestra y el texto se escapa.
+
+- [ ] **T-FE-06.05 · Crear y redirigir**
+  - RF: RF-B-03 (CA-03-08, CA-03-12); RF-B-04 (CA-04-01 parcial).
+  - Depende de: T-FE-06.04, T-FE-05.01.
+  - Hecho cuando: el payload no incluye `status`; al guardar se redirige al detalle y la vacante aparece como `draft`.
+
+- [ ] **T-FE-06.06 · Cierre de T-FE-06**
+  - RF: RF-B-03 (CA-03-01 a CA-03-10, CA-03-12).
+  - Depende de: T-FE-06.01 a T-FE-06.05.
+  - Hecho cuando: la suite de alta está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 7 · T-FE-07: editar según estado
+
+- [ ] **T-FE-07.01 · Cargar y precargar la edición**
+  - RF: RF-B-03 (CA-03-11).
+  - Depende de: T-FE-06.05, T-FE-05.01.
+  - Hecho cuando: el test abre `/panel/jobs/:id/edit` con los datos actuales de la vacante.
+
+- [ ] **T-FE-07.02 · Bloqueo de campos por estado**
+  - RF: RF-B-03 (CA-03-11).
+  - Depende de: T-FE-07.01.
+  - Hecho cuando: el test comprueba que `draft` edita todo, `published` solo título y descripción, y `closed` nada.
+
+- [ ] **T-FE-07.03 · PATCH solo con campos permitidos**
+  - RF: RF-B-03 (CA-03-11).
+  - Depende de: T-FE-07.02.
+  - Hecho cuando: un test espía el payload y verifica que no incluye campos bloqueados.
+
+- [ ] **T-FE-07.04 · Conflicto de edición (409)**
+  - RF: RF-B-03 (CA-03-11); RF-B-07 (CA-07-06).
+  - Depende de: T-FE-07.03.
+  - Hecho cuando: `409 job_posting_not_editable` recarga el estado, bloquea los campos y no deja la interfaz en un estado optimista falso.
+
+- [ ] **T-FE-07.05 · Último guardado gana**
+  - RF: RF-B-03 (CA-03-12).
+  - Depende de: T-FE-07.03.
+  - Hecho cuando: el test de dos guardados no muestra diálogo de conflicto y conserva el último.
+
+- [ ] **T-FE-07.06 · Borrador local en edición**
+  - RF: RF-B-01 (CA-01-11).
+  - Depende de: T-FE-02.05, T-FE-07.01.
+  - Hecho cuando: el test guarda, descarta y restaura el borrador por vacante.
+
+- [ ] **T-FE-07.07 · Cierre de T-FE-07**
+  - RF: RF-B-03 (CA-03-11, CA-03-12); RF-B-01 (CA-01-11).
+  - Depende de: T-FE-07.01 a T-FE-07.06.
+  - Hecho cuando: la suite de edición está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 8 · T-FE-08: detalle en el panel
+
+- [ ] **T-FE-08.01 · Cliente del detalle del panel** ⛔
+  - RF: RF-B-08 (CA-08-01, CA-08-03).
+  - Depende de: T-FE-00.08.
+  - Hecho cuando: MSW devuelve cualquier estado, incluido `draft`, y sin sesión responde `401 authentication_required`.
+
+- [ ] **T-FE-08.02 · Página de detalle del panel**
+  - RF: RF-B-08 (CA-08-01, CA-08-02).
+  - Depende de: T-FE-08.01, T-FE-00.06.
+  - Hecho cuando: el test muestra todos los campos y separa los requisitos en obligatorios y deseables.
+
+- [ ] **T-FE-08.03 · Acciones por estado**
+  - RF: RF-B-08 (CA-08-01); RF-B-04 (CA-04-06).
+  - Depende de: T-FE-08.02, T-FE-05.04.
+  - Hecho cuando: el test muestra solo las acciones válidas para el estado de la vacante.
+
+- [ ] **T-FE-08.04 · Cierre de T-FE-08**
+  - RF: RF-B-08 (CA-08-01, CA-08-02, CA-08-03).
+  - Depende de: T-FE-08.01 a T-FE-08.03.
+  - Hecho cuando: la suite del detalle está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 9 · T-FE-09: publicar, cerrar y eliminar
+
+- [ ] **T-FE-09.01 · Acciones válidas por estado**
+  - RF: RF-B-04 (CA-04-01, CA-04-03, CA-04-04, CA-04-06).
+  - Depende de: T-FE-08.03.
+  - Hecho cuando: el test impide cerrar un borrador, borrar una publicada o cerrada, y retroceder de estado.
+
+- [ ] **T-FE-09.02 · Publicar**
+  - RF: RF-B-04 (CA-04-02 parcial, CA-04-08); RF-B-05 (CA-05-01).
+  - Depende de: T-FE-09.01.
+  - Hecho cuando: el botón se deshabilita mientras procesa y, al publicar, el estado pasa a `published` y el panel se actualiza.
+
+- [ ] **T-FE-09.03 · Cerrar**
+  - RF: RF-B-04 (CA-04-01, CA-04-03); RF-B-06 (CA-06-02 parcial).
+  - Depende de: T-FE-09.02.
+  - Hecho cuando: solo una publicada se puede cerrar; al cerrar, el estado pasa a `closed` y el panel se actualiza.
+
+- [ ] **T-FE-09.04 · Eliminar borrador**
+  - RF: RF-B-04 (CA-04-04).
+  - Depende de: T-FE-09.01.
+  - Hecho cuando: el test confirma el borrado de un borrador y comprueba que publicada y cerrada no ofrecen la acción.
+
+- [ ] **T-FE-09.05 · Conflicto de transición (409)**
+  - RF: RF-B-04 (CA-04-08).
+  - Depende de: T-FE-09.02, T-FE-09.03.
+  - Hecho cuando: `409 job_posting_transition_conflict` recarga la vacante y muestra que la acción ya se aplicó, sin estado optimista falso.
+
+- [ ] **T-FE-09.06 · Cierre de T-FE-09**
+  - RF: RF-B-04 (CA-04-01, CA-04-03, CA-04-04, CA-04-06, CA-04-08).
+  - Depende de: T-FE-09.01 a T-FE-09.05.
+  - Hecho cuando: la suite de acciones está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 10 · T-FE-10: landing pública
+
+- [ ] **T-FE-10.01 · Cliente del listado público** ⛔
+  - RF: RF-B-05 (CA-05-02, CA-05-03).
+  - Depende de: T-FE-00.08 y contrato de `GET /public/job-postings`.
+  - Hecho cuando: el test envía `page` y `page_size`, usa 20 por defecto y 50 como máximo, y preserva el orden del servidor.
+
+- [ ] **T-FE-10.02 · Listado y Cargar más**
+  - RF: RF-B-05 (CA-05-01, CA-05-03).
+  - Depende de: T-FE-10.01, T-FE-09.06, T-FE-00.06.
+  - Hecho cuando: el test no muestra `draft` ni `closed`; al pulsar "Cargar más" acumula la página siguiente sin duplicar.
+
+- [ ] **T-FE-10.03 · Tarjeta pública**
+  - RF: RF-B-05 (CA-05-04).
+  - Depende de: T-FE-10.02.
+  - Hecho cuando: el test muestra título, nivel, modalidad y habilidades obligatorias.
+
+- [ ] **T-FE-10.04 · Vacío frente a error**
+  - RF: RF-B-05 (CA-05-05, CA-05-06).
+  - Depende de: T-FE-10.02.
+  - Hecho cuando: el test distingue el estado vacío de `service_unavailable`; el error ofrece reintento y nunca muestra un vacío falso.
+
+- [ ] **T-FE-10.05 · Filtros en la URL**
+  - RF: RF-B-05 (CA-05-07).
+  - Depende de: T-FE-10.02.
+  - Hecho cuando: el test sincroniza `level` y `skill_id` con la URL, sobrevive a la recarga y busca tanto en obligatorios como en deseables.
+
+- [ ] **T-FE-10.06 · Cierre de T-FE-10**
+  - RF: RF-B-05 (CA-05-01 a CA-05-07); RF-B-04 (CA-04-02).
+  - Depende de: T-FE-10.01 a T-FE-10.05.
+  - Hecho cuando: la suite de la landing está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 11 · T-FE-11: detalle público
+
+- [ ] **T-FE-11.01 · Cliente del detalle público** ⛔
+  - RF: RF-B-06 (CA-06-03).
+  - Depende de: T-FE-00.08.
+  - Hecho cuando: el test devuelve el detalle de `published` y `closed`, y `404 job_posting_not_found` para inexistente o `draft`.
+
+- [ ] **T-FE-11.02 · Página de detalle público**
+  - RF: RF-B-06 (CA-06-01).
+  - Depende de: T-FE-11.01, T-FE-00.06.
+  - Hecho cuando: el test muestra todos los campos y separa los requisitos en obligatorios y deseables.
+
+- [ ] **T-FE-11.03 · Vacante cerrada por URL**
+  - RF: RF-B-06 (CA-06-02, CA-06-04).
+  - Depende de: T-FE-11.02, T-FE-10.02.
+  - Hecho cuando: el test muestra el aviso "ya no acepta postulaciones", la URL directa de la cerrada funciona y la vacante no aparece en el listado.
+
+- [ ] **T-FE-11.04 · Cierre de T-FE-11**
+  - RF: RF-B-06 (CA-06-01 a CA-06-04); RF-B-05 (CA-05-05, CA-05-06).
+  - Depende de: T-FE-11.01 a T-FE-11.03.
+  - Hecho cuando: la suite del detalle público está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+## Fase 12 · T-FE-12: cierre de calidad
+
+- [ ] **T-FE-12.01 · Mapeo de todos los errores**
+  - RF: RF-B-07 (CA-07-06).
+  - Depende de: T-FE-03.05, T-FE-11.04.
+  - Hecho cuando: un test recorre los 10 `code` más `network`, `unknown` y `sessionExpired`; cada uno tiene clave y el `message` nunca se renderiza.
+
+- [ ] **T-FE-12.02 · Foco, aria-live y teclado**
+  - RF: RNF-FE-05; RF-B-07 (CA-07-06).
+  - Depende de: T-FE-12.01.
+  - Hecho cuando: una prueba o checklist verifica que el foco va al primer error, `aria-live` anuncia los errores y todo se navega con teclado.
+
+- [ ] **T-FE-12.03 · Diseño adaptable**
+  - RF: RNF-FE-03.
+  - Depende de: T-FE-10.06, T-FE-11.04.
+  - Hecho cuando: hay capturas a 360, 768 y 1280 px sin scroll horizontal ni solapamientos, adjuntas al MR.
+
+- [ ] **T-FE-12.04 · Lighthouse y contraste**
+  - RF: RNF-FE-04, RNF-FE-05, RNF-FE-06, RNF-FE-07, RNF-FE-08.
+  - Depende de: T-FE-12.03.
+  - Hecho cuando: el informe de Lighthouse sobre `vite preview` está adjunto con Performance ≥ 90, Accessibility ≥ 95, Best Practices ≥ 90, SEO ≥ 90 y contraste ≥ 4.5:1.
+
+- [ ] **T-FE-12.05 · Generación de tipos reproducible** ⛔
+  - RF: RNF-BE-21; constitución XI.
+  - Depende de: T-FE-00.08 y contrato aprobado.
+  - Hecho cuando: `npm run generate:api` no produce diff en `types.gen.ts` con el contrato aprobado.
+
+- [ ] **T-FE-12.06 · Cierre de T-FE-12 y recorrido de demo**
+  - RF: RF-B-01 (CA-01-11); RF-B-07 (CA-07-05, CA-07-06); RNF-FE-01 a RNF-FE-09.
+  - Depende de: T-FE-12.01 a T-FE-12.05.
+  - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` están verdes, y el recorrido manual de los pasos 1 y 2 de la demo está completo y adjunto al MR.
+
+## Fase 13 · T-FE-13: reconciliación del contrato
+
+Se ejecuta en cuanto exista `backend_plan.md` aprobado y `/openapi.json`. Si el contrato real llega antes de la fase 2, se adelanta; si no, va al final. Las tareas 00.08 y 01.* se reconfirman aquí.
+
+- [ ] **T-FE-13.01 · Reemplazar el mock por el contrato real**
+  - RF: RNF-BE-21; constitución XI.
+  - Depende de: `backend_plan.md` aprobado y `/openapi.json` disponible.
+  - Hecho cuando: `frontend/openapi/openapi.json` contiene el contrato real, `npm run generate:api` apunta a él, `types.gen.ts` se regenera y el diff se revisa; `tsc -b` pasa.
+
+- [ ] **T-FE-13.02 · Adaptar cliente y MSW**
+  - RF: RF-B-01; RNF-BE-21.
+  - Depende de: T-FE-13.01.
+  - Hecho cuando: los tests de login, sesión y logout pasan con las formas reales; no queda ningún handler con formas solo del mock; `lib/api/errors.ts` sigue normalizando los errores.
+
+- [ ] **T-FE-13.03 · Revisar transporte del token y seguridad**
+  - RF: RF-B-01 (CA-01-03, CA-01-04); RNF-FE-09.
+  - Depende de: T-FE-13.01.
+  - Hecho cuando: si el backend mantiene `Bearer`, los tests no cambian; si elige cookie `HttpOnly`, se adapta `authStorage` y el cliente, se añade CSRF y se comprueba que el token no está en `localStorage`, URL ni logs.
+
+- [ ] **T-FE-13.04 · Cerrar la reconciliación**
+  - RF: RNF-BE-21; RNF-FE-01, RNF-FE-02, RNF-FE-09.
+  - Depende de: T-FE-13.01 a T-FE-13.03.
+  - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` están verdes; las tareas 00.08 y 01.* se marcan reconfirmadas y el MR resume el diff del contrato.
+
+- [ ] **T-FE-13.05 · Actualizar la documentación de la dependencia**
+  - RF: constitución X.
+  - Depende de: T-FE-13.04.
+  - Hecho cuando: `frontend_plan.md` refleja `openapi-typescript` aprobado y la estrategia mock, y `THIRD_PARTY.md` contiene la versión y licencia MIT. Va en un MR de docs separado.
+
+## Pendiente fuera de este archivo
+
+- Desglosar `backend_plan.md` en tareas de backend cuando exista y esté aprobado.
+- Ampliar el contrato mock por fase: `/skills` en la 4, job postings en las 5–9 y públicos en las 10–11.
+- Ejecutar la Fase 13 cuando llegue el contrato real y actualizar `frontend_plan.md` y `THIRD_PARTY.md` en MRs de docs.
+- Añadir a este `tasks.md` las tareas de backend y las de contrato compartido.

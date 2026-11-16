@@ -116,6 +116,14 @@ Servicios de terceros que se usan como plataforma, no como código integrado en 
 | @types/react | 19.3.0 | Colaboradores de DefinitelyTyped | MIT | Desarrollo: tipos de React |
 | @types/react-dom | 19.3.0 | Colaboradores de DefinitelyTyped | MIT | Desarrollo: tipos de React DOM |
 | @types/node | 24.19.2 | Colaboradores de DefinitelyTyped | MIT | Desarrollo: tipos de Node.js |
+| Vitest | 3.2.7 | VoidZero Inc. y colaboradores de Vitest | MIT | Desarrollo: ejecutor de tests |
+| jsdom | 25.0.1 | Colaboradores de jsdom | MIT | Desarrollo: DOM para tests |
+| @testing-library/react | 16.3.3 | Colaboradores de Testing Library | MIT | Desarrollo: renderizado de componentes en tests |
+| @testing-library/dom | 10.4.2 | Colaboradores de Testing Library | MIT | Desarrollo: consultas DOM en tests |
+| @testing-library/user-event | 14.6.10 | Colaboradores de Testing Library | MIT | Desarrollo: interacción de usuario en tests |
+| @testing-library/jest-dom | 6.9.1 | Colaboradores de Testing Library | MIT | Desarrollo: matchers de DOM en tests |
+| msw | 2.15.0 | Artem Zakharchenko y colaboradores de MSW | MIT | Desarrollo: mocks de red para tests |
+| openapi-typescript | 7.13.0 | Drew Powers y colaboradores | MIT | Desarrollo: genera tipos desde el contrato OpenAPI |
 
 ## Sistema base de las imágenes Docker
 

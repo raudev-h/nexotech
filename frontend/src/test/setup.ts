@@ -1,0 +1,69 @@
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterAll, afterEach, beforeAll } from 'vitest'
+import { server } from './msw/server'
+import { resetMockAuthState } from './msw/state'
+
+class MemoryStorage implements Storage {
+  private readonly items = new Map<string, string>()
+
+  get length() {
+    return this.items.size
+  }
+
+  clear() {
+    this.items.clear()
+  }
+
+  getItem(key: string) {
+    return this.items.get(key) ?? null
+  }
+
+  key(index: number) {
+    return [...this.items.keys()][index] ?? null
+  }
+
+  removeItem(key: string) {
+    this.items.delete(key)
+  }
+
+  setItem(key: string, value: string) {
+    this.items.set(key, String(value))
+  }
+}
+
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: 'error' })
+
+  const interceptedFetch = globalThis.fetch
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!init?.signal) {
+      return interceptedFetch(input, init)
+    }
+
+    const rest: RequestInit = { ...init }
+    delete rest.signal
+    return interceptedFetch(input, rest)
+  }
+
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: new MemoryStorage(),
+  })
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: new MemoryStorage(),
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  sessionStorage.clear()
+  server.resetHandlers()
+  resetMockAuthState()
+})
+
+afterAll(() => {
+  server.close()
+})
