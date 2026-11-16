@@ -69,6 +69,25 @@ backend-test:
   script:
     - uv run pytest -q
 
+# Ciclo completo de las migraciones contra un PostgreSQL real (data-model.md §5):
+# upgrade -> sin diferencias con los modelos -> downgrade -> upgrade.
+backend-migraciones:
+  extends: .backend
+  stage: test
+  services:
+    - name: postgres:17
+      alias: postgres
+  variables:
+    POSTGRES_USER: nexotech
+    POSTGRES_PASSWORD: nexotech
+    POSTGRES_DB: nexotech
+    DATABASE_URL: postgresql://nexotech:nexotech@postgres:5432/nexotech
+  script:
+    - uv run alembic upgrade head
+    - uv run alembic check
+    - uv run alembic downgrade base
+    - uv run alembic upgrade head
+
 # --- Frontend (React) -------------------------------------------------------
 
 .frontend:
@@ -178,7 +197,11 @@ deploy:
     name: production
     url: $PROD_URL
   script:
-    # before_script de .backend ya hace cd backend y uv sync --locked
+    # before_script de .backend ya hace cd backend y uv sync --locked.
+    # RNF-BE-23: migrar antes de desplegar. DATABASE_URL es una variable de
+    # CI/CD protegida y enmascarada (session pooler de Supabase, ?ssl=require).
+    - test -n "$DATABASE_URL" || (echo "Falta la variable DATABASE_URL" && exit 1)
+    - uv run --locked alembic upgrade head
     - uv run --locked fastapi deploy
 
 smoke-prod:

@@ -22,6 +22,9 @@ RUN useradd --create-home appuser
 COPY --from=builder /app/.venv /app/.venv
 COPY pyproject.toml ./
 COPY app ./app
+# Migraciones en la misma imagen: el servicio `migrate` de Compose las aplica.
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 USER appuser
 EXPOSE 8000

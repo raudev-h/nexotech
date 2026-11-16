@@ -13,6 +13,19 @@ services:
       timeout: 3s
       retries: 10
 
+  # Aplica las migraciones pendientes y termina. Usa la misma imagen que `api`
+  # (comparten `build` y nombre, así que se construye una sola vez).
+  migrate:
+    build: ./backend
+    image: nexotech-api:${IMAGE_TAG:-dev}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build: ./backend
     image: nexotech-api:${IMAGE_TAG:-dev}
@@ -29,6 +42,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   web:
     build: ./frontend

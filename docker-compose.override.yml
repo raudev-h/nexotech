@@ -3,6 +3,11 @@ services:
     ports:
       - "5433:5432"
 
+  migrate:
+    volumes:
+      - ./backend/migrations:/app/migrations
+      - ./backend/app:/app/app
+
   api:
     volumes:
       - ./backend/app:/app/app

@@ -98,19 +98,20 @@ Todos los datos de prueba son **sintéticos**. No se usan datos reales de person
 
 ## Arquitectura de contenedores
 
-El stack tiene dos servicios: `api` (FastAPI, imagen construida desde `backend/Dockerfile`) y `db` (`postgres:17`, con los datos en el volumen `pgdata`). La configuración se reparte en tres archivos de Compose:
+El stack de backend tiene tres servicios: `db` (`postgres:17`, con los datos en el volumen `pgdata`), `migrate` (ejecuta `alembic upgrade head` y termina) y `api` (FastAPI). `migrate` y `api` usan la misma imagen, construida desde `backend/Dockerfile`. La configuración se reparte en tres archivos de Compose:
 
 | Archivo | Cuándo se usa | Qué hace |
 |---|---|---|
 | `docker-compose.yml` | Base. Se usa en todos los entornos; en el CI se combina con `docker-compose.ci.yml` | Define los servicios, el volumen y los healthchecks. La API corre desde la imagen tal cual se construyó (inmutable, sin bind mounts) y publica el puerto 8000. |
-| `docker-compose.override.yml` | Solo desarrollo. Compose lo combina automáticamente con el base al ejecutar `docker compose up` sin `-f` | Monta `backend/app` dentro del contenedor y arranca uvicorn con `--reload` (hot reload), y publica PostgreSQL en el puerto 5433 del host. |
+| `docker-compose.override.yml` | Solo desarrollo. Compose lo combina automáticamente con el base al ejecutar `docker compose up` sin `-f` | Monta `backend/app` dentro del contenedor y arranca uvicorn con `--reload` (hot reload); monta también `backend/migrations` en `migrate`, para aplicar migraciones nuevas sin reconstruir; y publica PostgreSQL en el puerto 5433 del host. |
 | `docker-compose.ci.yml` | Solo CI (`COMPOSE_FILE=docker-compose.yml:docker-compose.ci.yml`) | Elimina los puertos publicados de la API con `ports: !reset []`, para que varios pipelines puedan correr en el mismo host sin chocar por el puerto 8000. |
 
 **Healthchecks y orden de arranque:**
 
 - `db`: `pg_isready` contra el usuario y la base de datos de `.env`.
 - `api`: consulta `/health/db`, así que solo está *healthy* si la API responde **y** llega a PostgreSQL.
-- `api` declara `depends_on: db: condition: service_healthy`: no arranca hasta que la base de datos acepta conexiones.
+- `migrate` espera a que `db` esté *healthy* y aplica las migraciones pendientes.
+- `api` declara `depends_on` con `db: service_healthy` y `migrate: service_completed_successfully`: no arranca hasta que la base acepta conexiones y el esquema está al día. Si una migración falla, la API no arranca.
 
 ## CI/CD
 
@@ -124,6 +125,7 @@ El pipeline está en [.gitlab-ci.yml](.gitlab-ci.yml) y corre en los merge reque
 | lint | `frontend-lint` | `npm run lint`. |
 | lint | `frontend-licencias` | `license-checker`; falla con GPL, AGPL o LGPL. |
 | test | `backend-test` | `pytest`. |
+| test | `backend-migraciones` | Contra un `postgres:17` de servicio: `alembic upgrade head`, `alembic check` (sin diferencias con los modelos), `downgrade base` y `upgrade head` otra vez. |
 | build | `frontend-build` | `npm run build`. |
 | build | `compose-config` | Valida la sintaxis de Compose con `docker compose config`. |
 | smoke | `docker-smoke` | Construye la imagen y levanta el stack completo como prueba de integración. |
@@ -145,6 +147,8 @@ Los jobs de backend usan la imagen de uv (`ghcr.io/astral-sh/uv:0.13.6-python3.1
 - **Alternativa descartada:** Docker-in-Docker (`docker:dind`), porque requiere ejecutar el contenedor en modo `privileged` y empieza cada pipeline sin caché.
 
 ## Despliegue
+
+**Migraciones.** En `main`, el job `deploy` ejecuta `alembic upgrade head` contra Supabase antes de `fastapi deploy`; si la migración falla, no se despliega. Necesita la variable de CI/CD `DATABASE_URL` (protegida y enmascarada) con la URL del *session pooler* de Supabase (puerto 5432) y `?ssl=require`.
 
 > **Pendiente.** Todavía no hay configuración ni job de despliegue.
 
