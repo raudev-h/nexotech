@@ -9,6 +9,8 @@ stages:
   - build
   - smoke
   - publish
+  - deploy
+  - verify
 
 workflow:
   rules:
@@ -156,3 +158,60 @@ docker-publish:
         - docker-compose.yml
       when: manual
       allow_failure: true
+
+# --- Producción (FastAPI Cloud) ---------------------------------------------
+# Solo en main. FASTAPI_CLOUD_TOKEN y FASTAPI_CLOUD_APP_ID son variables de
+# CI/CD protegidas: un pipeline de MR no las recibe y no puede desplegar.
+
+.produccion:
+  variables:
+    PROD_URL: https://nexotech-backend.fastapicloud.dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy:
+  extends: [.backend, .produccion]
+  stage: deploy
+  needs: [docker-smoke]
+  resource_group: production
+  environment:
+    name: production
+    url: $PROD_URL
+  script:
+    # before_script de .backend ya hace cd backend y uv sync --locked
+    - uv run --locked fastapi deploy
+
+smoke-prod:
+  extends: .produccion
+  stage: verify
+  image: !reference [.backend, image]
+  needs: [deploy]
+  script:
+    - |
+      python3 - <<'PY'
+      import os, sys, time, urllib.error, urllib.request
+
+      base = os.environ["PROD_URL"]
+      HEADERS = {"User-Agent": "nexotech-smoke-prod/1.0 (GitLab CI)"}
+
+      def check(path):
+          for intento in range(1, 6):
+              req = urllib.request.Request(base + path, headers=HEADERS)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      print(f"{path} -> {r.status}")
+                      return
+              except urllib.error.HTTPError as e:
+                  body = e.read(200).decode(errors="replace")
+                  print(f"{path} intento {intento}: HTTP {e.code} "
+                        f"server={e.headers.get('server')} body={body!r}")
+                  if 400 <= e.code < 500:
+                      sys.exit(1)  # un 4xx no se arregla reintentando
+              except Exception as e:
+                  print(f"{path} intento {intento} falló: {e}")
+              time.sleep(10)
+          sys.exit(1)
+
+      for path in ("/health", "/health/db"):
+          check(path)
+      PY

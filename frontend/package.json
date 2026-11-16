@@ -35,7 +35,7 @@
     "jsdom": "^25.x",
     "msw": "^2.x",
     "openapi-typescript": "^7.13.0",
-    "typescript": "^5.9.3",
+    "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.6",
     "vitest": "^3.x"
@@ -44,5 +44,10 @@
     "workerDirectory": [
       "msw"
     ]
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }
