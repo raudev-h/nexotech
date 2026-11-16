@@ -1,18 +1,18 @@
 # Plan frontend · 001 Vacantes
 
 Versión 0.1 (borrador para revisar) · 14 de noviembre de 2026 · Raúl y Aniel
-Ruta en el repo: `specs/001-vacantes/frontend_plan.md`
+Ruta en el repo: `specs/001-vacantes/frontend/plan.md`
 
-Estado: **en revisión**. No se escribe código hasta que este plan y el `backend_plan.md` estén aprobados (constitución I).
+Estado: **en revisión**. No se escribe código hasta que este plan y el `backend/plan.md` estén aprobados (constitución I).
 
 ## 1. Alcance de este documento
 
 El plan de la feature 001 se divide en dos archivos:
 
-- `specs/001-vacantes/frontend_plan.md` (este documento): módulos, modelo de datos del cliente, decisiones, estrategia de tests, orden de implementación y cobertura de RF.
-- `specs/001-vacantes/backend_plan.md` (pendiente): contrato definitivo, endpoints, modelos Pydantic, persistencia, autenticación, migraciones y tests del servidor.
+- `specs/001-vacantes/frontend/plan.md` (este documento): módulos, modelo de datos del cliente, decisiones, estrategia de tests, orden de implementación y cobertura de RF.
+- `specs/001-vacantes/backend/plan.md` (pendiente): contrato definitivo, endpoints, modelos Pydantic, persistencia, autenticación, migraciones y tests del servidor.
 
-Juntos equivalen al `plan.md` que pide `docs/AGENTS.md`. El `backend_plan.md` fija el contrato; este documento consume ese contrato y no lo sustituye.
+Juntos equivalen al `plan.md` que pide `docs/AGENTS.md`. El `backend/plan.md` fija el contrato; este documento consume ese contrato y no lo sustituye.
 
 Precedencia aplicada: constitución → `docs/producto.md` y RNF → `specs/001-vacantes/spec.md` → este plan. Si algo del plan contradice la spec, manda la spec y se corrige el plan.
 
@@ -118,7 +118,7 @@ Regla de importación: `public-jobs` y `job-postings` no se importan entre sí. 
 
 ## 3. Contrato que consume el frontend
 
-El contrato definitivo lo publica el backend en `/openapi.json` y lo fija `backend_plan.md`. Nombres y formas siguientes son la propuesta que el frontend necesita para poder planificar; cualquier cambio se acuerda antes de implementar.
+El contrato definitivo lo publica el backend en `/openapi.json` y lo fija `backend/plan.md`. Nombres y formas siguientes son la propuesta que el frontend necesita para poder planificar; cualquier cambio se acuerda antes de implementar.
 
 ### 3.1. Endpoints
 
@@ -138,7 +138,7 @@ El contrato definitivo lo publica el backend en `/openapi.json` y lo fija `backe
 | `POST /recruiter/job-postings/{id}/publish` | Transición `draft` → `published` | Token | RF-B-04 |
 | `POST /recruiter/job-postings/{id}/close` | Transición `published` → `closed` | Token | RF-B-04 |
 
-Detalles abiertos que debe cerrar `backend_plan.md`: paginación del listado del panel, código de error al borrar una vacante no borrable, forma exacta de la envoltura de error y transporte del token. El frontend no inventa esos puntos: los consume del contrato final.
+Detalles abiertos que debe cerrar `backend/plan.md`: paginación del listado del panel, código de error al borrar una vacante no borrable, forma exacta de la envoltura de error y transporte del token. El frontend no inventa esos puntos: los consume del contrato final.
 
 ### 3.2. Forma del error
 
@@ -378,7 +378,7 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 **Criterio de terminado:** los tests de login pasan; `lint` y `build` en verde; ningún texto visible fuera de `locales`; no se guarda la contraseña; el token no aparece en la URL ni en logs.
 
-**Dependencia:** `backend_plan.md` debe confirmar el contrato de login (ruta, cuerpo, respuesta, transporte del token y forma del error). Si no está confirmado, la tarea puede avanzar contra MSW, pero no se cierra.
+**Dependencia:** `backend/plan.md` debe confirmar el contrato de login (ruta, cuerpo, respuesta, transporte del token y forma del error). Si no está confirmado, la tarea puede avanzar contra MSW, pero no se cierra.
 
 ### T-FE-02 · Sesión persistente, guardas, logout y caducidad
 
@@ -519,16 +519,16 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 ## 11. Riesgos y decisiones abiertas
 
-1. **Contrato pendiente.** Sin `backend_plan.md` no están cerrados la ruta de login, el transporte del token, la forma del error, la paginación del panel ni el código de borrado no permitido. T-FE-01 puede prototiparse con MSW, pero no cerrarse.
+1. **Contrato pendiente.** Sin `backend/plan.md` no están cerrados la ruta de login, el transporte del token, la forma del error, la paginación del panel ni el código de borrado no permitido. T-FE-01 puede prototiparse con MSW, pero no cerrarse.
 2. **Dependencia `openapi-typescript`.** Requiere aprobación explícita (constitución X). Sin ella no se cumplen la constitución XI ni RNF-BE-21; no se sustituye por tipos manuales.
 3. **Token en `sessionStorage`.** Es una decisión de frontend que debe confirmar el backend. Si el backend elige cookie `HttpOnly`, cambia el transporte y hay que añadir CSRF; el resto de la interfaz no cambia.
-4. **Paginación del panel.** La spec no la exige, pero RNF-BE-13 limita cualquier listado a 50. `backend_plan.md` debe decidir si el panel devuelve todos los elementos o si se pagina; si se pagina, el frontend reutiliza el patrón de la landing.
+4. **Paginación del panel.** La spec no la exige, pero RNF-BE-13 limita cualquier listado a 50. `backend/plan.md` debe decidir si el panel devuelve todos los elementos o si se pagina; si se pagina, el frontend reutiliza el patrón de la landing.
 5. **SEO de la SPA.** La línea base ya cumple; se mantiene con metadatos y sin SSR. Si Lighthouse SEO baja de 90, se corrige el HTML público, no se migra de stack.
 6. **E2E no automatizado.** Se acepta para el MVP por la restricción de dependencias. El recorrido de la demo se valida con la suite de integración y una lista manual antes de la entrega.
 
 ## 12. Siguiente paso
 
-1. Revisar y aprobar este `frontend_plan.md`.
-2. Escribir `backend_plan.md` con el contrato definitivo y las decisiones de servidor.
+1. Revisar y aprobar este `frontend/plan.md`.
+2. Escribir `backend/plan.md` con el contrato definitivo y las decisiones de servidor.
 3. Generar `tasks.md` a partir de ambos planes, con T-FE-01 (login) como primera tarea.
 4. Detenerse antes de tocar código (constitución I y `docs/AGENTS.md`).

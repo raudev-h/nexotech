@@ -9,7 +9,7 @@ Monorepo:
 - `backend/`: API en **FastAPI** (Python 3.12, uv), PostgreSQL 17 con asyncpg y migraciones versionadas. En producción corre en FastAPI Cloud (`https://nexotech-backend.fastapicloud.dev`) con la base en Supabase.
 - `frontend/`: SPA en **React + Vite + Tailwind** (TypeScript). En producción está en Cloudflare Pages (`https://nexotech-3ii.pages.dev`).
 - `docs/`: `constitution.md` (principios no negociables), `producto.md` (visión, demo, alcance y mapa de features), `decisions.md` y `AGENTS.md`.
-- `specs/`: una carpeta por feature, con `spec.md`, `plan.md` y `tasks.md`. `specs/000-mvp/` guarda los RNF transversales (`rnf-backend.md`, `rnf-frontend.md`).
+- `specs/`: **una spec por feature en `specs/NNN-nombre/spec.md`; plan y tareas en `backend/` y `frontend/`** (`specs/NNN-nombre/backend/plan.md` y `tasks.md`, ídem en `frontend/`). `specs/000-mvp/` guarda los RNF transversales (`rnf-backend.md`, `rnf-frontend.md`) y el modelo de datos (`data-model.md`).
 - CI/CD en GitLab: `check → lint → test → build → smoke → deploy → smoke-prod`. Cada merge a `main` con el pipeline en verde despliega el backend.
 
 ## Comandos
@@ -39,7 +39,7 @@ Frontend (desde `frontend/`):
 ## Reglas
 
 * Antes de tocar código, lee `docs/constitution.md`, `docs/producto.md`, los RNF de tu parte y la carpeta de la feature activa en `specs/`.
-* Flujo de cada feature: **`spec.md` → `plan.md` → `tasks.md` → código**.
+* Flujo de cada feature: **`spec.md` → `plan.md` → `tasks.md` → código**. La spec es una sola por feature; el plan y las tareas se escriben por separado en `backend/` y `frontend/` dentro de la carpeta de la feature.
   * Si la feature no tiene `plan.md`, genéralo a partir de la spec y **detente** para que lo revisemos.
   * Si no tiene `tasks.md`, genéralo a partir del plan y **detente** de nuevo.
   * Después, implementa una tarea cada vez y márcala como hecha en `tasks.md`.
