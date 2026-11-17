@@ -353,3 +353,77 @@ def test_ca_b_03_10_html_elements_are_rejected_in_any_case(text):
     with pytest.raises(ValidationError) as error:
         TypeAdapter(Description).validate_python(text)
     assert error.value.errors()[0]["type"] == "html_not_allowed"
+
+
+# --- Fifth review: oversized lists and attempts that never checked a password ----
+
+
+async def test_oversized_requirement_list_never_reaches_the_database(
+    db_session, recruiter, monkeypatch
+):
+    """40 000 ids would exceed asyncpg's 32 767 parameters and fail as a 503."""
+    import uuid
+
+    from app.core.exceptions import InvalidJobRequirementsException
+    from app.schemas.job_openings import JobOpeningCreate
+    from app.services import job_openings as job_openings_service
+
+    async def must_not_query(session, skill_ids):
+        raise AssertionError("the catalog must not be queried")
+
+    monkeypatch.setattr(
+        job_openings_service.skills_repository, "get_by_ids", must_not_query
+    )
+    data = JobOpeningCreate.model_validate(
+        {
+            "title": "Backend",
+            "description": "Descripción suficientemente larga.",
+            "seniority_level": "junior",
+            "work_mode": "remote",
+            "requirements": [
+                {"skill_id": str(uuid.uuid4()), "requirement_type": "required"}
+                for _ in range(40_000)
+            ],
+        }
+    )
+    with pytest.raises(InvalidJobRequirementsException) as error:
+        await job_openings_service.create(db_session, data, recruiter)
+    assert error.value.fields == {"requirements": ["too_many_requirements"]}
+
+
+async def test_attempts_that_never_checked_the_password_do_not_block(
+    db_session, recruiter, monkeypatch
+):
+    """Five logins during a database outage must not lock the recruiter out."""
+    from sqlalchemy.exc import OperationalError
+
+    limiter = LoginRateLimiter()
+    now = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
+    real_lookup = auth_service.recruiters_repository.get_by_email
+
+    async def database_down(session, email):
+        raise OperationalError("SELECT", {}, Exception("down"))
+
+    monkeypatch.setattr(
+        auth_service.recruiters_repository, "get_by_email", database_down
+    )
+    for _ in range(6):
+        with pytest.raises(OperationalError):
+            await login_at(db_session, now, RECRUITER_PASSWORD, limiter=limiter)
+
+    monkeypatch.setattr(auth_service.recruiters_repository, "get_by_email", real_lookup)
+    issued = await login_at(db_session, now, RECRUITER_PASSWORD, limiter=limiter)
+    assert issued.token
+
+
+def test_releasing_the_attempt_that_blocked_lifts_the_block():
+    limiter = LoginRateLimiter()
+    now = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
+    key = ("ana@example.com", "203.0.113.1")
+    for _ in range(5):
+        assert limiter.acquire_attempt(key, now)
+    assert limiter.is_blocked(key, now)
+    limiter.release_attempt(key, now)
+    assert not limiter.is_blocked(key, now)
+    assert limiter.acquire_attempt(key, now)
+    assert limiter.is_blocked(key, now)

@@ -87,13 +87,19 @@ async def _build_requirements(
         reasons.append("duplicate_skill")
     if not any(item.requirement_type == RequirementType.REQUIRED for item in items):
         reasons.append("missing_required_skill")
-    skills = await skills_repository.get_by_ids(session, skill_ids)
-    unknown_ids = [
-        str(skill_id) for skill_id in dict.fromkeys(skill_ids) if skill_id not in skills
-    ]
-    if unknown_ids:
-        reasons.append("unknown_skill")
-        fields["unknown_skill_ids"] = unknown_ids
+    # The catalog is only queried for a list that could be valid: an oversized
+    # one would exceed the driver's 32 767 query parameters and fail as a 503.
+    skills = {}
+    if len(items) <= MAX_REQUIREMENTS:
+        skills = await skills_repository.get_by_ids(session, skill_ids)
+        unknown_ids = [
+            str(skill_id)
+            for skill_id in dict.fromkeys(skill_ids)
+            if skill_id not in skills
+        ]
+        if unknown_ids:
+            reasons.append("unknown_skill")
+            fields["unknown_skill_ids"] = unknown_ids
 
     if reasons:
         fields["requirements"] = reasons

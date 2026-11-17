@@ -64,9 +64,21 @@ class LoginRateLimiter:
         attempts.failures.append(now)
         if len(attempts.failures) >= self.max_failures:
             attempts.blocked_until = now + self.block_duration
-            attempts.failures.clear()
         if len(self._attempts) > PRUNE_THRESHOLD:
             self._prune(now)
+
+    def release_attempt(self, key: LimiterKey, now: datetime) -> None:
+        """Give back an attempt that could not check the password (e.g. the
+        database was down): it must not count towards the block."""
+        attempts = self._attempts.get(key)
+        if attempts is None or now not in attempts.failures:
+            return
+        attempts.failures.remove(now)
+        if (
+            len(attempts.failures) < self.max_failures
+            and attempts.blocked_until == now + self.block_duration
+        ):
+            attempts.blocked_until = None
 
     def reset(self, key: LimiterKey) -> None:
         """Forget the attempts of a key after a successful login."""

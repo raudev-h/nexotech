@@ -202,7 +202,7 @@ Cada fila es una sesión abierta. El token en sí nunca se guarda, solo su hash 
 
 Sin tabla: un contador en memoria por `(email, ip)` con ventana de 15 minutos, en `core/rate_limit.py`. FastAPI Cloud puede correr varias instancias, así que el límite es por instancia. Es aceptable para el MVP y queda documentado como riesgo.
 
-Cada intento cuenta como fallido desde que empieza y se olvida solo si la contraseña es correcta. `acquire_attempt` comprueba el bloqueo y registra el intento en una sola llamada sin `await`, así que diez peticiones simultáneas no pueden pasar todas la comprobación mientras las primeras siguen calculando el hash.
+Cada intento cuenta como fallido desde que empieza y se olvida solo si la contraseña es correcta. `acquire_attempt` comprueba el bloqueo y registra el intento en una sola llamada sin `await`, así que diez peticiones simultáneas no pueden pasar todas la comprobación mientras las primeras siguen calculando el hash. Si el intento falla antes de comprobar la contraseña (por ejemplo, con la base caída), `release_attempt` lo devuelve: no cuenta para el bloqueo.
 
 ### 7.3 Consultas
 
@@ -316,7 +316,7 @@ Cada fase deja la suite en verde. Las tareas están en `specs/001-vacantes/backe
 1. **Contrato del frontend.** Las fases 0 y 1 del frontend ya están cerradas contra un mock con otros nombres (sección 6.4). Cuanto antes se publique `/openapi.json` de la fase 2, menos rehace el frontend.
 2. **Límite de intentos por instancia** (7.2). Si FastAPI Cloud escala a varias instancias, el límite efectivo se multiplica.
 3. **Constitución desalineada.** Hasta que el MR de docs corrija el glosario (C-01, C-02), un agente que lea la constitución propondrá `job_posting` y `mid`. Este plan manda sobre eso por la sección 2.
-4. **IP real del cliente.** Detrás del proxy de FastAPI Cloud, la IP que ve la aplicación puede ser la del proxy, y entonces el límite de intentos agrupa a todos los clientes por email. Se verifica en producción tras el despliegue.
+4. **IP real del cliente.** `fastapi run` solo acepta `X-Forwarded-For` de `127.0.0.1` y `::1` (valor por defecto de `FORWARDED_ALLOW_IPS` en uvicorn). Si el proxy de FastAPI Cloud no es local, todos los clientes comparten su IP y la clave del límite de intentos queda en el email: sigue limitando los intentos por cuenta, pero cualquiera que conozca el email de un reclutador puede bloquearlo 15 minutos. Tras el despliegue hay que registrar una vez `request.client.host`; si es la IP del proxy, configurar `FORWARDED_ALLOW_IPS` con las IP del proxy (o `*` si la app solo es accesible a través de él) o aceptar el riesgo para el MVP.
 
 ## 15. Próximos pasos
 

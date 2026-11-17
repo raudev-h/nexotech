@@ -57,12 +57,19 @@ async def login(
     if not rate_limiter.acquire_attempt(limiter_key, now):
         raise TooManyAttemptsException()
 
-    recruiter = await recruiters_repository.get_by_email(session, email)
-    password_hash = recruiter.password_hash if recruiter else get_dummy_password_hash()
-    # Argon2 is deliberately slow: keep it off the event loop.
-    password_matches = await to_thread.run_sync(
-        verify_password, password_hash, password
-    )
+    try:
+        recruiter = await recruiters_repository.get_by_email(session, email)
+        password_hash = (
+            recruiter.password_hash if recruiter else get_dummy_password_hash()
+        )
+        # Argon2 is deliberately slow: keep it off the event loop.
+        password_matches = await to_thread.run_sync(
+            verify_password, password_hash, password
+        )
+    except Exception:
+        # The password was never checked (database down…): not a failed try.
+        rate_limiter.release_attempt(limiter_key, now)
+        raise
 
     if recruiter is None or not password_matches or not recruiter.is_active:
         raise InvalidCredentialsException()
