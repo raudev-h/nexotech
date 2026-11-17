@@ -17,7 +17,9 @@ Monorepo:
 Backend (desde `backend/`):
 
 * Ejecutar: `uv run fastapi dev` (o `docker compose up` desde la raíz: API + Postgres)
-* Tests: `uv run pytest`
+* Tests: `uv run --env-file ../.env pytest` (en una terminal de VS Code basta `uv run pytest`). Los tests usan `TEST_DATABASE_URL`, cuyo nombre de base debe terminar en `_test`: el esquema se recrea en cada ejecución. Necesitan Postgres levantado (`docker compose up db`).
+* Migraciones: `uv run --env-file ../.env alembic upgrade head` y `uv run --env-file ../.env alembic check` (usan `DATABASE_URL`, la base de desarrollo)
+* Datos de demo: `uv run --env-file ../.env python -m app.seed --with-demo-job-openings` (necesita `SEED_RECRUITER_EMAIL` y `SEED_RECRUITER_PASSWORD`)
 * Lint/formato: `uv run ruff check . && uv run ruff format --check .`
 * Comprobar el arranque de producción: `uv run fastapi run`
 
@@ -30,11 +32,37 @@ Frontend (desde `frontend/`):
 
 ## Estilo y convenciones
 
-* **Identificadores en inglés y autodescriptivos**: variables, funciones, clases, tablas, columnas, endpoints, enums y códigos de error. Los términos del dominio se traducen según el glosario de `docs/constitution.md` (p. ej. vacante → `JobPosting`, postulación → `Application`).
+* **Identificadores en inglés y autodescriptivos**: variables, funciones, clases, tablas, columnas, endpoints, enums y códigos de error. Los términos del dominio se traducen según el glosario de `docs/constitution.md` (p. ej. vacante → `JobOpening`, postulación → `Application`).
 * **Ningún texto visible en el código.** Todo texto de la interfaz va en los archivos de idioma (español e inglés) y se usa por su clave. Los errores de la API llevan un `code` estable que el frontend traduce. Ver el principio IX de la constitución.
 * Python 3.12 con tipado completo; toda entrada y salida de la API se declara con modelos Pydantic. TypeScript en el frontend; la URL de la API solo se lee en `src/lib/api.ts`, y los tipos de la API se generan desde `/openapi.json`.
 * Specs, documentación, commits y MRs en español. Commits con Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`…).
 * Ramas: `feat/NNN-nombre-backend` y `feat/NNN-nombre-frontend` (p. ej. `feat/001-vacantes-backend`), `fix/…` y `docs/…`. Todo entra por MR; nunca hagas push directo a `main`.
+* Código simple y legible antes que ingenioso: un desarrollador junior del equipo debe entenderlo
+  leyéndolo una vez. Nada de metaprogramación, abstracciones genéricas ni patrones que la spec no necesite.
+* Lo que no sea obvio lleva un comentario que explique el porqué, no el qué.
+
+
+## Estructura del backend
+backend/app/
+├── api/routers/     # Endpoints. Solo: validar entrada (schemas), llamar al servicio, devolver respuesta
+├── schemas/         # Modelos Pydantic de entrada y salida, uno por recurso
+├── services/        # Reglas de negocio y transacciones. No conocen HTTP
+├── repositories/    # Único sitio con consultas SQLAlchemy. No contienen reglas de negocio
+├── models/          # Modelos ORM (ya existen)
+├── core/            # Configuración, seguridad, errores comunes
+└── db/              # Base, engine y sesión
+
+Flujo obligatorio: router → service → repository → model.
+Un router nunca llama a un repository directamente; un repository nunca lanza errores HTTP.
+
+## Dependencias
+- Lo externo (LLM, API de GitHub/GitLab) se usa siempre a través de un `Protocol`
+  en `app/core/ports.py` (o junto a su servicio), con una implementación real y una falsa para tests.
+  Los servicios reciben la interfaz, nunca la clase concreta.
+- Las conexiones se hacen con `Depends()` de FastAPI; los tests las sustituyen con `app.dependency_overrides`.
+- La lógica de F1, F3 y F6 son funciones puras: reciben datos, devuelven datos, sin sesión de BD, sin red, sin LLM.
+- Los repositorios son clases concretas sobre SQLAlchemy; no llevan interfaz.
+
 
 ## Reglas
 

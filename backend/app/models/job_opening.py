@@ -12,6 +12,7 @@ from app.models.enums import (
     WorkMode,
     string_enum,
 )
+from app.models.skill import Skill
 
 
 class JobOpening(TimestampMixin, Base):
@@ -86,3 +87,4 @@ class JobOpeningRequirement(Base):
     job_opening: Mapped[JobOpening] = relationship(
         back_populates="requirements", lazy="raise"
     )
+    skill: Mapped[Skill] = relationship(lazy="raise")

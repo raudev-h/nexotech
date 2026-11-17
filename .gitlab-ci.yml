@@ -63,9 +63,20 @@ backend-licencias:
     - uv run pip-licenses --format=markdown --with-urls
     - uv run pip-licenses --partial-match --fail-on="GPL"
 
+# Los tests de servicio y de API necesitan PostgreSQL. Misma imagen que
+# backend-migraciones: el runner ya la tiene (pull_policy if-not-present).
+# El nombre de la base debe terminar en _test (lo exige tests/conftest.py).
 backend-test:
   extends: .backend
   stage: test
+  services:
+    - name: postgres:17
+      alias: postgres
+  variables:
+    POSTGRES_USER: nexotech
+    POSTGRES_PASSWORD: nexotech
+    POSTGRES_DB: nexotech_test
+    DATABASE_URL: postgresql://nexotech:nexotech@postgres:5432/nexotech_test
   script:
     - uv run pytest -q
 

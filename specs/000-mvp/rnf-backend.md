@@ -45,7 +45,7 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | RNF-BE-19 | Pruebas | Cada RF imprescindible tiene al menos un test de sus criterios de aceptación. Cobertura ≥ 80 % en la lógica de F1, F3 y F6 | CI (`test`) con `pytest-cov` |
 | RNF-BE-20 | Determinismo | La detección de habilidades y el matching son funciones puras, que se prueban sin red, sin base de datos y sin LLM | Revisión de código: esos tests no usan mocks de red |
 | RNF-BE-21 | Contrato de la API | Todos los endpoints declaran sus modelos de entrada y salida, y `/openapi.json` los describe completos. Un cambio que rompa el contrato necesita la aprobación de los dos en el MR | Los tipos del frontend se generan sin errores desde `/openapi.json` |
-| RNF-BE-22 | Errores traducibles | Cada error de la API incluye un código estable en inglés (p. ej. `job_posting_not_found`) además del mensaje, para que el frontend lo traduzca (RNF-FE-01) | Tests de los errores |
+| RNF-BE-22 | Errores traducibles | Cada error de la API incluye un código estable en inglés (p. ej. `job_opening_not_found`) además del mensaje, para que el frontend lo traduzca (RNF-FE-01) | Tests de los errores |
 | RNF-BE-23 | Migraciones | Todo cambio de esquema va en una migración versionada (Alembic, salvo que se decida otra cosa con el modelo de datos), compatible con la versión anterior y ejecutada por el CI antes del `deploy` | Pipeline de `main` |
 | RNF-BE-24 | Dependencias | Versiones fijadas en `uv.lock`; el CI instala con `--locked` | CI |
 | RNF-BE-25 | Licencias | Solo dependencias con licencia permisiva (MIT, BSD, Apache 2.0…). Todas están declaradas en `THIRD_PARTY.md` con nombre, versión, propietario y licencia | CI (job de licencias) y revisión del MR |

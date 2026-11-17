@@ -1,16 +1,17 @@
 import asyncio
+import logging
 from pathlib import Path
 
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
 from app import models
 from app.db.base import Base
 from app.db.session import dispose_engine, get_database_url, get_engine
 from app.main import app as fastapi_app
+from tests.helpers import asgi_client
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -21,6 +22,7 @@ MVP_TABLES = {
     "job_opening_requirements",
     "applications",
     "skill_evidence",
+    "recruiter_sessions",
 }
 
 
@@ -75,16 +77,25 @@ def test_relationships_resolve():
 def test_migrations_have_a_single_head():
     config = Config(BACKEND_DIR / "alembic.ini")
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["64185226bddd"]
+    assert script.get_heads() == ["1fac88b50e12"]
     assert [rev.revision for rev in script.walk_revisions()] == [
+        "1fac88b50e12",
         "64185226bddd",
         "c79478762e23",
     ]
 
 
-def test_health_db_returns_503_when_database_is_unreachable(monkeypatch, clean_engine):
+async def test_health_db_returns_503_when_database_is_unreachable(
+    monkeypatch, clean_engine, caplog
+):
     # Port 1 on localhost refuses connections immediately.
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@127.0.0.1:1/n")
-    with TestClient(fastapi_app) as client:
-        response = client.get("/health/db")
+    with caplog.at_level(logging.ERROR):
+        async with asgi_client(fastapi_app) as client:
+            response = await client.get("/health/db")
+    await dispose_engine()
     assert response.status_code == 503
+    assert response.json()["code"] == "service_unavailable"
+    # Logged once, by the global handler, with the connection error chained.
+    assert len(caplog.records) == 1
+    assert caplog.records[0].exc_info[1].__cause__ is not None

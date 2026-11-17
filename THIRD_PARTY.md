@@ -6,7 +6,7 @@ Lista de librerías, frameworks, imágenes y recursos de terceros usados en NEXO
 
 ## Backend
 
-Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `uvicorn[standard]`, `asyncpg`, `sqlalchemy[asyncio]` y `alembic`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `httpx`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
+Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `uvicorn[standard]`, `asyncpg`, `sqlalchemy[asyncio]`, `alembic`, `argon2-cffi` y `pydantic[email]`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `httpx`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
 
 **Origen de los datos.** Versiones, titulares y licencias obtenidos con `uv run pip-licenses --with-system --with-authors` (en `backend/`), la misma herramienta del job `backend-licencias`; `--with-system` incluye `pip-licenses` y sus dependencias, que la herramienta se excluye a sí misma. Cuando el paquete no declara autor se toma el campo `Maintainer` (`click`, `MarkupSafe`) o el aviso de copyright de su archivo `LICENSE` (`rich-toolkit`). La separación entre ejecución y desarrollo sale de `uv export --no-dev` y `uv export --only-dev`, y quién trae cada transitiva, de `uv tree`.
 
@@ -22,21 +22,27 @@ Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que u
 | annotated-doc | 0.0.5 | Sebastián Ramírez | MIT | Transitiva de `fastapi` y de `fastapi-cli` (vía typer) |
 | annotated-types | 0.8.0 | Adrian Garcia Badaracco | MIT | Transitiva de `fastapi` (vía pydantic) |
 | anyio | 4.16.0 | Alex Grönholm | MIT | Transitiva de `fastapi` (vía starlette) y de `uvicorn[standard]` (vía watchfiles) |
+| argon2-cffi | 25.1.0 | Hynek Schlawack | MIT | **Directa.** Hash de contraseñas de los reclutadores con Argon2id (RNF-BE-03) |
+| argon2-cffi-bindings | 26.2.0 | Hynek Schlawack | MIT | Transitiva de `argon2-cffi` (enlace con la implementación en C de Argon2) |
 | asyncpg | 0.32.0 | MagicStack Inc | Apache-2.0 | **Directa.** Driver asíncrono de PostgreSQL |
+| cffi | 2.1.1 | Armin Rigo, Maciej Fijalkowski | MIT-0 | Transitiva de `argon2-cffi` (vía argon2-cffi-bindings) |
 | click | 8.5.1 | Pallets | BSD-3-Clause | Transitiva de `uvicorn[standard]` y de `fastapi-cli` (vía rich-toolkit) |
 | colorama | 0.4.6 | Jonathan Hartley | BSD (según PyPI) | Transitiva de `click`, **solo en Windows**: está en el lock pero no se instala en Linux ni en la imagen |
+| dnspython | 2.9.2 | Bob Halley | ISC | Transitiva de `pydantic[email]` (vía email-validator) |
+| email-validator | 2.3.0 | Joshua Tauberer | Unlicense (dominio público) | **Directa** (`pydantic[email]`). Validación de emails con `EmailStr` en el login y el script de cuentas |
 | fastapi | 0.162.0 | Sebastián Ramírez | MIT | **Directa.** Framework web de la API |
 | fastapi-cli | 0.0.32 | Sebastián Ramírez | MIT | **Directa.** Comando `fastapi run` con el que arrancan la imagen y FastAPI Cloud |
 | greenlet | 3.5.6 | Alexey Borzenkov | MIT AND PSF-2.0 | Transitiva de `sqlalchemy[asyncio]` (puente entre la API asíncrona y el núcleo síncrono de SQLAlchemy) |
 | h11 | 0.16.0 | Nathaniel J. Smith | MIT | Transitiva de `uvicorn[standard]` |
 | httptools | 0.9.0 | Yury Selivanov | MIT | Transitiva de `uvicorn[standard]` |
-| idna | 3.20 | Kim Davies | BSD-3-Clause | Transitiva de `fastapi` (vía anyio) |
+| idna | 3.20 | Kim Davies | BSD-3-Clause | Transitiva de `fastapi` (vía anyio) y de `pydantic[email]` (vía email-validator) |
 | Mako | 1.4.3 | Mike Bayer | MIT | Transitiva de `alembic` (plantillas de los scripts de migración) |
 | markdown-it-py | 4.2.0 | Chris Sewell | MIT | Transitiva de `fastapi-cli` (vía rich) |
 | MarkupSafe | 3.0.4 | Pallets | BSD-3-Clause | Transitiva de `alembic` (vía Mako) |
 | mdurl | 0.1.2 | Taneli Hukkinen | MIT | Transitiva de `fastapi-cli` (vía markdown-it-py) |
 | opentelemetry-api | 1.45.2 | OpenTelemetry Authors (CNCF) | Apache-2.0 | Transitiva de `fastapi` |
-| pydantic | 2.14.3 | Samuel Colvin, Eric Jolibois y colaboradores | MIT | Transitiva de `fastapi` |
+| pycparser | 3.12 | Eli Bendersky | BSD-3-Clause | Transitiva de `argon2-cffi` (vía cffi) |
+| pydantic | 2.14.3 | Samuel Colvin, Eric Jolibois y colaboradores | MIT | **Directa** (`pydantic[email]`) y transitiva de `fastapi` |
 | pydantic_core | 2.50.4 | Samuel Colvin, Adrian Garcia Badaracco y colaboradores | MIT | Transitiva de `fastapi` (vía pydantic) |
 | Pygments | 2.21.0 | Georg Brandl | BSD-2-Clause | Transitiva de `fastapi-cli` (vía rich); también la usa pytest |
 | python-dotenv | 1.2.4 | Saurabh Kumar | BSD-3-Clause | Transitiva de `uvicorn[standard]` |
@@ -82,14 +88,12 @@ Grupo `dev` de `backend/pyproject.toml` y sus transitivas, salvo las de desplieg
 | fastapi-cloud-cli | 0.26.0 | Patrick Arminio (FastAPI Labs) | MIT | **Directa** (`dev`). Comando `fastapi deploy` para subir la API a FastAPI Cloud |
 | agent-detector | 2.0.0 | Patrick Arminio | MIT | Transitiva de fastapi-cloud-cli |
 | detect-installer | 0.2.1 | Patrick Arminio | 0BSD | Transitiva de fastapi-cloud-cli |
-| dnspython | 2.9.2 | Bob Halley | ISC | Transitiva de fastapi-cloud-cli (vía email-validator) |
-| email-validator | 2.3.0 | Joshua Tauberer | Unlicense (dominio público) | Transitiva de fastapi-cloud-cli (vía `pydantic[email]`) |
 | fastar | 0.12.0 | Jonathan Ehwald | MIT | Transitiva de fastapi-cloud-cli (empaqueta el código a subir) |
 | rignore | 0.8.1 | Patrick Arminio | MIT | Transitiva de fastapi-cloud-cli (decide qué archivos se suben) |
 | sentry-sdk | 2.74.0 | Sentry Team and Contributors | MIT | Transitiva de fastapi-cloud-cli (telemetría de errores del propio CLI) |
 | urllib3 | 2.8.0 | Andrey Petrov | MIT | Transitiva de fastapi-cloud-cli (vía sentry-sdk) |
 
-`fastapi-cloud-cli` también usa `httpx`, `certifi`, `typer`, `rich-toolkit` y `uvicorn[standard]`, ya listadas arriba.
+`fastapi-cloud-cli` también usa `httpx`, `certifi`, `typer`, `rich-toolkit`, `uvicorn[standard]` y `email-validator`, ya listadas arriba.
 
 ### Servicios externos
 
