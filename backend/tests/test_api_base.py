@@ -44,7 +44,17 @@ async def test_pagination_defaults(pagination_client):
     assert response.json() == {"items": [], "total": 0, "page": 1, "page_size": 20}
 
 
-@pytest.mark.parametrize("query", ["page_size=51", "page_size=0", "page=0", "page=abc"])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "page_size=51",
+        "page_size=0",
+        "page=0",
+        "page=abc",
+        "page=100001",
+        "page=99999999999999999999",
+    ],
+)
 async def test_pagination_out_of_range_is_validation_error(pagination_client, query):
     """CA-API-14 / RNF-BE-13: never more than 50 items per page."""
     response = await pagination_client.get(f"/items?{query}")
@@ -75,3 +85,21 @@ async def test_committed_rows_stay_inside_the_test_transaction(
     finally:
         await other_engine.dispose()
     assert count == 0
+
+
+@pytest.mark.parametrize("path", ["/v1/job-openings", "/v1/recruiter/job-openings"])
+async def test_huge_page_is_rejected_before_reaching_the_database(
+    client, auth_headers, path
+):
+    """OFFSET would overflow PostgreSQL's bigint and fail in the driver (500)."""
+    response = await client.get(
+        f"{path}?page=99999999999999999999", headers=auth_headers
+    )
+    assert response.status_code == 422
+    assert response.json()["fields"] == {"page": ["less_than_equal"]}
+
+
+async def test_last_allowed_page_is_an_empty_page(client):
+    response = await client.get("/v1/job-openings?page=100000&page_size=50")
+    assert response.status_code == 200
+    assert response.json()["items"] == []

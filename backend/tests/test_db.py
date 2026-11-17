@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from pathlib import Path
 
 import pytest
@@ -85,11 +86,16 @@ def test_migrations_have_a_single_head():
 
 
 async def test_health_db_returns_503_when_database_is_unreachable(
-    monkeypatch, clean_engine
+    monkeypatch, clean_engine, caplog
 ):
     # Port 1 on localhost refuses connections immediately.
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@127.0.0.1:1/n")
-    async with asgi_client(fastapi_app) as client:
-        response = await client.get("/health/db")
+    with caplog.at_level(logging.ERROR):
+        async with asgi_client(fastapi_app) as client:
+            response = await client.get("/health/db")
     await dispose_engine()
     assert response.status_code == 503
+    assert response.json()["code"] == "service_unavailable"
+    # Logged once, by the global handler, with the connection error chained.
+    assert len(caplog.records) == 1
+    assert caplog.records[0].exc_info[1].__cause__ is not None

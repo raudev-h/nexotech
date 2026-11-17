@@ -15,6 +15,9 @@ from app.services.auth import AuthenticatedSession
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 50  # RNF-BE-13
+# Keeps OFFSET = (page - 1) * page_size far from PostgreSQL's 64-bit limit,
+# so a huge page is a 422 and not a driver error (500).
+MAX_PAGE = 100_000
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
@@ -30,7 +33,7 @@ class Pagination:
 
 
 def get_pagination(
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
 ) -> Pagination:
     return Pagination(page=page, page_size=page_size)

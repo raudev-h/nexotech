@@ -243,6 +243,8 @@ Una sola jerarquía y un solo punto que da formato a la respuesta.
 
 ```text
 AppException(code, status_code, message, fields=None)
+├── BadRequestException            400 bad_request
+├── HttpErrorException             (su estado) http_error
 ├── ValidationException            422 validation_error
 ├── InvalidJobRequirementsException 422 invalid_job_requirements
 ├── HtmlNotAllowedException        422 html_not_allowed
@@ -263,17 +265,18 @@ AppException(code, status_code, message, fields=None)
 - **Un manejador global** para `AppException` construye `{code, message, fields?}`. Es el único sitio que da formato a un error.
 - Hay excepciones que no nacen en nuestro código y no pueden heredar de `AppException`: `RequestValidationError` de FastAPI, `HTTPException` de Starlette para rutas inexistentes, los errores de conexión de SQLAlchemy y cualquier excepción no prevista. Para ellas hay registros mínimos que solo las **convierten** en su subclase de `AppException` y delegan en el manejador global:
   - `RequestValidationError` → `ValidationException`, con `fields` construido desde `loc` y `type` de Pydantic (`missing`, `string_too_short`…).
-  - `HTTPException` 404 / 405 → `NotFoundException` / `MethodNotAllowedException`.
+  - `HTTPException` 400 / 404 / 405 → `BadRequestException` / `NotFoundException` / `MethodNotAllowedException`. FastAPI lanza el 400 cuando no puede leer el cuerpo. Cualquier otro estado → `HttpErrorException`, que lo conserva.
   - `OperationalError`, `InterfaceError` y `TimeoutError` de la base → `ServiceUnavailableException` (G-03).
-  - `Exception` → `InternalServerException`, con la traza solo en el log (RNF-BE-16).
+  - `Exception` → `InternalServerException`, sin detalles en la respuesta (RNF-BE-16).
+- **Quién registra el error:** el manejador registra los 5xx que responde él mismo, como una base caída. Las excepciones no previstas no las registra: Starlette las relanza después de la respuesta y el servidor ya registra la traza. Quien lanza una `AppException` tampoco la registra antes, para no duplicar el log.
 - Motivos de `invalid_job_requirements` en `fields.requirements`: `missing_required_skill`, `duplicate_skill`, `unknown_skill` y `too_many_requirements`. Los ids desconocidos van en `fields.unknown_skill_ids`.
-- `/health/db` mantiene su respuesta actual.
+- `/health/db` responde `503 service_unavailable` con el formato común cuando la base no contesta; el smoke solo mira el código de estado.
 
 ## 11. Estrategia de tests
 
 - **Base de datos:** `conftest.py` prepara la base con `alembic upgrade head` una vez por sesión y da a cada test una sesión dentro de una transacción que se revierte al final. En el CI usa el servicio de A-03.
 - **Servicios:** se prueban sin HTTP, contra la base de test.
-- **API:** `httpx.AsyncClient` con `ASGITransport` (`httpx` ya es dependencia de desarrollo). Un test parametrizado recorre todas las rutas `/v1/recruiter/*` sin token y espera `401` (CA-API-13, RNF-BE-04). La lista sale de `app.routes`, así que una ruta nueva no se escapa.
+- **API:** `httpx.AsyncClient` con `ASGITransport` (`httpx` ya es dependencia de desarrollo). Un test parametrizado recorre todas las rutas `/v1/recruiter/*` sin token y espera `401` (CA-API-13, RNF-BE-04). La lista sale del esquema OpenAPI, así que una ruta nueva no se escapa.
 - **Excepciones:** un test por subclase de `AppException` comprueba código, estado y forma de la respuesta.
 - **Rendimiento (RNF-BE-09):** fuera de pytest; se mide con `Server-Timing` sobre los datos de demo antes de la entrega.
 - Cada `CA-B-*` y `CA-API-*` del backend lleva su id en el nombre o el docstring del test.
