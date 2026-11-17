@@ -1,13 +1,13 @@
 # Tasks · 001 Vacantes · Frontend
 
 Versión 0.1 · 14 de noviembre de 2026 · Raúl y Aniel
-Ruta en el repo: `specs/001-vacantes/tasks.md`
+Ruta en el repo: `specs/001-vacantes/frontend/tasks.md`
 
-Fuente: `specs/001-vacantes/frontend_plan.md` (v0.1). El `backend_plan.md` todavía no existe, así que aquí solo se desglosa el frontend; las tareas de backend se añadirán cuando se apruebe aquel.
+Fuente: `specs/001-vacantes/frontend/plan.md` (v0.1). El `backend/plan.md` todavía no existe, así que aquí solo se desglosa el frontend; las tareas de backend se añadirán cuando se apruebe aquel.
 
-Estado: **propuesta**. Solo se actualiza este `tasks.md`: `spec.md`, `frontend_plan.md` y la constitución no se tocan. Las fases 0 y 1 están preparadas para ejecutarse contra un contrato mock; el código no empieza hasta que `frontend_plan.md` esté aprobado (constitución I).
+Estado: **propuesta**. Solo se actualiza este `tasks.md`: `spec.md`, `frontend/plan.md` y la constitución no se tocan. Las fases 0 y 1 están preparadas para ejecutarse contra un contrato mock; el código no empieza hasta que `frontend/plan.md` esté aprobado (constitución I).
 
-Dependencia aprobada: `openapi-typescript` como `devDependency` (MIT). Pendiente reflejarla en `frontend_plan.md` y `THIRD_PARTY.md` en un MR de docs.
+Dependencia aprobada: `openapi-typescript` como `devDependency` (MIT). Pendiente reflejarla en `frontend/plan.md` y `THIRD_PARTY.md` en un MR de docs.
 
 ## Convenciones
 
@@ -16,7 +16,7 @@ Dependencia aprobada: `openapi-typescript` como `devDependency` (MIT). Pendiente
 - `[ ]` pendiente · `[x]` hecha.
 - **RF**: requisito funcional y criterios `CA` de `spec.md` que cubre.
 - **Hecho cuando**: condición verificable (test, comando o evidencia en el MR).
-- ⛔: depende del contrato real de `backend_plan.md` en fases posteriores. No se aplica al contrato mock de las fases 0 y 1.
+- ⛔: depende del contrato real de `backend/plan.md` en fases posteriores. No se aplica al contrato mock de las fases 0 y 1.
 - Las tareas cerradas con el mock se marcan como **provisionales** hasta completar la Fase 13.
 
 ## Contrato mock asumido (fases 0–1)
@@ -468,11 +468,11 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
 
 ## Fase 13 · T-FE-13: reconciliación del contrato
 
-Se ejecuta en cuanto exista `backend_plan.md` aprobado y `/openapi.json`. Si el contrato real llega antes de la fase 2, se adelanta; si no, va al final. Las tareas 00.08 y 01.* se reconfirman aquí.
+Se ejecuta en cuanto exista `backend/plan.md` aprobado y `/openapi.json`. Si el contrato real llega antes de la fase 2, se adelanta; si no, va al final. Las tareas 00.08 y 01.* se reconfirman aquí.
 
 - [ ] **T-FE-13.01 · Reemplazar el mock por el contrato real**
   - RF: RNF-BE-21; constitución XI.
-  - Depende de: `backend_plan.md` aprobado y `/openapi.json` disponible.
+  - Depende de: `backend/plan.md` aprobado y `/openapi.json` disponible.
   - Hecho cuando: `frontend/openapi/openapi.json` contiene el contrato real, `npm run generate:api` apunta a él, `types.gen.ts` se regenera y el diff se revisa; `tsc -b` pasa.
 
 - [ ] **T-FE-13.02 · Adaptar cliente y MSW**
@@ -493,11 +493,11 @@ Se ejecuta en cuanto exista `backend_plan.md` aprobado y `/openapi.json`. Si el 
 - [ ] **T-FE-13.05 · Actualizar la documentación de la dependencia**
   - RF: constitución X.
   - Depende de: T-FE-13.04.
-  - Hecho cuando: `frontend_plan.md` refleja `openapi-typescript` aprobado y la estrategia mock, y `THIRD_PARTY.md` contiene la versión y licencia MIT. Va en un MR de docs separado.
+  - Hecho cuando: `frontend/plan.md` refleja `openapi-typescript` aprobado y la estrategia mock, y `THIRD_PARTY.md` contiene la versión y licencia MIT. Va en un MR de docs separado.
 
 ## Pendiente fuera de este archivo
 
-- Desglosar `backend_plan.md` en tareas de backend cuando exista y esté aprobado.
+- Desglosar `backend/plan.md` en tareas de backend cuando exista y esté aprobado.
 - Ampliar el contrato mock por fase: `/skills` en la 4, job postings en las 5–9 y públicos en las 10–11.
-- Ejecutar la Fase 13 cuando llegue el contrato real y actualizar `frontend_plan.md` y `THIRD_PARTY.md` en MRs de docs.
+- Ejecutar la Fase 13 cuando llegue el contrato real y actualizar `frontend/plan.md` y `THIRD_PARTY.md` en MRs de docs.
 - Añadir a este `tasks.md` las tareas de backend y las de contrato compartido.
