@@ -1,0 +1,588 @@
+[
+  {
+    "slug": "python",
+    "name": "Python",
+    "category": "language",
+    "detection_aliases": [
+      "python"
+    ],
+    "learning_resources": [
+      {
+        "title": "The Python Tutorial",
+        "url": "https://docs.python.org/3/tutorial/",
+        "language": "en"
+      },
+      {
+        "title": "El tutorial de Python",
+        "url": "https://docs.python.org/es/3/tutorial/",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "javascript",
+    "name": "JavaScript",
+    "category": "language",
+    "detection_aliases": [
+      "javascript",
+      "js"
+    ],
+    "learning_resources": [
+      {
+        "title": "JavaScript Guide (MDN)",
+        "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+        "language": "en"
+      },
+      {
+        "title": "Guía de JavaScript (MDN)",
+        "url": "https://developer.mozilla.org/es/docs/Web/JavaScript/Guide",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "typescript",
+    "name": "TypeScript",
+    "category": "language",
+    "detection_aliases": [
+      "typescript",
+      "ts",
+      "tsconfig.json"
+    ],
+    "learning_resources": [
+      {
+        "title": "The TypeScript Handbook",
+        "url": "https://www.typescriptlang.org/docs/handbook/intro.html",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "go",
+    "name": "Go",
+    "category": "language",
+    "detection_aliases": [
+      "go",
+      "golang",
+      "go.mod"
+    ],
+    "learning_resources": [
+      {
+        "title": "A Tour of Go",
+        "url": "https://go.dev/tour/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "java",
+    "name": "Java",
+    "category": "language",
+    "detection_aliases": [
+      "java",
+      "pom.xml",
+      "build.gradle"
+    ],
+    "learning_resources": [
+      {
+        "title": "Learn Java",
+        "url": "https://dev.java/learn/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "csharp",
+    "name": "C#",
+    "category": "language",
+    "detection_aliases": [
+      "c#",
+      "csharp",
+      ".csproj"
+    ],
+    "learning_resources": [
+      {
+        "title": "C# documentation",
+        "url": "https://learn.microsoft.com/en-us/dotnet/csharp/",
+        "language": "en"
+      },
+      {
+        "title": "Documentación de C#",
+        "url": "https://learn.microsoft.com/es-es/dotnet/csharp/",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "fastapi",
+    "name": "FastAPI",
+    "category": "framework",
+    "detection_aliases": [
+      "fastapi"
+    ],
+    "learning_resources": [
+      {
+        "title": "FastAPI Tutorial - User Guide",
+        "url": "https://fastapi.tiangolo.com/tutorial/",
+        "language": "en"
+      },
+      {
+        "title": "FastAPI (documentación en español)",
+        "url": "https://fastapi.tiangolo.com/es/",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "django",
+    "name": "Django",
+    "category": "framework",
+    "detection_aliases": [
+      "django"
+    ],
+    "learning_resources": [
+      {
+        "title": "Writing your first Django app",
+        "url": "https://docs.djangoproject.com/en/stable/intro/tutorial01/",
+        "language": "en"
+      },
+      {
+        "title": "Escribiendo su primera aplicación en Django",
+        "url": "https://docs.djangoproject.com/es/stable/intro/tutorial01/",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "flask",
+    "name": "Flask",
+    "category": "framework",
+    "detection_aliases": [
+      "flask"
+    ],
+    "learning_resources": [
+      {
+        "title": "Flask Tutorial",
+        "url": "https://flask.palletsprojects.com/en/stable/tutorial/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "sqlalchemy",
+    "name": "SQLAlchemy",
+    "category": "framework",
+    "detection_aliases": [
+      "sqlalchemy"
+    ],
+    "learning_resources": [
+      {
+        "title": "SQLAlchemy Unified Tutorial",
+        "url": "https://docs.sqlalchemy.org/en/20/tutorial/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "react",
+    "name": "React",
+    "category": "framework",
+    "detection_aliases": [
+      "react",
+      "react-dom"
+    ],
+    "learning_resources": [
+      {
+        "title": "Quick Start",
+        "url": "https://react.dev/learn",
+        "language": "en"
+      },
+      {
+        "title": "Inicio rápido",
+        "url": "https://es.react.dev/learn",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "vue",
+    "name": "Vue.js",
+    "category": "framework",
+    "detection_aliases": [
+      "vue"
+    ],
+    "learning_resources": [
+      {
+        "title": "Vue.js Guide",
+        "url": "https://vuejs.org/guide/introduction.html",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "angular",
+    "name": "Angular",
+    "category": "framework",
+    "detection_aliases": [
+      "angular",
+      "@angular/core"
+    ],
+    "learning_resources": [
+      {
+        "title": "Angular Tutorials",
+        "url": "https://angular.dev/tutorials",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "express",
+    "name": "Express",
+    "category": "framework",
+    "detection_aliases": [
+      "express"
+    ],
+    "learning_resources": [
+      {
+        "title": "Getting started with Express",
+        "url": "https://expressjs.com/en/starter/installing.html",
+        "language": "en"
+      },
+      {
+        "title": "Primeros pasos con Express",
+        "url": "https://expressjs.com/es/starter/installing.html",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "nextjs",
+    "name": "Next.js",
+    "category": "framework",
+    "detection_aliases": [
+      "next",
+      "nextjs"
+    ],
+    "learning_resources": [
+      {
+        "title": "Learn Next.js",
+        "url": "https://nextjs.org/learn",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "spring-boot",
+    "name": "Spring Boot",
+    "category": "framework",
+    "detection_aliases": [
+      "spring-boot",
+      "spring-boot-starter"
+    ],
+    "learning_resources": [
+      {
+        "title": "Building an Application with Spring Boot",
+        "url": "https://spring.io/guides/gs/spring-boot",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "postgresql",
+    "name": "PostgreSQL",
+    "category": "database",
+    "detection_aliases": [
+      "postgresql",
+      "postgres",
+      "psycopg",
+      "psycopg2",
+      "asyncpg"
+    ],
+    "learning_resources": [
+      {
+        "title": "PostgreSQL Tutorial",
+        "url": "https://www.postgresql.org/docs/current/tutorial.html",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "mysql",
+    "name": "MySQL",
+    "category": "database",
+    "detection_aliases": [
+      "mysql",
+      "pymysql",
+      "mysql2"
+    ],
+    "learning_resources": [
+      {
+        "title": "MySQL Tutorial",
+        "url": "https://dev.mysql.com/doc/refman/8.4/en/tutorial.html",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "mongodb",
+    "name": "MongoDB",
+    "category": "database",
+    "detection_aliases": [
+      "mongodb",
+      "mongoose",
+      "pymongo"
+    ],
+    "learning_resources": [
+      {
+        "title": "MongoDB Manual",
+        "url": "https://www.mongodb.com/docs/manual/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "redis",
+    "name": "Redis",
+    "category": "database",
+    "detection_aliases": [
+      "redis",
+      "ioredis"
+    ],
+    "learning_resources": [
+      {
+        "title": "Redis documentation",
+        "url": "https://redis.io/docs/latest/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "sqlite",
+    "name": "SQLite",
+    "category": "database",
+    "detection_aliases": [
+      "sqlite",
+      "sqlite3"
+    ],
+    "learning_resources": [
+      {
+        "title": "SQLite Documentation",
+        "url": "https://www.sqlite.org/docs.html",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "docker",
+    "name": "Docker",
+    "category": "tool",
+    "detection_aliases": [
+      "docker",
+      "dockerfile",
+      "docker-compose",
+      "compose.yaml"
+    ],
+    "learning_resources": [
+      {
+        "title": "Docker: Get started",
+        "url": "https://docs.docker.com/get-started/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "git",
+    "name": "Git",
+    "category": "tool",
+    "detection_aliases": [
+      "git"
+    ],
+    "learning_resources": [
+      {
+        "title": "Pro Git",
+        "url": "https://git-scm.com/book/en/v2",
+        "language": "en"
+      },
+      {
+        "title": "Pro Git (en español)",
+        "url": "https://git-scm.com/book/es/v2",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "gitlab-ci",
+    "name": "GitLab CI",
+    "category": "tool",
+    "detection_aliases": [
+      ".gitlab-ci.yml",
+      "gitlab-ci"
+    ],
+    "learning_resources": [
+      {
+        "title": "GitLab CI/CD documentation",
+        "url": "https://docs.gitlab.com/ci/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "github-actions",
+    "name": "GitHub Actions",
+    "category": "tool",
+    "detection_aliases": [
+      ".github/workflows",
+      "github-actions"
+    ],
+    "learning_resources": [
+      {
+        "title": "GitHub Actions documentation",
+        "url": "https://docs.github.com/en/actions",
+        "language": "en"
+      },
+      {
+        "title": "Documentación de GitHub Actions",
+        "url": "https://docs.github.com/es/actions",
+        "language": "es"
+      }
+    ]
+  },
+  {
+    "slug": "linux",
+    "name": "Linux",
+    "category": "tool",
+    "detection_aliases": [
+      "linux",
+      "bash",
+      "shell"
+    ],
+    "learning_resources": [
+      {
+        "title": "The Linux command line for beginners",
+        "url": "https://ubuntu.com/tutorials/command-line-for-beginners",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "kubernetes",
+    "name": "Kubernetes",
+    "category": "tool",
+    "detection_aliases": [
+      "kubernetes",
+      "k8s",
+      "kubectl",
+      "helm"
+    ],
+    "learning_resources": [
+      {
+        "title": "Learn Kubernetes Basics",
+        "url": "https://kubernetes.io/docs/tutorials/kubernetes-basics/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "nginx",
+    "name": "Nginx",
+    "category": "tool",
+    "detection_aliases": [
+      "nginx",
+      "nginx.conf"
+    ],
+    "learning_resources": [
+      {
+        "title": "Nginx Beginner's Guide",
+        "url": "https://nginx.org/en/docs/beginners_guide.html",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "pytest",
+    "name": "pytest",
+    "category": "tool",
+    "detection_aliases": [
+      "pytest",
+      "conftest.py"
+    ],
+    "learning_resources": [
+      {
+        "title": "Get Started with pytest",
+        "url": "https://docs.pytest.org/en/stable/getting-started.html",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "nodejs",
+    "name": "Node.js",
+    "category": "tool",
+    "detection_aliases": [
+      "node",
+      "nodejs",
+      "package.json"
+    ],
+    "learning_resources": [
+      {
+        "title": "Introduction to Node.js",
+        "url": "https://nodejs.org/en/learn/getting-started/introduction-to-nodejs",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "aws",
+    "name": "AWS",
+    "category": "cloud",
+    "detection_aliases": [
+      "aws",
+      "boto3",
+      "aws-sdk"
+    ],
+    "learning_resources": [
+      {
+        "title": "Getting Started with AWS",
+        "url": "https://aws.amazon.com/getting-started/",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "gcp",
+    "name": "Google Cloud",
+    "category": "cloud",
+    "detection_aliases": [
+      "gcp",
+      "google-cloud"
+    ],
+    "learning_resources": [
+      {
+        "title": "Get started with Google Cloud",
+        "url": "https://cloud.google.com/docs/get-started",
+        "language": "en"
+      }
+    ]
+  },
+  {
+    "slug": "azure",
+    "name": "Azure",
+    "category": "cloud",
+    "detection_aliases": [
+      "azure",
+      "@azure"
+    ],
+    "learning_resources": [
+      {
+        "title": "Azure documentation",
+        "url": "https://learn.microsoft.com/en-us/azure/",
+        "language": "en"
+      },
+      {
+        "title": "Documentación de Azure",
+        "url": "https://learn.microsoft.com/es-es/azure/",
+        "language": "es"
+      }
+    ]
+  }
+]

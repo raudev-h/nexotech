@@ -1,0 +1,154 @@
+"""Shared fixtures.
+
+Database tests run against ``TEST_DATABASE_URL`` (or ``DATABASE_URL`` when it
+is not set, as in CI). The database name must end in ``_test``: the schema is
+dropped and recreated once per test session. Each test runs inside a
+transaction that is rolled back at the end; ``commit()`` inside services only
+releases a savepoint.
+
+Locally, put ``TEST_DATABASE_URL`` in the root ``.env`` (see ``.env.example``).
+VS Code loads it for the test explorer; from a terminal::
+
+    uv run --env-file ../.env pytest
+"""
+
+import os
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.core.rate_limit import login_rate_limiter
+from app.db.session import get_database_url, get_session
+from app.main import app
+from app.models import Recruiter
+from app.repositories import skills as skills_repository
+from app.seed.loader import load_catalog, seed_catalog
+from app.services import recruiters as recruiters_service
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+TEST_DATABASE_SUFFIX = "_test"
+TEST_DATABASE_URL_VAR = "TEST_DATABASE_URL"
+
+# The app and Alembic read DATABASE_URL; point it to the test database before
+# any engine is created, so a dev DATABASE_URL in the environment is ignored.
+if os.environ.get(TEST_DATABASE_URL_VAR):
+    os.environ["DATABASE_URL"] = os.environ[TEST_DATABASE_URL_VAR]
+
+
+@pytest.fixture(scope="session")
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture(scope="session")
+def test_database_url() -> str:
+    if not os.environ.get("DATABASE_URL"):
+        pytest.fail(
+            f"Set {TEST_DATABASE_URL_VAR} (or DATABASE_URL) to run database tests: "
+            "see the docstring of tests/conftest.py"
+        )
+    url = get_database_url()
+    database_name = make_url(url).database or ""
+    if not database_name.endswith(TEST_DATABASE_SUFFIX):
+        pytest.fail(
+            f"Refusing to run database tests against '{database_name}': "
+            f"the database name must end in '{TEST_DATABASE_SUFFIX}'"
+        )
+    return url
+
+
+@pytest.fixture(scope="session")
+def migrated_database(test_database_url: str) -> Iterator[str]:
+    """Fresh schema for the whole test session."""
+    config = Config(BACKEND_DIR / "alembic.ini")
+    command.downgrade(config, "base")
+    command.upgrade(config, "head")
+    yield test_database_url
+
+
+@pytest.fixture
+async def db_session(migrated_database: str) -> AsyncIterator[AsyncSession]:
+    engine = create_async_engine(migrated_database, poolclass=NullPool)
+    async with engine.connect() as connection:
+        transaction = await connection.begin()
+        session = AsyncSession(
+            bind=connection,
+            join_transaction_mode="create_savepoint",
+            expire_on_commit=False,
+        )
+        try:
+            yield session
+        finally:
+            await session.close()
+            await transaction.rollback()
+    await engine.dispose()
+
+
+@pytest.fixture
+async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """HTTP client bound to the app, sharing the test's database session."""
+
+    async def override_get_session() -> AsyncIterator[AsyncSession]:
+        # Like a real request: a failed request leaves nothing pending in the
+        # session shared by the test (only the savepoint is rolled back).
+        try:
+            yield db_session
+        except Exception:
+            await db_session.rollback()
+            raise
+
+    app.dependency_overrides[get_session] = override_get_session
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://test") as http:
+            yield http
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture(autouse=True)
+def reset_login_rate_limiter() -> Iterator[None]:
+    yield
+    login_rate_limiter.clear()
+
+
+RECRUITER_PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture
+async def recruiter(db_session: AsyncSession) -> Recruiter:
+    return await recruiters_service.create_or_update(
+        db_session,
+        email="ana@example.com",
+        full_name="Ana Pérez",
+        password=RECRUITER_PASSWORD,
+    )
+
+
+@pytest.fixture
+async def auth_headers(client: AsyncClient, recruiter: Recruiter) -> dict[str, str]:
+    response = await client.post(
+        "/v1/auth/login",
+        json={"email": recruiter.email, "password": RECRUITER_PASSWORD},
+    )
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+@pytest.fixture
+async def skills(db_session: AsyncSession) -> dict[str, uuid.UUID]:
+    """The real seed catalog, as ``{slug: id}``."""
+    catalog = load_catalog()
+    await seed_catalog(db_session, catalog)
+    found = await skills_repository.get_by_slugs(
+        db_session, [skill.slug for skill in catalog]
+    )
+    return {slug: skill.id for slug, skill in found.items()}

@@ -1,8 +1,9 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from sqlalchemy import text
 
+from app.core.exceptions import ServiceUnavailableException
 from app.db.session import get_engine
 
 logger = logging.getLogger(__name__)
@@ -23,4 +24,4 @@ async def health_db():
         return {"db": "ok"}
     except Exception:
         logger.exception("Fallo el chequeo de la base de datos")
-        raise HTTPException(status_code=503, detail="DB no disponible")
+        raise ServiceUnavailableException("Database unavailable")

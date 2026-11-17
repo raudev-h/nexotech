@@ -1,0 +1,143 @@
+"""T-BE-00.04, T-BE-00.05, T-BE-00.06: AppException and the global handler."""
+
+import logging
+from collections.abc import AsyncIterator
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import InterfaceError, OperationalError
+
+from app.core import exceptions as exc
+from app.core.exceptions import register_exception_handlers
+
+
+class Payload(BaseModel):
+    title: str = Field(min_length=3)
+    count: int
+
+
+def build_app() -> FastAPI:
+    test_app = FastAPI()
+    register_exception_handlers(test_app)
+
+    @test_app.get("/app-exception")
+    async def raise_app_exception():
+        raise exc.JobOpeningNotEditableException(fields={"title": ["not_editable"]})
+
+    @test_app.post("/validate")
+    async def validate(payload: Payload):
+        return payload
+
+    @test_app.get("/boom")
+    async def boom():
+        raise RuntimeError("secret internal detail")
+
+    @test_app.get("/db-error/{kind}")
+    async def db_error(kind: str):
+        errors = {
+            "operational": OperationalError("SELECT 1", {}, Exception("down")),
+            "interface": InterfaceError("SELECT 1", {}, Exception("closed")),
+            "timeout": TimeoutError(),
+            "connection": ConnectionRefusedError(),
+        }
+        raise errors[kind]
+
+    return test_app
+
+
+@pytest.fixture
+async def http() -> AsyncIterator[AsyncClient]:
+    transport = ASGITransport(app=build_app(), raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
+@pytest.mark.parametrize(
+    ("exception_class", "status_code", "code"),
+    [
+        (exc.ValidationException, 422, "validation_error"),
+        (exc.InvalidJobRequirementsException, 422, "invalid_job_requirements"),
+        (exc.HtmlNotAllowedException, 422, "html_not_allowed"),
+        (exc.InvalidCredentialsException, 401, "invalid_credentials"),
+        (exc.AuthenticationRequiredException, 401, "authentication_required"),
+        (exc.TooManyAttemptsException, 429, "too_many_attempts"),
+        (exc.NotFoundException, 404, "not_found"),
+        (exc.JobOpeningNotFoundException, 404, "job_opening_not_found"),
+        (exc.JobOpeningNotEditableException, 409, "job_opening_not_editable"),
+        (exc.JobOpeningNotDeletableException, 409, "job_opening_not_deletable"),
+        (exc.InvalidStatusTransitionException, 409, "invalid_status_transition"),
+        (exc.MethodNotAllowedException, 405, "method_not_allowed"),
+        (exc.ServiceUnavailableException, 503, "service_unavailable"),
+        (exc.InternalServerException, 500, "internal_error"),
+    ],
+)
+def test_every_exception_has_a_stable_code(exception_class, status_code, code):
+    instance = exception_class()
+    assert isinstance(instance, exc.AppException)
+    assert instance.status_code == status_code
+    assert instance.code == code
+    assert instance.message
+
+
+async def test_app_exception_is_rendered_with_fields(http):
+    response = await http.get("/app-exception")
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "job_opening_not_editable"
+    assert body["fields"] == {"title": ["not_editable"]}
+    assert body["message"]
+
+
+async def test_request_validation_becomes_validation_error(http):
+    response = await http.post("/validate", json={"title": "ab"})
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "validation_error"
+    assert body["fields"] == {"title": ["string_too_short"], "count": ["missing"]}
+
+
+async def test_unknown_route_is_not_found(http):
+    response = await http.get("/does-not-exist")
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
+
+
+async def test_wrong_method_is_method_not_allowed(http):
+    response = await http.delete("/app-exception")
+    assert response.status_code == 405
+    assert response.json()["code"] == "method_not_allowed"
+
+
+async def test_unexpected_error_hides_internal_details(http, caplog):
+    with caplog.at_level(logging.ERROR, logger="app.core.exceptions"):
+        response = await http.get("/boom")
+    assert response.status_code == 500
+    assert response.json() == {
+        "code": "internal_error",
+        "message": "Internal server error",
+    }
+    assert "secret internal detail" not in response.text
+    assert "secret internal detail" in caplog.text
+
+
+@pytest.mark.parametrize("kind", ["operational", "interface", "timeout", "connection"])
+async def test_database_outage_is_service_unavailable(http, kind):
+    """CA-B-05-06 (API part): a database failure is a 503, never an empty list."""
+    response = await http.get(f"/db-error/{kind}")
+    assert response.status_code == 503
+    assert response.json()["code"] == "service_unavailable"
+
+
+def test_validation_fields_keep_nested_paths():
+    errors = [
+        {"loc": ("body", "requirements", 0, "skill_id"), "type": "uuid_parsing"},
+        {"loc": ("body",), "type": "missing"},
+        {"loc": ("query", "page_size"), "type": "less_than_equal"},
+    ]
+    assert exc.validation_fields(errors) == {
+        "requirements.0.skill_id": ["uuid_parsing"],
+        "body": ["missing"],
+        "page_size": ["less_than_equal"],
+    }

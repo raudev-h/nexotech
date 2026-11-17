@@ -3,10 +3,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.router import v1_router
+from app.api.routers import health
+from app.core.exceptions import register_exception_handlers
+from app.core.openapi import install_openapi
+from app.core.timing import ServerTimingMiddleware
 from app.cors import configure_cors_from_env
 from app.db.session import dispose_engine
-
-from .routers import health
 
 
 @asynccontextmanager
@@ -17,4 +20,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="NEXOTECH API", lifespan=lifespan)
 configure_cors_from_env(app)
+app.add_middleware(ServerTimingMiddleware)
+register_exception_handlers(app)
+# /health stays outside /v1: smoke and smoke-prod call it directly.
 app.include_router(health.router)
+app.include_router(v1_router)
+install_openapi(app)
