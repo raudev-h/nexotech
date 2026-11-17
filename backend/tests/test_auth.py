@@ -354,3 +354,19 @@ async def test_ca_api_16_seed_recruiter_can_log_in(client, db_session):
         headers={"Authorization": f"Bearer {login.json()['token']}"},
     )
     assert session_info.status_code == 200
+
+
+@pytest.mark.parametrize("password", ["short", "x" * 129])
+async def test_seed_rejects_a_password_the_login_would_reject(
+    db_session, caplog, password
+):
+    created = await seed_recruiter(
+        db_session,
+        {
+            "SEED_RECRUITER_EMAIL": "demo@example.com",
+            "SEED_RECRUITER_PASSWORD": password,
+        },
+    )
+    assert created is None
+    assert "Invalid password" in caplog.text
+    assert password not in caplog.text

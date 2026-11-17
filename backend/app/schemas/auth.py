@@ -18,6 +18,20 @@ class LoginRequest(BaseModel):
     )
 
 
+class RecruiterAccount(BaseModel):
+    """Data to create a recruiter account (script and seed, CA-B-01-05).
+
+    Same password limits as the login: an account the login would reject
+    with ``422`` must never be created.
+    """
+
+    email: EmailStr
+    full_name: str = Field(min_length=1, max_length=100)
+    password: str = Field(
+        min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH, repr=False
+    )
+
+
 class RecruiterOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

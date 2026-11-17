@@ -45,6 +45,23 @@ class AppException(Exception):
         super().__init__(self.message)
 
 
+class BadRequestException(AppException):
+    status_code = 400
+    code = "bad_request"
+    message = "The request could not be read"
+
+
+class HttpErrorException(AppException):
+    """Any other HTTP error raised by FastAPI or Starlette; keeps its status."""
+
+    code = "http_error"
+    message = "HTTP error"
+
+    def __init__(self, status_code: int) -> None:
+        super().__init__()
+        self.status_code = status_code
+
+
 class ValidationException(AppException):
     status_code = 422
     code = "validation_error"
@@ -160,10 +177,15 @@ def to_app_exception(exc: Exception) -> AppException:
             return exc
         case RequestValidationError():
             return _from_request_validation(exc)
+        case StarletteHTTPException(status_code=400):
+            # e.g. FastAPI cannot read the body ("error parsing the body").
+            return BadRequestException()
         case StarletteHTTPException(status_code=404):
             return NotFoundException()
         case StarletteHTTPException(status_code=405):
             return MethodNotAllowedException()
+        case StarletteHTTPException(status_code=status_code):
+            return HttpErrorException(status_code)
         case OperationalError() | InterfaceError() | TimeoutError() | ConnectionError():
             return ServiceUnavailableException()
         case _:
@@ -173,8 +195,10 @@ def to_app_exception(exc: Exception) -> AppException:
 async def handle_exception(request: Request, exc: Exception) -> JSONResponse:
     """The only place that turns an error into an HTTP response."""
     app_exception = to_app_exception(exc)
-    if app_exception.status_code >= 500:
+    if app_exception.status_code >= 500 and isinstance(exc, _HANDLED_IN_PLACE):
         # The traceback goes to the log only, never to the client (RNF-BE-16).
+        # Unexpected exceptions are not logged here: Starlette re-raises them
+        # after this handler answers and the server logs the traceback.
         logger.error(
             "%s on %s %s",
             app_exception.code,
@@ -193,7 +217,8 @@ async def handle_exception(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
-HANDLED_EXCEPTIONS: tuple[type[Exception], ...] = (
+# Starlette's ExceptionMiddleware answers these and the error stops there.
+_HANDLED_IN_PLACE: tuple[type[Exception], ...] = (
     AppException,
     RequestValidationError,
     StarletteHTTPException,
@@ -201,8 +226,10 @@ HANDLED_EXCEPTIONS: tuple[type[Exception], ...] = (
     InterfaceError,
     TimeoutError,
     ConnectionError,
-    Exception,
 )
+# ``Exception`` is the catch-all for anything else: ServerErrorMiddleware uses
+# this handler for the response and then re-raises for the server to log.
+HANDLED_EXCEPTIONS: tuple[type[Exception], ...] = (*_HANDLED_IN_PLACE, Exception)
 
 
 def register_exception_handlers(app: FastAPI) -> None:

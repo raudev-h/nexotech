@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import InterfaceError, OperationalError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core import exceptions as exc
 from app.core.exceptions import register_exception_handlers
@@ -29,6 +30,10 @@ def build_app() -> FastAPI:
     @test_app.post("/validate")
     async def validate(payload: Payload):
         return payload
+
+    @test_app.get("/teapot")
+    async def teapot():
+        raise StarletteHTTPException(status_code=418)
 
     @test_app.get("/boom")
     async def boom():
@@ -57,6 +62,7 @@ async def http() -> AsyncIterator[AsyncClient]:
 @pytest.mark.parametrize(
     ("exception_class", "status_code", "code"),
     [
+        (exc.BadRequestException, 400, "bad_request"),
         (exc.ValidationException, 422, "validation_error"),
         (exc.InvalidJobRequirementsException, 422, "invalid_job_requirements"),
         (exc.HtmlNotAllowedException, 422, "html_not_allowed"),
@@ -119,15 +125,39 @@ async def test_unexpected_error_hides_internal_details(http, caplog):
         "message": "Internal server error",
     }
     assert "secret internal detail" not in response.text
-    assert "secret internal detail" in caplog.text
+    # Starlette re-raises it after the response and the server logs the
+    # traceback: logging it here too would duplicate every 500.
+    assert "secret internal detail" not in caplog.text
+
+
+async def test_unreadable_body_is_bad_request(http, caplog):
+    """FastAPI raises HTTPException(400) when it cannot read the body."""
+    with caplog.at_level(logging.ERROR, logger="app.core.exceptions"):
+        response = await http.post(
+            "/validate",
+            content=b'{"title": "\xff\xfe"}',
+            headers={"content-type": "application/json"},
+        )
+    assert response.status_code == 400
+    assert response.json()["code"] == "bad_request"
+    assert caplog.text == ""
+
+
+async def test_other_http_errors_keep_their_status(http):
+    response = await http.get("/teapot")
+    assert response.status_code == 418
+    assert response.json()["code"] == "http_error"
 
 
 @pytest.mark.parametrize("kind", ["operational", "interface", "timeout", "connection"])
-async def test_database_outage_is_service_unavailable(http, kind):
+async def test_database_outage_is_service_unavailable(http, kind, caplog):
     """CA-B-05-06 (API part): a database failure is a 503, never an empty list."""
-    response = await http.get(f"/db-error/{kind}")
+    with caplog.at_level(logging.ERROR, logger="app.core.exceptions"):
+        response = await http.get(f"/db-error/{kind}")
     assert response.status_code == 503
     assert response.json()["code"] == "service_unavailable"
+    # Answered here and not re-raised, so this is the only log of it.
+    assert len(caplog.records) == 1
 
 
 def test_validation_fields_keep_nested_paths():

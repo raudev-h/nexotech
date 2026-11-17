@@ -8,12 +8,14 @@ import logging
 from collections.abc import Mapping
 from pathlib import Path
 
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Recruiter
 from app.models.enums import RequirementType, SeniorityLevel, WorkMode
 from app.repositories import job_openings as job_openings_repository
 from app.repositories import skills as skills_repository
+from app.schemas.auth import RecruiterAccount
 from app.schemas.job_openings import JobOpeningCreate, RequirementIn
 from app.schemas.skills import SkillCatalogSeed, SkillSeed
 from app.services import job_openings as job_openings_service
@@ -51,8 +53,23 @@ async def seed_recruiter(
             SEED_RECRUITER_PASSWORD,
         )
         return None
+    try:
+        account = RecruiterAccount(
+            email=email, full_name=DEMO_RECRUITER_FULL_NAME, password=password
+        )
+    except ValidationError as error:
+        # Only the field names: the values may include the password.
+        invalid = sorted({str(item["loc"][0]) for item in error.errors()})
+        logger.error(
+            "Invalid %s in SEED_RECRUITER_*: the demo recruiter was not created",
+            ", ".join(invalid),
+        )
+        return None
     return await recruiters_service.create_or_update(
-        session, email=email, full_name=DEMO_RECRUITER_FULL_NAME, password=password
+        session,
+        email=account.email,
+        full_name=account.full_name,
+        password=account.password,
     )
 
 

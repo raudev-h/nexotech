@@ -5,7 +5,7 @@ Ruta en el repo: `specs/001-vacantes/backend/tasks.md`
 
 Fuente: `specs/001-vacantes/backend/plan.md` (v0.3).
 
-Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ver el pipeline del MR en verde), T-BE-07.02 (aviso al frontend) y T-BE-07.03 (revisión final).
+Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ver el pipeline del MR en verde) y T-BE-07.02 (aviso al frontend).
 
 ## Convenciones
 
@@ -276,10 +276,11 @@ Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ve
   - Depende de: todas las anteriores.
   - Hecho cuando: un test comprueba que cada ruta `/v1` declara modelo de respuesta y `ErrorResponse` en sus errores; se avisa al frontend para su Fase 13 con la lista de la sección 6.4 del plan.
 
-- [ ] **T-BE-07.03 · Revisión final**
+- [x] **T-BE-07.03 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25.
   - Depende de: T-BE-07.02.
   - Hecho cuando: `.env.example` y `THIRD_PARTY.md` están al día; `/security-review` y un code-reviewer sobre el diff completo contra `main` no dejan blockers.
+  - Hecha: revisión de seguridad sin hallazgos; la revisión de código contra `main` encontró tres fallos (cuerpo ilegible → 500, errores 500 registrados dos veces, seed sin validar la contraseña), corregidos con sus tests.
 
 ## Pendiente fuera de este archivo
 
