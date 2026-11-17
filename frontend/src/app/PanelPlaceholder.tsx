@@ -1,3 +1,4 @@
+import { LogoutButton } from '../features/auth/LogoutButton'
 import { useAuth } from '../features/auth/useAuth'
 import { useTranslation } from '../features/i18n/useTranslation'
 
@@ -16,6 +17,9 @@ export function PanelPlaceholder() {
           {t('panel.signedInAs')} {session.recruiter.email}
         </p>
       ) : null}
+      <div className="mt-6">
+        <LogoutButton />
+      </div>
     </section>
   )
 }

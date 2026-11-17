@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import { saveSession } from '../features/auth/authStorage'
+import { MOCK_CREDENTIALS, MOCK_TOKEN } from '../test/msw/state'
 import App from './App'
 
 function renderAt(pathname: string) {
@@ -35,9 +37,24 @@ describe('App shell', () => {
     expect(document.querySelector('[data-route="notFound"]')).not.toBeNull()
   })
 
-  it('renderiza la ruta profunda de edición', () => {
+  it('redirige al login al pedir una ruta protegida sin sesión', async () => {
     renderAt('/panel/jobs/9/edit')
 
-    expect(document.querySelector('[data-route="panelJobEdit"]')).not.toBeNull()
+    await waitFor(() => expect(window.location.pathname).toBe('/login'))
+  })
+
+  it('renderiza la ruta profunda de edición con sesión', async () => {
+    saveSession({
+      token: MOCK_TOKEN,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      recruiter: { id: 1, email: MOCK_CREDENTIALS.email },
+    })
+    renderAt('/panel/jobs/9/edit')
+
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-route="panelJobEdit"]'),
+      ).not.toBeNull(),
+    )
   })
 })

@@ -23,7 +23,12 @@
     "submit": "Login",
     "submitting": "Signing in…",
     "noAccount": "Don't have an account?",
-    "signup": "Signup"
+    "signup": "Signup",
+    "logout": "Sign out",
+    "loggingOut": "Signing out…",
+    "draftFound": "We found an unsaved draft for this job posting.",
+    "restoreDraft": "Restore draft",
+    "discardDraft": "Discard draft"
   },
   "panel": {
     "title": "Panel",

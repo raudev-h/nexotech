@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
+import { resetEditorDraftState } from '../features/job-postings/editorDraftStorage'
 import { server } from './msw/server'
 import { resetMockAuthState } from './msw/state'
 
@@ -62,6 +63,7 @@ afterEach(() => {
   sessionStorage.clear()
   server.resetHandlers()
   resetMockAuthState()
+  resetEditorDraftState()
 })
 
 afterAll(() => {

@@ -1,4 +1,5 @@
 import { API_URL } from '../api'
+import { notifyAuthenticationRequired } from './authEvents'
 import {
   ApiFailureError,
   failureFromResponse,
@@ -86,6 +87,11 @@ export async function request<T>(
 
     if (!response.ok) {
       const errorBody = await readErrorBody(response)
+
+      if (response.status === 401 && token) {
+        notifyAuthenticationRequired()
+      }
+
       throw new ApiFailureError(failureFromResponse(response.status, errorBody))
     }
 
