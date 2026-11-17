@@ -2,6 +2,11 @@
 
 In memory and per process: with several instances the effective limit is
 multiplied by the number of instances (plan §7.2, accepted for the MVP).
+
+Every attempt counts as failed from the moment it starts and is forgotten
+only when the password turns out to be right. Checking the block and
+recording the attempt happen in one synchronous call, so concurrent requests
+cannot all pass the check while the first ones are still hashing.
 """
 
 from collections import deque
@@ -43,7 +48,17 @@ class LoginRateLimiter:
             attempts and attempts.blocked_until and now < attempts.blocked_until
         )
 
-    def register_failure(self, key: LimiterKey, now: datetime) -> None:
+    def acquire_attempt(self, key: LimiterKey, now: datetime) -> bool:
+        """Record an attempt unless the key is blocked. Never awaits.
+
+        Returns ``False`` when the key is blocked (the caller answers 429).
+        """
+        if self.is_blocked(key, now):
+            return False
+        self._record_failure(key, now)
+        return True
+
+    def _record_failure(self, key: LimiterKey, now: datetime) -> None:
         attempts = self._attempts.setdefault(key, _Attempts())
         self._drop_old_failures(attempts, now)
         attempts.failures.append(now)
@@ -54,6 +69,7 @@ class LoginRateLimiter:
             self._prune(now)
 
     def reset(self, key: LimiterKey) -> None:
+        """Forget the attempts of a key after a successful login."""
         self._attempts.pop(key, None)
 
     def clear(self) -> None:

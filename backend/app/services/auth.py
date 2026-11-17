@@ -53,7 +53,8 @@ async def login(
     now = now or _utcnow()
     email = email.lower()
     limiter_key = (email, client_ip)
-    if rate_limiter.is_blocked(limiter_key, now):
+    # Counted before the first await: see core/rate_limit.py.
+    if not rate_limiter.acquire_attempt(limiter_key, now):
         raise TooManyAttemptsException()
 
     recruiter = await recruiters_repository.get_by_email(session, email)
@@ -64,7 +65,6 @@ async def login(
     )
 
     if recruiter is None or not password_matches or not recruiter.is_active:
-        rate_limiter.register_failure(limiter_key, now)
         raise InvalidCredentialsException()
 
     rate_limiter.reset(limiter_key)

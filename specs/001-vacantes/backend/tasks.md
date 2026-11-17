@@ -246,7 +246,7 @@ Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ve
 - [x] **T-BE-06.01 · Rechazo de HTML**
   - RF: RF-B-03 (CA-B-03-10).
   - Depende de: T-BE-03.01.
-  - Hecho cuando: título o descripción con `<letra`, `</` o `<!` dan `422 html_not_allowed`; `a < b`, `1<2` y los saltos de línea se aceptan.
+  - Hecho cuando: título o descripción con una etiqueta de un elemento HTML conocido (en cualquier mayúscula), un cierre `</x` o `<!` dan `422 html_not_allowed`; `a < b`, `1<2`, los genéricos como `List<String>` y los saltos de línea se aceptan.
 
 - [x] **T-BE-06.02 · Límite de intentos de login**
   - RF: RF-B-01 (CA-B-01-07).

@@ -160,8 +160,8 @@ def test_limiter_prunes_stale_keys(monkeypatch):
     limiter = LoginRateLimiter()
     start = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
     for index in range(3):
-        limiter.register_failure((f"user{index}@example.com", "ip"), start)
-    limiter.register_failure(("late@example.com", "ip"), start + timedelta(hours=1))
+        limiter.acquire_attempt((f"user{index}@example.com", "ip"), start)
+    limiter.acquire_attempt(("late@example.com", "ip"), start + timedelta(hours=1))
     assert len(limiter._attempts) == 1
 
 
@@ -273,3 +273,83 @@ def test_account_full_name_rejects_the_null_character():
             email="ana@example.com", full_name="Ana\u0000", password="long-password"
         )
     assert error.value.errors()[0]["type"] == "null_character"
+
+
+async def test_ca_b_01_07_concurrent_attempts_cannot_skip_the_limit(monkeypatch):
+    """Ten simultaneous wrong logins: only five reach the password check.
+
+    The lookup yields to the event loop like a real query, so every request is
+    in flight before any of them finishes. No database is touched.
+    """
+    import asyncio
+
+    async def slow_unknown_email(session, email):
+        await asyncio.sleep(0)  # an unknown email: the lookup finds nothing
+
+    monkeypatch.setattr(
+        auth_service.recruiters_repository, "get_by_email", slow_unknown_email
+    )
+    limiter = LoginRateLimiter()
+    now = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
+
+    async def attempt(index: int) -> str:
+        try:
+            await auth_service.login(
+                None,
+                email="ana@example.com",
+                password=f"wrong-password-{index}",
+                client_ip="203.0.113.1",
+                now=now,
+                rate_limiter=limiter,
+            )
+        except InvalidCredentialsException:
+            return "invalid_credentials"
+        except TooManyAttemptsException:
+            return "too_many_attempts"
+        return "logged_in"
+
+    results = await asyncio.gather(*(attempt(index) for index in range(10)))
+    assert results.count("invalid_credentials") == 5
+    assert results.count("too_many_attempts") == 5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Experiencia con List<String> y Map<K, V> en Java 17.",
+        "TypeScript avanzado: Array<number>, Promise<void> y Record<string, T>.",
+        "Rust: manejo de Vec<T>, Option<T> y Result<T, E> en servicios.",
+        "Latencia p95 < 200 ms y consultas con x<y en índices compuestos.",
+    ],
+)
+async def test_ca_b_03_10_generics_in_technical_ads_are_plain_text(
+    client, auth_headers, skills, text
+):
+    response = await client.post(
+        "/v1/recruiter/job-openings",
+        json=payload(skills, description=text),
+        headers=auth_headers,
+    )
+    assert response.status_code == 201
+    assert response.json()["description"] == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Imagen <IMG SRC=x onerror=alert(1)> en mayúsculas.",
+        "Vector <svg/onload=alert(1)> sin espacio tras el nombre.",
+        "Enlace <a href='https://example.com'>aquí</a> dentro.",
+        "Cierre suelto </div> en medio del texto de la oferta.",
+        # Known false positive: "object" is an HTML element (plan §4, G-02).
+        "Java con List<Object> y genéricos en el dominio.",
+    ],
+)
+def test_ca_b_03_10_html_elements_are_rejected_in_any_case(text):
+    from pydantic import TypeAdapter, ValidationError
+
+    from app.schemas.job_openings import Description
+
+    with pytest.raises(ValidationError) as error:
+        TypeAdapter(Description).validate_python(text)
+    assert error.value.errors()[0]["type"] == "html_not_allowed"

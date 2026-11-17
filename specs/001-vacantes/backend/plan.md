@@ -56,7 +56,7 @@ Aceptadas las propuestas del plan v0.1, salvo C-09 y C-16, que están en la secc
 | C-13 | Recursos de aprendizaje | `{title, url, language}` con `language` ∈ {`es`, `en`} y `url` con `https` | `schemas/skills.py` |
 | C-14 | Categorías | Las cinco del modelo, incluida `cloud` | `SkillCategory` (sin cambios) |
 | G-01 | Límite de intentos de login | Cinco fallos por email + IP en 15 minutos → `429 too_many_attempts` | `services/auth.py` (sección 7.2) |
-| G-02 | HTML en título y descripción | Rechazar `<letra`, `</` y `<!` con `422 html_not_allowed` | `schemas/job_openings.py` |
+| G-02 | HTML en título y descripción | Rechazar con `422 html_not_allowed` un `<` seguido del nombre de un elemento HTML conocido (`HTML_ELEMENTS`, sin distinguir mayúsculas) y de espacio, `/` o `>`; cualquier `</letra`; y `<!`. Los genéricos (`List<String>`, `Vec<T>`) son texto. Falso positivo conocido: un genérico cuyo argumento es un elemento HTML, como `List<Object>` | `schemas/job_openings.py` |
 | G-03 | Base de datos caída | `503 service_unavailable` | `core/exceptions.py` |
 | G-04 | Validación del login | `EmailStr` normalizado a minúsculas; contraseña de 8 a 128 caracteres | `schemas/auth.py` |
 | G-12 / G-13 | Catálogo y alias | 30 habilidades como mínimo; alias únicos en todo el catálogo, en minúsculas y sin espacios | `seed/skills.json`, `schemas/skills.py` |
@@ -201,6 +201,8 @@ Cada fila es una sesión abierta. El token en sí nunca se guarda, solo su hash 
 ### 7.2 Límite de intentos (G-01)
 
 Sin tabla: un contador en memoria por `(email, ip)` con ventana de 15 minutos, en `core/rate_limit.py`. FastAPI Cloud puede correr varias instancias, así que el límite es por instancia. Es aceptable para el MVP y queda documentado como riesgo.
+
+Cada intento cuenta como fallido desde que empieza y se olvida solo si la contraseña es correcta. `acquire_attempt` comprueba el bloqueo y registra el intento en una sola llamada sin `await`, así que diez peticiones simultáneas no pueden pasar todas la comprobación mientras las primeras siguen calculando el hash.
 
 ### 7.3 Consultas
 
