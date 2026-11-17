@@ -284,5 +284,5 @@ Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ve
 
 ## Pendiente fuera de este archivo
 
-- MR de docs con las decisiones de la sección 2 del plan: spec (C-01, C-02, C-07, C-08, C-09, C-16), glosario de la constitución, RNF-BE-22 y `data-model.md` (`recruiter_sessions`).
+- Hecho: las decisiones de la sección 2 del plan están en la spec (v0.5), la constitución (v0.3), RNF-BE-22, `data-model.md` (v0.2) y `docs/decisions.md`.
 - Avisar al frontend de los cambios de contrato (plan, sección 6.4).

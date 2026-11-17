@@ -1,6 +1,6 @@
 # Constitución de NEXOTECH
 
-Versión 0.2 (borrador para revisar) · 14 de noviembre de 2026 · Raúl y Aniel
+Versión 0.3 (borrador para revisar) · 17 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `docs/constitution.md`
 
 Este documento recoge los principios que no se negocian en ninguna feature. Si una spec, un plan o una tarea contradice la constitución, manda la constitución. Lo que no está aquí lo decide la spec de cada feature.
@@ -57,9 +57,9 @@ Este documento recoge los principios que no se negocian en ninguna feature. Si u
 
 ## VIII. Código legible: los identificadores en inglés
 
-- **Todo identificador está en inglés y se describe a sí mismo**: variables, funciones, clases, módulos, tablas, columnas, endpoints, valores de enums y códigos de error. Se prefiere `calculate_match_score(application, job_posting)` a `calc(a, j)`. Nada de abreviaturas salvo las universales (`id`, `url`, `api`, `db`).
+- **Todo identificador está en inglés y se describe a sí mismo**: variables, funciones, clases, módulos, tablas, columnas, endpoints, valores de enums y códigos de error. Se prefiere `calculate_match_score(application, job_opening)` a `calc(a, j)`. Nada de abreviaturas salvo las universales (`id`, `url`, `api`, `db`).
 - Convenciones: en Python, `snake_case` para funciones y variables y `PascalCase` para clases. En TypeScript, `camelCase` para funciones y variables y `PascalCase` para componentes y tipos. En la base de datos, tablas y columnas en `snake_case`.
-- Los códigos de error son identificadores estables en inglés (p. ej. `job_posting_not_found`).
+- Los códigos de error son identificadores estables en inglés (p. ej. `job_opening_not_found`).
 - Las specs, los planes, la documentación y los mensajes de commit se escriben en español.
 - Los comentarios explican el **porqué**, no el qué. Si un comentario hace falta para entender qué hace el código, primero se mejoran los nombres.
 - Las palabras del dominio se traducen siempre igual, según el glosario del final.
@@ -67,7 +67,7 @@ Este documento recoge los principios que no se negocian en ninguna feature. Si u
 ## IX. Bilingüe desde el primer día: español e inglés
 
 - La aplicación está disponible en **español e inglés** desde la primera feature. El idioma por defecto es el español, y el usuario puede cambiarlo en cualquier pantalla.
-- **Ningún texto visible se escribe en el código.** Cada texto se identifica con una clave (p. ej. `jobPosting.closedNotice`) y su contenido vive en un archivo por idioma (p. ej. `locales/es.json` y `locales/en.json`). El código solo usa claves.
+- **Ningún texto visible se escribe en el código.** Cada texto se identifica con una clave (p. ej. `jobOpening.closedNotice`) y su contenido vive en un archivo por idioma (p. ej. `locales/es.json` y `locales/en.json`). El código solo usa claves.
 - Cada idioma se **redacta**, no se traduce palabra por palabra. Lo que importa es que el texto suene natural en cada idioma, aunque las frases no coincidan.
 - Una clave que existe en un idioma tiene que existir en el otro. Un test lo comprueba, y una clave que falte hace fallar el pipeline.
 - **Backend:** los errores de la API devuelven un código estable (`code`) y, si hacen falta, sus parámetros. El frontend muestra el texto que corresponde a ese código en el idioma activo. El campo `message` es solo una ayuda para desarrolladores y nunca se muestra al usuario.
@@ -115,10 +115,10 @@ Este documento recoge los principios que no se negocian en ninguna feature. Si u
 | Reclutador | `Recruiter` |
 | Candidato | `Candidate` |
 | Habilidad / catálogo de habilidades | `Skill` / `skill_catalog` |
-| Vacante | `JobPosting` |
+| Vacante | `JobOpening` (tabla `job_openings`) |
 | Requisito de la vacante (obligatorio / deseable) | `JobRequirement` (`required` / `preferred`) |
 | Estado de la vacante (borrador / publicada / cerrada) | `draft` / `published` / `closed` |
-| Nivel (junior / semi-senior / senior) | `junior` / `mid` / `senior` |
+| Nivel (junior / semi-senior / senior) | `junior` / `semi_senior` / `senior` |
 | Modalidad (remoto / presencial / híbrido) | `remote` / `onsite` / `hybrid` |
 | Postulación | `Application` |
 | Etapa (recibida / en revisión / entrevista / oferta / descartada) | `Stage`: `received` / `in_review` / `interview` / `offer` / `rejected` |

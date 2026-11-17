@@ -5,7 +5,7 @@ Ruta en el repo: `specs/001-vacantes/backend/plan.md`
 
 Estado: **aprobado por Raúl**. La v0.3 cambia JWT por un token opaco (C-16) y no deja aprobaciones pendientes.
 
-Fuente: `specs/001-vacantes/spec.md` (v0.4). Precedencia: constitución → `docs/producto.md` y RNF → spec → este plan. Si algo del plan contradice la spec, manda la spec. La excepción son las decisiones de la sección 2: se tomaron después de la spec y se trasladarán a ella en un MR de docs.
+Fuente: `specs/001-vacantes/spec.md` (v0.5, que ya recoge las decisiones de la sección 2). Precedencia: constitución → `docs/producto.md` y RNF → spec → este plan. Si algo del plan contradice la spec, manda la spec.
 
 Este plan fija el **contrato definitivo** que consume `specs/001-vacantes/frontend/plan.md` (su §3). Las diferencias con la propuesta del frontend están en la sección 6.4.
 
@@ -17,7 +17,7 @@ Fuera: todo lo de la sección 3 de la spec, más la parte de interfaz de RF-B-07
 
 ## 2. Decisiones (16 nov 2026, Raúl)
 
-Pendiente de reflejarlas en la spec, la constitución y `data-model.md`, en un MR de docs sin código.
+Ya reflejadas en la spec (v0.5), el glosario de la constitución (v0.3), RNF-BE-22, `data-model.md` (v0.2) y `docs/decisions.md`.
 
 | Tema | Decisión | Consecuencias en el backend |
 |---|---|---|
@@ -315,10 +315,10 @@ Cada fase deja la suite en verde. Las tareas están en `specs/001-vacantes/backe
 
 1. **Contrato del frontend.** Las fases 0 y 1 del frontend ya están cerradas contra un mock con otros nombres (sección 6.4). Cuanto antes se publique `/openapi.json` de la fase 2, menos rehace el frontend.
 2. **Límite de intentos por instancia** (7.2). Si FastAPI Cloud escala a varias instancias, el límite efectivo se multiplica.
-3. **Constitución desalineada.** Hasta que el MR de docs corrija el glosario (C-01, C-02), un agente que lea la constitución propondrá `job_posting` y `mid`. Este plan manda sobre eso por la sección 2.
+3. **Numeración de los RF (C-17).** Sigue abierta en la spec: RF-B-07 y RF-B-08 son la interfaz bilingüe y el detalle del panel, aunque el borrador de backend reservaba RF-B-07 en adelante para postulaciones.
 4. **IP real del cliente.** `fastapi run` solo acepta `X-Forwarded-For` de `127.0.0.1` y `::1` (valor por defecto de `FORWARDED_ALLOW_IPS` en uvicorn). Si el proxy de FastAPI Cloud no es local, todos los clientes comparten su IP y la clave del límite de intentos queda en el email: sigue limitando los intentos por cuenta, pero cualquiera que conozca el email de un reclutador puede bloquearlo 15 minutos. Tras el despliegue hay que registrar una vez `request.client.host`; si es la IP del proxy, configurar `FORWARDED_ALLOW_IPS` con las IP del proxy (o `*` si la app solo es accesible a través de él) o aceptar el riesgo para el MVP.
 
 ## 15. Próximos pasos
 
-1. MR de docs: decisiones de la sección 2 en la spec, la constitución y `data-model.md`.
-2. Ejecutar `specs/001-vacantes/backend/tasks.md`.
+1. Cerrar T-BE-00.07 con el pipeline del MR y T-BE-07.02 avisando al frontend.
+2. Tras el despliegue: seed en Supabase, medición de rendimiento en producción y verificación de la IP del cliente (riesgo 4).

@@ -1,6 +1,6 @@
 # Modelo de datos — MVP de NEXOTECH
 
-Versión 0.1 (borrador para revisar) · 16 de noviembre de 2026 · Raúl
+Versión 0.2 (borrador para revisar) · 17 de noviembre de 2026 · Raúl
 Ruta en el repo: `specs/000-mvp/data-model.md`
 Deriva de: `rf.md` §8 (entidades) y `rnf-backend.md` (RNF-BE-03, 05, 07, 23).
 Implementación: `backend/app/models/` y `backend/migrations/versions/`.
@@ -23,6 +23,7 @@ Implementación: `backend/app/models/` y `backend/migrations/versions/`.
 ```mermaid
 erDiagram
     recruiters ||--o{ job_openings : "crea"
+    recruiters ||--o{ recruiter_sessions : "abre"
     job_openings ||--o{ job_opening_requirements : "exige"
     skills ||--o{ job_opening_requirements : "es requisito"
     job_openings ||--o{ applications : "recibe"
@@ -141,6 +142,20 @@ Por la regla de `rf.md` §8, el análisis, la caché del matching y la retroalim
 - "Prevalece la detectada" (RF-F1-07) lo resuelve la función de matching; las dos filas pueden convivir.
 - Al relanzar el análisis (RF-F1-01), el servicio borra las filas `detected` de esa postulación y las vuelve a crear en la misma transacción.
 
+### 3.7 `recruiter_sessions` — sesiones del reclutador (RF-B-01)
+
+Una fila por sesión abierta. El token de sesión es opaco (256 bits de `secrets`) y **nunca se guarda**: solo su SHA-256 (constitución V, CA-B-01-06). El logout borra la fila.
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `id` | uuid | PK |
+| `recruiter_id` | uuid | NN, FK `recruiters` (`CASCADE`), índice |
+| `token_hash` | varchar(64) | NN, único. SHA-256 en hex (`CHECK ^[0-9a-f]{64}$`) |
+| `expires_at` | timestamptz | NN. Como máximo 8 horas después del login (RNF-BE-04) |
+| `created_at` | timestamptz | NN |
+
+**En el servicio:** una sesión vale si su `expires_at` no ha pasado y su reclutador sigue activo. Las filas caducadas de un reclutador se borran cuando vuelve a iniciar sesión.
+
 ## 4. Seguridad en Supabase (RNF-BE-07)
 
 La segunda migración (`lock down supabase api roles`):
@@ -159,6 +174,7 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 |---|---|
 | `c79478762e23` | `create mvp schema`: las 6 tablas, restricciones e índices |
 | `64185226bddd` | `lock down supabase api roles` |
+| `1fac88b50e12` | `create recruiter sessions`: tabla `recruiter_sessions` con RLS y sin permisos para `anon` ni `authenticated` |
 
 - `DATABASE_URL` sale solo del entorno; `alembic.ini` no guarda ninguna URL. En Supabase: session pooler (puerto 5432) con `?ssl=require`.
 - Nombres de archivo con fecha (`2026_11_16_2041-<rev>_<slug>.py`) para que el orden se lea en el árbol.

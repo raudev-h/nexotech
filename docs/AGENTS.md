@@ -17,7 +17,9 @@ Monorepo:
 Backend (desde `backend/`):
 
 * Ejecutar: `uv run fastapi dev` (o `docker compose up` desde la raíz: API + Postgres)
-* Tests: `uv run pytest`
+* Tests: `uv run --env-file ../.env pytest` (en una terminal de VS Code basta `uv run pytest`). Los tests usan `TEST_DATABASE_URL`, cuyo nombre de base debe terminar en `_test`: el esquema se recrea en cada ejecución. Necesitan Postgres levantado (`docker compose up db`).
+* Migraciones: `uv run --env-file ../.env alembic upgrade head` y `uv run --env-file ../.env alembic check` (usan `DATABASE_URL`, la base de desarrollo)
+* Datos de demo: `uv run --env-file ../.env python -m app.seed --with-demo-job-openings` (necesita `SEED_RECRUITER_EMAIL` y `SEED_RECRUITER_PASSWORD`)
 * Lint/formato: `uv run ruff check . && uv run ruff format --check .`
 * Comprobar el arranque de producción: `uv run fastapi run`
 
@@ -30,7 +32,7 @@ Frontend (desde `frontend/`):
 
 ## Estilo y convenciones
 
-* **Identificadores en inglés y autodescriptivos**: variables, funciones, clases, tablas, columnas, endpoints, enums y códigos de error. Los términos del dominio se traducen según el glosario de `docs/constitution.md` (p. ej. vacante → `JobPosting`, postulación → `Application`).
+* **Identificadores en inglés y autodescriptivos**: variables, funciones, clases, tablas, columnas, endpoints, enums y códigos de error. Los términos del dominio se traducen según el glosario de `docs/constitution.md` (p. ej. vacante → `JobOpening`, postulación → `Application`).
 * **Ningún texto visible en el código.** Todo texto de la interfaz va en los archivos de idioma (español e inglés) y se usa por su clave. Los errores de la API llevan un `code` estable que el frontend traduce. Ver el principio IX de la constitución.
 * Python 3.12 con tipado completo; toda entrada y salida de la API se declara con modelos Pydantic. TypeScript en el frontend; la URL de la API solo se lee en `src/lib/api.ts`, y los tipos de la API se generan desde `/openapi.json`.
 * Specs, documentación, commits y MRs en español. Commits con Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`…).
