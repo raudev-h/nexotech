@@ -11,10 +11,24 @@ import {
   MOCK_CREDENTIALS,
   MOCK_RATE_LIMITED_EMAIL,
 } from '../../test/msw/state'
+import {
+  readEditorDraft,
+  saveEditorDraft,
+  type EditorDraftForm,
+} from '../job-postings/editorDraftStorage'
 import { AuthProvider } from './AuthProvider'
 import { LoginPage } from './LoginPage'
 
 const t = (key: Parameters<typeof translate>[1]) => translate('es', key)
+
+const draftForm: EditorDraftForm = {
+  title: 'Backend Engineer',
+  description: 'A job description long enough to be a draft.',
+  level: 'mid',
+  modality: 'remote',
+  location: '',
+  requirements: [{ skillId: 1, kind: 'required' }],
+}
 
 function renderAt(pathname: string) {
   window.history.replaceState({}, '', pathname)
@@ -135,5 +149,47 @@ describe('LoginPage', () => {
     await fillAndSubmit(MOCK_CREDENTIALS.email, MOCK_CREDENTIALS.password)
 
     expect(await screen.findByText(t('errors.network'))).toBeInTheDocument()
+  })
+
+  it('tras el login ofrece recuperar el borrador y vuelve a la edición', async () => {
+    saveEditorDraft({
+      jobPostingId: '1',
+      returnTo: '/panel/jobs/1/edit',
+      form: draftForm,
+    })
+    renderAt('/login?returnTo=%2Fpanel%2Fjobs%2F1%2Fedit')
+
+    await fillAndSubmit(MOCK_CREDENTIALS.email, MOCK_CREDENTIALS.password)
+
+    expect(await screen.findByText(t('auth.draftFound'))).toBeInTheDocument()
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: t('auth.restoreDraft') }))
+
+    await waitFor(() =>
+      expect(window.location.pathname).toBe('/panel/jobs/1/edit'),
+    )
+    expect(readEditorDraft('1')).not.toBeNull()
+  })
+
+  it('tras el login permite descartar el borrador y vuelve a la edición', async () => {
+    saveEditorDraft({
+      jobPostingId: '1',
+      returnTo: '/panel/jobs/1/edit',
+      form: draftForm,
+    })
+    renderAt('/login?returnTo=%2Fpanel%2Fjobs%2F1%2Fedit')
+
+    await fillAndSubmit(MOCK_CREDENTIALS.email, MOCK_CREDENTIALS.password)
+
+    expect(await screen.findByText(t('auth.draftFound'))).toBeInTheDocument()
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: t('auth.discardDraft') }))
+
+    await waitFor(() =>
+      expect(window.location.pathname).toBe('/panel/jobs/1/edit'),
+    )
+    expect(readEditorDraft('1')).toBeNull()
   })
 })

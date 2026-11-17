@@ -23,7 +23,12 @@
     "submit": "Login",
     "submitting": "Entrando…",
     "noAccount": "¿No tienes una cuenta?",
-    "signup": "Regístrate"
+    "signup": "Regístrate",
+    "logout": "Cerrar sesión",
+    "loggingOut": "Cerrando sesión…",
+    "draftFound": "Encontramos un borrador sin guardar de esta vacante.",
+    "restoreDraft": "Recuperar borrador",
+    "discardDraft": "Descartar borrador"
   },
   "panel": {
     "title": "Panel",

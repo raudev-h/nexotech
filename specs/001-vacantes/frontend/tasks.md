@@ -136,45 +136,46 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
 
 ## Fase 2 · T-FE-02: sesión, guardas, logout y caducidad
 
-- [ ] **T-FE-02.01 · ProtectedRoute**
+- [x] **T-FE-02.01 · ProtectedRoute**
   - RF: RF-B-01 (CA-01-03).
   - Depende de: T-FE-01.02, T-FE-00.01.
   - Hecho cuando: con `checking` no redirige; con `anonymous` redirige a `/login?returnTo=...`.
 
-- [ ] **T-FE-02.02 · Restaurar sesión al recargar**
+- [x] **T-FE-02.02 · Restaurar sesión al recargar**
   - RF: RF-B-01 (CA-01-03).
   - Depende de: T-FE-02.01, T-FE-01.07.
   - Hecho cuando: un token válido más `GET /auth/session` autentica tras recargar; un token inválido limpia la sesión y redirige.
 
-- [ ] **T-FE-02.03 · Logout**
+- [x] **T-FE-02.03 · Logout**
   - RF: RF-B-01 (CA-01-04).
   - Depende de: T-FE-02.02.
   - Hecho cuando: llama a `POST /auth/logout`, borra `nexotech.session` y redirige; un uso posterior del token recibe `401` en MSW.
 
-- [ ] **T-FE-02.04 · Manejo global de 401**
+- [x] **T-FE-02.04 · Manejo global de 401**
   - RF: RF-B-01 (CA-01-03); RF-B-08 (CA-08-03).
   - Depende de: T-FE-02.02.
   - Hecho cuando: cualquier llamada autenticada que recibe `401` limpia la sesión y redirige al login.
 
-- [ ] **T-FE-02.05 · Borrador del editor**
+- [x] **T-FE-02.05 · Borrador del editor**
   - RF: RF-B-01 (CA-01-11).
   - Depende de: T-FE-01.01.
   - Hecho cuando: los tests guardan, leen y borran el borrador por vacante en `sessionStorage`; no se guarda token ni contraseña.
 
-- [ ] **T-FE-02.06 · Aviso de caducidad**
+- [x] **T-FE-02.06 · Aviso de caducidad**
   - RF: RF-B-01 (CA-01-11).
   - Depende de: T-FE-02.04, T-FE-02.05.
   - Hecho cuando: al caducar mientras se edita se muestra el aviso, se guarda el borrador y se redirige al login.
 
-- [ ] **T-FE-02.07 · Restaurar borrador tras login**
+- [x] **T-FE-02.07 · Restaurar borrador tras login**
   - RF: RF-B-01 (CA-01-11, CA-01-10).
   - Depende de: T-FE-02.06.
   - Hecho cuando: tras un login correcto se ofrece recuperar el borrador y se vuelve a la pantalla de edición.
 
-- [ ] **T-FE-02.08 · Cierre de T-FE-02**
+- [x] **T-FE-02.08 · Cierre de T-FE-02**
   - RF: RF-B-01 (CA-01-03, CA-01-04, CA-01-10, CA-01-11); RF-B-08 (CA-08-03).
   - Depende de: T-FE-02.01 a T-FE-02.07.
   - Hecho cuando: los tests de sesión, guardas, logout y caducidad están verdes; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock; se reconfirma en la Fase 13. `npm run test` (92 tests), `npm run lint` y `npm run build` están verdes.
 
 ## Fase 3 · T-FE-03: interfaz bilingüe completa
 
