@@ -63,9 +63,17 @@ backend-licencias:
     - uv run pip-licenses --format=markdown --with-urls
     - uv run pip-licenses --partial-match --fail-on="GPL"
 
+# ¡Cuidado con DATABASE_URL en los jobs de test! El proyecto define
+# DATABASE_URL (producción, protegida) para el job deploy, y en GitLab las
+# variables del proyecto tienen prioridad sobre las `variables:` de este
+# archivo. En main, un `DATABASE_URL:` aquí se ignora y el job apunta a
+# Supabase. Por eso estos jobs usan otros nombres y fijan DATABASE_URL con
+# `export` dentro del script, que sí tiene prioridad.
+
 # Los tests de servicio y de API necesitan PostgreSQL. Misma imagen que
 # backend-migraciones: el runner ya la tiene (pull_policy if-not-present).
-# El nombre de la base debe terminar en _test (lo exige tests/conftest.py).
+# tests/conftest.py usa TEST_DATABASE_URL antes que DATABASE_URL y exige que
+# el nombre de la base termine en _test.
 backend-test:
   extends: .backend
   stage: test
@@ -76,12 +84,14 @@ backend-test:
     POSTGRES_USER: nexotech
     POSTGRES_PASSWORD: nexotech
     POSTGRES_DB: nexotech_test
-    DATABASE_URL: postgresql://nexotech:nexotech@postgres:5432/nexotech_test
+    TEST_DATABASE_URL: postgresql://nexotech:nexotech@postgres:5432/nexotech_test
   script:
     - uv run pytest -q
 
 # Ciclo completo de las migraciones contra un PostgreSQL real (data-model.md §5):
 # upgrade -> sin diferencias con los modelos -> downgrade -> upgrade.
+# El downgrade borra todas las tablas: solo puede correr contra el servicio
+# postgres de este job, nunca contra producción.
 backend-migraciones:
   extends: .backend
   stage: test
@@ -92,8 +102,14 @@ backend-migraciones:
     POSTGRES_USER: nexotech
     POSTGRES_PASSWORD: nexotech
     POSTGRES_DB: nexotech
-    DATABASE_URL: postgresql://nexotech:nexotech@postgres:5432/nexotech
+    MIGRATIONS_DATABASE_URL: postgresql://nexotech:nexotech@postgres:5432/nexotech
   script:
+    - export DATABASE_URL="$MIGRATIONS_DATABASE_URL"
+    - |
+      case "$DATABASE_URL" in
+        *@postgres:5432/*) ;;
+        *) echo "DATABASE_URL no apunta al servicio postgres del job: se cancela"; exit 1 ;;
+      esac
     - uv run alembic upgrade head
     - uv run alembic check
     - uv run alembic downgrade base
