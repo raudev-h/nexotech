@@ -6,6 +6,7 @@ import {
   MOCK_CREDENTIALS,
   MOCK_INVALID_FIELD_EMAIL,
   MOCK_RATE_LIMITED_EMAIL,
+  MOCK_SKILLS,
   MOCK_TOKEN,
   MOCK_UNAVAILABLE_EMAIL,
   revokeMockToken,
@@ -99,4 +100,6 @@ export const handlers = [
     revokeMockToken(token as string)
     return new Response(null, { status: 204 })
   }),
+
+  http.get(`${API_URL}/skills`, () => jsonResponse(MOCK_SKILLS, 200)),
 ]

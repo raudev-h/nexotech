@@ -65,7 +65,8 @@
       "language": "Language",
       "framework": "Framework",
       "database": "Database",
-      "tool": "Tool"
+      "tool": "Tool",
+      "cloud": "Cloud"
     }
   },
   "jobPosting": {},

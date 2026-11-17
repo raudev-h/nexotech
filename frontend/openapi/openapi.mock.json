@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "NEXOTECH API (mock de las fases 0 y 1)",
-    "version": "0.1.0",
-    "description": "Contrato provisional de autenticación. Se sustituye por /openapi.json en la Fase 13."
+    "title": "NEXOTECH API (mock de las fases 0 a 4)",
+    "version": "0.2.0",
+    "description": "Contrato provisional de autenticación y catálogo de habilidades. Se sustituye por /openapi.json en la Fase 13."
   },
   "paths": {
     "/auth/login": {
@@ -139,6 +139,37 @@
           }
         }
       }
+    },
+    "/skills": {
+      "get": {
+        "operationId": "getSkills",
+        "description": "Catálogo cerrado y de solo lectura, ordenado por categoría y nombre.",
+        "responses": {
+          "200": {
+            "description": "Catálogo completo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Skill"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -148,8 +179,31 @@
         "scheme": "bearer"
       }
     },
-    "schemas": {
-      "Recruiter": {
+      "schemas": {
+        "SkillCategory": {
+          "type": "string",
+          "enum": ["language", "framework", "database", "tool", "cloud"]
+        },
+        "Skill": {
+          "type": "object",
+          "required": ["id", "slug", "name", "category"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "category": {
+              "$ref": "#/components/schemas/SkillCategory"
+            }
+          }
+        },
+        "Recruiter": {
         "type": "object",
         "required": ["id", "email"],
         "properties": {

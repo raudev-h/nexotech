@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useState } from 'react'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { ErrorState } from '../../components/ui/ErrorState'
+import { LoadingState } from '../../components/ui/LoadingState'
+import { normalizeError } from '../../lib/api/errors'
+import type { TranslationKey } from '../i18n/i18n'
+import { useTranslation } from '../i18n/useTranslation'
+import { getSkillsRequest, type Skill, type SkillCategory } from './skillApi'
+import { skillCategoryKey } from './skillCategoryLabels'
+import { addSkillWithoutDuplicates, removeSkill } from './skillSelection'
+
+const CATEGORY_ORDER: SkillCategory[] = [
+  'language',
+  'framework',
+  'database',
+  'tool',
+  'cloud',
+]
+
+export interface SkillPickerProps {
+  selectedSkillIds: string[]
+  onSelectionChange: (selectedSkillIds: string[]) => void
+}
+
+function catalogErrorKey(code: string): TranslationKey {
+  switch (code) {
+    case 'service_unavailable':
+      return 'errors.serviceUnavailable'
+    case 'network':
+      return 'errors.network'
+    default:
+      return 'errors.unknown'
+  }
+}
+
+export function SkillPicker({
+  selectedSkillIds,
+  onSelectionChange,
+}: SkillPickerProps) {
+  const { t } = useTranslation()
+  const [catalog, setCatalog] = useState<{
+    requestId: number
+    skills: Skill[] | null
+    errorCode: string | null
+  }>({ requestId: 0, skills: null, errorCode: null })
+  const [reloadCount, setReloadCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+
+    getSkillsRequest()
+      .then((skills) => {
+        if (active) setCatalog({ requestId: reloadCount, skills, errorCode: null })
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setCatalog({
+            requestId: reloadCount,
+            skills: null,
+            errorCode: normalizeError(reason).code,
+          })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [reloadCount])
+
+  const isCurrentRequest = catalog.requestId === reloadCount
+  const skills = isCurrentRequest ? catalog.skills : null
+  const errorCode = isCurrentRequest ? catalog.errorCode : null
+
+  const retry = useCallback(() => setReloadCount((count) => count + 1), [])
+
+  const toggleSkill = (skillId: string, isSelected: boolean) => {
+    onSelectionChange(
+      isSelected
+        ? removeSkill(selectedSkillIds, skillId)
+        : addSkillWithoutDuplicates(selectedSkillIds, skillId),
+    )
+  }
+
+  if (errorCode) {
+    return (
+      <ErrorState
+        title={t('common.errorTitle')}
+        description={t(catalogErrorKey(errorCode))}
+        retryLabel={t('common.retry')}
+        onRetry={retry}
+      />
+    )
+  }
+
+  if (skills === null) {
+    return <LoadingState message={t('common.loading')} />
+  }
+
+  if (skills.length === 0) {
+    return (
+      <EmptyState
+        title={t('common.emptyTitle')}
+        description={t('common.emptyDescription')}
+      />
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      {CATEGORY_ORDER.map((category) => {
+        const items = skills.filter((skill) => skill.category === category)
+        if (items.length === 0) return null
+
+        return (
+          <fieldset key={category} className="rounded-lg border border-white/20 p-4">
+            <legend className="px-2 font-semibold text-slate-100">
+              {t(skillCategoryKey(category))}
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {items.map((skill) => (
+                <label
+                  key={skill.id}
+                  htmlFor={`skill-${skill.id}`}
+                  className="flex items-center gap-2 text-slate-200"
+                >
+                  <input
+                    id={`skill-${skill.id}`}
+                    type="checkbox"
+                    checked={selectedSkillIds.includes(skill.id)}
+                    onChange={() =>
+                      toggleSkill(skill.id, selectedSkillIds.includes(skill.id))
+                    }
+                  />
+                  <span>{skill.name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )
+      })}
+    </div>
+  )
+}

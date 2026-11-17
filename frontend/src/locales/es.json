@@ -65,7 +65,8 @@
       "language": "Lenguaje",
       "framework": "Framework",
       "database": "Base de datos",
-      "tool": "Herramienta"
+      "tool": "Herramienta",
+      "cloud": "Nube"
     }
   },
   "jobPosting": {},

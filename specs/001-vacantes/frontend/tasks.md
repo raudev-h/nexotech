@@ -209,30 +209,31 @@ Nota: fase exclusivamente de interfaz; no consume la API ni necesita mocks, aunq
 
 ## Fase 4 · T-FE-04: catálogo de habilidades
 
-- [ ] **T-FE-04.01 · Cliente del catálogo** ⛔
+- [x] **T-FE-04.01 · Cliente del catálogo** ⛔
   - RF: RF-B-02; apoyo a RF-B-03 (CA-03-06) y RF-B-05 (CA-05-07).
   - Depende de: T-FE-00.08 y contrato de `GET /skills`.
   - Hecho cuando: MSW cubre carga, error y reintento, y los tipos vienen de `types.gen.ts`.
 
-- [ ] **T-FE-04.02 · Etiquetas de categoría**
+- [x] **T-FE-04.02 · Etiquetas de categoría**
   - RF: RF-B-02 (CA-02-03).
   - Depende de: T-FE-04.01.
   - Hecho cuando: los tests traducen las cuatro categorías y no traducen los nombres de las habilidades.
 
-- [ ] **T-FE-04.03 · SkillPicker de solo lectura**
+- [x] **T-FE-04.03 · SkillPicker de solo lectura**
   - RF: RF-B-02 (CA-02-01, CA-02-03).
   - Depende de: T-FE-04.02, T-FE-00.06.
   - Hecho cuando: se puede seleccionar por rol y etiqueta y no existe ninguna acción de edición del catálogo.
 
-- [ ] **T-FE-04.04 · Prevención de duplicados**
+- [x] **T-FE-04.04 · Prevención de duplicados**
   - RF: RF-B-03 (CA-03-06 parcial).
   - Depende de: T-FE-04.03.
   - Hecho cuando: un test impide añadir dos veces la misma habilidad.
 
-- [ ] **T-FE-04.05 · Cierre de T-FE-04**
+- [x] **T-FE-04.05 · Cierre de T-FE-04**
   - RF: RF-B-02 (CA-02-01, CA-02-03; lectura de CA-02-02 y CA-02-06).
   - Depende de: T-FE-04.01 a T-FE-04.04.
   - Hecho cuando: la suite del catálogo está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock ampliado con `GET /skills`; se reconfirma en la Fase 13. `npm run test` (132 tests), `npm run lint` y `npm run build` en verde. Se añade también `cloud` entre las categorías porque la spec y el modelo de datos la definen; los textos se mantienen en `es.json` y `en.json`.
 
 ## Fase 5 · T-FE-05: listado del panel
 

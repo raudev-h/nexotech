@@ -11,6 +11,7 @@ import {
 
 type ErrorResponse = components['schemas']['ErrorResponse']
 type SessionResponse = components['schemas']['SessionResponse']
+type Skill = components['schemas']['Skill']
 
 function login(body: { email: string; password: string }) {
   return fetch(`${API_URL}/auth/login`, {
@@ -105,5 +106,20 @@ describe('handlers MSW de autenticación', () => {
 
     expect(logout.status).toBe(204)
     expect((await getSession(MOCK_TOKEN)).status).toBe(401)
+  })
+
+  it('devuelve el catálogo de habilidades sin alias ni recursos de aprendizaje', async () => {
+    const response = await fetch(`${API_URL}/skills`)
+
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as Skill[]
+    expect(body[0]).toEqual({
+      id: expect.any(String),
+      slug: expect.any(String),
+      name: expect.any(String),
+      category: expect.any(String),
+    })
+    expect(JSON.stringify(body)).not.toContain('detection_aliases')
+    expect(JSON.stringify(body)).not.toContain('learning_resources')
   })
 })
