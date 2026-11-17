@@ -8,6 +8,7 @@ from app.api.dependencies import PaginationDep, SessionDep
 from app.models.enums import SeniorityLevel
 from app.schemas.common import Page, error_responses
 from app.schemas.job_openings import JobOpeningDetail, JobOpeningSummary
+from app.schemas.skills import SLUG_MAX_LENGTH, SLUG_PATTERN
 from app.services import job_openings as job_openings_service
 
 router = APIRouter(prefix="/job-openings", tags=["job openings"])
@@ -19,7 +20,12 @@ async def list_published_job_openings(
     pagination: PaginationDep,
     seniority_level: SeniorityLevel | None = None,
     skill: Annotated[
-        str | None, Query(description="Skill slug, required or preferred")
+        str | None,
+        Query(
+            description="Skill slug, required or preferred",
+            pattern=SLUG_PATTERN,
+            max_length=SLUG_MAX_LENGTH,
+        ),
     ] = None,
 ) -> Page[JobOpeningSummary]:
     """Published openings, newest first. An empty list is not an error."""

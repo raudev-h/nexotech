@@ -2,7 +2,23 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+from pydantic_core import PydanticCustomError
+
+NULL_CHARACTER_ERROR_TYPE = "null_character"
+
+
+def reject_null_character(value: str) -> str:
+    """PostgreSQL cannot store U+0000 in text columns: reject it as input
+    instead of letting the driver fail with a 500."""
+    if "\x00" in value:
+        raise PydanticCustomError(
+            NULL_CHARACTER_ERROR_TYPE, "The null character is not allowed"
+        )
+    return value
+
+
+NoNullCharacter = AfterValidator(reject_null_character)
 
 
 class ErrorResponse(BaseModel):

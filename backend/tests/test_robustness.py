@@ -230,3 +230,46 @@ async def test_rnf_be_29_password_and_token_never_reach_the_logs(
     assert RECRUITER_PASSWORD not in caplog.text
     assert "wrong-password" not in caplog.text
     assert token not in caplog.text
+
+
+# --- Null character: PostgreSQL cannot store U+0000 in text --------------------------
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("title", "Back\u0000end Python"),
+        ("description", "Descripción suficientemente larga\u0000 con un nulo"),
+        ("location", "La\u0000Habana"),
+    ],
+)
+async def test_null_character_in_free_text_is_validation_error(
+    client, auth_headers, skills, db_session, field, value
+):
+    response = await client.post(
+        "/v1/recruiter/job-openings",
+        json=payload(skills, **{field: value}),
+        headers=auth_headers,
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"
+    assert response.json()["fields"] == {field: ["null_character"]}
+
+
+@pytest.mark.parametrize("skill", ["%00", "fast%00api", "FastAPI", "-docker", "a" * 61])
+async def test_public_skill_filter_must_look_like_a_slug(client, skill):
+    response = await client.get(f"/v1/job-openings?skill={skill}")
+    assert response.status_code == 422
+    assert list(response.json()["fields"]) == ["skill"]
+
+
+def test_account_full_name_rejects_the_null_character():
+    from pydantic import ValidationError
+
+    from app.schemas.auth import RecruiterAccount
+
+    with pytest.raises(ValidationError) as error:
+        RecruiterAccount(
+            email="ana@example.com", full_name="Ana\u0000", password="long-password"
+        )
+    assert error.value.errors()[0]["type"] == "null_character"

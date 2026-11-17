@@ -16,6 +16,9 @@ from pydantic_core import PydanticCustomError
 
 from app.models.enums import PreferredLanguage, SkillCategory
 
+# Same rule as the ck_skills_slug_format CHECK and the skills.slug column.
+SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]*$"
+SLUG_MAX_LENGTH = 60
 MIN_LEARNING_RESOURCES = 1
 MAX_LEARNING_RESOURCES = 3
 
@@ -68,7 +71,7 @@ class SkillSeed(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    slug: str = Field(max_length=60, pattern=r"^[a-z0-9][a-z0-9-]*$")
+    slug: str = Field(max_length=SLUG_MAX_LENGTH, pattern=SLUG_PATTERN)
     name: str = Field(min_length=1, max_length=60)
     category: SkillCategory
     detection_aliases: list[Alias]

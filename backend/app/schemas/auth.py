@@ -2,8 +2,11 @@
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.schemas.common import NoNullCharacter
 
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128  # also bounds the Argon2 work per request
@@ -26,7 +29,7 @@ class RecruiterAccount(BaseModel):
     """
 
     email: EmailStr
-    full_name: str = Field(min_length=1, max_length=100)
+    full_name: Annotated[str, Field(min_length=1, max_length=100), NoNullCharacter]
     password: str = Field(
         min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH, repr=False
     )

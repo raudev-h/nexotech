@@ -26,6 +26,7 @@ from app.models.enums import (
     SeniorityLevel,
     WorkMode,
 )
+from app.schemas.common import NoNullCharacter
 from app.schemas.skills import SkillRef
 
 TITLE_MIN_LENGTH = 3
@@ -58,6 +59,7 @@ Title = Annotated[
     StringConstraints(
         strip_whitespace=True, min_length=TITLE_MIN_LENGTH, max_length=TITLE_MAX_LENGTH
     ),
+    NoNullCharacter,
     AfterValidator(_reject_html),
 ]
 Description = Annotated[
@@ -67,11 +69,14 @@ Description = Annotated[
         min_length=DESCRIPTION_MIN_LENGTH,
         max_length=DESCRIPTION_MAX_LENGTH,
     ),
+    NoNullCharacter,
     AfterValidator(_reject_html),
 ]
 Location = Annotated[
     Annotated[
-        str, StringConstraints(strip_whitespace=True, max_length=LOCATION_MAX_LENGTH)
+        str,
+        StringConstraints(strip_whitespace=True, max_length=LOCATION_MAX_LENGTH),
+        NoNullCharacter,
     ]
     | None,
     AfterValidator(_blank_to_none),
