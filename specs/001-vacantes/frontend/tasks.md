@@ -179,30 +179,33 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
 
 ## Fase 3 · T-FE-03: interfaz bilingüe completa
 
-- [ ] **T-FE-03.01 · Claves completas por namespace**
+Nota: fase exclusivamente de interfaz; no consume la API ni necesita mocks, aunque el backend y su contrato real ya estén disponibles. No requiere cambiar la estructura de tareas ni depender de la Fase 13.
+
+- [x] **T-FE-03.01 · Claves completas por namespace**
   - RF: RF-B-07 (CA-07-04).
   - Depende de: T-FE-00.04.
   - Hecho cuando: todos los textos actuales se resuelven por clave desde `es.json` y `en.json`, y la revisión no encuentra literales visibles.
 
-- [ ] **T-FE-03.02 · Prueba de paridad**
+- [x] **T-FE-03.02 · Prueba de paridad**
   - RF: RF-B-07 (CA-07-05); RNF-FE-01.
   - Depende de: T-FE-03.01.
   - Hecho cuando: el test falla si falta una clave o está vacía, y forma parte de `npm run test`.
 
-- [ ] **T-FE-03.03 · Formato con Intl**
+- [x] **T-FE-03.03 · Formato con Intl**
   - RF: RF-B-07 (CA-07-07).
   - Depende de: T-FE-00.04.
   - Hecho cuando: los tests de fecha y número en `es` y `en` usan `Intl` y no formatos manuales con `/` o `,`.
 
-- [ ] **T-FE-03.04 · Contenido de usuario sin traducir**
+- [x] **T-FE-03.04 · Contenido de usuario sin traducir**
   - RF: RF-B-07 (CA-07-08); RF-B-03 (CA-03-09).
   - Depende de: T-FE-03.03.
   - Hecho cuando: al cambiar de idioma, el título y la descripción de la vacante no cambian; no hay literales visibles en componentes.
 
-- [ ] **T-FE-03.05 · Cierre de T-FE-03**
+- [x] **T-FE-03.05 · Cierre de T-FE-03**
   - RF: RF-B-07 (CA-07-01 a CA-07-08); RNF-FE-01.
   - Depende de: T-FE-03.01 a T-FE-03.04.
   - Hecho cuando: el selector es accesible en todas las rutas, la elección persiste, la paridad pasa y `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre verificado con `npm run test` (113 tests), `npm run lint` y `npm run build` en verde. Sin mocks: esta fase no llama a la API.
 
 ## Fase 4 · T-FE-04: catálogo de habilidades
 

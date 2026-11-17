@@ -38,8 +38,10 @@ export function isLocale(value: unknown): value is Locale {
   return value === 'es' || value === 'en'
 }
 
-function resolve(dictionary: Dictionary, key: string): string | undefined {
-  let current: unknown = dictionary
+export type LocaleDictionaries = Record<Locale, Record<string, unknown>>
+
+function resolve(source: Record<string, unknown>, key: string): string | undefined {
+  let current: unknown = source
 
   for (const part of key.split('.')) {
     if (typeof current !== 'object' || current === null) {
@@ -49,6 +51,54 @@ function resolve(dictionary: Dictionary, key: string): string | undefined {
   }
 
   return typeof current === 'string' ? current : undefined
+}
+
+function leafKeys(source: Record<string, unknown>, prefix = ''): string[] {
+  return Object.entries(source).flatMap(([key, value]) => {
+    const path = prefix ? `${prefix}.${key}` : key
+
+    if (typeof value === 'string') {
+      return [path]
+    }
+
+    if (typeof value === 'object' && value !== null) {
+      return leafKeys(value as Record<string, unknown>, path)
+    }
+
+    return [path]
+  })
+}
+
+export function findParityIssues(checked: LocaleDictionaries): string[] {
+  const locales = Object.keys(checked) as Locale[]
+  const reference = locales[0]
+
+  if (!reference) {
+    return ['no hay idiomas para comparar']
+  }
+
+  const referenceKeys = leafKeys(checked[reference])
+  const issues: string[] = []
+
+  for (const locale of locales) {
+    const keys = leafKeys(checked[locale])
+
+    for (const key of referenceKeys) {
+      if (!keys.includes(key)) {
+        issues.push(`${locale}: falta ${key}`)
+      } else if (!resolve(checked[locale], key)?.trim()) {
+        issues.push(`${locale}: vacía ${key}`)
+      }
+    }
+
+    for (const key of keys) {
+      if (!referenceKeys.includes(key)) {
+        issues.push(`${locale}: sobra ${key}`)
+      }
+    }
+  }
+
+  return issues
 }
 
 export function translate(locale: Locale, key: TranslationKey): string {

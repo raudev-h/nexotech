@@ -34,6 +34,12 @@
     "title": "Panel",
     "signedInAs": "Signed in as"
   },
+  "apiStatus": {
+    "checking": "Checking API…",
+    "connected": "API connected",
+    "down": "API down",
+    "recheck": "Check again"
+  },
   "errors": {
     "invalidCredentials": "Incorrect email or password.",
     "tooManyAttempts": "Too many attempts. Wait 15 minutes.",

@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react'
+import type { TranslationKey } from '../features/i18n/i18n'
+import { useTranslation } from '../features/i18n/useTranslation'
 import { API_URL } from '../lib/api'
 
 type Estado = 'cargando' | 'conectada' | 'caida'
 
+const statusKeys: Record<Estado, TranslationKey> = {
+  cargando: 'apiStatus.checking',
+  conectada: 'apiStatus.connected',
+  caida: 'apiStatus.down',
+}
 
 export function ApiStatus() {
+  const { t } = useTranslation()
   const [estado, setEstado] = useState<Estado>('cargando')
   const [intento, setIntento] = useState(0)
 
@@ -36,22 +44,16 @@ export function ApiStatus() {
     caida: 'bg-red-600 text-white',
   }
 
-  const textos: Record<Estado, string> = {
-    cargando: 'Comprobando API…',
-    conectada: 'API conectada',
-    caida: 'API caída',
-  }
-
   return (
     <div className="flex flex-col items-center gap-4">
       <span className={`rounded-full px-6 py-2 text-lg font-semibold ${estilos[estado]}`}>
-        {textos[estado]}
+        {t(statusKeys[estado])}
       </span>
       <button
         onClick={() => setIntento((n) => n + 1)}
         className="rounded-lg border border-slate-500 px-4 py-2 text-slate-200 hover:bg-slate-800"
       >
-        Comprobar de nuevo
+        {t('apiStatus.recheck')}
       </button>
     </div>
   )
