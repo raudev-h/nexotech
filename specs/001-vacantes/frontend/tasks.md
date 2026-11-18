@@ -237,99 +237,102 @@ Nota: fase exclusivamente de interfaz; no consume la API ni necesita mocks, aunq
 
 ## Fase 5 · T-FE-05: listado del panel
 
-- [ ] **T-FE-05.01 · Cliente del listado del panel** ⛔
+- [x] **T-FE-05.01 · Cliente del listado del panel** ⛔
   - RF: RF-B-04 (CA-04-06, CA-04-07).
   - Depende de: T-FE-00.08.
   - Hecho cuando: MSW devuelve vacantes en los tres estados y el cliente no filtra por propietario.
 
-- [ ] **T-FE-05.02 · StatusBadge**
+- [x] **T-FE-05.02 · StatusBadge**
   - RF: RF-B-04 (CA-04-06); RF-B-07 (CA-07-04).
   - Depende de: T-FE-00.06, T-FE-03.01.
   - Hecho cuando: el test muestra `draft`, `published` y `closed` traducidos, sin texto fijo.
 
-- [ ] **T-FE-05.03 · Página de listado**
+- [x] **T-FE-05.03 · Página de listado**
   - RF: RF-B-04 (CA-04-06, CA-04-07).
   - Depende de: T-FE-05.01, T-FE-05.02.
   - Hecho cuando: los tests cubren carga, vacío, error y reintento, y se listan los tres estados.
 
-- [ ] **T-FE-05.04 · Tarjeta con acciones válidas**
+- [x] **T-FE-05.04 · Tarjeta con acciones válidas**
   - RF: RF-B-04 (CA-04-06, CA-04-08 parcial); RF-B-08 (CA-08-01 parcial).
   - Depende de: T-FE-05.03.
   - Hecho cuando: cada tarjeta enlaza al detalle y a la edición, y solo muestra las acciones válidas para su estado.
 
-- [ ] **T-FE-05.05 · Cierre de T-FE-05**
+- [x] **T-FE-05.05 · Cierre de T-FE-05**
   - RF: RF-B-04 (CA-04-06, CA-04-07); RF-B-08 (CA-08-01 parcial).
   - Depende de: T-FE-05.01 a T-FE-05.04.
   - Hecho cuando: los tests del listado están verdes; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock ampliado con `GET /recruiter/job-postings`; se reconfirma en la Fase 13. `npm run test` (155 tests), `npm run lint` y `npm run build` en verde; `npm run generate:api` reproducible.
 
 ## Fase 6 · T-FE-06: crear vacante
 
-- [ ] **T-FE-06.01 · Validadores puros**
+- [x] **T-FE-06.01 · Validadores puros**
   - RF: RF-B-03 (CA-03-02, CA-03-03, CA-03-04, CA-03-05, CA-03-06 parcial, CA-03-10).
   - Depende de: T-FE-03.01.
   - Hecho cuando: los tests unitarios cubren obligatorios, enums, ubicación condicional, recorte y longitudes, y etiquetas HTML.
 
-- [ ] **T-FE-06.02 · Formulario de vacante**
+- [x] **T-FE-06.02 · Formulario de vacante**
   - RF: RF-B-03 (CA-03-01 a CA-03-05, CA-03-09).
   - Depende de: T-FE-06.01, T-FE-04.03, T-FE-00.06.
   - Hecho cuando: el formulario es controlado, no aplica valores por defecto y exige ubicación con `onsite` y `hybrid`; los tests de campos pasan.
 
-- [ ] **T-FE-06.03 · Editor de requisitos**
+- [x] **T-FE-06.03 · Editor de requisitos**
   - RF: RF-B-03 (CA-03-06).
   - Depende de: T-FE-06.02, T-FE-04.04.
   - Hecho cuando: los tests cubren mínimo un obligatorio, máximo 20, sin duplicados y deseables opcionales.
 
-- [ ] **T-FE-06.04 · Errores del formulario**
+- [x] **T-FE-06.04 · Errores del formulario**
   - RF: RF-B-03 (CA-03-07, CA-03-10); RF-B-07 (CA-07-06).
   - Depende de: T-FE-06.03.
   - Hecho cuando: un test pinta los `fieldErrors` junto a cada campo y maneja `html_not_allowed`; el `message` no se muestra y el texto se escapa.
 
-- [ ] **T-FE-06.05 · Crear y redirigir**
+- [x] **T-FE-06.05 · Crear y redirigir**
   - RF: RF-B-03 (CA-03-08, CA-03-12); RF-B-04 (CA-04-01 parcial).
   - Depende de: T-FE-06.04, T-FE-05.01.
   - Hecho cuando: el payload no incluye `status`; al guardar se redirige al detalle y la vacante aparece como `draft`.
 
-- [ ] **T-FE-06.06 · Cierre de T-FE-06**
+- [x] **T-FE-06.06 · Cierre de T-FE-06**
   - RF: RF-B-03 (CA-03-01 a CA-03-10, CA-03-12).
   - Depende de: T-FE-06.01 a T-FE-06.05.
   - Hecho cuando: la suite de alta está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock ampliado con `POST /recruiter/job-postings`; se reconfirma en la Fase 13. `npm run test` (184 tests), `npm run lint` y `npm run build` en verde; `npm run generate:api` reproducible.
 
 ## Fase 7 · T-FE-07: editar según estado
 
-- [ ] **T-FE-07.01 · Cargar y precargar la edición**
+- [x] **T-FE-07.01 · Cargar y precargar la edición**
   - RF: RF-B-03 (CA-03-11).
   - Depende de: T-FE-06.05, T-FE-05.01.
   - Hecho cuando: el test abre `/panel/jobs/:id/edit` con los datos actuales de la vacante.
 
-- [ ] **T-FE-07.02 · Bloqueo de campos por estado**
+- [x] **T-FE-07.02 · Bloqueo de campos por estado**
   - RF: RF-B-03 (CA-03-11).
   - Depende de: T-FE-07.01.
   - Hecho cuando: el test comprueba que `draft` edita todo, `published` solo título y descripción, y `closed` nada.
 
-- [ ] **T-FE-07.03 · PATCH solo con campos permitidos**
+- [x] **T-FE-07.03 · PATCH solo con campos permitidos**
   - RF: RF-B-03 (CA-03-11).
   - Depende de: T-FE-07.02.
   - Hecho cuando: un test espía el payload y verifica que no incluye campos bloqueados.
 
-- [ ] **T-FE-07.04 · Conflicto de edición (409)**
+- [x] **T-FE-07.04 · Conflicto de edición (409)**
   - RF: RF-B-03 (CA-03-11); RF-B-07 (CA-07-06).
   - Depende de: T-FE-07.03.
   - Hecho cuando: `409 job_posting_not_editable` recarga el estado, bloquea los campos y no deja la interfaz en un estado optimista falso.
 
-- [ ] **T-FE-07.05 · Último guardado gana**
+- [x] **T-FE-07.05 · Último guardado gana**
   - RF: RF-B-03 (CA-03-12).
   - Depende de: T-FE-07.03.
   - Hecho cuando: el test de dos guardados no muestra diálogo de conflicto y conserva el último.
 
-- [ ] **T-FE-07.06 · Borrador local en edición**
+- [x] **T-FE-07.06 · Borrador local en edición**
   - RF: RF-B-01 (CA-01-11).
   - Depende de: T-FE-02.05, T-FE-07.01.
   - Hecho cuando: el test guarda, descarta y restaura el borrador por vacante.
 
-- [ ] **T-FE-07.07 · Cierre de T-FE-07**
+- [x] **T-FE-07.07 · Cierre de T-FE-07**
   - RF: RF-B-03 (CA-03-11, CA-03-12); RF-B-01 (CA-01-11).
   - Depende de: T-FE-07.01 a T-FE-07.06.
   - Hecho cuando: la suite de edición está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock ampliado con `GET` y `PATCH /recruiter/job-postings/{id}`; se reconfirma en la Fase 13. `npm run test` (200 tests), `npm run lint` y `npm run build` en verde; `npm run generate:api` reproducible.
 
 ## Fase 8 · T-FE-08: detalle en el panel
 

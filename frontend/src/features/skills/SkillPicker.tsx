@@ -20,6 +20,7 @@ const CATEGORY_ORDER: SkillCategory[] = [
 export interface SkillPickerProps {
   selectedSkillIds: string[]
   onSelectionChange: (selectedSkillIds: string[]) => void
+  disabled?: boolean
 }
 
 function catalogErrorKey(code: string): TranslationKey {
@@ -36,6 +37,7 @@ function catalogErrorKey(code: string): TranslationKey {
 export function SkillPicker({
   selectedSkillIds,
   onSelectionChange,
+  disabled = false,
 }: SkillPickerProps) {
   const { t } = useTranslation()
   const [catalog, setCatalog] = useState<{
@@ -130,6 +132,7 @@ export function SkillPicker({
                     onChange={() =>
                       toggleSkill(skill.id, selectedSkillIds.includes(skill.id))
                     }
+                    disabled={disabled}
                   />
                   <span>{skill.name}</span>
                 </label>

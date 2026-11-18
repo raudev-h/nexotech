@@ -3,7 +3,7 @@ export const EDITOR_DRAFT_KEY_PREFIX = 'nexotech.editorDraft'
 export type JobRequirementKind = 'required' | 'preferred'
 
 export interface EditorDraftRequirement {
-  skillId: number
+  skillId: string
   kind: JobRequirementKind
 }
 
@@ -49,11 +49,18 @@ function sanitizeRequirements(value: unknown): EditorDraftRequirement[] {
 
     const { skillId, kind } = item
 
-    if (typeof skillId !== 'number' || (kind !== 'required' && kind !== 'preferred')) {
+    if (
+      typeof skillId !== 'string' &&
+      typeof skillId !== 'number'
+    ) {
       return []
     }
 
-    return [{ skillId, kind }]
+    if (kind !== 'required' && kind !== 'preferred') {
+      return []
+    }
+
+    return [{ skillId: String(skillId), kind }]
   })
 }
 

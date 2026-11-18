@@ -38,7 +38,7 @@ describe('aviso de caducidad mientras se edita', () => {
         level: 'mid',
         modality: 'remote',
         location: '',
-        requirements: [{ skillId: 1, kind: 'required' }],
+        requirements: [{ skillId: '1', kind: 'required' }],
       },
     }))
 

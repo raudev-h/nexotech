@@ -32,7 +32,10 @@
   },
   "panel": {
     "title": "Panel",
-    "signedInAs": "Sesión iniciada como"
+    "signedInAs": "Sesión iniciada como",
+    "newJob": "Nueva vacante",
+    "emptyTitle": "Todavía no hay vacantes",
+    "emptyDescription": "Cuando crees una vacante, aparecerá aquí con su estado."
   },
   "apiStatus": {
     "checking": "Comprobando API…",
@@ -58,7 +61,17 @@
   "validation": {
     "emailInvalid": "Introduce un email válido.",
     "passwordLength": "La contraseña debe tener entre 8 y 128 caracteres.",
-    "required": "Este campo es obligatorio."
+    "required": "Este campo es obligatorio.",
+    "titleLength": "El título debe tener entre 3 y 120 caracteres.",
+    "descriptionLength": "La descripción debe tener entre 20 y 5000 caracteres.",
+    "locationRequired": "La ubicación es obligatoria para esta modalidad.",
+    "locationLength": "La ubicación no puede superar 120 caracteres.",
+    "invalidLevel": "Selecciona un nivel válido.",
+    "invalidModality": "Selecciona una modalidad válida.",
+    "htmlNotAllowed": "No se permiten etiquetas HTML.",
+    "requirementsRequired": "Añade al menos un requisito obligatorio.",
+    "requirementsMax": "No puedes añadir más de 20 requisitos.",
+    "requirementsDuplicate": "No puedes repetir una habilidad."
   },
   "skills": {
     "category": {
@@ -69,6 +82,58 @@
       "cloud": "Nube"
     }
   },
-  "jobPosting": {},
+  "jobPosting": {
+    "status": {
+      "draft": "Borrador",
+      "published": "Publicada",
+      "closed": "Cerrada"
+    },
+    "level": {
+      "junior": "Junior",
+      "semiSenior": "Semi-senior",
+      "senior": "Senior"
+    },
+    "modality": {
+      "remote": "Remoto",
+      "onsite": "Presencial",
+      "hybrid": "Híbrido"
+    },
+    "actions": {
+      "view": "Ver detalle",
+      "edit": "Editar",
+      "backToPanel": "Volver al panel"
+    },
+    "form": {
+      "createTitle": "Nueva vacante",
+      "createDescription": "Describe la vacante y añade sus requisitos. Se guardará como borrador.",
+      "editTitle": "Editar vacante",
+      "editDescription": "Actualiza los campos permitidos según el estado de la vacante.",
+      "title": "Título",
+      "titleHint": "Entre 3 y 120 caracteres.",
+      "description": "Descripción",
+      "descriptionHint": "Entre 20 y 5000 caracteres.",
+      "level": "Nivel",
+      "levelPlaceholder": "Selecciona un nivel",
+      "modality": "Modalidad",
+      "modalityPlaceholder": "Selecciona una modalidad",
+      "location": "Ubicación",
+      "locationHint": "Obligatoria salvo en remoto.",
+      "requirements": "Requisitos",
+      "requirementsHint": "Al menos uno obligatorio y un máximo de 20.",
+      "kind": "Tipo",
+      "kindRequired": "Obligatorio",
+      "kindPreferred": "Deseable",
+      "remove": "Quitar",
+      "create": "Crear vacante",
+      "creating": "Creando vacante…",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "saved": "Cambios guardados.",
+      "draftFound": "Encontramos un borrador sin guardar de esta vacante.",
+      "restoreDraft": "Recuperar borrador",
+      "discardDraft": "Descartar borrador",
+      "closedNotice": "Esta vacante está cerrada y ya no se puede editar."
+    }
+  },
   "publicJobs": {}
 }

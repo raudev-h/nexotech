@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react'
+import { FormError } from '../../components/ui/FormError'
+import { getSkillsRequest, type Skill } from '../skills/skillApi'
+import { SkillPicker } from '../skills/SkillPicker'
+import { useTranslation } from '../i18n/useTranslation'
+import {
+  MAX_REQUIREMENTS,
+  type JobRequirementDraft,
+  type JobRequirementKind,
+} from './jobPostingValidation'
+
+export interface RequirementsEditorProps {
+  requirements: JobRequirementDraft[]
+  onChange: (requirements: JobRequirementDraft[]) => void
+  error?: string | null
+  disabled?: boolean
+}
+
+const kindOptions: JobRequirementKind[] = ['required', 'preferred']
+
+export function RequirementsEditor({
+  requirements,
+  onChange,
+  error,
+  disabled = false,
+}: RequirementsEditorProps) {
+  const { t } = useTranslation()
+  const [catalog, setCatalog] = useState<Skill[]>([])
+
+  useEffect(() => {
+    let active = true
+
+    getSkillsRequest()
+      .then((skills) => {
+        if (active) setCatalog(skills)
+      })
+      .catch(() => {
+        if (active) setCatalog([])
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const selectedSkillIds = requirements.map((requirement) => requirement.skillId)
+
+  function skillName(skillId: string): string {
+    return catalog.find((skill) => skill.id === skillId)?.name ?? skillId
+  }
+
+  function handleSelectionChange(nextSkillIds: string[]) {
+    const uniqueSkillIds = [...new Set(nextSkillIds)].slice(0, MAX_REQUIREMENTS)
+    const nextRequirements = uniqueSkillIds.map(
+      (skillId): JobRequirementDraft =>
+        requirements.find((requirement) => requirement.skillId === skillId) ?? {
+          skillId,
+          kind: 'required',
+        },
+    )
+
+    onChange(nextRequirements)
+  }
+
+  function handleKindChange(skillId: string, kind: JobRequirementKind) {
+    onChange(
+      requirements.map((requirement) =>
+        requirement.skillId === skillId ? { ...requirement, kind } : requirement,
+      ),
+    )
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-4 rounded-lg border border-white/20 p-4">
+      <legend className="px-2 font-semibold text-slate-100">
+        {t('jobPosting.form.requirements')}
+      </legend>
+      <p className="text-xs text-slate-400">
+        {t('jobPosting.form.requirementsHint')}
+      </p>
+
+      <SkillPicker
+        selectedSkillIds={selectedSkillIds}
+        onSelectionChange={handleSelectionChange}
+        disabled={disabled}
+      />
+
+      {requirements.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {requirements.map((requirement) => {
+            const name = skillName(requirement.skillId)
+
+            return (
+              <li
+                key={requirement.skillId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2"
+              >
+                <span className="font-medium text-slate-100">{name}</span>
+                <label className="flex items-center gap-2 text-sm text-slate-200">
+                  <span>{t('jobPosting.form.kind')}</span>
+                  <select
+                    aria-label={`${name} ${t('jobPosting.form.kind')}`}
+                    value={requirement.kind}
+                    onChange={(event) =>
+                      handleKindChange(
+                        requirement.skillId,
+                        event.target.value as JobRequirementKind,
+                      )
+                    }
+                    disabled={disabled}
+                    className="rounded-lg border border-white/25 bg-slate-950/60 px-2 py-1 text-slate-100"
+                  >
+                    {kindOptions.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {kind === 'required'
+                          ? t('jobPosting.form.kindRequired')
+                          : t('jobPosting.form.kindPreferred')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+
+      {error ? <FormError>{error}</FormError> : null}
+    </fieldset>
+  )
+}

@@ -69,10 +69,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/recruiter/job-postings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Listado del equipo con todos los estados, sin filtrar por propietario. */
+        get: operations["getRecruiterJobPostings"];
+        put?: never;
+        /** @description Crea una vacante en estado draft sin aceptar status en el cuerpo. */
+        post: operations["createRecruiterJobPosting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recruiter/job-postings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Detalle de una vacante del panel en cualquier estado. */
+        get: operations["getRecruiterJobPosting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Edita solo los campos permitidos según el estado y devuelve el detalle actualizado. */
+        patch: operations["updateRecruiterJobPosting"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        JobPostingStatus: "draft" | "published" | "closed";
+        /** @enum {string} */
+        SeniorityLevel: "junior" | "semi_senior" | "senior";
+        /** @enum {string} */
+        WorkMode: "remote" | "onsite" | "hybrid";
+        /** @enum {string} */
+        JobRequirementKind: "required" | "preferred";
+        SkillRef: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+        };
+        JobPostingSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            level: components["schemas"]["SeniorityLevel"];
+            modality: components["schemas"]["WorkMode"];
+            status: components["schemas"]["JobPostingStatus"];
+            requiredSkills: components["schemas"]["SkillRef"][];
+            /** Format: date-time */
+            publishedAt: string | null;
+        };
+        JobRequirementInput: {
+            /** Format: uuid */
+            skillId: string;
+            kind: components["schemas"]["JobRequirementKind"];
+        };
+        JobRequirement: {
+            skill: components["schemas"]["SkillRef"];
+            kind: components["schemas"]["JobRequirementKind"];
+        };
+        JobPostingCreateRequest: {
+            title: string;
+            description: string;
+            level: components["schemas"]["SeniorityLevel"];
+            modality: components["schemas"]["WorkMode"];
+            location?: string | null;
+            requirements: components["schemas"]["JobRequirementInput"][];
+        };
+        /** @description Edición parcial: solo se aplican los campos presentes y permitidos por el estado. */
+        JobPostingUpdateRequest: {
+            title?: string;
+            description?: string;
+            level?: components["schemas"]["SeniorityLevel"];
+            modality?: components["schemas"]["WorkMode"];
+            location?: string | null;
+            requirements?: components["schemas"]["JobRequirementInput"][];
+        };
+        JobPostingDetail: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            description: string;
+            level: components["schemas"]["SeniorityLevel"];
+            modality: components["schemas"]["WorkMode"];
+            location: string | null;
+            status: components["schemas"]["JobPostingStatus"];
+            requirements: components["schemas"]["JobRequirement"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+        };
         /** @enum {string} */
         SkillCategory: "language" | "framework" | "database" | "tool" | "cloud";
         Skill: {
@@ -256,6 +362,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Skill"][];
+                };
+            };
+            /** @description Servicio no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getRecruiterJobPostings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Listado del panel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostingSummary"][];
+                };
+            };
+            /** @description Falta una sesión válida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Servicio no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createRecruiterJobPosting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobPostingCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Vacante creada en borrador */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostingDetail"];
+                };
+            };
+            /** @description Falta una sesión válida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Servicio no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getRecruiterJobPosting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Detalle de la vacante */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostingDetail"];
+                };
+            };
+            /** @description Falta una sesión válida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La vacante no existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Servicio no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateRecruiterJobPosting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobPostingUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Vacante actualizada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPostingDetail"];
+                };
+            };
+            /** @description Falta una sesión válida */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description La vacante no existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Campo bloqueado por el estado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Entrada inválida */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Servicio no disponible */

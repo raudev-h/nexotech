@@ -2,6 +2,10 @@ import { http } from 'msw'
 import { API_URL } from '../../lib/api'
 import type { components } from '../../lib/api/types.gen'
 import {
+  addMockJobPostingDetail,
+  addMockPanelJobPosting,
+  getMockJobPostingDetail,
+  getMockPanelJobPostings,
   isMockTokenValid,
   MOCK_CREDENTIALS,
   MOCK_INVALID_FIELD_EMAIL,
@@ -10,12 +14,51 @@ import {
   MOCK_TOKEN,
   MOCK_UNAVAILABLE_EMAIL,
   revokeMockToken,
+  updateMockJobPosting,
 } from './state'
 
 type LoginRequest = components['schemas']['LoginRequest']
 type SessionResponse = components['schemas']['SessionResponse']
 type ErrorResponse = components['schemas']['ErrorResponse']
 type Recruiter = components['schemas']['Recruiter']
+type JobPostingCreateRequest = components['schemas']['JobPostingCreateRequest']
+type JobPostingUpdateRequest = components['schemas']['JobPostingUpdateRequest']
+type JobPostingDetail = components['schemas']['JobPostingDetail']
+type JobRequirement = components['schemas']['JobRequirement']
+type SkillRef = components['schemas']['SkillRef']
+
+const UPDATE_FIELDS = [
+  'title',
+  'description',
+  'level',
+  'modality',
+  'location',
+  'requirements',
+] as const
+
+const PUBLISHED_EDITABLE_FIELDS = ['title', 'description'] as const
+
+function presentFields(body: JobPostingUpdateRequest): string[] {
+  return UPDATE_FIELDS.filter((field) => body[field] !== undefined)
+}
+
+function hasBlockedFields(
+  status: JobPostingDetail['status'],
+  fields: string[],
+): boolean {
+  if (status === 'closed') {
+    return fields.length > 0
+  }
+
+  if (status === 'published') {
+    return fields.some(
+      (field) =>
+        !(PUBLISHED_EDITABLE_FIELDS as readonly string[]).includes(field),
+    )
+  }
+
+  return false
+}
 
 const recruiter: Recruiter = {
   id: 1,
@@ -102,4 +145,107 @@ export const handlers = [
   }),
 
   http.get(`${API_URL}/skills`, () => jsonResponse(MOCK_SKILLS, 200)),
+
+  http.get(`${API_URL}/recruiter/job-postings`, ({ request }) => {
+    if (!isMockTokenValid(bearerToken(request))) {
+      return errorResponse('authentication_required', 401)
+    }
+
+    return jsonResponse(getMockPanelJobPostings(), 200)
+  }),
+
+  http.post(`${API_URL}/recruiter/job-postings`, async ({ request }) => {
+    if (!isMockTokenValid(bearerToken(request))) {
+      return errorResponse('authentication_required', 401)
+    }
+
+    const body = (await request.json()) as JobPostingCreateRequest
+    const now = new Date().toISOString()
+    const requirements: JobRequirement[] = body.requirements.flatMap(
+      (requirement) => {
+        const skill = MOCK_SKILLS.find((item) => item.id === requirement.skillId)
+
+        if (!skill) {
+          return []
+        }
+
+        return [{ skill, kind: requirement.kind }]
+      },
+    )
+    const detail: JobPostingDetail = {
+      id: crypto.randomUUID(),
+      title: body.title,
+      description: body.description,
+      level: body.level,
+      modality: body.modality,
+      location: body.location ?? null,
+      status: 'draft',
+      requirements,
+      createdAt: now,
+      updatedAt: now,
+      publishedAt: null,
+      closedAt: null,
+    }
+
+    const requiredSkills: SkillRef[] = requirements
+      .filter((requirement) => requirement.kind === 'required')
+      .map((requirement) => requirement.skill)
+
+    addMockPanelJobPosting({
+      id: detail.id,
+      title: detail.title,
+      level: detail.level,
+      modality: detail.modality,
+      status: 'draft',
+      requiredSkills,
+      publishedAt: null,
+    })
+    addMockJobPostingDetail(detail)
+
+    return jsonResponse(detail, 201)
+  }),
+
+  http.get(`${API_URL}/recruiter/job-postings/:id`, ({ request, params }) => {
+    if (!isMockTokenValid(bearerToken(request))) {
+      return errorResponse('authentication_required', 401)
+    }
+
+    const detail = getMockJobPostingDetail(String(params.id))
+
+    if (!detail) {
+      return errorResponse('job_posting_not_found', 404)
+    }
+
+    return jsonResponse(detail, 200)
+  }),
+
+  http.patch(
+    `${API_URL}/recruiter/job-postings/:id`,
+    async ({ request, params }) => {
+      if (!isMockTokenValid(bearerToken(request))) {
+        return errorResponse('authentication_required', 401)
+      }
+
+      const current = getMockJobPostingDetail(String(params.id))
+
+      if (!current) {
+        return errorResponse('job_posting_not_found', 404)
+      }
+
+      const body = (await request.json()) as JobPostingUpdateRequest
+      const fields = presentFields(body)
+
+      if (fields.length === 0) {
+        return errorResponse('validation_error', 422)
+      }
+
+      if (hasBlockedFields(current.status, fields)) {
+        return errorResponse('job_posting_not_editable', 409)
+      }
+
+      const updated = updateMockJobPosting(current.id, body)
+
+      return jsonResponse(updated, 200)
+    },
+  ),
 ]

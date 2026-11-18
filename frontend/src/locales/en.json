@@ -32,7 +32,10 @@
   },
   "panel": {
     "title": "Panel",
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "newJob": "New job posting",
+    "emptyTitle": "No job postings yet",
+    "emptyDescription": "When you create a job posting, it will appear here with its status."
   },
   "apiStatus": {
     "checking": "Checking API…",
@@ -58,7 +61,17 @@
   "validation": {
     "emailInvalid": "Enter a valid email.",
     "passwordLength": "The password must be between 8 and 128 characters.",
-    "required": "This field is required."
+    "required": "This field is required.",
+    "titleLength": "The title must be between 3 and 120 characters.",
+    "descriptionLength": "The description must be between 20 and 5000 characters.",
+    "locationRequired": "Location is required for this work mode.",
+    "locationLength": "Location cannot exceed 120 characters.",
+    "invalidLevel": "Select a valid level.",
+    "invalidModality": "Select a valid work mode.",
+    "htmlNotAllowed": "HTML tags are not allowed.",
+    "requirementsRequired": "Add at least one required skill.",
+    "requirementsMax": "You cannot add more than 20 requirements.",
+    "requirementsDuplicate": "You cannot repeat a skill."
   },
   "skills": {
     "category": {
@@ -69,6 +82,58 @@
       "cloud": "Cloud"
     }
   },
-  "jobPosting": {},
+  "jobPosting": {
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "closed": "Closed"
+    },
+    "level": {
+      "junior": "Junior",
+      "semiSenior": "Semi-senior",
+      "senior": "Senior"
+    },
+    "modality": {
+      "remote": "Remote",
+      "onsite": "On-site",
+      "hybrid": "Hybrid"
+    },
+    "actions": {
+      "view": "View details",
+      "edit": "Edit",
+      "backToPanel": "Back to panel"
+    },
+    "form": {
+      "createTitle": "New job posting",
+      "createDescription": "Describe the job posting and add its requirements. It will be saved as a draft.",
+      "editTitle": "Edit job posting",
+      "editDescription": "Update the fields allowed according to the job posting status.",
+      "title": "Title",
+      "titleHint": "Between 3 and 120 characters.",
+      "description": "Description",
+      "descriptionHint": "Between 20 and 5000 characters.",
+      "level": "Level",
+      "levelPlaceholder": "Select a level",
+      "modality": "Work mode",
+      "modalityPlaceholder": "Select a work mode",
+      "location": "Location",
+      "locationHint": "Required unless remote.",
+      "requirements": "Requirements",
+      "requirementsHint": "At least one required and a maximum of 20.",
+      "kind": "Type",
+      "kindRequired": "Required",
+      "kindPreferred": "Preferred",
+      "remove": "Remove",
+      "create": "Create job posting",
+      "creating": "Creating job posting…",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "draftFound": "We found an unsaved draft for this job posting.",
+      "restoreDraft": "Restore draft",
+      "discardDraft": "Discard draft",
+      "closedNotice": "This job posting is closed and can no longer be edited."
+    }
+  },
   "publicJobs": {}
 }

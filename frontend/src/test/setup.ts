@@ -3,7 +3,7 @@ import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { resetEditorDraftState } from '../features/job-postings/editorDraftStorage'
 import { server } from './msw/server'
-import { resetMockAuthState } from './msw/state'
+import { resetMockAuthState, resetMockPanelJobPostings } from './msw/state'
 
 class MemoryStorage implements Storage {
   private readonly items = new Map<string, string>()
@@ -63,6 +63,7 @@ afterEach(() => {
   sessionStorage.clear()
   server.resetHandlers()
   resetMockAuthState()
+  resetMockPanelJobPostings()
   resetEditorDraftState()
 })
 

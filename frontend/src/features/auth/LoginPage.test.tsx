@@ -27,7 +27,7 @@ const draftForm: EditorDraftForm = {
   level: 'mid',
   modality: 'remote',
   location: '',
-  requirements: [{ skillId: 1, kind: 'required' }],
+  requirements: [{ skillId: '1', kind: 'required' }],
 }
 
 function renderAt(pathname: string) {

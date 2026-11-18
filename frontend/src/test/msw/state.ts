@@ -1,6 +1,11 @@
 import type { components } from '../../lib/api/types.gen'
 
 export type Skill = components['schemas']['Skill']
+export type SkillRef = components['schemas']['SkillRef']
+export type JobPostingSummary = components['schemas']['JobPostingSummary']
+export type JobPostingDetail = components['schemas']['JobPostingDetail']
+export type JobPostingUpdateRequest =
+  components['schemas']['JobPostingUpdateRequest']
 
 export const MOCK_TOKEN = 'mock-session-token'
 
@@ -52,7 +57,126 @@ export const MOCK_SKILLS: Skill[] = [
   },
 ]
 
+export const MOCK_PANEL_JOB_POSTINGS: JobPostingSummary[] = [
+  {
+    id: '10000000-0000-4000-8000-000000000001',
+    title: 'Backend engineer',
+    level: 'semi_senior',
+    modality: 'remote',
+    status: 'draft',
+    requiredSkills: [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        slug: 'python',
+        name: 'Python',
+      },
+    ],
+    publishedAt: null,
+  },
+  {
+    id: '10000000-0000-4000-8000-000000000002',
+    title: 'Data analyst',
+    level: 'junior',
+    modality: 'onsite',
+    status: 'published',
+    requiredSkills: [
+      {
+        id: '00000000-0000-4000-8000-000000000004',
+        slug: 'postgresql',
+        name: 'PostgreSQL',
+      },
+    ],
+    publishedAt: '2026-11-01T09:00:00.000Z',
+  },
+  {
+    id: '10000000-0000-4000-8000-000000000003',
+    title: 'Platform lead',
+    level: 'senior',
+    modality: 'hybrid',
+    status: 'closed',
+    requiredSkills: [
+      {
+        id: '00000000-0000-4000-8000-000000000005',
+        slug: 'docker',
+        name: 'Docker',
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000006',
+        slug: 'aws',
+        name: 'AWS',
+      },
+    ],
+    publishedAt: '2026-09-15T09:00:00.000Z',
+  },
+]
+
+function skillRef(slug: string): SkillRef {
+  const skill = MOCK_SKILLS.find((item) => item.slug === slug)
+
+  if (!skill) {
+    throw new Error(`Falta la habilidad ${slug} en el mock`)
+  }
+
+  return { id: skill.id, slug: skill.slug, name: skill.name }
+}
+
+export const MOCK_JOB_POSTING_DETAILS: JobPostingDetail[] = [
+  {
+    id: '10000000-0000-4000-8000-000000000001',
+    title: 'Backend engineer',
+    description:
+      'Buscamos una persona para construir servicios con Python y PostgreSQL.',
+    level: 'semi_senior',
+    modality: 'remote',
+    location: null,
+    status: 'draft',
+    requirements: [{ skill: skillRef('python'), kind: 'required' }],
+    createdAt: '2026-11-10T09:00:00.000Z',
+    updatedAt: '2026-11-10T09:00:00.000Z',
+    publishedAt: null,
+    closedAt: null,
+  },
+  {
+    id: '10000000-0000-4000-8000-000000000002',
+    title: 'Data analyst',
+    description:
+      'Buscamos una persona analítica para construir informes con PostgreSQL.',
+    level: 'junior',
+    modality: 'onsite',
+    location: 'Madrid',
+    status: 'published',
+    requirements: [{ skill: skillRef('postgresql'), kind: 'required' }],
+    createdAt: '2026-10-20T09:00:00.000Z',
+    updatedAt: '2026-11-01T09:00:00.000Z',
+    publishedAt: '2026-11-01T09:00:00.000Z',
+    closedAt: null,
+  },
+  {
+    id: '10000000-0000-4000-8000-000000000003',
+    title: 'Platform lead',
+    description:
+      'Lidera la plataforma sobre Docker y AWS para el equipo de producto.',
+    level: 'senior',
+    modality: 'hybrid',
+    location: 'Barcelona',
+    status: 'closed',
+    requirements: [
+      { skill: skillRef('docker'), kind: 'required' },
+      { skill: skillRef('aws'), kind: 'required' },
+    ],
+    createdAt: '2026-09-01T09:00:00.000Z',
+    updatedAt: '2026-09-15T09:00:00.000Z',
+    publishedAt: '2026-09-15T09:00:00.000Z',
+    closedAt: '2026-10-01T09:00:00.000Z',
+  },
+]
+
 let revokedTokens = new Set<string>()
+let panelJobPostings: JobPostingSummary[] = [...MOCK_PANEL_JOB_POSTINGS]
+let jobPostingDetails: JobPostingDetail[] = MOCK_JOB_POSTING_DETAILS.map((detail) => ({
+  ...detail,
+  requirements: detail.requirements.map((requirement) => ({ ...requirement })),
+}))
 
 export function isMockTokenValid(token: string | null): boolean {
   return token === MOCK_TOKEN && !revokedTokens.has(token)
@@ -64,4 +188,93 @@ export function revokeMockToken(token: string): void {
 
 export function resetMockAuthState(): void {
   revokedTokens = new Set<string>()
+}
+
+export function getMockPanelJobPostings(): JobPostingSummary[] {
+  return panelJobPostings
+}
+
+export function addMockPanelJobPosting(posting: JobPostingSummary): void {
+  panelJobPostings = [posting, ...panelJobPostings]
+}
+
+export function getMockJobPostingDetail(
+  jobPostingId: string,
+): JobPostingDetail | undefined {
+  return jobPostingDetails.find((detail) => detail.id === jobPostingId)
+}
+
+export function addMockJobPostingDetail(detail: JobPostingDetail): void {
+  jobPostingDetails = [detail, ...jobPostingDetails]
+}
+
+export function summaryFromDetail(detail: JobPostingDetail): JobPostingSummary {
+  return {
+    id: detail.id,
+    title: detail.title,
+    level: detail.level,
+    modality: detail.modality,
+    status: detail.status,
+    requiredSkills: detail.requirements
+      .filter((requirement) => requirement.kind === 'required')
+      .map((requirement) => requirement.skill),
+    publishedAt: detail.publishedAt,
+  }
+}
+
+export function updateMockJobPosting(
+  jobPostingId: string,
+  patch: JobPostingUpdateRequest,
+): JobPostingDetail | undefined {
+  const current = getMockJobPostingDetail(jobPostingId)
+
+  if (!current) {
+    return undefined
+  }
+
+  const requirements =
+    patch.requirements === undefined
+      ? current.requirements
+      : patch.requirements.flatMap((requirement) => {
+          const skill = MOCK_SKILLS.find((item) => item.id === requirement.skillId)
+
+          if (!skill) {
+            return []
+          }
+
+          return [
+            {
+              skill: { id: skill.id, slug: skill.slug, name: skill.name },
+              kind: requirement.kind,
+            },
+          ]
+        })
+
+  const updated: JobPostingDetail = {
+    ...current,
+    title: patch.title ?? current.title,
+    description: patch.description ?? current.description,
+    level: patch.level ?? current.level,
+    modality: patch.modality ?? current.modality,
+    location: patch.location === undefined ? current.location : patch.location,
+    requirements,
+    updatedAt: new Date().toISOString(),
+  }
+
+  jobPostingDetails = jobPostingDetails.map((detail) =>
+    detail.id === jobPostingId ? updated : detail,
+  )
+  panelJobPostings = panelJobPostings.map((posting) =>
+    posting.id === jobPostingId ? summaryFromDetail(updated) : posting,
+  )
+
+  return updated
+}
+
+export function resetMockPanelJobPostings(): void {
+  panelJobPostings = [...MOCK_PANEL_JOB_POSTINGS]
+  jobPostingDetails = MOCK_JOB_POSTING_DETAILS.map((detail) => ({
+    ...detail,
+    requirements: detail.requirements.map((requirement) => ({ ...requirement })),
+  }))
 }
