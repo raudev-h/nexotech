@@ -7,22 +7,34 @@ interface RouterProviderProps {
   initialPath?: string
 }
 
-function currentPathname() {
-  return typeof window === 'undefined' ? '/' : window.location.pathname
+interface Location {
+  pathname: string
+  search: string
 }
 
-function pathnameOf(to: string) {
+function currentLocation(): Location {
   if (typeof window === 'undefined') {
-    return to.split('?')[0] ?? '/'
+    return { pathname: '/', search: '' }
   }
-  return new URL(to, window.location.origin).pathname
+  return { pathname: window.location.pathname, search: window.location.search }
+}
+
+function locationOf(to: string): Location {
+  if (typeof window === 'undefined') {
+    const [pathname = '/', query] = to.split('?')
+    return { pathname, search: query ? `?${query}` : '' }
+  }
+  const url = new URL(to, window.location.origin)
+  return { pathname: url.pathname, search: url.search }
 }
 
 export function RouterProvider({ children, initialPath }: RouterProviderProps) {
-  const [pathname, setPathname] = useState(() => initialPath ?? currentPathname())
+  const [location, setLocation] = useState<Location>(() =>
+    initialPath ? locationOf(initialPath) : currentLocation(),
+  )
 
   useEffect(() => {
-    const handlePopState = () => setPathname(currentPathname())
+    const handlePopState = () => setLocation(currentLocation())
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
@@ -33,12 +45,12 @@ export function RouterProvider({ children, initialPath }: RouterProviderProps) {
     } else {
       window.history.pushState({}, '', to)
     }
-    setPathname(pathnameOf(to))
+    setLocation(locationOf(to))
   }, [])
 
   const value = useMemo<RouterContextValue>(
-    () => ({ pathname, navigate }),
-    [pathname, navigate],
+    () => ({ pathname: location.pathname, search: location.search, navigate }),
+    [location, navigate],
   )
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>

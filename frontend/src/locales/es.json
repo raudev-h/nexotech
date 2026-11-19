@@ -161,5 +161,22 @@
       "deleteConfirm": "Eliminar borrador"
     }
   },
-  "publicJobs": {}
+  "publicJobs": {
+    "title": "Vacantes abiertas",
+    "intro": "Encuentra tu próximo reto en tecnología.",
+    "filtersTitle": "Filtrar vacantes",
+    "level": "Nivel",
+    "skill": "Habilidad",
+    "anyLevel": "Todos los niveles",
+    "anySkill": "Todas las habilidades",
+    "clearFilters": "Quitar filtros",
+    "resultOne": "vacante",
+    "resultMany": "vacantes",
+    "loadMore": "Cargar más",
+    "loadingMore": "Cargando más…",
+    "emptyTitle": "No hay vacantes publicadas",
+    "emptyDescription": "Vuelve pronto: publicamos nuevas vacantes con frecuencia.",
+    "emptyFilteredDescription": "Ninguna vacante coincide con los filtros. Prueba a quitarlos.",
+    "requiredSkills": "Habilidades obligatorias"
+  }
 }

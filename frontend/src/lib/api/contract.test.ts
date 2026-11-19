@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../openapi/openapi.mock.json'
 
-describe('contrato mock de las fases 0 a 9', () => {
+describe('contrato mock de las fases 0 a 10', () => {
   it('expone autenticación, el catálogo y las rutas del panel', () => {
     expect(Object.keys(contract.paths).sort()).toEqual([
       '/auth/login',
       '/auth/logout',
       '/auth/session',
+      '/public/job-postings',
       '/recruiter/job-postings',
       '/recruiter/job-postings/{id}',
       '/recruiter/job-postings/{id}/close',
@@ -127,6 +128,33 @@ describe('contrato mock de las fases 0 a 9', () => {
     expect(closePath.post?.responses?.['200']).toBeDefined()
     expect(Object.keys(publishPath)).toEqual(['post'])
     expect(Object.keys(closePath)).toEqual(['post'])
+  })
+
+  it('expone el listado público paginado sin sesión y con filtros (T-FE-10.01)', () => {
+    const publicPath = contract.paths['/public/job-postings'] as {
+      get?: {
+        security?: unknown
+        parameters?: { name: string; in: string; schema: Record<string, unknown> }[]
+        responses: Record<string, unknown>
+      }
+      post?: unknown
+    }
+    const parameters = Object.fromEntries(
+      (publicPath.get?.parameters ?? []).map((parameter) => [parameter.name, parameter]),
+    )
+
+    expect(publicPath.get).toBeDefined()
+    expect(publicPath.post).toBeUndefined()
+    expect(publicPath.get?.security).toEqual([])
+    expect(Object.keys(parameters).sort()).toEqual(['level', 'page', 'page_size', 'skill_id'])
+    expect(parameters.page?.schema).toMatchObject({ minimum: 1, maximum: 100000, default: 1 })
+    expect(parameters.page_size?.schema).toMatchObject({ minimum: 1, maximum: 50, default: 20 })
+    expect(publicPath.get?.responses['200']).toBeDefined()
+    expect(publicPath.get?.responses['422']).toBeDefined()
+    expect(publicPath.get?.responses['503']).toBeDefined()
+    expect(
+      Object.keys(contract.components.schemas.PublicJobPostingPage.properties).sort(),
+    ).toEqual(['items', 'page', 'pageSize', 'total'])
   })
 
   it('usa un token Bearer', () => {

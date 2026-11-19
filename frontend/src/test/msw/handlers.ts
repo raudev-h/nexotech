@@ -7,6 +7,7 @@ import {
   deleteMockJobPosting,
   getMockJobPostingDetail,
   getMockPanelJobPostings,
+  getMockPublicJobPostings,
   isMockTokenValid,
   MOCK_CREDENTIALS,
   MOCK_INVALID_FIELD_EMAIL,
@@ -147,6 +148,33 @@ export const handlers = [
   }),
 
   http.get(`${API_URL}/skills`, () => jsonResponse(MOCK_SKILLS, 200)),
+
+  http.get(`${API_URL}/public/job-postings`, ({ request }) => {
+    const params = new URL(request.url).searchParams
+    const page = Number(params.get('page') ?? '1')
+    const pageSize = Number(params.get('page_size') ?? '20')
+
+    if (
+      !Number.isInteger(page) ||
+      !Number.isInteger(pageSize) ||
+      page < 1 ||
+      page > 100000 ||
+      pageSize < 1 ||
+      pageSize > 50
+    ) {
+      return errorResponse('validation_error', 422)
+    }
+
+    return jsonResponse(
+      getMockPublicJobPostings({
+        page,
+        pageSize,
+        level: params.get('level'),
+        skillId: params.get('skill_id'),
+      }),
+      200,
+    )
+  }),
 
   http.get(`${API_URL}/recruiter/job-postings`, ({ request }) => {
     if (!isMockTokenValid(bearerToken(request))) {

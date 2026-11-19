@@ -161,5 +161,22 @@
       "deleteConfirm": "Delete draft"
     }
   },
-  "publicJobs": {}
+  "publicJobs": {
+    "title": "Open positions",
+    "intro": "Find your next challenge in tech.",
+    "filtersTitle": "Filter job postings",
+    "level": "Level",
+    "skill": "Skill",
+    "anyLevel": "All levels",
+    "anySkill": "All skills",
+    "clearFilters": "Clear filters",
+    "resultOne": "job posting",
+    "resultMany": "job postings",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more…",
+    "emptyTitle": "No published job postings",
+    "emptyDescription": "Check back soon: we publish new positions often.",
+    "emptyFilteredDescription": "No job postings match these filters. Try clearing them.",
+    "requiredSkills": "Required skills"
+  }
 }

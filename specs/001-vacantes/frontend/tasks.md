@@ -336,89 +336,92 @@ Nota: fase exclusivamente de interfaz; no consume la API ni necesita mocks, aunq
 
 ## Fase 8 · T-FE-08: detalle en el panel
 
-- [ ] **T-FE-08.01 · Cliente del detalle del panel** ⛔
+- [x] **T-FE-08.01 · Cliente del detalle del panel** ⛔
   - RF: RF-B-08 (CA-08-01, CA-08-03).
   - Depende de: T-FE-00.08.
   - Hecho cuando: MSW devuelve cualquier estado, incluido `draft`, y sin sesión responde `401 authentication_required`.
 
-- [ ] **T-FE-08.02 · Página de detalle del panel**
+- [x] **T-FE-08.02 · Página de detalle del panel**
   - RF: RF-B-08 (CA-08-01, CA-08-02).
   - Depende de: T-FE-08.01, T-FE-00.06.
   - Hecho cuando: el test muestra todos los campos y separa los requisitos en obligatorios y deseables.
 
-- [ ] **T-FE-08.03 · Acciones por estado**
+- [x] **T-FE-08.03 · Acciones por estado**
   - RF: RF-B-08 (CA-08-01); RF-B-04 (CA-04-06).
   - Depende de: T-FE-08.02, T-FE-05.04.
   - Hecho cuando: el test muestra solo las acciones válidas para el estado de la vacante.
 
-- [ ] **T-FE-08.04 · Cierre de T-FE-08**
+- [x] **T-FE-08.04 · Cierre de T-FE-08**
   - RF: RF-B-08 (CA-08-01, CA-08-02, CA-08-03).
   - Depende de: T-FE-08.01 a T-FE-08.03.
   - Hecho cuando: la suite del detalle está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock (`GET /recruiter/job-postings/{id}`, ya existente desde la Fase 7, con un requisito `preferred` añadido al mock); se reconfirma en la Fase 13. `npm run test` (232 tests), `npm run lint` y `npm run build` en verde. Incluye además la navegación SPA (`Link`) y el enlace «Volver al panel» en alta, edición y detalle.
 
 ## Fase 9 · T-FE-09: publicar, cerrar y eliminar
 
-- [ ] **T-FE-09.01 · Acciones válidas por estado**
+- [x] **T-FE-09.01 · Acciones válidas por estado**
   - RF: RF-B-04 (CA-04-01, CA-04-03, CA-04-04, CA-04-06).
   - Depende de: T-FE-08.03.
   - Hecho cuando: el test impide cerrar un borrador, borrar una publicada o cerrada, y retroceder de estado.
 
-- [ ] **T-FE-09.02 · Publicar**
+- [x] **T-FE-09.02 · Publicar**
   - RF: RF-B-04 (CA-04-02 parcial, CA-04-08); RF-B-05 (CA-05-01).
   - Depende de: T-FE-09.01.
   - Hecho cuando: el botón se deshabilita mientras procesa y, al publicar, el estado pasa a `published` y el panel se actualiza.
 
-- [ ] **T-FE-09.03 · Cerrar**
+- [x] **T-FE-09.03 · Cerrar**
   - RF: RF-B-04 (CA-04-01, CA-04-03); RF-B-06 (CA-06-02 parcial).
   - Depende de: T-FE-09.02.
   - Hecho cuando: solo una publicada se puede cerrar; al cerrar, el estado pasa a `closed` y el panel se actualiza.
 
-- [ ] **T-FE-09.04 · Eliminar borrador**
+- [x] **T-FE-09.04 · Eliminar borrador**
   - RF: RF-B-04 (CA-04-04).
   - Depende de: T-FE-09.01.
   - Hecho cuando: el test confirma el borrado de un borrador y comprueba que publicada y cerrada no ofrecen la acción.
 
-- [ ] **T-FE-09.05 · Conflicto de transición (409)**
+- [x] **T-FE-09.05 · Conflicto de transición (409)**
   - RF: RF-B-04 (CA-04-08).
   - Depende de: T-FE-09.02, T-FE-09.03.
   - Hecho cuando: `409 job_posting_transition_conflict` recarga la vacante y muestra que la acción ya se aplicó, sin estado optimista falso.
 
-- [ ] **T-FE-09.06 · Cierre de T-FE-09**
+- [x] **T-FE-09.06 · Cierre de T-FE-09**
   - RF: RF-B-04 (CA-04-01, CA-04-03, CA-04-04, CA-04-06, CA-04-08).
   - Depende de: T-FE-09.01 a T-FE-09.05.
   - Hecho cuando: la suite de acciones está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock ampliado con `POST /recruiter/job-postings/{id}/publish`, `POST /recruiter/job-postings/{id}/close` y `DELETE /recruiter/job-postings/{id}`; se reconfirma en la Fase 13. El mock responde `409 job_posting_transition_conflict` también al borrar una vacante que no es borrador (el backend usa `job_opening_not_deletable`; se reconcilia en la Fase 13). El borrado pide confirmación con un `<dialog>` modal nativo. `npm run test` (274 tests, incluida la regresión de `ConfirmDialog` en StrictMode), `npm run lint` y `npm run build` en verde; `npm run generate:api` reproducible.
 
 ## Fase 10 · T-FE-10: landing pública
 
-- [ ] **T-FE-10.01 · Cliente del listado público** ⛔
+- [x] **T-FE-10.01 · Cliente del listado público** ⛔
   - RF: RF-B-05 (CA-05-02, CA-05-03).
   - Depende de: T-FE-00.08 y contrato de `GET /public/job-postings`.
   - Hecho cuando: el test envía `page` y `page_size`, usa 20 por defecto y 50 como máximo, y preserva el orden del servidor.
 
-- [ ] **T-FE-10.02 · Listado y Cargar más**
+- [x] **T-FE-10.02 · Listado y Cargar más**
   - RF: RF-B-05 (CA-05-01, CA-05-03).
   - Depende de: T-FE-10.01, T-FE-09.06, T-FE-00.06.
   - Hecho cuando: el test no muestra `draft` ni `closed`; al pulsar "Cargar más" acumula la página siguiente sin duplicar.
 
-- [ ] **T-FE-10.03 · Tarjeta pública**
+- [x] **T-FE-10.03 · Tarjeta pública**
   - RF: RF-B-05 (CA-05-04).
   - Depende de: T-FE-10.02.
   - Hecho cuando: el test muestra título, nivel, modalidad y habilidades obligatorias.
 
-- [ ] **T-FE-10.04 · Vacío frente a error**
+- [x] **T-FE-10.04 · Vacío frente a error**
   - RF: RF-B-05 (CA-05-05, CA-05-06).
   - Depende de: T-FE-10.02.
   - Hecho cuando: el test distingue el estado vacío de `service_unavailable`; el error ofrece reintento y nunca muestra un vacío falso.
 
-- [ ] **T-FE-10.05 · Filtros en la URL**
+- [x] **T-FE-10.05 · Filtros en la URL**
   - RF: RF-B-05 (CA-05-07).
   - Depende de: T-FE-10.02.
   - Hecho cuando: el test sincroniza `level` y `skill_id` con la URL, sobrevive a la recarga y busca tanto en obligatorios como en deseables.
 
-- [ ] **T-FE-10.06 · Cierre de T-FE-10**
+- [x] **T-FE-10.06 · Cierre de T-FE-10**
   - RF: RF-B-05 (CA-05-01 a CA-05-07); RF-B-04 (CA-04-02).
   - Depende de: T-FE-10.01 a T-FE-10.05.
   - Hecho cuando: la suite de la landing está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock ampliado con `GET /public/job-postings` (`page`, `page_size`, `level`, `skill_id`; respuesta `PublicJobPostingPage` con `items`, `page`, `pageSize`, `total`); se reconfirma en la Fase 13. El router expone ahora también la query (`search`) para los filtros en la URL, y `levelKeys`/`modalityKeys` pasan a `components/ui/jobPostingLabelKeys.ts` para que `public-jobs` no importe de `job-postings`. `npm run test` (307 tests), `npm run lint` y `npm run build` en verde; `npm run generate:api` reproducible.
 
 ## Fase 11 · T-FE-11: detalle público
 

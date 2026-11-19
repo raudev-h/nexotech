@@ -339,3 +339,61 @@ export function deleteMockJobPosting(
   panelJobPostings = panelJobPostings.filter((posting) => posting.id !== jobPostingId)
   return 'deleted'
 }
+
+export interface MockPublicQuery {
+  page: number
+  pageSize: number
+  level?: string | null
+  skillId?: string | null
+}
+
+/**
+ * Landing: solo `published`, por `publishedAt` DESC e `id` DESC. El filtro de
+ * habilidad mira obligatorios y deseables (CA-05-07).
+ */
+export function getMockPublicJobPostings({ page, pageSize, level, skillId }: MockPublicQuery) {
+  const matching = jobPostingDetails
+    .filter((detail) => detail.status === 'published')
+    .filter((detail) => !level || detail.level === level)
+    .filter(
+      (detail) =>
+        !skillId ||
+        detail.requirements.some((requirement) => requirement.skill.id === skillId),
+    )
+    .sort(
+      (a, b) =>
+        (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || b.id.localeCompare(a.id),
+    )
+  const start = (page - 1) * pageSize
+
+  return {
+    items: matching.slice(start, start + pageSize).map(summaryFromDetail),
+    page,
+    pageSize,
+    total: matching.length,
+  }
+}
+
+export interface MockDatabase {
+  panelJobPostings: JobPostingSummary[]
+  jobPostingDetails: JobPostingDetail[]
+}
+
+/** Copia de las vacantes simuladas, para guardarla entre recargas en desarrollo. */
+export function exportMockDatabase(): MockDatabase {
+  return structuredClone({ panelJobPostings, jobPostingDetails })
+}
+
+/** Restaura una copia; si no tiene la forma esperada, no toca nada. */
+export function importMockDatabase(snapshot: unknown): boolean {
+  if (typeof snapshot !== 'object' || snapshot === null) return false
+
+  const candidate = snapshot as Partial<Record<keyof MockDatabase, unknown>>
+  if (!Array.isArray(candidate.panelJobPostings) || !Array.isArray(candidate.jobPostingDetails)) {
+    return false
+  }
+
+  panelJobPostings = structuredClone(candidate.panelJobPostings as JobPostingSummary[])
+  jobPostingDetails = structuredClone(candidate.jobPostingDetails as JobPostingDetail[])
+  return true
+}

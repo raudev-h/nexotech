@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "NEXOTECH API (mock de las fases 0 a 9)",
-    "version": "0.5.0",
-    "description": "Contrato provisional de autenticación, catálogo de habilidades, listado, alta, edición, detalle y transiciones (publicar, cerrar, eliminar) del panel. Se sustituye por /openapi.json en la Fase 13."
+    "title": "NEXOTECH API (mock de las fases 0 a 10)",
+    "version": "0.6.0",
+    "description": "Contrato provisional de autenticación, catálogo de habilidades, listado, alta, edición, detalle y transiciones (publicar, cerrar, eliminar) del panel, y listado público de la landing. Se sustituye por /openapi.json en la Fase 13."
   },
   "paths": {
     "/auth/login": {
@@ -154,6 +154,86 @@
                   "items": {
                     "$ref": "#/components/schemas/Skill"
                   }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/job-postings": {
+      "get": {
+        "operationId": "listPublicJobPostings",
+        "description": "Landing: solo vacantes published, por publishedAt DESC e id DESC. El filtro skill_id busca en requisitos obligatorios y deseables.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SeniorityLevel"
+            }
+          },
+          {
+            "name": "skill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de vacantes publicadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicJobPostingPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paginación fuera de rango",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -656,6 +736,36 @@
       }
     },
       "schemas": {
+        "PublicJobPostingPage": {
+          "type": "object",
+          "required": [
+            "items",
+            "page",
+            "pageSize",
+            "total"
+          ],
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/JobPostingSummary"
+              }
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "JobPostingStatus": {
           "type": "string",
           "enum": ["draft", "published", "closed"]

@@ -1,20 +1,7 @@
 import type { TranslationKey } from '../i18n/i18n'
-import type { JobPostingDetail, JobPostingStatus } from './panelApi'
+import type { JobPostingStatus } from './panelApi'
 
-type Level = JobPostingDetail['level']
-type Modality = JobPostingDetail['modality']
-
-export const levelKeys: Record<Level, TranslationKey> = {
-  junior: 'jobPosting.level.junior',
-  semi_senior: 'jobPosting.level.semiSenior',
-  senior: 'jobPosting.level.senior',
-}
-
-export const modalityKeys: Record<Modality, TranslationKey> = {
-  remote: 'jobPosting.modality.remote',
-  onsite: 'jobPosting.modality.onsite',
-  hybrid: 'jobPosting.modality.hybrid',
-}
+export { levelKeys, modalityKeys } from '../../components/ui/jobPostingLabelKeys'
 
 /** Una vacante cerrada no admite cambios (CA-03-11). */
 export function canEditJobPosting(status: JobPostingStatus): boolean {

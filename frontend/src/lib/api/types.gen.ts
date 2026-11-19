@@ -69,6 +69,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/job-postings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Landing: solo vacantes published, por publishedAt DESC e id DESC. El filtro skill_id busca en requisitos obligatorios y deseables. */
+        get: operations["listPublicJobPostings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/recruiter/job-postings": {
         parameters: {
             query?: never;
@@ -144,6 +161,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PublicJobPostingPage: {
+            items: components["schemas"]["JobPostingSummary"][];
+            page: number;
+            pageSize: number;
+            total: number;
+        };
         /** @enum {string} */
         JobPostingStatus: "draft" | "published" | "closed";
         /** @enum {string} */
@@ -397,6 +420,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Skill"][];
+                };
+            };
+            /** @description Servicio no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listPublicJobPostings: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                level?: components["schemas"]["SeniorityLevel"];
+                skill_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Página de vacantes publicadas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicJobPostingPage"];
+                };
+            };
+            /** @description Paginación fuera de rango */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Servicio no disponible */
