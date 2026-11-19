@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../openapi/openapi.mock.json'
 
-describe('contrato mock de las fases 0 a 10', () => {
+describe('contrato mock de las fases 0 a 11', () => {
   it('expone autenticación, el catálogo y las rutas del panel', () => {
     expect(Object.keys(contract.paths).sort()).toEqual([
       '/auth/login',
       '/auth/logout',
       '/auth/session',
       '/public/job-postings',
+      '/public/job-postings/{id}',
       '/recruiter/job-postings',
       '/recruiter/job-postings/{id}',
       '/recruiter/job-postings/{id}/close',
@@ -155,6 +156,27 @@ describe('contrato mock de las fases 0 a 10', () => {
     expect(
       Object.keys(contract.components.schemas.PublicJobPostingPage.properties).sort(),
     ).toEqual(['items', 'page', 'pageSize', 'total'])
+  })
+
+  it('expone el detalle público sin sesión, con 404 para borrador o inexistente (T-FE-11.01)', () => {
+    const detailPath = contract.paths['/public/job-postings/{id}'] as {
+      get?: {
+        security?: unknown
+        parameters?: { name: string; in: string }[]
+        responses: Record<string, unknown>
+      }
+      post?: unknown
+      patch?: unknown
+      delete?: unknown
+    }
+
+    expect(detailPath.get).toBeDefined()
+    expect(detailPath.get?.security).toEqual([])
+    expect(detailPath.get?.parameters?.map((parameter) => parameter.name)).toEqual(['id'])
+    expect(Object.keys(detailPath.get?.responses ?? {}).sort()).toEqual(['200', '404', '503'])
+    expect(detailPath.post).toBeUndefined()
+    expect(detailPath.patch).toBeUndefined()
+    expect(detailPath.delete).toBeUndefined()
   })
 
   it('usa un token Bearer', () => {

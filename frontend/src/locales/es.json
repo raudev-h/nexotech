@@ -177,6 +177,9 @@
     "emptyTitle": "No hay vacantes publicadas",
     "emptyDescription": "Vuelve pronto: publicamos nuevas vacantes con frecuencia.",
     "emptyFilteredDescription": "Ninguna vacante coincide con los filtros. Prueba a quitarlos.",
-    "requiredSkills": "Habilidades obligatorias"
+    "requiredSkills": "Habilidades obligatorias",
+    "backToList": "Ver todas las vacantes",
+    "closedNotice": "Esta vacante ya no acepta postulaciones.",
+    "notFoundTitle": "Vacante no encontrada"
   }
 }

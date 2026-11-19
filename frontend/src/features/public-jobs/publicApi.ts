@@ -39,3 +39,17 @@ export function getPublicJobPostingsRequest({
 
   return request<PublicJobPostingPage>(`/public/job-postings?${params.toString()}`)
 }
+
+export type PublicJobPostingDetail = components['schemas']['JobPostingDetail']
+
+/**
+ * Detalle público (CA-06-03): `published` y `closed` responden `200`; un borrador
+ * o un id inexistente, `404 job_posting_not_found`.
+ */
+export function getPublicJobPostingRequest(
+  jobPostingId: string,
+): Promise<PublicJobPostingDetail> {
+  return request<PublicJobPostingDetail>(
+    `/public/job-postings/${encodeURIComponent(jobPostingId)}`,
+  )
+}

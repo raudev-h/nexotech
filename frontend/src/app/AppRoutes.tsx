@@ -3,6 +3,7 @@ import { JobPostingDetailPage } from '../features/job-postings/JobPostingDetailP
 import { JobPostingEditPage } from '../features/job-postings/JobPostingEditPage'
 import { JobPostingFormPage } from '../features/job-postings/JobPostingFormPage'
 import { JobPostingListPage } from '../features/job-postings/JobPostingListPage'
+import { PublicJobDetailPage } from '../features/public-jobs/PublicJobDetailPage'
 import { PublicJobListPage } from '../features/public-jobs/PublicJobListPage'
 import { ProtectedRoute } from './ProtectedRoute'
 import { matchRoute } from './routes'
@@ -15,6 +16,8 @@ export function AppRoutes() {
   switch (match.route.id) {
     case 'home':
       return <PublicJobListPage />
+    case 'publicJobDetail':
+      return <PublicJobDetailPage key={match.params.id} />
     case 'login':
       return (
         <div data-route="login">

@@ -1,5 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '../../app/Link'
 import { matchRoute } from '../../app/routes'
 import { useRouter } from '../../app/useRouter'
@@ -7,11 +6,15 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { FormError } from '../../components/ui/FormError'
+import {
+  DateValue,
+  DetailField,
+  RequirementGroups,
+} from '../../components/ui/JobPostingDetailParts'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { normalizeError } from '../../lib/api/errors'
 import { useAuth } from '../auth/useAuth'
-import { formatDate } from '../i18n/format'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
 import { BackToPanelLink } from './BackToPanelLink'
@@ -30,8 +33,6 @@ import {
   type JobPostingDetail,
 } from './panelApi'
 
-type Requirement = JobPostingDetail['requirements'][number]
-
 type LifecycleAction = 'publish' | 'close' | 'delete'
 
 type ActionNotice =
@@ -48,56 +49,6 @@ interface LoadState {
 
 const SECTION_CLASS =
   'mx-auto max-w-3xl rounded-2xl border border-slate-800 bg-slate-900/60 p-8'
-
-function Field({ term, children }: { term: TranslationKey; children: ReactNode }) {
-  const { t } = useTranslation()
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-sm text-slate-400">{t(term)}</dt>
-      <dd className="text-slate-100">{children}</dd>
-    </div>
-  )
-}
-
-function DateValue({ value }: { value: string }) {
-  const { locale } = useTranslation()
-  return <time dateTime={value}>{formatDate(locale, value)}</time>
-}
-
-function RequirementList({
-  titleKey,
-  requirements,
-  emptyKey,
-}: {
-  titleKey: TranslationKey
-  requirements: Requirement[]
-  emptyKey?: TranslationKey
-}) {
-  const { t } = useTranslation()
-  const headingId = useId()
-
-  return (
-    <div>
-      <h3 id={headingId} className="mb-2 font-semibold text-slate-200">
-        {t(titleKey)}
-      </h3>
-      {requirements.length > 0 ? (
-        <ul aria-labelledby={headingId} className="flex flex-wrap gap-2">
-          {requirements.map((requirement) => (
-            <li
-              key={requirement.skill.id}
-              className="rounded-full border border-slate-600 px-3 py-1 text-sm text-slate-100"
-            >
-              {requirement.skill.name}
-            </li>
-          ))}
-        </ul>
-      ) : emptyKey ? (
-        <p className="text-slate-400">{t(emptyKey)}</p>
-      ) : null}
-    </div>
-  )
-}
 
 export function JobPostingDetailPage() {
   const { t } = useTranslation()
@@ -210,8 +161,6 @@ export function JobPostingDetailPage() {
     )
   }
 
-  const required = current.requirements.filter((item) => item.kind === 'required')
-  const preferred = current.requirements.filter((item) => item.kind === 'preferred')
   const actions = jobPostingActions(current.status)
   const hasActions = actions.publish || actions.close || actions.delete
   const busy = pending !== null
@@ -294,29 +243,29 @@ export function JobPostingDetailPage() {
         {t('jobPosting.detail.summary')}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2">
-        <Field term="jobPosting.detail.status">
+        <DetailField term="jobPosting.detail.status">
           <StatusBadge status={current.status} />
-        </Field>
-        <Field term="jobPosting.form.level">{t(levelKeys[current.level])}</Field>
-        <Field term="jobPosting.form.modality">{t(modalityKeys[current.modality])}</Field>
-        <Field term="jobPosting.form.location">
+        </DetailField>
+        <DetailField term="jobPosting.form.level">{t(levelKeys[current.level])}</DetailField>
+        <DetailField term="jobPosting.form.modality">{t(modalityKeys[current.modality])}</DetailField>
+        <DetailField term="jobPosting.form.location">
           {current.location ?? t('jobPosting.detail.noLocation')}
-        </Field>
-        <Field term="jobPosting.detail.createdAt">
+        </DetailField>
+        <DetailField term="jobPosting.detail.createdAt">
           <DateValue value={current.createdAt} />
-        </Field>
-        <Field term="jobPosting.detail.updatedAt">
+        </DetailField>
+        <DetailField term="jobPosting.detail.updatedAt">
           <DateValue value={current.updatedAt} />
-        </Field>
+        </DetailField>
         {current.publishedAt ? (
-          <Field term="jobPosting.detail.publishedAt">
+          <DetailField term="jobPosting.detail.publishedAt">
             <DateValue value={current.publishedAt} />
-          </Field>
+          </DetailField>
         ) : null}
         {current.closedAt ? (
-          <Field term="jobPosting.detail.closedAt">
+          <DetailField term="jobPosting.detail.closedAt">
             <DateValue value={current.closedAt} />
-          </Field>
+          </DetailField>
         ) : null}
       </dl>
 
@@ -328,17 +277,7 @@ export function JobPostingDetailPage() {
       <h2 className="mt-8 mb-3 text-lg font-semibold text-slate-100">
         {t('jobPosting.form.requirements')}
       </h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <RequirementList
-          titleKey="jobPosting.detail.requiredRequirements"
-          requirements={required}
-        />
-        <RequirementList
-          titleKey="jobPosting.detail.preferredRequirements"
-          requirements={preferred}
-          emptyKey="jobPosting.detail.noPreferred"
-        />
-      </div>
+      <RequirementGroups requirements={current.requirements} />
     </section>
   )
 }

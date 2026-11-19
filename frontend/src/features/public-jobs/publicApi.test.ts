@@ -9,6 +9,7 @@ import {
 } from '../../test/msw/state'
 import {
   DEFAULT_PAGE_SIZE,
+  getPublicJobPostingRequest,
   getPublicJobPostingsRequest,
   MAX_PAGE_SIZE,
   type PublicJobPostingPage,
@@ -167,3 +168,54 @@ describe('mock del listado público (CA-05-01, CA-05-02, CA-05-07)', () => {
     expect(byAbsent.total).toBe(0)
   })
 })
+
+describe('cliente del detalle público (T-FE-11.01, CA-06-03)', () => {
+  it.each(['published', 'closed'] as const)(
+    'devuelve el detalle de una vacante %s sin enviar sesión',
+    async (status) => {
+      const { headers } = captureDetailRequests()
+
+      const detail = await getPublicJobPostingRequest(postingId(status))
+      server.events.removeAllListeners()
+
+      expect(detail.id).toBe(postingId(status))
+      expect(detail.status).toBe(status)
+      expect(detail.requirements.length).toBeGreaterThan(0)
+      expect(headers[0]?.get('Authorization')).toBeNull()
+    },
+  )
+
+  it('un borrador responde 404 job_posting_not_found, como si no existiera', async () => {
+    await expect(getPublicJobPostingRequest(postingId('draft'))).rejects.toMatchObject({
+      failure: { code: 'job_posting_not_found', status: 404 },
+    })
+  })
+
+  it('una vacante inexistente responde 404 job_posting_not_found', async () => {
+    await expect(
+      getPublicJobPostingRequest('10000000-0000-4000-8000-00000000ffff'),
+    ).rejects.toMatchObject({ failure: { code: 'job_posting_not_found', status: 404 } })
+  })
+
+  it('codifica el id en la ruta', async () => {
+    const { urls } = captureDetailRequests()
+
+    await getPublicJobPostingRequest('a/b?c').catch(() => undefined)
+    server.events.removeAllListeners()
+
+    expect(urls[0]?.pathname).toBe('/api/public/job-postings/a%2Fb%3Fc')
+  })
+})
+
+function captureDetailRequests() {
+  const urls: URL[] = []
+  const headers: Headers[] = []
+  server.events.on('request:start', ({ request }) => {
+    const url = new URL(request.url)
+    if (/\/public\/job-postings\/[^/]+$/.test(url.pathname)) {
+      urls.push(url)
+      headers.push(request.headers)
+    }
+  })
+  return { urls, headers }
+}

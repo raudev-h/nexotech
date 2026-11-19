@@ -176,6 +176,17 @@ export const handlers = [
     )
   }),
 
+  http.get(`${API_URL}/public/job-postings/:id`, ({ params }) => {
+    const detail = getMockJobPostingDetail(String(params.id))
+
+    // Un borrador se trata igual que una vacante inexistente (CA-06-03).
+    if (!detail || detail.status === 'draft') {
+      return errorResponse('job_posting_not_found', 404)
+    }
+
+    return jsonResponse(detail, 200)
+  }),
+
   http.get(`${API_URL}/recruiter/job-postings`, ({ request }) => {
     if (!isMockTokenValid(bearerToken(request))) {
       return errorResponse('authentication_required', 401)

@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "NEXOTECH API (mock de las fases 0 a 10)",
-    "version": "0.6.0",
-    "description": "Contrato provisional de autenticación, catálogo de habilidades, listado, alta, edición, detalle y transiciones (publicar, cerrar, eliminar) del panel, y listado público de la landing. Se sustituye por /openapi.json en la Fase 13."
+    "title": "NEXOTECH API (mock de las fases 0 a 11)",
+    "version": "0.7.0",
+    "description": "Contrato provisional de autenticación, catálogo de habilidades, listado, alta, edición, detalle y transiciones (publicar, cerrar, eliminar) del panel, y listado y detalle públicos. Se sustituye por /openapi.json en la Fase 13."
   },
   "paths": {
     "/auth/login": {
@@ -230,6 +230,56 @@
           },
           "422": {
             "description": "Paginación fuera de rango",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/job-postings/{id}": {
+      "get": {
+        "operationId": "getPublicJobPosting",
+        "description": "Detalle público de una vacante published o closed. Un borrador o un id inexistente responden 404 job_posting_not_found.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalle de la vacante",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobPostingDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La vacante no existe o es un borrador",
             "content": {
               "application/json": {
                 "schema": {
