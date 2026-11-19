@@ -518,9 +518,155 @@ Se ejecuta en cuanto exista `backend/plan.md` aprobado y `/openapi.json`. Si el 
   - Hecho cuando: `frontend/plan.md` refleja `openapi-typescript` aprobado y la estrategia mock, y `THIRD_PARTY.md` contiene la versión y licencia MIT. Va en un MR de docs separado.
   - Nota: `frontend/plan.md` v0.2 refleja `openapi-typescript` aprobado (§5.1), la estrategia mock y su reconciliación (§5.2), la frontera `lib/api/wire.ts` (§4.1) y los riesgos 1–4 resueltos (§11). `THIRD_PARTY.md` ya declaraba `openapi-typescript` 7.13.0 (MIT), igual que `package-lock.json`. Va en un MR de docs separado.
 
+## Fase 14 · T-FE-14: higiene y deuda
+
+Nota: cierre de calidad posterior a la Fase 13 (plan v0.3, §13). Sin cambios de contrato ni dependencias nuevas.
+
+- [ ] **T-FE-14.01 · Borrar código muerto**
+  - RF: RNF-FE-02.
+  - Depende de: T-FE-13.04.
+  - Hecho cuando: `src/App.css`, `components/ApiStatus.tsx`, `assets/hero.png`, `assets/react.svg` y `assets/vite.svg` se eliminan; un `grep` no encuentra referencias; `npm run test`, `npm run lint` y `npm run build` están verdes.
+
+- [ ] **T-FE-14.02 · `lang` sincronizado con el idioma**
+  - RF: RNF-FE-01, RNF-FE-05, RNF-FE-08.
+  - Depende de: T-FE-03.05.
+  - Hecho cuando: un test cambia a `en` y comprueba `document.documentElement.lang === 'en'` (y `es` al volver).
+
+- [ ] **T-FE-14.03 · Título por ruta**
+  - RF: RNF-FE-05, RNF-FE-08.
+  - Depende de: T-FE-14.02.
+  - Hecho cuando: `useDocumentTitle` se aplica a login, panel, alta, edición, detalles y 404; un test recorre las rutas y comprueba el título en ES y EN.
+
+- [ ] **T-FE-14.04 · Foco y anuncio al navegar**
+  - RF: RNF-FE-05.
+  - Depende de: T-FE-14.03.
+  - Hecho cuando: tras una navegación SPA el foco va al `h1` de la página (`tabindex="-1"`) y una única región `aria-live="polite"` anuncia el título; lo verifica un test con `Link`.
+
+- [ ] **T-FE-14.05 · Enlaces antiguos `?skill_id=`**
+  - RF: RF-B-05 (CA-05-07).
+  - Depende de: T-FE-13.02.
+  - Hecho cuando: un test abre `/?skill_id=x` y la landing carga sin filtro y sin error, y el parámetro se retira de la URL.
+
+- [ ] **T-FE-14.06 · Nombres de test con caracteres rotos**
+  - RF: RNF-FE-02.
+  - Depende de: —.
+  - Hecho cuando: `panelApi.test.ts` no contiene `�`.
+
+## Fase 15 · T-FE-15: sistema de diseño claro/oscuro
+
+Nota: antes de cada tarea se consulta `modern-web-guidance` (dark mode, `light-dark()`, `color-scheme`, contraste, `prefers-reduced-motion`).
+
+- [ ] **T-FE-15.01 · Tokens de diseño**
+  - RF: RNF-FE-06.
+  - Depende de: T-FE-14.01.
+  - Hecho cuando: `src/index.css` define un `@theme` con tokens semánticos (superficies, borde, texto, texto atenuado, marca, contraste de marca, `danger`, `success`, `warning`, radios, sombras y escala tipográfica), cada uno con valor claro y oscuro (`light-dark()`, `color-scheme: light dark`); un test unitario de contraste verifica ≥ 4.5:1 en todos los pares texto/fondo de ambos modos; los tokens se documentan en `frontend/plan.md`.
+
+- [ ] **T-FE-15.02 · Preferencia de tema**
+  - RF: RNF-FE-01, RNF-FE-05.
+  - Depende de: T-FE-15.01.
+  - Hecho cuando: por defecto sigue al sistema; un selector (sistema, claro, oscuro) junto al de idioma guarda la elección en `localStorage` y la aplica con `data-theme` en `<html>`; un script mínimo en `index.html` evita el parpadeo; hay tests del selector y de la persistencia; los textos están en `es.json` y `en.json`.
+
+- [ ] **T-FE-15.03 · Primitivas con tokens**
+  - RF: RNF-FE-03, RNF-FE-06.
+  - Depende de: T-FE-15.02.
+  - Hecho cuando: `Button`, `Field`, `FormError`, `ErrorState`, `EmptyState`, `LoadingState`, `StatusBadge`, `ConfirmDialog` y `LanguageSelector` usan tokens; los `inputClasses` duplicados se unifican en una primitiva de control; un test falla si un componente usa `slate-*` o `blue-*`; la suite sigue verde.
+
+- [ ] **T-FE-15.04 · Identidad NEXOTECH**
+  - RF: RNF-FE-07, RNF-FE-08.
+  - Depende de: T-FE-15.03.
+  - Hecho cuando: hay logotipo y wordmark SVG, `favicon.svg` coherente, `theme-color` para ambos esquemas y Open Graph básico en `index.html`; la tipografía es la pila del sistema (o una fuente autoalojada aprobada y declarada en `THIRD_PARTY.md`); Lighthouse no baja de los umbrales.
+
+- [ ] **T-FE-15.05 · Movimiento y peso del login**
+  - RF: RNF-FE-04, RNF-FE-05.
+  - Depende de: T-FE-15.01.
+  - Hecho cuando: `ParticleBackground` y las transiciones respetan `prefers-reduced-motion` (con test); la imagen del login se optimiza o se sustituye por un fondo con tokens y el peso de la página baja.
+
+## Fase 16 · T-FE-16: shell y navegación
+
+- [ ] **T-FE-16.01 · Cabecera común**
+  - RF: RF-B-01 (CA-01-10); RNF-FE-03, RNF-FE-05.
+  - Depende de: T-FE-15.04.
+  - Hecho cuando: `AppShell` muestra la marca (enlace a `/`), el enlace al panel con sesión o a «Acceso reclutadores» sin ella, y el idioma, el tema y el logout con sesión (reutiliza `LogoutButton`, `useAuth`, `Link` y `LanguageSelector`); hay tests por estado de sesión y de teclado.
+
+- [ ] **T-FE-16.02 · Pie de página**
+  - RF: RNF-FE-01.
+  - Depende de: T-FE-16.01.
+  - Hecho cuando: hay un pie mínimo sin textos fijos y la prueba de paridad sigue verde.
+
+- [ ] **T-FE-16.03 · Saltar al contenido**
+  - RF: RNF-FE-05.
+  - Depende de: T-FE-16.01.
+  - Hecho cuando: el primer Tab muestra «Saltar al contenido» y Enter lleva el foco a `<main>`; lo verifica un test.
+
+## Fase 17 · T-FE-17: rediseño por pantalla
+
+Nota: cada pantalla conserva sus tests de comportamiento; solo cambia la presentación con tokens.
+
+- [ ] **T-FE-17.01 · Landing**
+  - RF: RF-B-05; RNF-FE-03, RNF-FE-04.
+  - Depende de: T-FE-16.01.
+  - Hecho cuando: hay una cabecera con propuesta de valor, una barra de filtros adaptable, tarjetas con jerarquía clara y estados vacío y error con tokens; se mantiene «Cargar más»; los tests de T-FE-10 siguen verdes.
+
+- [ ] **T-FE-17.02 · Detalle público**
+  - RF: RF-B-06; RNF-FE-03.
+  - Depende de: T-FE-17.01.
+  - Hecho cuando: los metadatos van en cabecera, la descripción tiene una medida de 60–75 caracteres y el aviso de «cerrada» usa el token `warning`; los tests de T-FE-11 siguen verdes.
+
+- [ ] **T-FE-17.03 · Login**
+  - RF: RF-B-01; RNF-FE-03, RNF-FE-06.
+  - Depende de: T-FE-15.05.
+  - Hecho cuando: el login es una tarjeta con tokens en ambos temas; los tests de T-FE-01 y T-FE-12.02 siguen verdes.
+
+- [ ] **T-FE-17.04 · Panel con filtro por estado**
+  - RF: RF-B-04 (CA-04-06); RNF-FE-03.
+  - Depende de: T-FE-16.01.
+  - Hecho cuando: hay un filtro por estado (segmentado) con recuento; un test comprueba el filtrado y que la URL conserva el estado (patrón de `filterParams.ts`).
+
+- [ ] **T-FE-17.05 · Selector de habilidades buscable**
+  - RF: RF-B-02 (CA-02-01, CA-02-03); RF-B-03 (CA-03-06).
+  - Depende de: T-FE-15.03.
+  - Hecho cuando: `SkillPicker` tiene un campo de búsqueda por nombre o slug, mantiene la agrupación por categoría y muestra arriba las seleccionadas; un test con un catálogo de 33 o más habilidades cubre el filtro, la selección y el teclado; se reutiliza `skillSelection.ts`.
+
+- [ ] **T-FE-17.06 · Formulario de vacante por secciones**
+  - RF: RF-B-03 (CA-03-01 a CA-03-05).
+  - Depende de: T-FE-17.05.
+  - Hecho cuando: hay secciones con encabezado y contador de caracteres en título y descripción (límites de `jobPostingValidation.ts`); los tests de foco y errores de T-FE-12.02 siguen verdes.
+
+## Fase 18 · T-FE-18: tests, CI y evidencia
+
+- [ ] **T-FE-18.01 · Job `frontend-test` en CI**
+  - RF: RNF-FE-01, RNF-FE-02.
+  - Depende de: T-FE-13.04.
+  - Hecho cuando: `.gitlab-ci.yml` tiene un job bloqueante que extiende `.frontend` y ejecuta `npm run test`; la pipeline está verde y fallaría si faltara una clave en `en.json`.
+
+- [ ] **T-FE-18.02 · Deriva del contrato en CI**
+  - RF: RNF-BE-21; constitución XI.
+  - Depende de: T-FE-18.01.
+  - Hecho cuando: un job exporta `/openapi.json` del backend, regenera los tipos y falla con `git diff --exit-code` si cambian `openapi/openapi.json` o `types.gen.ts`.
+
+- [ ] **T-FE-18.03 · Smoke del frontend contra el backend real**
+  - RF: RF-B-05; RNF-FE-09.
+  - Depende de: T-FE-18.01.
+  - Hecho cuando: `docker-smoke` comprueba que el frontend servido responde y que `/api/v1/job-openings` y `/api/v1/skills` pasan por el proxy/nginx; la pipeline está verde.
+
+- [ ] **T-FE-18.04 · Tests del rediseño**
+  - RF: RNF-FE-01, RNF-FE-05, RNF-FE-06.
+  - Depende de: T-FE-14 a T-FE-17.
+  - Hecho cuando: hay tests de contraste de tokens, tema, `lang`, título, foco al navegar, cabecera por sesión, búsqueda de habilidades y filtro por estado, todos en verde.
+
+- [ ] **T-FE-18.05 · Evidencia de calidad con el backend real**
+  - RF: RNF-FE-03 a RNF-FE-08.
+  - Depende de: T-FE-18.04.
+  - Hecho cuando: el informe de Lighthouse sobre `vite preview` con el backend real y datos de demo, en claro y oscuro, cumple los umbrales; las capturas a 360, 768 y 1280 px de las seis pantallas en ambos temas no tienen scroll horizontal; todo va adjunto al MR.
+
+- [ ] **T-FE-18.06 · Cierre de la feature 001 en el frontend**
+  - RF: RF-B-01 a RF-B-07 (parte frontend); RNF-FE-01 a RNF-FE-09.
+  - Depende de: T-FE-18.01 a T-FE-18.05.
+  - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` están verdes; el recorrido manual de los pasos 1 y 2 de la demo contra el backend real, en ES y EN y en ambos temas, va adjunto al MR; se han pasado `/security-review` y un code-reviewer final sobre el diff contra `main`.
+
 ## Pendiente fuera de este archivo
 
 - Desglosar `backend/plan.md` en tareas de backend cuando exista y esté aprobado.
 - Ampliar el contrato mock por fase: `/skills` en la 4, job postings en las 5–9 y públicos en las 10–11.
-- Ejecutar la Fase 13 cuando llegue el contrato real y actualizar `frontend/plan.md` y `THIRD_PARTY.md` en MRs de docs.
+- Fases 14–18: cierre de calidad y diseño de la 001 (plan v0.3, §13). Decisiones pendientes: tipografía, `axe-core` como `devDependency` y mantener el descarte de E2E.
 - Añadir a este `tasks.md` las tareas de backend y las de contrato compartido.

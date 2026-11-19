@@ -1,6 +1,6 @@
 # Plan frontend · 001 Vacantes
 
-Versión 0.2 · 19 de noviembre de 2026 · Raúl y Aniel (0.1: 14 de noviembre de 2026)
+Versión 0.3 · 19 de noviembre de 2026 · Raúl y Aniel (0.2: contrato real; 0.1: 14 de noviembre de 2026)
 Ruta en el repo: `specs/001-vacantes/frontend/plan.md`
 
 Estado: **en revisión**. No se escribe código hasta que este plan y el `backend/plan.md` estén aprobados (constitución I).
@@ -540,3 +540,41 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 2. Escribir `backend/plan.md` con el contrato definitivo y las decisiones de servidor.
 3. Generar `tasks.md` a partir de ambos planes, con T-FE-01 (login) como primera tarea.
 4. Detenerse antes de tocar código (constitución I y `docs/AGENTS.md`).
+
+## 13. Próximos pasos tras la Fase 13
+
+Las fases 0–13 están cerradas contra el contrato real. Queda llevar la feature 001 a calidad de producto. El alcance es solo la 001: la postulación y F1, F3 y F6 tendrán su propia spec.
+
+### 13.1. Hallazgos
+
+| Área | Hallazgo |
+|---|---|
+| CI | No hay job que ejecute `npm run test`: la paridad ES/EN (RNF-FE-01) no se valida en CI. Tampoco se detecta la deriva del contrato. |
+| i18n / a11y / SEO | `<html lang>` es fijo; `document.title` solo cambia en las páginas públicas; la navegación SPA no mueve el foco ni anuncia la página. |
+| Diseño | No hay tokens ni modo claro; los colores `slate`/`blue` están repetidos en cada componente; no hay cabecera con marca, navegación global ni pie. |
+| UX | Con el catálogo real (33 habilidades) el `SkillPicker` es muy largo y no tiene búsqueda; el panel no filtra por estado aunque el contrato lo admite. |
+| Rendimiento | El login carga una imagen de 177 KB y un canvas de partículas; falta respetar `prefers-reduced-motion`. |
+| Deuda | `App.css`, `ApiStatus.tsx` y varios assets están sin uso; los enlaces antiguos `?skill_id=` no filtran. |
+| Evidencia | Lighthouse se midió sin backend; las capturas son del diseño actual. |
+
+### 13.2. Dirección de diseño
+
+Sistema propio con tokens semánticos en `@theme` (Tailwind v4), valores claro y oscuro con `light-dark()` y `color-scheme: light dark`, preferencia del sistema por defecto y selector opcional. Identidad NEXOTECH (logotipo, favicon, `theme-color`), tipografía de sistema salvo aprobación de otra. Contraste ≥ 4.5:1 en ambos modos, verificado con un test.
+
+### 13.3. Fases
+
+| Fase | Objetivo |
+|---|---|
+| T-FE-14 | Higiene: código muerto, `lang`, título por ruta, foco al navegar, `?skill_id=` |
+| T-FE-15 | Sistema de diseño: tokens, tema claro/oscuro, primitivas, identidad, movimiento |
+| T-FE-16 | Shell: cabecera común, pie, saltar al contenido |
+| T-FE-17 | Rediseño de la landing, el detalle, el login, el panel (filtro por estado), el selector buscable y el formulario |
+| T-FE-18 | CI (`frontend-test`, deriva del contrato, smoke), tests del rediseño, evidencia y cierre |
+
+El desglose con «Hecho cuando» está en `tasks.md`.
+
+### 13.4. Decisiones pendientes
+
+1. Tipografía: pila de sistema (recomendada) o fuente variable autoalojada.
+2. `axe-core` como `devDependency` (MPL-2.0) para tests de accesibilidad automáticos.
+3. E2E: se mantiene el descarte de D-FE-17; el recorrido de la demo sigue siendo manual.
