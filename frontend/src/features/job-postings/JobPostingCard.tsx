@@ -1,32 +1,17 @@
 import { Link } from '../../app/Link'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
+import { canEditJobPosting, levelKeys, modalityKeys } from './jobPostingLabels'
 import type { JobPostingSummary } from './panelApi'
-
-type Level = JobPostingSummary['level']
-type Modality = JobPostingSummary['modality']
 
 interface JobPostingCardProps {
   jobPosting: JobPostingSummary
 }
 
-const levelKeys: Record<Level, TranslationKey> = {
-  junior: 'jobPosting.level.junior',
-  semi_senior: 'jobPosting.level.semiSenior',
-  senior: 'jobPosting.level.senior',
-}
-
-const modalityKeys: Record<Modality, TranslationKey> = {
-  remote: 'jobPosting.modality.remote',
-  onsite: 'jobPosting.modality.onsite',
-  hybrid: 'jobPosting.modality.hybrid',
-}
-
 export function JobPostingCard({ jobPosting }: JobPostingCardProps) {
   const { t } = useTranslation()
   const { id, title, level, modality, status } = jobPosting
-  const canEdit = status === 'draft' || status === 'published'
+  const canEdit = canEditJobPosting(status)
 
   return (
     <article className="rounded-xl border border-slate-800 bg-slate-900/60 p-5">

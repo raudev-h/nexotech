@@ -108,6 +108,7 @@ describe('alta de vacante (CA-03-01 a CA-03-08, CA-03-10)', () => {
     )
 
     expect(await screen.findByText(label('validation.required'))).toBeInTheDocument()
+    expect(screen.getAllByText(label('errors.validation'))).toHaveLength(1)
     expect(screen.queryByText('SECRETO INTERNO')).not.toBeInTheDocument()
     expect(window.location.pathname).toBe('/panel/jobs/new')
   })
@@ -157,7 +158,28 @@ describe('alta de vacante (CA-03-01 a CA-03-08, CA-03-10)', () => {
     expect(
       await screen.findByText(label('errors.htmlNotAllowed')),
     ).toBeInTheDocument()
+    expect(screen.getAllByText(label('errors.validation'))).toHaveLength(1)
     expect(screen.queryByText('<b>no permitido</b>')).not.toBeInTheDocument()
     expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('un error del servicio muestra su propio mensaje y no el resumen de campos', async () => {
+    server.use(
+      http.post(`${API_URL}/recruiter/job-postings`, () =>
+        HttpResponse.json({ code: 'service_unavailable' }, { status: 503 }),
+      ),
+    )
+
+    renderPage()
+    const user = await fillValidForm()
+
+    await user.click(
+      screen.getByRole('button', { name: label('jobPosting.form.create') }),
+    )
+
+    expect(
+      await screen.findByText(label('errors.serviceUnavailable')),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(label('errors.validation'))).not.toBeInTheDocument()
   })
 })

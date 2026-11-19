@@ -1,1 +1,11 @@
 @import "tailwindcss";
+
+/* Sin esto, el desplazamiento dentro del diálogo o sobre el fondo arrastra la página. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

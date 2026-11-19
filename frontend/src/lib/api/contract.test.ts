@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import contract from '../../../openapi/openapi.mock.json'
 
-describe('contrato mock de las fases 0 a 7', () => {
+describe('contrato mock de las fases 0 a 9', () => {
   it('expone autenticación, el catálogo y las rutas del panel', () => {
     expect(Object.keys(contract.paths).sort()).toEqual([
       '/auth/login',
@@ -9,6 +9,8 @@ describe('contrato mock de las fases 0 a 7', () => {
       '/auth/session',
       '/recruiter/job-postings',
       '/recruiter/job-postings/{id}',
+      '/recruiter/job-postings/{id}/close',
+      '/recruiter/job-postings/{id}/publish',
       '/skills',
     ])
   })
@@ -96,7 +98,6 @@ describe('contrato mock de las fases 0 a 7', () => {
     expect(detailPath.patch?.parameters).toBeDefined()
     expect(detailPath.patch?.requestBody).toBeDefined()
     expect(detailPath.put).toBeUndefined()
-    expect(detailPath.delete).toBeUndefined()
     const updateSchema = contract.components.schemas.JobPostingUpdateRequest as {
       required?: unknown
       properties: Record<string, unknown>
@@ -104,6 +105,28 @@ describe('contrato mock de las fases 0 a 7', () => {
     expect(contract.components.schemas.JobPostingUpdateRequest).toBeDefined()
     expect(Object.keys(updateSchema.properties)).not.toContain('status')
     expect(updateSchema.required).toBeUndefined()
+  })
+
+  it('expone publicar, cerrar y eliminar con sesión y sin cuerpo (T-FE-09)', () => {
+    const paths = contract.paths as Record<
+      string,
+      Record<string, { security?: unknown; requestBody?: unknown; responses?: Record<string, unknown> }>
+    >
+    const detailPath = paths['/recruiter/job-postings/{id}'] ?? {}
+    const publishPath = paths['/recruiter/job-postings/{id}/publish'] ?? {}
+    const closePath = paths['/recruiter/job-postings/{id}/close'] ?? {}
+
+    for (const operation of [detailPath.delete, publishPath.post, closePath.post]) {
+      expect(operation).toBeDefined()
+      expect(operation?.security).toBeDefined()
+      expect(operation?.requestBody).toBeUndefined()
+      expect(operation?.responses?.['409']).toBeDefined()
+    }
+    expect(detailPath.delete?.responses?.['204']).toBeDefined()
+    expect(publishPath.post?.responses?.['200']).toBeDefined()
+    expect(closePath.post?.responses?.['200']).toBeDefined()
+    expect(Object.keys(publishPath)).toEqual(['post'])
+    expect(Object.keys(closePath)).toEqual(['post'])
   })
 
   it('usa un token Bearer', () => {

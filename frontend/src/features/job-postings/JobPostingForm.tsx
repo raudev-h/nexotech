@@ -93,6 +93,10 @@ function serverFieldError(
     return null
   }
 
+  if (failure.code === 'html_not_allowed' || codes.includes('html_not_allowed')) {
+    return 'validation.htmlNotAllowed'
+  }
+
   if (codes.includes('missing')) {
     return 'validation.required'
   }
@@ -155,7 +159,10 @@ export function JobPostingForm({
   }
 
   const errors: JobPostingValidationErrors = { ...localErrors, ...serverErrors }
-  const apiFormError = apiError ? formErrorKey(apiError) : null
+  // Con errores de campo se muestra siempre el mismo resumen, sea cual sea
+  // el número o el tipo de error; el detalle va junto a cada campo.
+  const hasFieldErrors = hasJobPostingErrors(errors)
+  const apiFormError = apiError && !hasFieldErrors ? formErrorKey(apiError) : null
 
   function isEditable(field: keyof JobPostingFormInput): boolean {
     return editableFields.includes(field)
@@ -296,7 +303,11 @@ export function JobPostingForm({
         disabled={!isEditable('requirements')}
       />
 
-      {apiFormError ? <FormError>{t(apiFormError)}</FormError> : null}
+      {hasFieldErrors ? (
+        <FormError>{t('errors.validation')}</FormError>
+      ) : apiFormError ? (
+        <FormError>{t(apiFormError)}</FormError>
+      ) : null}
 
       {showSubmit ? (
         <Button type="submit" disabled={submitting}>

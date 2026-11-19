@@ -101,7 +101,25 @@
     "actions": {
       "view": "Ver detalle",
       "edit": "Editar",
-      "backToPanel": "Volver al panel"
+      "backToPanel": "Volver al panel",
+      "publish": "Publicar",
+      "publishing": "Publicando…",
+      "close": "Cerrar vacante",
+      "closing": "Cerrando…",
+      "delete": "Eliminar",
+      "deleting": "Eliminando…"
+    },
+    "detail": {
+      "status": "Estado",
+      "createdAt": "Creada",
+      "updatedAt": "Última modificación",
+      "publishedAt": "Publicada",
+      "closedAt": "Cerrada",
+      "summary": "Datos de la vacante",
+      "requiredRequirements": "Obligatorios",
+      "preferredRequirements": "Deseables",
+      "noPreferred": "No hay requisitos deseables.",
+      "noLocation": "No aplica"
     },
     "form": {
       "createTitle": "Nueva vacante",
@@ -133,6 +151,14 @@
       "restoreDraft": "Recuperar borrador",
       "discardDraft": "Descartar borrador",
       "closedNotice": "Esta vacante está cerrada y ya no se puede editar."
+    },
+    "transitions": {
+      "title": "Acciones",
+      "published": "Vacante publicada. Ya aparece en la landing.",
+      "closed": "Vacante cerrada. Deja de aceptar postulaciones.",
+      "deleteTitle": "¿Eliminar este borrador?",
+      "deleteDescription": "Esta acción no se puede deshacer.",
+      "deleteConfirm": "Eliminar borrador"
     }
   },
   "publicJobs": {}

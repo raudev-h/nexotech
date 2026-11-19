@@ -101,7 +101,25 @@
     "actions": {
       "view": "View details",
       "edit": "Edit",
-      "backToPanel": "Back to panel"
+      "backToPanel": "Back to panel",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "close": "Close posting",
+      "closing": "Closing…",
+      "delete": "Delete",
+      "deleting": "Deleting…"
+    },
+    "detail": {
+      "status": "Status",
+      "createdAt": "Created",
+      "updatedAt": "Last updated",
+      "publishedAt": "Published",
+      "closedAt": "Closed",
+      "summary": "Job details",
+      "requiredRequirements": "Required",
+      "preferredRequirements": "Nice to have",
+      "noPreferred": "No nice-to-have requirements.",
+      "noLocation": "Not applicable"
     },
     "form": {
       "createTitle": "New job posting",
@@ -133,6 +151,14 @@
       "restoreDraft": "Restore draft",
       "discardDraft": "Discard draft",
       "closedNotice": "This job posting is closed and can no longer be edited."
+    },
+    "transitions": {
+      "title": "Actions",
+      "published": "Job posting published. It now appears on the landing page.",
+      "closed": "Job posting closed. It no longer accepts applications.",
+      "deleteTitle": "Delete this draft?",
+      "deleteDescription": "This action cannot be undone.",
+      "deleteConfirm": "Delete draft"
     }
   },
   "publicJobs": {}

@@ -5,14 +5,18 @@ import { server } from '../../test/msw/server'
 import {
   getMockJobPostingDetail,
   getMockPanelJobPostings,
+  MOCK_JOB_POSTING_DETAILS,
   MOCK_PANEL_JOB_POSTINGS,
   MOCK_SKILLS,
   MOCK_TOKEN,
 } from '../../test/msw/state'
 import {
+  closeJobPostingRequest,
   createJobPostingRequest,
+  deleteJobPostingRequest,
   getJobPostingRequest,
   getPanelJobPostingsRequest,
+  publishJobPostingRequest,
   updateJobPostingRequest,
   type JobPostingCreateRequest,
   type JobPostingUpdateRequest,
@@ -253,5 +257,125 @@ describe('cliente de edición de vacante', () => {
     ).rejects.toMatchObject({
       failure: { code: 'job_posting_not_editable', status: 409 },
     })
+  })
+})
+
+describe('cliente del detalle del panel', () => {
+  it.each(['draft', 'published', 'closed'] as const)(
+    'devuelve una vacante en estado %s (T-FE-08.01)',
+    async (status) => {
+      const expected = MOCK_JOB_POSTING_DETAILS.find((item) => item.status === status)
+      if (!expected) throw new Error(`Falta una vacante ${status} en el mock`)
+
+      const detail = await getJobPostingRequest(MOCK_TOKEN, expected.id)
+
+      expect(detail.status).toBe(status)
+      expect(detail.id).toBe(expected.id)
+      expect(detail.requirements).toEqual(expected.requirements)
+    },
+  )
+
+  it('sin sesión válida responde 401 authentication_required (T-FE-08.01)', async () => {
+    const draftId = MOCK_JOB_POSTING_DETAILS[0]?.id ?? ''
+
+    await expect(getJobPostingRequest('token-invalido', draftId)).rejects.toMatchObject({
+      failure: { code: 'authentication_required', status: 401 },
+    })
+  })
+
+  it('normaliza un 404 job_posting_not_found (T-FE-08.01)', async () => {
+    await expect(
+      getJobPostingRequest(MOCK_TOKEN, '10000000-0000-4000-8000-00000000ffff'),
+    ).rejects.toMatchObject({
+      failure: { code: 'job_posting_not_found', status: 404 },
+    })
+  })
+})
+
+describe('cliente de publicar, cerrar y eliminar', () => {
+  function idWithStatus(status: 'draft' | 'published' | 'closed') {
+    const posting = MOCK_JOB_POSTING_DETAILS.find((item) => item.status === status)
+    if (!posting) throw new Error(`Falta una vacante ${status} en el mock`)
+    return posting.id
+  }
+
+  it('publica un borrador con POST /publish y Bearer (T-FE-09.02)', async () => {
+    const id = idWithStatus('draft')
+    let method = ''
+    let pathname = ''
+    let authorization: string | null = null
+    server.events.on('request:start', ({ request }) => {
+      method = request.method
+      pathname = new URL(request.url).pathname
+      authorization = request.headers.get('Authorization')
+    })
+
+    const published = await publishJobPostingRequest(MOCK_TOKEN, id)
+    server.events.removeAllListeners()
+
+    expect(method).toBe('POST')
+    expect(pathname).toBe(`/api/recruiter/job-postings/${id}/publish`)
+    expect(authorization).toBe(`Bearer ${MOCK_TOKEN}`)
+    expect(published.status).toBe('published')
+    expect(published.publishedAt).not.toBeNull()
+    expect(getMockPanelJobPostings().find((item) => item.id === id)?.status).toBe(
+      'published',
+    )
+  })
+
+  it('cierra una publicada con POST /close y conserva la vacante (T-FE-09.03)', async () => {
+    const id = idWithStatus('published')
+
+    const closed = await closeJobPostingRequest(MOCK_TOKEN, id)
+
+    expect(closed.status).toBe('closed')
+    expect(closed.closedAt).not.toBeNull()
+    expect(getMockJobPostingDetail(id)?.status).toBe('closed')
+    expect(getMockPanelJobPostings().find((item) => item.id === id)?.status).toBe('closed')
+  })
+
+  it('elimina un borrador con DELETE y 204 (T-FE-09.04)', async () => {
+    const id = idWithStatus('draft')
+
+    await expect(deleteJobPostingRequest(MOCK_TOKEN, id)).resolves.toBeUndefined()
+
+    expect(getMockJobPostingDetail(id)).toBeUndefined()
+    expect(getMockPanelJobPostings().some((item) => item.id === id)).toBe(false)
+  })
+
+  it.each([
+    ['cerrar un borrador', () => closeJobPostingRequest(MOCK_TOKEN, idWithStatus('draft'))],
+    ['publicar una publicada', () => publishJobPostingRequest(MOCK_TOKEN, idWithStatus('published'))],
+    ['publicar una cerrada', () => publishJobPostingRequest(MOCK_TOKEN, idWithStatus('closed'))],
+    ['cerrar una cerrada', () => closeJobPostingRequest(MOCK_TOKEN, idWithStatus('closed'))],
+    ['eliminar una publicada', () => deleteJobPostingRequest(MOCK_TOKEN, idWithStatus('published'))],
+    ['eliminar una cerrada', () => deleteJobPostingRequest(MOCK_TOKEN, idWithStatus('closed'))],
+  ])('el mock rechaza %s con 409 y no cambia nada (T-FE-09.01)', async (_name, action) => {
+    const before = getMockPanelJobPostings().map((item) => [item.id, item.status])
+
+    await expect(action()).rejects.toMatchObject({
+      failure: { code: 'job_posting_transition_conflict', status: 409 },
+    })
+    expect(getMockPanelJobPostings().map((item) => [item.id, item.status])).toEqual(before)
+  })
+
+  it('sin sesión válida responde 401 en las tres acciones (T-FE-09.01)', async () => {
+    const id = idWithStatus('draft')
+
+    for (const action of [
+      publishJobPostingRequest,
+      closeJobPostingRequest,
+      deleteJobPostingRequest,
+    ]) {
+      await expect(action('token-invalido', id)).rejects.toMatchObject({
+        failure: { code: 'authentication_required', status: 401 },
+      })
+    }
+  })
+
+  it('una vacante inexistente responde 404 (T-FE-09.01)', async () => {
+    await expect(
+      publishJobPostingRequest(MOCK_TOKEN, '10000000-0000-4000-8000-00000000ffff'),
+    ).rejects.toMatchObject({ failure: { code: 'job_posting_not_found', status: 404 } })
   })
 })

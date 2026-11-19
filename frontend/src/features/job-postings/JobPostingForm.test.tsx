@@ -174,3 +174,88 @@ describe('formulario de vacante (CA-03-01 a CA-03-05)', () => {
     ).toBeDisabled()
   })
 })
+
+describe('resumen de errores del formulario', () => {
+  function summaries(text = label('errors.validation')) {
+    return screen.queryAllByText(text)
+  }
+
+  function submitButton() {
+    return screen.getByRole('button', { name: label('jobPosting.form.create') })
+  }
+
+  it('con varios errores muestra un único mensaje genérico encima del botón', async () => {
+    const user = userEvent.setup()
+    renderForm()
+
+    await user.click(submitButton())
+
+    expect(screen.getAllByText(label('validation.required')).length).toBeGreaterThan(1)
+    expect(summaries()).toHaveLength(1)
+    const summary = summaries()[0]!
+    expect(summary).toHaveAttribute('role', 'alert')
+    expect(
+      summary.compareDocumentPosition(submitButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('muestra el mensaje genérico aunque el único error sea de requisitos', async () => {
+    const { onSubmit } = renderForm()
+    const user = await fillRequiredFields()
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Python' }))
+    await user.click(submitButton())
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(summaries()).toHaveLength(1)
+  })
+
+  it('muestra el mensaje genérico con una descripción demasiado corta', async () => {
+    const { onSubmit } = renderForm()
+    const user = await fillRequiredFields()
+    const description = screen.getByLabelText(label('jobPosting.form.description'))
+
+    await user.clear(description)
+    await user.type(description, 'corta')
+    await user.click(submitButton())
+
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByText(label('validation.descriptionLength'))).toBeInTheDocument()
+    expect(summaries()).toHaveLength(1)
+  })
+
+  it('desaparece al corregir los errores y enviar', async () => {
+    const { onSubmit } = renderForm()
+    const user = userEvent.setup()
+
+    await user.click(submitButton())
+    expect(summaries()).toHaveLength(1)
+
+    await fillRequiredFields()
+    await user.click(submitButton())
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(summaries()).toHaveLength(0)
+  })
+
+  it('no aparece antes de intentar enviar', () => {
+    renderForm()
+
+    expect(summaries()).toHaveLength(0)
+  })
+
+  it('se muestra en inglés con la interfaz en inglés', async () => {
+    const user = userEvent.setup()
+    render(
+      <I18nProvider initialLocale="en">
+        <JobPostingForm onSubmit={vi.fn()} />
+      </I18nProvider>,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: translate('en', 'jobPosting.form.create') }),
+    )
+
+    expect(screen.getAllByText(translate('en', 'errors.validation'))).toHaveLength(1)
+  })
+})

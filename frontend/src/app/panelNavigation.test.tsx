@@ -103,9 +103,12 @@ describe('navegación SPA del panel', () => {
 
     expect(window.location.pathname).toBe(`/panel/jobs/${posting.id}`)
     expect(document.querySelector('[data-route="panelJobDetail"]')).not.toBeNull()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: posting.title }),
+    ).toBeInTheDocument()
   })
 
-  it('la vacante creada aparece como borrador al volver atrás al listado', async () => {
+  it('tras crear muestra su detalle como borrador y aparece en el listado al volver atrás', async () => {
     const user = userEvent.setup()
     renderAt('/panel')
     await findListing()
@@ -124,6 +127,10 @@ describe('navegación SPA del panel', () => {
     await waitFor(() =>
       expect(window.location.pathname).toMatch(/^\/panel\/jobs\/[^/]+$/),
     )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Frontend engineer' }),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(label('jobPosting.status.draft')).length).toBeGreaterThan(0)
 
     act(() => {
       window.history.back()
@@ -138,5 +145,42 @@ describe('navegación SPA del panel', () => {
     const card = heading.closest('article')
     if (!card) throw new Error('No se encuentra la tarjeta')
     expect(within(card).getByText(label('jobPosting.status.draft'))).toBeInTheDocument()
+  })
+
+  it('al publicar desde el detalle, el panel muestra la vacante como publicada (T-FE-09.02)', async () => {
+    const user = userEvent.setup()
+    const posting = draftPosting()
+    renderAt(`/panel/jobs/${posting.id}`)
+
+    await user.click(
+      await screen.findByRole('button', { name: label('jobPosting.actions.publish') }),
+    )
+    await screen.findByText(label('jobPosting.transitions.published'))
+    await user.click(await backLink())
+    await findListing()
+
+    const card = screen.getByRole('heading', { name: posting.title }).closest('article')
+    if (!card) throw new Error('No se encuentra la tarjeta')
+    expect(within(card).getByText(label('jobPosting.status.published'))).toBeInTheDocument()
+  })
+
+  it('al eliminar un borrador vuelve al panel y ya no aparece (T-FE-09.04)', async () => {
+    const user = userEvent.setup()
+    const posting = draftPosting()
+    renderAt(`/panel/jobs/${posting.id}`)
+
+    await user.click(
+      await screen.findByRole('button', { name: label('jobPosting.actions.delete') }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: label('jobPosting.transitions.deleteConfirm'),
+      }),
+    )
+
+    await waitFor(() => expect(window.location.pathname).toBe('/panel'))
+    await screen.findByText(MOCK_PANEL_JOB_POSTINGS[1]?.title ?? '')
+    expect(screen.queryByRole('heading', { name: posting.title })).not.toBeInTheDocument()
   })
 })

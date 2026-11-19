@@ -4,6 +4,7 @@ import type { components } from '../../lib/api/types.gen'
 import {
   addMockJobPostingDetail,
   addMockPanelJobPosting,
+  deleteMockJobPosting,
   getMockJobPostingDetail,
   getMockPanelJobPostings,
   isMockTokenValid,
@@ -14,6 +15,7 @@ import {
   MOCK_TOKEN,
   MOCK_UNAVAILABLE_EMAIL,
   revokeMockToken,
+  transitionMockJobPosting,
   updateMockJobPosting,
 } from './state'
 
@@ -247,5 +249,48 @@ export const handlers = [
 
       return jsonResponse(updated, 200)
     },
+  ),
+
+  http.delete(`${API_URL}/recruiter/job-postings/:id`, ({ request, params }) => {
+    if (!isMockTokenValid(bearerToken(request))) {
+      return errorResponse('authentication_required', 401)
+    }
+
+    const result = deleteMockJobPosting(String(params.id))
+
+    if (result === 'not_found') {
+      return errorResponse('job_posting_not_found', 404)
+    }
+
+    if (result === 'conflict') {
+      return errorResponse('job_posting_transition_conflict', 409)
+    }
+
+    return new Response(null, { status: 204 })
+  }),
+
+  ...(
+    [
+      ['publish', 'published'],
+      ['close', 'closed'],
+    ] as const
+  ).map(([action, target]) =>
+    http.post(`${API_URL}/recruiter/job-postings/:id/${action}`, ({ request, params }) => {
+      if (!isMockTokenValid(bearerToken(request))) {
+        return errorResponse('authentication_required', 401)
+      }
+
+      const result = transitionMockJobPosting(String(params.id), target)
+
+      if (result === 'not_found') {
+        return errorResponse('job_posting_not_found', 404)
+      }
+
+      if (result === 'conflict') {
+        return errorResponse('job_posting_transition_conflict', 409)
+      }
+
+      return jsonResponse(result, 200)
+    }),
   ),
 ]

@@ -145,7 +145,10 @@ export const MOCK_JOB_POSTING_DETAILS: JobPostingDetail[] = [
     modality: 'onsite',
     location: 'Madrid',
     status: 'published',
-    requirements: [{ skill: skillRef('postgresql'), kind: 'required' }],
+    requirements: [
+      { skill: skillRef('postgresql'), kind: 'required' },
+      { skill: skillRef('docker'), kind: 'preferred' },
+    ],
     createdAt: '2026-10-20T09:00:00.000Z',
     updatedAt: '2026-11-01T09:00:00.000Z',
     publishedAt: '2026-11-01T09:00:00.000Z',
@@ -277,4 +280,62 @@ export function resetMockPanelJobPostings(): void {
     ...detail,
     requirements: detail.requirements.map((requirement) => ({ ...requirement })),
   }))
+}
+
+function replaceMockJobPosting(updated: JobPostingDetail): void {
+  jobPostingDetails = jobPostingDetails.map((detail) =>
+    detail.id === updated.id ? updated : detail,
+  )
+  panelJobPostings = panelJobPostings.map((posting) =>
+    posting.id === updated.id ? summaryFromDetail(updated) : posting,
+  )
+}
+
+/** Aplica `draft` → `published` o `published` → `closed`; sin vuelta atrás. */
+export function transitionMockJobPosting(
+  jobPostingId: string,
+  target: 'published' | 'closed',
+): JobPostingDetail | 'not_found' | 'conflict' {
+  const current = getMockJobPostingDetail(jobPostingId)
+
+  if (!current) {
+    return 'not_found'
+  }
+
+  const expected = target === 'published' ? 'draft' : 'published'
+
+  if (current.status !== expected) {
+    return 'conflict'
+  }
+
+  const now = new Date().toISOString()
+  const updated: JobPostingDetail = {
+    ...current,
+    status: target,
+    updatedAt: now,
+    publishedAt: target === 'published' ? now : current.publishedAt,
+    closedAt: target === 'closed' ? now : current.closedAt,
+  }
+
+  replaceMockJobPosting(updated)
+  return updated
+}
+
+/** Solo se pueden eliminar borradores (CA-04-04). */
+export function deleteMockJobPosting(
+  jobPostingId: string,
+): 'deleted' | 'not_found' | 'conflict' {
+  const current = getMockJobPostingDetail(jobPostingId)
+
+  if (!current) {
+    return 'not_found'
+  }
+
+  if (current.status !== 'draft') {
+    return 'conflict'
+  }
+
+  jobPostingDetails = jobPostingDetails.filter((detail) => detail.id !== jobPostingId)
+  panelJobPostings = panelJobPostings.filter((posting) => posting.id !== jobPostingId)
+  return 'deleted'
 }

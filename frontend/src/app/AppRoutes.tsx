@@ -1,4 +1,5 @@
 import { LoginPage } from '../features/auth/LoginPage'
+import { JobPostingDetailPage } from '../features/job-postings/JobPostingDetailPage'
 import { JobPostingEditPage } from '../features/job-postings/JobPostingEditPage'
 import { JobPostingFormPage } from '../features/job-postings/JobPostingFormPage'
 import { JobPostingListPage } from '../features/job-postings/JobPostingListPage'
@@ -30,10 +31,15 @@ export function AppRoutes() {
         </ProtectedRoute>
       )
     case 'panelJobDetail':
+      return (
+        <ProtectedRoute>
+          <JobPostingDetailPage key={match.params.id} />
+        </ProtectedRoute>
+      )
     case 'panelJobEdit':
       return (
         <ProtectedRoute>
-          {match.route.id === 'panelJobEdit' ? <JobPostingEditPage /> : <section data-route={match.route.id} />}
+          <JobPostingEditPage />
         </ProtectedRoute>
       )
     default:

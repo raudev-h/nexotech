@@ -50,3 +50,40 @@ export function updateJobPostingRequest(
     },
   )
 }
+
+function transitionPath(jobPostingId: string, action: 'publish' | 'close') {
+  return `/recruiter/job-postings/${encodeURIComponent(jobPostingId)}/${action}`
+}
+
+/** Transición `draft` → `published` (RF-B-04). */
+export function publishJobPostingRequest(
+  token: string,
+  jobPostingId: string,
+): Promise<JobPostingDetail> {
+  return request<JobPostingDetail>(transitionPath(jobPostingId, 'publish'), {
+    method: 'POST',
+    token,
+  })
+}
+
+/** Transición `published` → `closed` (RF-B-04). */
+export function closeJobPostingRequest(
+  token: string,
+  jobPostingId: string,
+): Promise<JobPostingDetail> {
+  return request<JobPostingDetail>(transitionPath(jobPostingId, 'close'), {
+    method: 'POST',
+    token,
+  })
+}
+
+/** Elimina un borrador; la API responde `204` sin cuerpo (CA-04-04). */
+export function deleteJobPostingRequest(
+  token: string,
+  jobPostingId: string,
+): Promise<void> {
+  return request<void>(
+    `/recruiter/job-postings/${encodeURIComponent(jobPostingId)}`,
+    { method: 'DELETE', token },
+  )
+}

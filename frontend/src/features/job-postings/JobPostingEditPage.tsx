@@ -4,11 +4,11 @@ import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import { useAuth } from '../auth/useAuth'
 import { useTranslation } from '../i18n/useTranslation'
-import type { TranslationKey } from '../i18n/i18n'
 import { matchRoute } from '../../app/routes'
 import { useRouter } from '../../app/useRouter'
 import { BackToPanelLink } from './BackToPanelLink'
 import { JobPostingForm } from './JobPostingForm'
+import { jobPostingErrorKey } from './jobPostingLabels'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import {
   clearEditorDraft,
@@ -129,23 +129,6 @@ function buildUpdatePayload(
   }
 
   return {}
-}
-
-function errorKeyFromCode(code: string): TranslationKey {
-  switch (code) {
-    case 'job_posting_not_found':
-      return 'errors.jobPostingNotFound'
-    case 'job_posting_not_editable':
-      return 'errors.jobPostingNotEditable'
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    case 'authentication_required':
-      return 'errors.authenticationRequired'
-    default:
-      return 'errors.unknown'
-  }
 }
 
 export function JobPostingEditPage() {
@@ -330,7 +313,7 @@ export function JobPostingEditPage() {
         <BackToPanelLink />
         <ErrorState
           title={t('common.errorTitle')}
-          description={t(errorKeyFromCode(errorCode ?? 'unknown'))}
+          description={t(jobPostingErrorKey(errorCode ?? 'unknown'))}
           retryLabel={t('common.retry')}
           onRetry={() => setReloadTick((t) => t + 1)}
         />
@@ -402,7 +385,7 @@ export function JobPostingEditPage() {
           className="mb-4 rounded-lg border border-red-600/50 bg-red-900/20 p-3 text-sm text-red-300"
           role="alert"
         >
-          {t(errorKeyFromCode(apiError.code as string))}
+          {t(jobPostingErrorKey(apiError.code as string))}
         </div>
       ) : null}
 

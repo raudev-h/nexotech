@@ -33,7 +33,29 @@ class MemoryStorage implements Storage {
   }
 }
 
+// jsdom 25 no implementa showModal/close de <dialog>; basta con reflejar `open`
+// y emitir `close` como hace el navegador: en una tarea posterior, no al instante.
+function installDialogPolyfill() {
+  const proto = HTMLDialogElement.prototype
+
+  if (typeof proto.showModal === 'function') {
+    return
+  }
+
+  proto.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  proto.show = proto.showModal
+  proto.close = function close(this: HTMLDialogElement, returnValue?: string) {
+    if (!this.hasAttribute('open')) return
+    if (returnValue !== undefined) this.returnValue = returnValue
+    this.removeAttribute('open')
+    setTimeout(() => this.dispatchEvent(new Event('close')), 0)
+  }
+}
+
 beforeAll(() => {
+  installDialogPolyfill()
   server.listen({ onUnhandledRequest: 'error' })
 
   const interceptedFetch = globalThis.fetch
