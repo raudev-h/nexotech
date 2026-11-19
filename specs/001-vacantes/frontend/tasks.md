@@ -552,46 +552,51 @@ Nota: cierre de calidad posterior a la Fase 13 (plan v0.3, §13). Sin cambios de
   - Depende de: —.
   - Hecho cuando: `panelApi.test.ts` no contiene `�`.
 
-## Fase 15 · T-FE-15: sistema de diseño claro/oscuro
+## Fase 15 · T-FE-15: sistema de diseño claro/oscuro y estilo cristal
 
-Nota: antes de cada tarea se consulta `modern-web-guidance` (dark mode, `light-dark()`, `color-scheme`, contraste, `prefers-reduced-motion`).
+Nota: antes de cada tarea se consulta `modern-web-guidance` (dark mode, `light-dark()`, `color-scheme`, `backdrop-filter`, imágenes LCP, contraste, `prefers-reduced-motion`). Sin dependencias ni licencias nuevas; tipografía con la pila del sistema.
 
 - [ ] **T-FE-15.01 · Tokens de diseño**
   - RF: RNF-FE-06.
   - Depende de: T-FE-14.01.
-  - Hecho cuando: `src/index.css` define un `@theme` con tokens semánticos (superficies, borde, texto, texto atenuado, marca, contraste de marca, `danger`, `success`, `warning`, radios, sombras y escala tipográfica), cada uno con valor claro y oscuro (`light-dark()`, `color-scheme: light dark`); un test unitario de contraste verifica ≥ 4.5:1 en todos los pares texto/fondo de ambos modos; los tokens se documentan en `frontend/plan.md`.
+  - Hecho cuando: `src/index.css` define un `@theme` con tokens semánticos (superficies, borde, texto, texto atenuado, marca, `danger`, `success`, `warning`, radios y sombras), cada uno con valor claro y oscuro (`light-dark()`, `color-scheme: light dark`); un test unitario verifica contraste ≥ 4.5:1 en todos los pares texto/fondo de ambos modos; los tokens se documentan en `frontend/plan.md`.
 
 - [ ] **T-FE-15.02 · Preferencia de tema**
   - RF: RNF-FE-01, RNF-FE-05.
   - Depende de: T-FE-15.01.
-  - Hecho cuando: por defecto sigue al sistema; un selector (sistema, claro, oscuro) junto al de idioma guarda la elección en `localStorage` y la aplica con `data-theme` en `<html>`; un script mínimo en `index.html` evita el parpadeo; hay tests del selector y de la persistencia; los textos están en `es.json` y `en.json`.
+  - Hecho cuando: el tema sigue al sistema por defecto; un selector (sistema, claro, oscuro) guarda la elección en `localStorage` y la aplica con `data-theme` en `<html>`; un script mínimo en `index.html` evita el parpadeo; hay tests del selector y de la persistencia; los textos están en `es.json` y `en.json`.
 
 - [ ] **T-FE-15.03 · Primitivas con tokens**
   - RF: RNF-FE-03, RNF-FE-06.
   - Depende de: T-FE-15.02.
-  - Hecho cuando: `Button`, `Field`, `FormError`, `ErrorState`, `EmptyState`, `LoadingState`, `StatusBadge`, `ConfirmDialog` y `LanguageSelector` usan tokens; los `inputClasses` duplicados se unifican en una primitiva de control; un test falla si un componente usa `slate-*` o `blue-*`; la suite sigue verde.
+  - Hecho cuando: `Button`, `Field`, `FormError`, `ErrorState`, `EmptyState`, `LoadingState`, `StatusBadge`, `ConfirmDialog` y `LanguageSelector` usan tokens; una primitiva de control unifica los `inputClasses` duplicados; un test falla si un componente usa `slate-*` o `blue-*`; la suite sigue verde.
 
-- [ ] **T-FE-15.04 · Identidad NEXOTECH**
+- [ ] **T-FE-15.04 · Estilo cristal para las pantallas con foto**
+  - RF: RNF-FE-05, RNF-FE-06.
+  - Depende de: T-FE-15.03.
+  - Hecho cuando: los tokens `--glass-*` (fondo `white/5`, borde `white/20`, desenfoque, texto blanco y foco blanco, a partir del panel del login) y la primitiva `GlassPanel` existen, junto con variantes cristal de botón, `select` y chips sin color de relleno. Login, landing y detalle público usan siempre este estilo, sea cual sea el tema. Si el contraste no llega, se usa `backdrop-brightness`, que no tapa la foto. El login migra a `GlassPanel`. Hay test de la primitiva y los tests del login siguen verdes.
+
+- [ ] **T-FE-15.05 · Fondos fotográficos optimizados y movimiento**
+  - RF: RNF-FE-04, RNF-FE-05.
+  - Depende de: T-FE-15.04.
+  - Hecho cuando: `vacantes.png`, `descripcion_vacante.png` e `image.jpg` tienen versión WebP en dos anchos (≈960 y 1672 px), convertidas con Chrome headless sin dependencias nuevas. La primitiva `PhotoBackground` las muestra fijas a pantalla completa (`object-cover`, `alt=""`, `srcset`/`sizes`, `fetchpriority="high"`) y los PNG originales salen del bundle. `ParticleBackground` y las transiciones respetan `prefers-reduced-motion`. Hay tests de `PhotoBackground` y del modo reducido.
+
+- [ ] **T-FE-15.06 · Identidad NEXOTECH**
   - RF: RNF-FE-07, RNF-FE-08.
   - Depende de: T-FE-15.03.
-  - Hecho cuando: hay logotipo y wordmark SVG, `favicon.svg` coherente, `theme-color` para ambos esquemas y Open Graph básico en `index.html`; la tipografía es la pila del sistema (o una fuente autoalojada aprobada y declarada en `THIRD_PARTY.md`); Lighthouse no baja de los umbrales.
-
-- [ ] **T-FE-15.05 · Movimiento y peso del login**
-  - RF: RNF-FE-04, RNF-FE-05.
-  - Depende de: T-FE-15.01.
-  - Hecho cuando: `ParticleBackground` y las transiciones respetan `prefers-reduced-motion` (con test); la imagen del login se optimiza o se sustituye por un fondo con tokens y el peso de la página baja.
+  - Hecho cuando: hay logotipo y wordmark SVG, `favicon.svg` coherente, `theme-color` para ambos esquemas y Open Graph básico en `index.html`; la tipografía es la pila del sistema; Lighthouse no baja de los umbrales.
 
 ## Fase 16 · T-FE-16: shell y navegación
 
 - [ ] **T-FE-16.01 · Cabecera común**
   - RF: RF-B-01 (CA-01-10); RNF-FE-03, RNF-FE-05.
-  - Depende de: T-FE-15.04.
-  - Hecho cuando: `AppShell` muestra la marca (enlace a `/`), el enlace al panel con sesión o a «Acceso reclutadores» sin ella, y el idioma, el tema y el logout con sesión (reutiliza `LogoutButton`, `useAuth`, `Link` y `LanguageSelector`); hay tests por estado de sesión y de teclado.
+  - Depende de: T-FE-15.06.
+  - Hecho cuando: `AppShell` muestra la marca (enlace a `/`), el enlace al panel con sesión o a «Acceso reclutadores» sin ella, y el idioma, el tema y el logout con sesión (reutiliza `LogoutButton`, `useAuth`, `Link` y `LanguageSelector`). Es transparente y superpuesta en login, landing y detalle público, y sólida con tokens en el panel y los formularios. Hay tests por estado de sesión y por ruta.
 
 - [ ] **T-FE-16.02 · Pie de página**
   - RF: RNF-FE-01.
   - Depende de: T-FE-16.01.
-  - Hecho cuando: hay un pie mínimo sin textos fijos y la prueba de paridad sigue verde.
+  - Hecho cuando: hay un pie mínimo sin textos fijos, con estilo cristal en las pantallas con foto, y la prueba de paridad sigue verde.
 
 - [ ] **T-FE-16.03 · Saltar al contenido**
   - RF: RNF-FE-05.
@@ -600,36 +605,56 @@ Nota: antes de cada tarea se consulta `modern-web-guidance` (dark mode, `light-d
 
 ## Fase 17 · T-FE-17: rediseño por pantalla
 
-Nota: cada pantalla conserva sus tests de comportamiento; solo cambia la presentación con tokens.
+Nota: la landing y el detalle público usan las fotos `src/assets/vacantes.png` y `src/assets/descripcion_vacante.png` con el estilo cristal (T-FE-15.04): texto blanco, componentes sin color y desenfoque transparente que no tapa el fondo. Cada pantalla conserva sus tests de comportamiento.
 
-- [ ] **T-FE-17.01 · Landing**
-  - RF: RF-B-05; RNF-FE-03, RNF-FE-04.
-  - Depende de: T-FE-16.01.
-  - Hecho cuando: hay una cabecera con propuesta de valor, una barra de filtros adaptable, tarjetas con jerarquía clara y estados vacío y error con tokens; se mantiene «Cargar más»; los tests de T-FE-10 siguen verdes.
+- [ ] **T-FE-17.01 · Landing: fondo y maquetación**
+  - RF: RF-B-05; RNF-FE-03.
+  - Depende de: T-FE-15.05, T-FE-16.01.
+  - Hecho cuando: `PhotoBackground` muestra `vacantes` a pantalla completa. Desde 768 px hay dos columnas: a la izquierda, un panel de filtros `GlassPanel` fijo (`sticky`) con título, introducción, filtros y recuento; a la derecha, las vacantes. Por debajo de 768 px los filtros van arriba en un panel plegable. Todo el texto es blanco y ningún componente tiene color. Los tests de T-FE-10 siguen verdes.
 
-- [ ] **T-FE-17.02 · Detalle público**
-  - RF: RF-B-06; RNF-FE-03.
+- [ ] **T-FE-17.02 · Landing: recuento siempre visible**
+  - RF: RF-B-05 (CA-05-02, CA-05-07).
   - Depende de: T-FE-17.01.
-  - Hecho cuando: los metadatos van en cabecera, la descripción tiene una medida de 60–75 caracteres y el aviso de «cerrada» usa el token `warning`; los tests de T-FE-11 siguen verdes.
+  - Hecho cuando: el panel de filtros muestra en su `role="status"` el total de vacantes sin filtros, o el resultado con filtros, incluido 0, con textos en `es.json` y `en.json` y `formatNumber`; hay tests sin filtros, con filtros y con resultado 0.
 
-- [ ] **T-FE-17.03 · Login**
-  - RF: RF-B-01; RNF-FE-03, RNF-FE-06.
+- [ ] **T-FE-17.03 · Landing: una vacante por pantalla**
+  - RF: RF-B-05 (CA-05-04); RNF-FE-03.
+  - Depende de: T-FE-17.01.
+  - Hecho cuando: cada vacante ocupa la altura visible con `scroll-snap` (`mandatory` desde 768 px y `proximity` en móvil). La tarjeta `GlassPanel` solo muestra título, nivel · modalidad, ubicación, habilidades obligatorias en chips cristal y el enlace «Ver descripción». Un test comprueba que no incluye la descripción y que el enlace va a `/jobs/:id`.
+
+- [ ] **T-FE-17.04 · Landing: carga al hacer scroll**
+  - RF: RF-B-05 (CA-05-02, CA-05-03); RNF-FE-05.
+  - Depende de: T-FE-17.03.
+  - Hecho cuando: un centinela con `IntersectionObserver` pide la página siguiente cerca de la última vacante. «Cargar más» se mantiene con estilo cristal como alternativa accesible, y se conservan el foco en la primera vacante nueva y el error con reintento. Hay test con un stub de `IntersectionObserver` en `src/test/setup.ts` y los tests de T-FE-10 siguen verdes.
+
+- [ ] **T-FE-17.05 · Landing: estados de carga, vacío y error**
+  - RF: RF-B-05 (CA-05-05, CA-05-06).
+  - Depende de: T-FE-17.01.
+  - Hecho cuando: los estados se muestran en `GlassPanel` con texto blanco, centrados en la columna de vacantes, y sus tests siguen verdes.
+
+- [ ] **T-FE-17.06 · Detalle público con foto**
+  - RF: RF-B-06 (CA-06-01 a CA-06-04); RNF-FE-03.
   - Depende de: T-FE-15.05.
-  - Hecho cuando: el login es una tarjeta con tokens en ambos temas; los tests de T-FE-01 y T-FE-12.02 siguen verdes.
+  - Hecho cuando: `PhotoBackground` muestra `descripcion_vacante` a pantalla completa. Un `GlassPanel` legible (60–75 caracteres por línea) contiene título, metadatos, descripción completa y requisitos con chips cristal. El aviso de «cerrada» se distingue con icono y negrita, sin color. «Volver a las vacantes» conserva los filtros. Hay test del fondo y los tests de T-FE-11 siguen verdes.
 
-- [ ] **T-FE-17.04 · Panel con filtro por estado**
+- [ ] **T-FE-17.07 · Login con fondo optimizado**
+  - RF: RF-B-01; RNF-FE-04.
+  - Depende de: T-FE-15.05.
+  - Hecho cuando: el login usa `PhotoBackground` y `GlassPanel` sin cambiar su comportamiento, y los tests de T-FE-01, T-FE-02 y T-FE-12.02 siguen verdes.
+
+- [ ] **T-FE-17.08 · Panel con filtro por estado**
   - RF: RF-B-04 (CA-04-06); RNF-FE-03.
   - Depende de: T-FE-16.01.
-  - Hecho cuando: hay un filtro por estado (segmentado) con recuento; un test comprueba el filtrado y que la URL conserva el estado (patrón de `filterParams.ts`).
+  - Hecho cuando: hay un filtro por estado con recuento y estilo de tokens claro/oscuro; un test comprueba el filtrado y que la URL conserva el estado (patrón de `filterParams.ts`).
 
-- [ ] **T-FE-17.05 · Selector de habilidades buscable**
+- [ ] **T-FE-17.09 · Selector de habilidades buscable**
   - RF: RF-B-02 (CA-02-01, CA-02-03); RF-B-03 (CA-03-06).
   - Depende de: T-FE-15.03.
-  - Hecho cuando: `SkillPicker` tiene un campo de búsqueda por nombre o slug, mantiene la agrupación por categoría y muestra arriba las seleccionadas; un test con un catálogo de 33 o más habilidades cubre el filtro, la selección y el teclado; se reutiliza `skillSelection.ts`.
+  - Hecho cuando: `SkillPicker` tiene un buscador por nombre o slug, mantiene la agrupación por categoría y muestra arriba las seleccionadas; un test con 33 o más habilidades cubre el filtro, la selección y el teclado; se reutiliza `skillSelection.ts`.
 
-- [ ] **T-FE-17.06 · Formulario de vacante por secciones**
+- [ ] **T-FE-17.10 · Formulario de vacante por secciones**
   - RF: RF-B-03 (CA-03-01 a CA-03-05).
-  - Depende de: T-FE-17.05.
+  - Depende de: T-FE-17.09.
   - Hecho cuando: hay secciones con encabezado y contador de caracteres en título y descripción (límites de `jobPostingValidation.ts`); los tests de foco y errores de T-FE-12.02 siguen verdes.
 
 ## Fase 18 · T-FE-18: tests, CI y evidencia
@@ -652,12 +677,12 @@ Nota: cada pantalla conserva sus tests de comportamiento; solo cambia la present
 - [ ] **T-FE-18.04 · Tests del rediseño**
   - RF: RNF-FE-01, RNF-FE-05, RNF-FE-06.
   - Depende de: T-FE-14 a T-FE-17.
-  - Hecho cuando: hay tests de contraste de tokens, tema, `lang`, título, foco al navegar, cabecera por sesión, búsqueda de habilidades y filtro por estado, todos en verde.
+  - Hecho cuando: hay tests de contraste de tokens, tema, `lang`, título, foco al navegar, cabecera por sesión y ruta, recuento de la landing, carga al hacer scroll, fondos fotográficos, búsqueda de habilidades y filtro por estado, todos en verde. Sin `axe-core` ni otras dependencias: la accesibilidad se verifica con Lighthouse y la checklist.
 
 - [ ] **T-FE-18.05 · Evidencia de calidad con el backend real**
   - RF: RNF-FE-03 a RNF-FE-08.
   - Depende de: T-FE-18.04.
-  - Hecho cuando: el informe de Lighthouse sobre `vite preview` con el backend real y datos de demo, en claro y oscuro, cumple los umbrales; las capturas a 360, 768 y 1280 px de las seis pantallas en ambos temas no tienen scroll horizontal; todo va adjunto al MR.
+  - Hecho cuando: el informe de Lighthouse sobre `vite preview` con el backend real y datos de demo, en claro y oscuro, cumple los umbrales; las capturas a 360, 768 y 1280 px de las seis pantallas en ambos temas no tienen scroll horizontal; en la landing hay exactamente una vacante visible a la vez y el texto blanco sobre la foto desenfocada mide ≥ 4.5:1; todo va adjunto al MR.
 
 - [ ] **T-FE-18.06 · Cierre de la feature 001 en el frontend**
   - RF: RF-B-01 a RF-B-07 (parte frontend); RNF-FE-01 a RNF-FE-09.
@@ -668,5 +693,5 @@ Nota: cada pantalla conserva sus tests de comportamiento; solo cambia la present
 
 - Desglosar `backend/plan.md` en tareas de backend cuando exista y esté aprobado.
 - Ampliar el contrato mock por fase: `/skills` en la 4, job postings en las 5–9 y públicos en las 10–11.
-- Fases 14–18: cierre de calidad y diseño de la 001 (plan v0.3, §13). Decisiones pendientes: tipografía, `axe-core` como `devDependency` y mantener el descarte de E2E.
+- Fases 14–18: cierre de calidad y diseño de la 001 (plan v0.4, §13). Decidido: tipografía de sistema, sin dependencias ni licencias nuevas (sin `axe-core`) y sin E2E.
 - Añadir a este `tasks.md` las tareas de backend y las de contrato compartido.

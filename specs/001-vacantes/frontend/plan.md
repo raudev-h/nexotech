@@ -1,6 +1,6 @@
 # Plan frontend · 001 Vacantes
 
-Versión 0.3 · 19 de noviembre de 2026 · Raúl y Aniel (0.2: contrato real; 0.1: 14 de noviembre de 2026)
+Versión 0.4 · 19 de noviembre de 2026 · Raúl y Aniel (0.3: próximos pasos; 0.2: contrato real; 0.1: 14 de noviembre de 2026)
 Ruta en el repo: `specs/001-vacantes/frontend/plan.md`
 
 Estado: **en revisión**. No se escribe código hasta que este plan y el `backend/plan.md` estén aprobados (constitución I).
@@ -559,22 +559,29 @@ Las fases 0–13 están cerradas contra el contrato real. Queda llevar la featur
 
 ### 13.2. Dirección de diseño
 
-Sistema propio con tokens semánticos en `@theme` (Tailwind v4), valores claro y oscuro con `light-dark()` y `color-scheme: light dark`, preferencia del sistema por defecto y selector opcional. Identidad NEXOTECH (logotipo, favicon, `theme-color`), tipografía de sistema salvo aprobación de otra. Contraste ≥ 4.5:1 en ambos modos, verificado con un test.
+Sistema propio con tokens semánticos en `@theme` (Tailwind v4), valores claro y oscuro con `light-dark()` y `color-scheme: light dark`, preferencia del sistema por defecto y selector opcional. Identidad NEXOTECH (logotipo, favicon, `theme-color`), tipografía de sistema. Contraste ≥ 4.5:1 en ambos modos, verificado con un test.
+
+Pantallas con foto (login, landing y detalle público): siempre usan el estilo cristal del panel del login, sea cual sea el tema. Fondo `white/5`, borde `white/20`, desenfoque, texto blanco y componentes sin color de relleno, sin tapar la foto.
+
+- **Landing:** `vacantes` a pantalla completa. Desde 768 px, el panel de filtros va a la izquierda con el recuento: el total sin filtros o el resultado de los filtros, incluido 0. Se muestra una sola vacante por pantalla, solo con lo principal, con `scroll-snap`, y la página siguiente se carga al hacer scroll. «Cargar más» se mantiene como alternativa accesible.
+- **Detalle público:** `descripcion_vacante` como fondo y la descripción completa en un panel cristal.
+
+Las fotos se sirven en WebP con `srcset`, convertidas sin dependencias nuevas.
 
 ### 13.3. Fases
 
 | Fase | Objetivo |
 |---|---|
 | T-FE-14 | Higiene: código muerto, `lang`, título por ruta, foco al navegar, `?skill_id=` |
-| T-FE-15 | Sistema de diseño: tokens, tema claro/oscuro, primitivas, identidad, movimiento |
+| T-FE-15 | Sistema de diseño: tokens, tema claro/oscuro, primitivas, estilo cristal, fondos fotográficos optimizados, identidad |
 | T-FE-16 | Shell: cabecera común, pie, saltar al contenido |
-| T-FE-17 | Rediseño de la landing, el detalle, el login, el panel (filtro por estado), el selector buscable y el formulario |
+| T-FE-17 | Landing con foto (filtros a la izquierda con recuento, una vacante por pantalla, carga al hacer scroll), detalle público con foto, login, panel con filtro por estado, selector buscable y formulario |
 | T-FE-18 | CI (`frontend-test`, deriva del contrato, smoke), tests del rediseño, evidencia y cierre |
 
 El desglose con «Hecho cuando» está en `tasks.md`.
 
-### 13.4. Decisiones pendientes
+### 13.4. Decisiones tomadas
 
-1. Tipografía: pila de sistema (recomendada) o fuente variable autoalojada.
-2. `axe-core` como `devDependency` (MPL-2.0) para tests de accesibilidad automáticos.
+1. Tipografía: pila de sistema.
+2. Sin dependencias ni licencias nuevas: no se añade `axe-core`; la accesibilidad se verifica con Lighthouse y la checklist.
 3. E2E: se mantiene el descarte de D-FE-17; el recorrido de la demo sigue siendo manual.
