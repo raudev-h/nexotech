@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   getInitialLocale,
@@ -25,6 +25,11 @@ function persistLocale(locale: Locale) {
 
 export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
   const [locale, setLocaleState] = useState<Locale>(() => initialLocale ?? getInitialLocale())
+
+  // El idioma de la página sigue al de la interfaz (WCAG 3.1.1, T-FE-14.02).
+  useEffect(() => {
+    document.documentElement.lang = locale
+  }, [locale])
 
   const setLocale = useCallback((nextLocale: Locale) => {
     setLocaleState(nextLocale)

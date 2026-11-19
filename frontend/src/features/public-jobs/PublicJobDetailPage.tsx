@@ -15,6 +15,7 @@ import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { getPublicJobPostingRequest, type PublicJobPostingDetail } from './publicApi'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 
 interface LoadState {
   requestKey: string
@@ -72,9 +73,13 @@ export function PublicJobDetailPage() {
   const current = state?.requestKey === requestKey ? state : null
   const detail = current?.detail ?? null
 
-  useEffect(() => {
-    if (detail) document.title = `${detail.title} | ${t('common.appName')}`
-  }, [detail, t])
+  useDocumentTitle(
+    detail
+      ? detail.title
+      : current?.errorCode === 'job_opening_not_found'
+        ? t('publicJobs.notFoundTitle')
+        : undefined,
+  )
 
   let body
   if (current?.errorCode === 'job_opening_not_found') {

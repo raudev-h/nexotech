@@ -1,14 +1,18 @@
+import { useRef } from 'react'
 import { LanguageSelector } from '../components/ui/LanguageSelector'
 import { AuthProvider } from '../features/auth/AuthProvider'
 import { I18nProvider } from '../features/i18n/I18nProvider'
 import { AppRoutes } from './AppRoutes'
 import { RouterProvider } from './RouterProvider'
 import { matchRoute } from './routes'
+import { useRouteFocus } from './useRouteFocus'
 import { useRouter } from './useRouter'
 
 function AppShell() {
   const { pathname } = useRouter()
   const isLogin = matchRoute(pathname).route.id === 'login'
+  const mainRef = useRef<HTMLElement>(null)
+  const announcement = useRouteFocus(mainRef)
 
   return (
     <div className="relative min-h-screen bg-slate-900 text-slate-100">
@@ -19,9 +23,18 @@ function AppShell() {
       >
         <LanguageSelector />
       </header>
-      <main className={isLogin ? undefined : 'p-4'} data-testid="app-shell">
+      <main ref={mainRef} className={isLogin ? undefined : 'p-4'} data-testid="app-shell">
         <AppRoutes />
       </main>
+      {/* Única región educada para anunciar la página tras navegar (T-FE-14.04). */}
+      <div
+        data-testid="route-announcer"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {announcement}
+      </div>
     </div>
   )
 }

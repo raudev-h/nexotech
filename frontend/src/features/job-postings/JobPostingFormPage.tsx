@@ -7,9 +7,11 @@ import { BackToPanelLink } from './BackToPanelLink'
 import { JobPostingForm } from './JobPostingForm'
 import type { JobPostingFormValues } from './jobPostingValidation'
 import { createJobPostingRequest } from './panelApi'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 
 export function JobPostingFormPage() {
   const { t } = useTranslation()
+  useDocumentTitle(t('jobPosting.form.createTitle'))
   const { session } = useAuth()
   const { navigate } = useRouter()
   const [apiError, setApiError] = useState<ApiFailure | null>(null)

@@ -12,7 +12,8 @@
     "emptyTitle": "No results",
     "emptyDescription": "There is no content to show yet.",
     "errorTitle": "Something went wrong",
-    "errorDescription": "The operation could not be completed."
+    "errorDescription": "The operation could not be completed.",
+    "notFoundTitle": "Page not found"
   },
   "auth": {
     "loginTitle": "Login",
@@ -36,12 +37,6 @@
     "newJob": "New job posting",
     "emptyTitle": "No job postings yet",
     "emptyDescription": "When you create a job posting, it will appear here with its status."
-  },
-  "apiStatus": {
-    "checking": "Checking API…",
-    "connected": "API connected",
-    "down": "API down",
-    "recheck": "Check again"
   },
   "errors": {
     "invalidCredentials": "Incorrect email or password.",

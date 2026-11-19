@@ -12,7 +12,8 @@
     "emptyTitle": "No hay resultados",
     "emptyDescription": "Todavía no hay contenido para mostrar.",
     "errorTitle": "Algo salió mal",
-    "errorDescription": "No se pudo completar la operación."
+    "errorDescription": "No se pudo completar la operación.",
+    "notFoundTitle": "Página no encontrada"
   },
   "auth": {
     "loginTitle": "Login",
@@ -36,12 +37,6 @@
     "newJob": "Nueva vacante",
     "emptyTitle": "Todavía no hay vacantes",
     "emptyDescription": "Cuando crees una vacante, aparecerá aquí con su estado."
-  },
-  "apiStatus": {
-    "checking": "Comprobando API…",
-    "connected": "API conectada",
-    "down": "API caída",
-    "recheck": "Comprobar de nuevo"
   },
   "errors": {
     "invalidCredentials": "Email o contraseña incorrectos.",

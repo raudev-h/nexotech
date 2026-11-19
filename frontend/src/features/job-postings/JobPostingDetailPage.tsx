@@ -32,6 +32,7 @@ import {
   publishJobPostingRequest,
   type JobPostingDetail,
 } from './panelApi'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 
 type LifecycleAction = 'publish' | 'close' | 'delete'
 
@@ -88,6 +89,7 @@ export function JobPostingDetailPage() {
   const { detail, errorCode } = state
   // Si la ruta cambia a otra vacante, no se muestra la anterior mientras carga.
   const current = detail?.id === jobPostingId ? detail : null
+  useDocumentTitle(current ? current.title : undefined)
 
   const retry = () => {
     setState({ detail: null, errorCode: null })

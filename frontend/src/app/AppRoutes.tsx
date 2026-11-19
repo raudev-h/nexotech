@@ -5,6 +5,7 @@ import { JobPostingFormPage } from '../features/job-postings/JobPostingFormPage'
 import { JobPostingListPage } from '../features/job-postings/JobPostingListPage'
 import { PublicJobDetailPage } from '../features/public-jobs/PublicJobDetailPage'
 import { PublicJobListPage } from '../features/public-jobs/PublicJobListPage'
+import { NotFoundPage } from './NotFoundPage'
 import { ProtectedRoute } from './ProtectedRoute'
 import { matchRoute } from './routes'
 import { useRouter } from './useRouter'
@@ -49,6 +50,6 @@ export function AppRoutes() {
         </ProtectedRoute>
       )
     default:
-      return <section data-route={match.route.id} />
+      return <NotFoundPage />
   }
 }

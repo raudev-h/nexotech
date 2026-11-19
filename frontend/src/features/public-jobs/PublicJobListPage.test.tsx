@@ -343,6 +343,29 @@ describe('filtros en la URL (T-FE-10.05, CA-05-07)', () => {
     await waitFor(() => expect(cardTitles()).toEqual([posting('published').title]))
   })
 
+  it('un enlace antiguo con ?skill_id= carga sin error, conserva el resto y retira el parámetro (T-FE-14.05)', async () => {
+    const queries = captureQueries()
+    renderAt('/?skill_id=00000000-0000-4000-8000-000000000001&level=junior')
+
+    await screen.findByRole('heading', { level: 2, name: posting('published').title })
+
+    await waitFor(() => expect(window.location.search).toBe('?level=junior'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    for (const query of queries) {
+      expect(query).not.toHaveProperty('skill_id')
+      expect(query).not.toHaveProperty('skill')
+    }
+    expect(queries[0]).toMatchObject({ seniority_level: 'junior' })
+  })
+
+  it('un enlace antiguo solo con ?skill_id= deja la URL limpia (T-FE-14.05)', async () => {
+    renderAt('/?skill_id=abc')
+
+    await screen.findByRole('heading', { level: 2, name: posting('published').title })
+    await waitFor(() => expect(window.location.search).toBe(''))
+    expect(window.location.pathname).toBe('/')
+  })
+
   it('"Quitar filtros" limpia la URL y muestra todo de nuevo', async () => {
     const user = userEvent.setup()
     renderAt('/?level=senior')

@@ -21,6 +21,7 @@ import {
   getPublicJobPostingsRequest,
   type PublicJobPostingSummary,
 } from './publicApi'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 
 interface ListState {
   /** Petición a la que pertenece este estado: filtros + reintento. */
@@ -57,9 +58,15 @@ export function PublicJobListPage() {
   const listRef = useRef<HTMLUListElement>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
 
+  useDocumentTitle(t('publicJobs.title'))
+
+  // Los enlaces antiguos con `?skill_id=` (anteriores al contrato real) se
+  // limpian sin recargar: el filtro por habilidad usa ahora el slug (T-FE-14.05).
   useEffect(() => {
-    document.title = `${t('publicJobs.title')} | ${t('common.appName')}`
-  }, [t])
+    if (new URLSearchParams(search).has('skill_id')) {
+      navigate(`/${filterQuery}`, { replace: true })
+    }
+  }, [search, filterQuery, navigate])
 
   useEffect(() => {
     let active = true

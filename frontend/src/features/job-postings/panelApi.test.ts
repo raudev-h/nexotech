@@ -139,7 +139,7 @@ describe('cliente del alta de vacante', () => {
     requirements: [{ skillId: python?.id ?? '', kind: 'required' }],
   }
 
-  it('crea un borrador, env�a Bearer y no incluye status (T-FE-06.05)', async () => {
+  it('crea un borrador, envía Bearer y no incluye status (T-FE-06.05)', async () => {
     let authorization: string | null = null
     let received: unknown = null
 
@@ -180,7 +180,7 @@ describe('cliente del alta de vacante', () => {
     })
   })
 
-  it('a�ade el borrador al listado del panel (T-FE-06.05)', async () => {
+  it('añade el borrador al listado del panel (T-FE-06.05)', async () => {
     const created = await createJobPostingRequest(MOCK_TOKEN, payload)
     const postings = getMockPanelJobPostings()
 

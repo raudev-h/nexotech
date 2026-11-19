@@ -19,6 +19,7 @@ import {
 } from './editorDraftStorage'
 import { getJobPostingRequest, updateJobPostingRequest, type JobPostingDetail, type JobPostingUpdateRequest, type JobPostingStatus } from './panelApi'
 import { type JobPostingField, type JobPostingFormInput, type JobPostingFormValues } from './jobPostingValidation'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 
 const DRAFT_FIELDS: readonly JobPostingField[] = [
   'title',
@@ -133,6 +134,7 @@ function buildUpdatePayload(
 
 export function JobPostingEditPage() {
   const { t } = useTranslation()
+  useDocumentTitle(t('jobPosting.form.editTitle'))
   const { session } = useAuth()
   const { pathname } = useRouter()
   const match = matchRoute(pathname)

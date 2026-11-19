@@ -14,9 +14,11 @@ import { useTranslation } from '../i18n/useTranslation'
 import { LoginForm } from './LoginForm'
 import { getReturnToFromLocation, resolveReturnTo } from './returnTo'
 import { useAuth } from './useAuth'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 
 export function LoginPage() {
   const { t } = useTranslation()
+  useDocumentTitle(t('auth.loginTitle'))
   const { status, notice } = useAuth()
   const { navigate } = useRouter()
   const [dismissedRecovery, setDismissedRecovery] = useState(false)

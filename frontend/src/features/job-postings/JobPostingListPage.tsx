@@ -11,6 +11,7 @@ import { useTranslation } from '../i18n/useTranslation'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { JobPostingCard } from './JobPostingCard'
 import { getPanelJobPostingsRequest, type JobPostingSummary } from './panelApi'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
 
 interface PanelState {
   requestId: number
@@ -26,6 +27,7 @@ function listErrorKey(code: string): TranslationKey {
 
 export function JobPostingListPage() {
   const { t } = useTranslation()
+  useDocumentTitle(t('panel.title'))
   const { session } = useAuth()
   const token = session?.token ?? null
   const [state, setState] = useState<PanelState>({
