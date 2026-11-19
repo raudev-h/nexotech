@@ -21,6 +21,7 @@ import {
   type SeniorityLevel,
   type WorkMode,
 } from './jobPostingValidation'
+import { controlClassName } from '../../components/ui/control'
 
 export interface JobPostingFormProps {
   initialValues?: JobPostingFormInput
@@ -33,9 +34,6 @@ export interface JobPostingFormProps {
   showSubmit?: boolean
   onValuesChange?: (values: JobPostingFormInput) => void
 }
-
-const inputClasses =
-  'rounded-lg border border-white/25 bg-slate-950/40 px-3 py-2 text-slate-100 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-300/40'
 
 const levelKeys: Record<SeniorityLevel, TranslationKey> = {
   junior: 'jobPosting.level.junior',
@@ -232,7 +230,7 @@ export function JobPostingForm({
           onChange={(event) => update('title', event.target.value)}
           aria-invalid={Boolean(errors.title)}
           disabled={!isEditable('title')}
-          className={inputClasses}
+          className={`${controlClassName} px-3 py-2`}
         />
       </Field>
 
@@ -250,7 +248,7 @@ export function JobPostingForm({
           onChange={(event) => update('description', event.target.value)}
           aria-invalid={Boolean(errors.description)}
           disabled={!isEditable('description')}
-          className={inputClasses}
+          className={`${controlClassName} px-3 py-2`}
         />
       </Field>
 
@@ -266,7 +264,7 @@ export function JobPostingForm({
           onChange={(event) => update('level', event.target.value)}
           aria-invalid={Boolean(errors.level)}
           disabled={!isEditable('level')}
-          className={inputClasses}
+          className={`${controlClassName} px-3 py-2`}
         >
           <option value="">{t('jobPosting.form.levelPlaceholder')}</option>
           {SENIORITY_LEVELS.map((level) => (
@@ -289,7 +287,7 @@ export function JobPostingForm({
           onChange={(event) => update('modality', event.target.value)}
           aria-invalid={Boolean(errors.modality)}
           disabled={!isEditable('modality')}
-          className={inputClasses}
+          className={`${controlClassName} px-3 py-2`}
         >
           <option value="">{t('jobPosting.form.modalityPlaceholder')}</option>
           {WORK_MODES.map((modality) => (
@@ -314,7 +312,7 @@ export function JobPostingForm({
           onChange={(event) => update('location', event.target.value)}
           aria-invalid={Boolean(errors.location)}
           disabled={!isEditable('location')}
-          className={inputClasses}
+          className={`${controlClassName} px-3 py-2`}
         />
       </Field>
 

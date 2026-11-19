@@ -1,5 +1,260 @@
 @import "tailwindcss";
 
+/*
+ * Sistema de diseño NEXOTECH (T-FE-15).
+ *
+ * 1. Valores crudos `--<token>-light` / `--<token>-dark` (los comprueba
+ *    `src/styles/tokens.test.ts`, contraste WCAG AA en ambos modos).
+ * 2. Tokens semánticos `--<token>`: claro por defecto, oscuro con
+ *    `prefers-color-scheme` (alternativa) y `light-dark()` donde exista, que
+ *    sigue a `color-scheme` y por tanto también a la preferencia manual.
+ * 3. `@theme inline` los expone como utilidades de Tailwind (`bg-surface`,
+ *    `text-fg`, `border-line`…). La paleta por defecto se desactiva: todo color
+ *    sale de aquí (`src/styles/noPaletteColors.test.ts`).
+ */
+
+:root {
+  --canvas-light: #f5f7fb;
+  --canvas-dark: #0f172a;
+  --surface-light: #ffffff;
+  --surface-dark: #152036;
+  --sunken-light: #eef1f6;
+  --sunken-dark: #0b1222;
+  --hover-light: #e4e9f1;
+  --hover-dark: #1e2a44;
+  --fg-light: #0f172a;
+  --fg-dark: #f1f5f9;
+  --fg-muted-light: #334155;
+  --fg-muted-dark: #cbd5e1;
+  --fg-subtle-light: #4a5568;
+  --fg-subtle-dark: #9aa8bc;
+  --line-light: #d5dbe5;
+  --line-dark: #24324b;
+  --line-strong-light: #717c8f;
+  --line-strong-dark: #6b7a91;
+  --brand-light: #1d4ed8;
+  --brand-dark: #1e40af;
+  --brand-hover-light: #1e40af;
+  --brand-hover-dark: #1d4ed8;
+  --on-brand-light: #ffffff;
+  --on-brand-dark: #ffffff;
+  --link-light: #1d4ed8;
+  --link-dark: #93c5fd;
+  --link-hover-light: #1e3a8a;
+  --link-hover-dark: #bfdbfe;
+  --focus-light: #1d4ed8;
+  --focus-dark: #93c5fd;
+  --danger-light: #b91c1c;
+  --danger-dark: #dc2626;
+  --danger-hover-light: #991b1b;
+  --danger-hover-dark: #b91c1c;
+  --on-danger-light: #ffffff;
+  --on-danger-dark: #ffffff;
+  --danger-fg-light: #b91c1c;
+  --danger-fg-dark: #fca5a5;
+  --danger-soft-light: #fdecec;
+  --danger-soft-dark: #2a1518;
+  --success-light: #047857;
+  --success-dark: #10b981;
+  --success-fg-light: #046c4e;
+  --success-fg-dark: #6ee7b7;
+  --success-soft-light: #e7f6ef;
+  --success-soft-dark: #0f2a22;
+  --warning-light: #b45309;
+  --warning-dark: #f59e0b;
+  --warning-fg-light: #8a3c06;
+  --warning-fg-dark: #fcd34d;
+  --warning-soft-light: #fdf3e1;
+  --warning-soft-dark: #2b2210;
+
+  /* Velo para degradados sobre fotos: igual en ambos modos. */
+  --scrim: #020617;
+  /* Cristal: blanco translúcido que no tapa la foto (T-FE-15.04). */
+  --glass: rgb(255 255 255 / 0.05);
+  --glass-line: rgb(255 255 255 / 0.2);
+
+  --canvas: var(--canvas-light);
+  --surface: var(--surface-light);
+  --sunken: var(--sunken-light);
+  --hover: var(--hover-light);
+  --fg: var(--fg-light);
+  --fg-muted: var(--fg-muted-light);
+  --fg-subtle: var(--fg-subtle-light);
+  --line: var(--line-light);
+  --line-strong: var(--line-strong-light);
+  --brand: var(--brand-light);
+  --brand-hover: var(--brand-hover-light);
+  --on-brand: var(--on-brand-light);
+  --link: var(--link-light);
+  --link-hover: var(--link-hover-light);
+  --focus: var(--focus-light);
+  --danger: var(--danger-light);
+  --danger-hover: var(--danger-hover-light);
+  --on-danger: var(--on-danger-light);
+  --danger-fg: var(--danger-fg-light);
+  --danger-soft: var(--danger-soft-light);
+  --success: var(--success-light);
+  --success-fg: var(--success-fg-light);
+  --success-soft: var(--success-soft-light);
+  --warning: var(--warning-light);
+  --warning-fg: var(--warning-fg-light);
+  --warning-soft: var(--warning-soft-light);
+
+  /* Alternativa para navegadores sin light-dark(): solo sigue al sistema. */
+  @media (prefers-color-scheme: dark) {
+    --canvas: var(--canvas-dark);
+    --surface: var(--surface-dark);
+    --sunken: var(--sunken-dark);
+    --hover: var(--hover-dark);
+    --fg: var(--fg-dark);
+    --fg-muted: var(--fg-muted-dark);
+    --fg-subtle: var(--fg-subtle-dark);
+    --line: var(--line-dark);
+    --line-strong: var(--line-strong-dark);
+    --brand: var(--brand-dark);
+    --brand-hover: var(--brand-hover-dark);
+    --on-brand: var(--on-brand-dark);
+    --link: var(--link-dark);
+    --link-hover: var(--link-hover-dark);
+    --focus: var(--focus-dark);
+    --danger: var(--danger-dark);
+    --danger-hover: var(--danger-hover-dark);
+    --on-danger: var(--on-danger-dark);
+    --danger-fg: var(--danger-fg-dark);
+    --danger-soft: var(--danger-soft-dark);
+    --success: var(--success-dark);
+    --success-fg: var(--success-fg-dark);
+    --success-soft: var(--success-soft-dark);
+    --warning: var(--warning-dark);
+    --warning-fg: var(--warning-fg-dark);
+    --warning-soft: var(--warning-soft-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --canvas: light-dark(var(--canvas-light), var(--canvas-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --sunken: light-dark(var(--sunken-light), var(--sunken-dark));
+    --hover: light-dark(var(--hover-light), var(--hover-dark));
+    --fg: light-dark(var(--fg-light), var(--fg-dark));
+    --fg-muted: light-dark(var(--fg-muted-light), var(--fg-muted-dark));
+    --fg-subtle: light-dark(var(--fg-subtle-light), var(--fg-subtle-dark));
+    --line: light-dark(var(--line-light), var(--line-dark));
+    --line-strong: light-dark(var(--line-strong-light), var(--line-strong-dark));
+    --brand: light-dark(var(--brand-light), var(--brand-dark));
+    --brand-hover: light-dark(var(--brand-hover-light), var(--brand-hover-dark));
+    --on-brand: light-dark(var(--on-brand-light), var(--on-brand-dark));
+    --link: light-dark(var(--link-light), var(--link-dark));
+    --link-hover: light-dark(var(--link-hover-light), var(--link-hover-dark));
+    --focus: light-dark(var(--focus-light), var(--focus-dark));
+    --danger: light-dark(var(--danger-light), var(--danger-dark));
+    --danger-hover: light-dark(var(--danger-hover-light), var(--danger-hover-dark));
+    --on-danger: light-dark(var(--on-danger-light), var(--on-danger-dark));
+    --danger-fg: light-dark(var(--danger-fg-light), var(--danger-fg-dark));
+    --danger-soft: light-dark(var(--danger-soft-light), var(--danger-soft-dark));
+    --success: light-dark(var(--success-light), var(--success-dark));
+    --success-fg: light-dark(var(--success-fg-light), var(--success-fg-dark));
+    --success-soft: light-dark(var(--success-soft-light), var(--success-soft-dark));
+    --warning: light-dark(var(--warning-light), var(--warning-dark));
+    --warning-fg: light-dark(var(--warning-fg-light), var(--warning-fg-dark));
+    --warning-soft: light-dark(var(--warning-soft-light), var(--warning-soft-dark));
+  }
+
+  /* El tema sigue al sistema; el <meta name="color-scheme"> (lo fija el
+     selector de tema y un script en index.html antes del primer pintado)
+     lleva la preferencia manual a la propiedad. Sin JS, se queda en el sistema. */
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--brand);
+  background-color: var(--canvas);
+  color: var(--fg);
+
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
+}
+
+/*
+ * Tema de foto (login, landing y detalle público): siempre oscuro sobre la
+ * imagen, texto blanco y componentes de cristal sin color de relleno. Los
+ * tokens se redefinen en el subárbol, así las primitivas no necesitan variantes.
+ */
+.photo-theme {
+  --canvas: #0b1222;
+  --surface: rgb(255 255 255 / 0.05);
+  --sunken: rgb(255 255 255 / 0.07);
+  --hover: rgb(255 255 255 / 0.14);
+  --fg: #ffffff;
+  --fg-muted: rgb(255 255 255 / 0.88);
+  --fg-subtle: rgb(255 255 255 / 0.78);
+  --line: rgb(255 255 255 / 0.2);
+  --line-strong: rgb(255 255 255 / 0.45);
+  --brand: rgb(255 255 255 / 0.14);
+  --brand-hover: rgb(255 255 255 / 0.24);
+  --on-brand: #ffffff;
+  --link: #ffffff;
+  --link-hover: #ffffff;
+  --focus: #ffffff;
+  --danger: rgb(255 255 255 / 0.14);
+  --danger-hover: rgb(255 255 255 / 0.24);
+  --on-danger: #ffffff;
+  --danger-fg: #fecaca;
+  --danger-soft: rgb(255 255 255 / 0.08);
+  --success: rgb(255 255 255 / 0.45);
+  --success-fg: #bbf7d0;
+  --success-soft: rgb(255 255 255 / 0.08);
+  --warning: rgb(255 255 255 / 0.45);
+  --warning-fg: #fde68a;
+  --warning-soft: rgb(255 255 255 / 0.08);
+  color-scheme: dark;
+  /* Las propiedades de color heredadas se vuelven a declarar en el subárbol. */
+  accent-color: var(--brand);
+  color: var(--fg);
+}
+
+@theme {
+  --color-*: initial;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-hover: var(--hover);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-link: var(--link);
+  --color-link-hover: var(--link-hover);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-on-danger: var(--on-danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-fg: var(--success-fg);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-soft: var(--warning-soft);
+  --color-scrim: var(--scrim);
+  --color-glass: var(--glass);
+  --color-glass-line: var(--glass-line);
+}
+
 /* Sin esto, el desplazamiento dentro del diálogo o sobre el fondo arrastra la página. */
 dialog:modal {
   overscroll-behavior: contain;
@@ -8,10 +263,11 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
+  background-color: rgb(2 6 23 / 0.7);
 }
 
 /* Indicador de foco visible para quien navega con teclado (RNF-FE-05, T-FE-12.02). */
 :where(a, button, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--color-blue-300);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

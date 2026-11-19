@@ -7,6 +7,7 @@ import { RouterProvider } from './RouterProvider'
 import { matchRoute } from './routes'
 import { useRouteFocus } from './useRouteFocus'
 import { useRouter } from './useRouter'
+import { ThemeSelector } from '../features/theme/ThemeSelector'
 
 function AppShell() {
   const { pathname } = useRouter()
@@ -15,13 +16,17 @@ function AppShell() {
   const announcement = useRouteFocus(mainRef)
 
   return (
-    <div className="relative min-h-screen bg-slate-900 text-slate-100">
+    <div className="relative min-h-screen bg-canvas text-fg">
       <header
         className={
-          isLogin ? 'absolute top-0 right-0 z-20 p-4' : 'flex justify-end p-4'
+          isLogin ? 'photo-theme absolute top-0 right-0 z-20 p-4' : 'flex justify-end p-4'
         }
       >
-        <LanguageSelector />
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <LanguageSelector />
+          {/* El login tiene siempre el aspecto de foto: no depende del tema, así que no lo ofrece. */}
+          {isLogin ? null : <ThemeSelector />}
+        </div>
       </header>
       <main ref={mainRef} className={isLogin ? undefined : 'p-4'} data-testid="app-shell">
         <AppRoutes />

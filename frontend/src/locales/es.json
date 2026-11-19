@@ -177,5 +177,11 @@
     "backToList": "Ver todas las vacantes",
     "closedNotice": "Esta vacante ya no acepta postulaciones.",
     "notFoundTitle": "Vacante no encontrada"
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Oscuro"
   }
 }

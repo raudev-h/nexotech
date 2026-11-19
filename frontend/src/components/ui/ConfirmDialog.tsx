@@ -68,12 +68,12 @@ export function ConfirmDialog({
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       onCancel={preventWhileBusy}
-      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100 backdrop:bg-slate-950/70"
+      className="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl border border-line bg-surface p-6 text-fg"
     >
       <h2 id={titleId} className="text-lg font-semibold">
         {title}
       </h2>
-      <p id={descriptionId} className="mt-2 text-slate-300">
+      <p id={descriptionId} className="mt-2 text-fg-muted">
         {description}
       </p>
       <div className="mt-6 flex flex-wrap justify-end gap-3">

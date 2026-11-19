@@ -9,8 +9,8 @@ export function NotFoundPage() {
 
   return (
     <section data-route="notFound" className="mx-auto flex max-w-2xl flex-col gap-4 py-12">
-      <h1 className="text-3xl font-bold text-slate-100">{t('common.notFoundTitle')}</h1>
-      <Link to="/" className="text-blue-200 underline underline-offset-4">
+      <h1 className="text-3xl font-bold text-fg">{t('common.notFoundTitle')}</h1>
+      <Link to="/" className="text-link underline underline-offset-4">
         {t('publicJobs.backToList')}
       </Link>
     </section>

@@ -522,69 +522,81 @@ Se ejecuta en cuanto exista `backend/plan.md` aprobado y `/openapi.json`. Si el 
 
 Nota: cierre de calidad posterior a la Fase 13 (plan v0.3, §13). Sin cambios de contrato ni dependencias nuevas.
 
-- [ ] **T-FE-14.01 · Borrar código muerto**
+- [x] **T-FE-14.01 · Borrar código muerto**
   - RF: RNF-FE-02.
   - Depende de: T-FE-13.04.
   - Hecho cuando: `src/App.css`, `components/ApiStatus.tsx`, `assets/hero.png`, `assets/react.svg` y `assets/vite.svg` se eliminan; un `grep` no encuentra referencias; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: borrados `App.css`, `components/ApiStatus.tsx`, `assets/hero.png`, `assets/react.svg` y `assets/vite.svg`, y las claves `apiStatus.*` de `es.json` y `en.json`. Se conservan `image.jpg` (login) y las fotos nuevas `vacantes.png` y `descripcion_vacante.png` (fases 15 y 17).
 
-- [ ] **T-FE-14.02 · `lang` sincronizado con el idioma**
+- [x] **T-FE-14.02 · `lang` sincronizado con el idioma**
   - RF: RNF-FE-01, RNF-FE-05, RNF-FE-08.
   - Depende de: T-FE-03.05.
   - Hecho cuando: un test cambia a `en` y comprueba `document.documentElement.lang === 'en'` (y `es` al volver).
+  - Nota: `I18nProvider` actualiza `document.documentElement.lang` al arrancar y al cambiar de idioma (WCAG 3.1.1). Test en `app/documentMeta.test.tsx`.
 
-- [ ] **T-FE-14.03 · Título por ruta**
+- [x] **T-FE-14.03 · Título por ruta**
   - RF: RNF-FE-05, RNF-FE-08.
   - Depende de: T-FE-14.02.
   - Hecho cuando: `useDocumentTitle` se aplica a login, panel, alta, edición, detalles y 404; un test recorre las rutas y comprueba el título en ES y EN.
+  - Nota: hook `app/useDocumentTitle.ts` con el formato «Página | NEXOTECH» (WCAG 2.4.2). Lo usan landing, login, panel, alta y edición; los dos detalles usan el título de la vacante y la vacante inexistente usa «Vacante no encontrada». La ruta desconocida tiene ahora `NotFoundPage` con su `h1` («Página no encontrada») y enlace a las vacantes. Tests de todas las rutas en ES y EN.
 
-- [ ] **T-FE-14.04 · Foco y anuncio al navegar**
+- [x] **T-FE-14.04 · Foco y anuncio al navegar**
   - RF: RNF-FE-05.
   - Depende de: T-FE-14.03.
   - Hecho cuando: tras una navegación SPA el foco va al `h1` de la página (`tabindex="-1"`) y una única región `aria-live="polite"` anuncia el título; lo verifica un test con `Link`.
+  - Nota: `app/useRouteFocus.ts`. Al cambiar de `pathname` (no al cambiar la query de los filtros), el foco va al `h1` de la nueva página (`tabindex="-1"`), esperando con `MutationObserver` si la página aún carga. No se lo quita al usuario si este ya lo movió. Una única región `aria-live="polite"` (`aria-atomic`) en `AppShell` anuncia la página. La carga inicial no mueve el foco, tampoco con los efectos dobles de StrictMode (fallo detectado en Chrome y cubierto con test).
 
-- [ ] **T-FE-14.05 · Enlaces antiguos `?skill_id=`**
+- [x] **T-FE-14.05 · Enlaces antiguos `?skill_id=`**
   - RF: RF-B-05 (CA-05-07).
   - Depende de: T-FE-13.02.
   - Hecho cuando: un test abre `/?skill_id=x` y la landing carga sin filtro y sin error, y el parámetro se retira de la URL.
+  - Nota: la landing retira `skill_id` de la URL con `replace`, conservando el resto de filtros, y no lo envía a la API.
 
-- [ ] **T-FE-14.06 · Nombres de test con caracteres rotos**
+- [x] **T-FE-14.06 · Nombres de test con caracteres rotos**
   - RF: RNF-FE-02.
   - Depende de: —.
   - Hecho cuando: `panelApi.test.ts` no contiene `�`.
+  - Nota: corregidos los dos nombres de test; `test/sourceEncoding.test.ts` impide que vuelva a entrar U+FFFD en `src`. Cierre de la fase: `npm run test` (55 archivos, 431 tests), `npm run lint` y `npm run build` en verde; comprobado además en Chrome (idioma, títulos, foco y anuncio, 404).
 
 ## Fase 15 · T-FE-15: sistema de diseño claro/oscuro y estilo cristal
 
 Nota: antes de cada tarea se consulta `modern-web-guidance` (dark mode, `light-dark()`, `color-scheme`, `backdrop-filter`, imágenes LCP, contraste, `prefers-reduced-motion`). Sin dependencias ni licencias nuevas; tipografía con la pila del sistema.
 
-- [ ] **T-FE-15.01 · Tokens de diseño**
+- [x] **T-FE-15.01 · Tokens de diseño**
   - RF: RNF-FE-06.
   - Depende de: T-FE-14.01.
   - Hecho cuando: `src/index.css` define un `@theme` con tokens semánticos (superficies, borde, texto, texto atenuado, marca, `danger`, `success`, `warning`, radios y sombras), cada uno con valor claro y oscuro (`light-dark()`, `color-scheme: light dark`); un test unitario verifica contraste ≥ 4.5:1 en todos los pares texto/fondo de ambos modos; los tokens se documentan en `frontend/plan.md`.
+  - Nota: `src/index.css` define 26 tokens con valores crudos `--<token>-light/-dark`, semánticos con alternativa `prefers-color-scheme` y `light-dark()` bajo `@supports`, y `@theme inline` para las utilidades (`bg-surface`, `text-fg`, `border-line`…). La paleta por defecto de Tailwind se desactiva (`--color-*: initial`). `styles/tokens.test.ts` comprueba ≥ 4.5:1 en texto y ≥ 3:1 en bordes de control y foco, en los dos modos (122 comprobaciones).
 
-- [ ] **T-FE-15.02 · Preferencia de tema**
+- [x] **T-FE-15.02 · Preferencia de tema**
   - RF: RNF-FE-01, RNF-FE-05.
   - Depende de: T-FE-15.01.
   - Hecho cuando: el tema sigue al sistema por defecto; un selector (sistema, claro, oscuro) guarda la elección en `localStorage` y la aplica con `data-theme` en `<html>`; un script mínimo en `index.html` evita el parpadeo; hay tests del selector y de la persistencia; los textos están en `es.json` y `en.json`.
+  - Nota: siguiendo la guía `dark-mode-toggle` de modern-web-guidance, la preferencia se aplica con `<meta name="color-scheme">` y el CSS la lleva a `color-scheme` con `:root:has(...)`, en lugar de `data-theme`, para que el CSS no dependa de JS. Si JS no carga, la página sigue al sistema. Hay script en línea anti-parpadeo en `index.html`. `features/theme/` contiene `colorScheme.ts`, `useColorScheme.ts` (escucha cambios del sistema y de otras pestañas) y `ThemeSelector`, con tres estados en la cabecera: «Sistema (Claro/Oscuro)», «Claro» y «Oscuro». Elegir «Sistema» borra la preferencia guardada.
 
-- [ ] **T-FE-15.03 · Primitivas con tokens**
+- [x] **T-FE-15.03 · Primitivas con tokens**
   - RF: RNF-FE-03, RNF-FE-06.
   - Depende de: T-FE-15.02.
   - Hecho cuando: `Button`, `Field`, `FormError`, `ErrorState`, `EmptyState`, `LoadingState`, `StatusBadge`, `ConfirmDialog` y `LanguageSelector` usan tokens; una primitiva de control unifica los `inputClasses` duplicados; un test falla si un componente usa `slate-*` o `blue-*`; la suite sigue verde.
+  - Nota: todas las pantallas (no solo las primitivas) pasan a tokens; `styles/noPaletteColors.test.ts` falla ante cualquier color de la paleta de Tailwind en `src`. `components/ui/control.ts` (`controlClassName`) sustituye los `inputClasses` duplicados en login, formulario de vacante, filtros, requisitos y selectores de idioma y tema. El fondo del `<dialog>` pasa a CSS global.
 
-- [ ] **T-FE-15.04 · Estilo cristal para las pantallas con foto**
+- [x] **T-FE-15.04 · Estilo cristal para las pantallas con foto**
   - RF: RNF-FE-05, RNF-FE-06.
   - Depende de: T-FE-15.03.
   - Hecho cuando: los tokens `--glass-*` (fondo `white/5`, borde `white/20`, desenfoque, texto blanco y foco blanco, a partir del panel del login) y la primitiva `GlassPanel` existen, junto con variantes cristal de botón, `select` y chips sin color de relleno. Login, landing y detalle público usan siempre este estilo, sea cual sea el tema. Si el contraste no llega, se usa `backdrop-brightness`, que no tapa la foto. El login migra a `GlassPanel`. Hay test de la primitiva y los tests del login siguen verdes.
+  - Nota: `.photo-theme` redefine los tokens en su subárbol (blanco translúcido, marca y botones sin color, `color-scheme: dark`), así las primitivas no necesitan variantes. `PhotoScreen` activa ese tema con la foto de fondo y `GlassPanel` es el panel del login convertido en primitiva. El login migra a ambos y su cabecera también usa el tema de foto (fallo de legibilidad detectado en Chrome con el sistema en claro, cubierto con test). Corrección tras revisión: el login no muestra el selector de tema y su aspecto no depende de él. Hay tests con preferencia guardada clara y oscura, y en Chrome los colores calculados son idénticos en las 6 combinaciones de sistema (claro/oscuro) × preferencia (ninguna/clara/oscura). Suite: 588 tests en verde.
 
-- [ ] **T-FE-15.05 · Fondos fotográficos optimizados y movimiento**
+- [x] **T-FE-15.05 · Fondos fotográficos optimizados y movimiento**
   - RF: RNF-FE-04, RNF-FE-05.
   - Depende de: T-FE-15.04.
   - Hecho cuando: `vacantes.png`, `descripcion_vacante.png` e `image.jpg` tienen versión WebP en dos anchos (≈960 y 1672 px), convertidas con Chrome headless sin dependencias nuevas. La primitiva `PhotoBackground` las muestra fijas a pantalla completa (`object-cover`, `alt=""`, `srcset`/`sizes`, `fetchpriority="high"`) y los PNG originales salen del bundle. `ParticleBackground` y las transiciones respetan `prefers-reduced-motion`. Hay tests de `PhotoBackground` y del modo reducido.
+  - Nota: WebP generados con Chrome headless, sin dependencias, en `src/assets/backgrounds/`: `vacantes` 21/44 KB, `descripcion-vacante` 19/41 KB y `login` 12/27 KB (antes 1,6 MB, 1,6 MB y 177 KB). `PhotoBackground` usa `<img>` con `srcset`/`sizes`, `fetchpriority="high"` y `object-cover` (es el LCP, así que no va en CSS). Los originales siguen en `src/assets` sin importarse y no entran en el bundle. Las partículas ya respetaban `prefers-reduced-motion`; ahora hay test. `scroll-behavior: smooth` solo con `no-preference`.
 
-- [ ] **T-FE-15.06 · Identidad NEXOTECH**
+- [x] **T-FE-15.06 · Identidad NEXOTECH**
   - RF: RNF-FE-07, RNF-FE-08.
   - Depende de: T-FE-15.03.
   - Hecho cuando: hay logotipo y wordmark SVG, `favicon.svg` coherente, `theme-color` para ambos esquemas y Open Graph básico en `index.html`; la tipografía es la pila del sistema; Lighthouse no baja de los umbrales.
+  - Nota: `BrandLogo` (SVG con `currentColor`, nombre accesible traducido) aparece en el login; `public/favicon.svg` de NEXOTECH se adapta al esquema; `index.html` tiene `theme-color` para ambos esquemas y Open Graph básico. Tipografía: pila del sistema. Borrado `public/icons.svg` (plantilla sin uso). Lighthouse sobre `vite preview`: landing 99/100/96/100 y login 99/100/100/100 (antes 95/100/93/100), con contraste correcto. Cierre de la fase: `npm run test` (59 archivos, 584 tests), `npm run lint` y `npm run build` en verde.
 
 ## Fase 16 · T-FE-16: shell y navegación
 

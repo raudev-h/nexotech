@@ -30,17 +30,17 @@ export function Field({ id, label, error, hint, children }: FieldProps) {
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium text-slate-200">
+      <label htmlFor={id} className="text-sm font-medium text-fg-muted">
         {label}
       </label>
       {control}
       {hintId ? (
-        <p id={hintId} className="text-xs text-slate-400">
+        <p id={hintId} className="text-xs text-fg-subtle">
           {hint}
         </p>
       ) : null}
       {errorId ? (
-        <p id={errorId} className="text-sm text-red-100">
+        <p id={errorId} className="text-sm text-danger-fg">
           {error}
         </p>
       ) : null}

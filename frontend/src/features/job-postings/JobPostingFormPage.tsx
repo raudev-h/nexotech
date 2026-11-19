@@ -38,13 +38,13 @@ export function JobPostingFormPage() {
   return (
     <section
       data-route="panelJobNew"
-      className="mx-auto max-w-2xl rounded-2xl border border-slate-800 bg-slate-900/60 p-8"
+      className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-8"
     >
       <BackToPanelLink />
-      <h1 className="text-2xl font-bold text-slate-100">
+      <h1 className="text-2xl font-bold text-fg">
         {t('jobPosting.form.createTitle')}
       </h1>
-      <p className="mt-2 mb-6 text-slate-300">
+      <p className="mt-2 mb-6 text-fg-muted">
         {t('jobPosting.form.createDescription')}
       </p>
       <JobPostingForm

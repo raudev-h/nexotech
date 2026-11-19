@@ -15,6 +15,7 @@ import {
   validateLoginForm,
   type LoginValidationErrors,
 } from './loginValidation'
+import { controlClassName } from '../../components/ui/control'
 
 const LOGIN_ERROR_CODES = [
   'invalid_credentials',
@@ -28,9 +29,6 @@ const LOGIN_ERROR_CODES = [
 function loginErrorKey(failure: ApiFailure): TranslationKey {
   return errorMessageKey(failure.code, LOGIN_ERROR_CODES)
 }
-
-const inputClasses =
-  'rounded-lg border border-white/25 bg-slate-950/40 px-3 py-2 text-slate-100 outline-none transition focus:border-blue-300 focus:ring-2 focus:ring-blue-300/40'
 
 export function LoginForm() {
   const { t } = useTranslation()
@@ -102,7 +100,7 @@ export function LoginForm() {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           aria-invalid={Boolean(fieldErrors.email)}
-          className={inputClasses}
+          className={`${controlClassName} px-3 py-2`}
         />
       </Field>
 
@@ -119,16 +117,16 @@ export function LoginForm() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           aria-invalid={Boolean(fieldErrors.password)}
-          className={inputClasses}
+          className={`${controlClassName} px-3 py-2`}
         />
       </Field>
 
-      <label className="flex items-center gap-2 text-sm text-slate-200">
+      <label className="flex items-center gap-2 text-sm text-fg-muted">
         <input
           type="checkbox"
           checked={rememberMe}
           onChange={(event) => setRememberMe(event.target.checked)}
-          className="h-4 w-4 rounded border-white/30 bg-slate-950/40"
+          className="h-4 w-4 rounded border-line-strong bg-sunken"
         />
         {t('auth.rememberMe')}
       </label>
@@ -139,9 +137,9 @@ export function LoginForm() {
         {submitting ? t('auth.submitting') : t('auth.submit')}
       </Button>
 
-      <p className="text-center text-sm text-slate-300">
+      <p className="text-center text-sm text-fg-muted">
         {t('auth.noAccount')}{' '}
-        <span className="font-semibold text-blue-200">{t('auth.signup')}</span>
+        <span className="font-semibold text-link">{t('auth.signup')}</span>
       </p>
     </form>
   )

@@ -73,17 +73,17 @@ export function JobPostingListPage() {
   return (
     <section
       data-route="panel"
-      className="mx-auto max-w-4xl rounded-2xl border border-slate-800 bg-slate-900/60 p-8"
+      className="mx-auto max-w-4xl rounded-2xl border border-line bg-surface p-8"
     >
-      <h1 className="text-2xl font-bold text-slate-100">{t('panel.title')}</h1>
+      <h1 className="text-2xl font-bold text-fg">{t('panel.title')}</h1>
       {session ? (
-        <p className="mt-2 text-slate-300">
+        <p className="mt-2 text-fg-muted">
           {t('panel.signedInAs')} {session.recruiter.email}
         </p>
       ) : null}
       <div className="mt-4">
         <Link
-          className="rounded-lg bg-blue-800 px-4 py-2 font-semibold text-white"
+          className="rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand"
           to="/panel/jobs/new"
         >
           {t('panel.newJob')}

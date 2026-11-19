@@ -13,8 +13,8 @@ export function PublicJobCard({ jobPosting }: PublicJobCardProps) {
   const { id, title, level, modality, requiredSkills } = jobPosting
 
   return (
-    <article className="flex h-full flex-col gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-      <h2 className="text-lg font-semibold break-words text-slate-100">
+    <article className="flex h-full flex-col gap-3 rounded-xl border border-line bg-surface p-5">
+      <h2 className="text-lg font-semibold break-words text-fg">
         <Link
           to={`/jobs/${id}`}
           className="underline-offset-4 hover:underline focus-visible:underline"
@@ -22,7 +22,7 @@ export function PublicJobCard({ jobPosting }: PublicJobCardProps) {
           {title}
         </Link>
       </h2>
-      <p className="flex flex-wrap gap-x-2 text-slate-300">
+      <p className="flex flex-wrap gap-x-2 text-fg-muted">
         <span>{t(levelKeys[level])}</span>
         <span aria-hidden="true">·</span>
         <span>{t(modalityKeys[modality])}</span>
@@ -32,7 +32,7 @@ export function PublicJobCard({ jobPosting }: PublicJobCardProps) {
           {requiredSkills.map((skill) => (
             <li
               key={skill.id}
-              className="rounded-full border border-slate-600 px-3 py-1 text-sm text-slate-100"
+              className="rounded-full border border-line-strong px-3 py-1 text-sm text-fg"
             >
               {skill.name}
             </li>

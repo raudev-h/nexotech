@@ -298,7 +298,7 @@ export function JobPostingEditPage() {
     return (
       <section
         data-route="panelJobEdit"
-        className="mx-auto max-w-2xl rounded-2xl border border-slate-800 bg-slate-900/60 p-8"
+        className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-8"
       >
         <BackToPanelLink />
         <LoadingState message={t('common.loading')} />
@@ -310,7 +310,7 @@ export function JobPostingEditPage() {
     return (
       <section
         data-route="panelJobEdit"
-        className="mx-auto max-w-2xl rounded-2xl border border-slate-800 bg-slate-900/60 p-8"
+        className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-8"
       >
         <BackToPanelLink />
         <ErrorState
@@ -329,28 +329,28 @@ export function JobPostingEditPage() {
   return (
     <section
       data-route="panelJobEdit"
-      className="mx-auto max-w-2xl rounded-2xl border border-slate-800 bg-slate-900/60 p-8"
+      className="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-8"
     >
       <BackToPanelLink />
       <div className="flex items-center justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-bold text-slate-100">
+        <h1 className="text-2xl font-bold text-fg">
           {t('jobPosting.form.editTitle')}
         </h1>
         <StatusBadge status={detail.status} />
       </div>
-      <p className="mb-6 text-slate-300">
+      <p className="mb-6 text-fg-muted">
         {t('jobPosting.form.editDescription')}
       </p>
 
       {detail.status === 'closed' ? (
-        <p className="mb-4 rounded-lg border border-red-600/50 bg-red-900/20 p-4 text-red-300">
+        <p className="mb-4 rounded-lg border border-danger bg-danger-soft p-4 text-danger-fg">
           {t('jobPosting.form.closedNotice')}
         </p>
       ) : null}
 
       {draftAvailable ? (
         <div
-          className="mb-4 rounded-lg border border-white/20 bg-slate-950/40 p-3 text-sm text-slate-100"
+          className="mb-4 rounded-lg border border-line bg-sunken p-3 text-sm text-fg"
           role="alert"
         >
           <p>{t('jobPosting.form.draftFound')}</p>
@@ -358,14 +358,14 @@ export function JobPostingEditPage() {
             <button
               type="button"
               onClick={handleRestoreDraft}
-              className="rounded-lg bg-blue-800 px-3 py-1.5 font-semibold text-white hover:bg-blue-700"
+              className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-on-brand hover:bg-brand-hover"
             >
               {t('jobPosting.form.restoreDraft')}
             </button>
             <button
               type="button"
               onClick={handleDiscardDraft}
-              className="rounded-lg border border-slate-500 px-3 py-1.5 font-semibold text-slate-100 hover:bg-slate-800"
+              className="rounded-lg border border-line-strong px-3 py-1.5 font-semibold text-fg hover:bg-hover"
             >
               {t('jobPosting.form.discardDraft')}
             </button>
@@ -375,7 +375,7 @@ export function JobPostingEditPage() {
 
       {saved ? (
         <div
-          className="mb-4 rounded-lg border border-emerald-600/50 bg-emerald-900/20 p-3 text-sm text-emerald-300"
+          className="mb-4 rounded-lg border border-success bg-success-soft p-3 text-sm text-success-fg"
           role="status"
         >
           {t('jobPosting.form.saved')}
@@ -384,7 +384,7 @@ export function JobPostingEditPage() {
 
       {apiError ? (
         <div
-          className="mb-4 rounded-lg border border-red-600/50 bg-red-900/20 p-3 text-sm text-red-300"
+          className="mb-4 rounded-lg border border-danger bg-danger-soft p-3 text-sm text-danger-fg"
           role="alert"
         >
           {t(jobPostingErrorKey(apiError.code as string))}

@@ -5,14 +5,14 @@ import { useTranslation } from '../i18n/useTranslation'
 import { getSkillsRequest, type Skill, type SkillCategory } from '../skills/skillApi'
 import { skillCategoryKey } from '../skills/skillCategoryLabels'
 import { LEVELS, type PublicJobFilters as Filters } from './filterParams'
+import { controlClassName } from '../../components/ui/control'
 
 interface PublicJobFiltersProps {
   filters: Filters
   onChange: (filters: Filters) => void
 }
 
-const SELECT_CLASS =
-  'min-h-11 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-slate-100'
+const SELECT_CLASS = `${controlClassName} min-h-11 px-3 py-2`
 
 function groupByCategory(skills: Skill[]) {
   const groups = new Map<SkillCategory, Skill[]>()
@@ -52,7 +52,7 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
         onSubmit={(event) => event.preventDefault()}
       >
         <div className="flex flex-col gap-1">
-          <label htmlFor={levelId} className="text-sm font-medium text-slate-200">
+          <label htmlFor={levelId} className="text-sm font-medium text-fg-muted">
             {t('publicJobs.level')}
           </label>
           <select
@@ -76,7 +76,7 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor={skillId} className="text-sm font-medium text-slate-200">
+          <label htmlFor={skillId} className="text-sm font-medium text-fg-muted">
             {t('publicJobs.skill')}
           </label>
           <select

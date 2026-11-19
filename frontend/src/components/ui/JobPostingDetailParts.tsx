@@ -10,8 +10,8 @@ export function DetailField({ term, children }: { term: TranslationKey; children
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-1">
-      <dt className="text-sm text-slate-400">{t(term)}</dt>
-      <dd className="text-slate-100">{children}</dd>
+      <dt className="text-sm text-fg-subtle">{t(term)}</dt>
+      <dd className="text-fg">{children}</dd>
     </div>
   )
 }
@@ -36,7 +36,7 @@ export function RequirementList({
 
   return (
     <div>
-      <h3 id={headingId} className="mb-2 font-semibold text-slate-200">
+      <h3 id={headingId} className="mb-2 font-semibold text-fg-muted">
         {t(titleKey)}
       </h3>
       {requirements.length > 0 ? (
@@ -44,14 +44,14 @@ export function RequirementList({
           {requirements.map((requirement) => (
             <li
               key={requirement.skill.id}
-              className="rounded-full border border-slate-600 px-3 py-1 text-sm text-slate-100"
+              className="rounded-full border border-line-strong px-3 py-1 text-sm text-fg"
             >
               {requirement.skill.name}
             </li>
           ))}
         </ul>
       ) : emptyKey ? (
-        <p className="text-slate-400">{t(emptyKey)}</p>
+        <p className="text-fg-subtle">{t(emptyKey)}</p>
       ) : null}
     </div>
   )

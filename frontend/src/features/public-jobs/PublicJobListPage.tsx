@@ -160,16 +160,16 @@ export function PublicJobListPage() {
   return (
     <section data-route="home" className="mx-auto flex max-w-5xl flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-bold text-balance text-slate-100">
+        <h1 className="text-3xl font-bold text-balance text-fg">
           {t('publicJobs.title')}
         </h1>
-        <p className="text-slate-300">{t('publicJobs.intro')}</p>
+        <p className="text-fg-muted">{t('publicJobs.intro')}</p>
       </header>
 
       <PublicJobFilters filters={filters} onChange={applyFilters} />
 
       {/* Una sola región educada para el recuento de resultados. */}
-      <p role="status" aria-live="polite" className="text-sm text-slate-300 empty:hidden">
+      <p role="status" aria-live="polite" className="text-sm text-fg-muted empty:hidden">
         {ready && ready.total > 0
           ? `${formatNumber(locale, ready.total)} ${t(
               ready.total === 1 ? 'publicJobs.resultOne' : 'publicJobs.resultMany',

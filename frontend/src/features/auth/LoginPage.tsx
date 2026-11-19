@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { EditorDraft } from '../job-postings/editorDraftStorage'
-import backgroundImage from '../../assets/image.jpg'
 import { useRouter } from '../../app/useRouter'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Button } from '../../components/ui/Button'
 import { FormError } from '../../components/ui/FormError'
+import { GlassPanel } from '../../components/ui/GlassPanel'
+import { PhotoScreen } from '../../components/ui/PhotoScreen'
 import { ParticleBackground } from '../../components/ParticleBackground'
 import {
   clearEditorDraft,
@@ -54,21 +56,19 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-slate-950 p-4">
-      <img
-        src={backgroundImage}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-fill"
-      />
+    <PhotoScreen
+      background="login"
+      className="flex w-full items-center justify-center overflow-hidden p-4"
+    >
       <ParticleBackground
         className="z-[1]"
-        overlayClassName="bg-gradient-to-b from-slate-950/60 via-slate-950/35 to-slate-950/80"
+        overlayClassName="bg-gradient-to-b from-scrim/60 via-scrim/35 to-scrim/80"
       />
 
-      <section className="relative z-10 w-full max-w-sm rounded-2xl border border-white/20 bg-white/5 p-6 text-slate-100 shadow-2xl backdrop-blur-sm">
+      <GlassPanel as="section" className="relative z-10 w-full max-w-sm p-6">
+        <BrandLogo className="mb-5" />
         <h1 className="text-2xl font-bold">{t('auth.loginTitle')}</h1>
-        <p className="mt-1 mb-5 text-sm text-slate-200">{t('auth.welcome')}</p>
+        <p className="mt-1 mb-5 text-sm text-fg-muted">{t('auth.welcome')}</p>
 
         {notice ? (
           <FormError className="mb-4">
@@ -81,7 +81,7 @@ export function LoginPage() {
         ) : null}
 
         {recoveryDraft ? (
-          <div className="mb-4 rounded-lg border border-white/20 bg-slate-950/40 p-3 text-sm text-slate-100">
+          <div className="mb-4 rounded-lg border border-line bg-sunken p-3 text-sm text-fg">
             <p>{t('auth.draftFound')}</p>
             <div className="mt-3 flex gap-2">
               <Button onClick={handleRestoreDraft}>
@@ -95,7 +95,7 @@ export function LoginPage() {
         ) : null}
 
         <LoginForm />
-      </section>
-    </div>
+      </GlassPanel>
+    </PhotoScreen>
   )
 }

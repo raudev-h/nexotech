@@ -53,7 +53,7 @@ interface LoadState {
 }
 
 const SECTION_CLASS =
-  'mx-auto max-w-3xl rounded-2xl border border-slate-800 bg-slate-900/60 p-8'
+  'mx-auto max-w-3xl rounded-2xl border border-line bg-surface p-8'
 
 export function JobPostingDetailPage() {
   const { t } = useTranslation()
@@ -176,11 +176,11 @@ export function JobPostingDetailPage() {
       <BackToPanelLink />
 
       <header className="flex flex-wrap items-start justify-between gap-4">
-        <h1 className="text-2xl font-bold break-words text-slate-100">{current.title}</h1>
+        <h1 className="text-2xl font-bold break-words text-fg">{current.title}</h1>
         {canEditJobPosting(current.status) ? (
           <Link
             to={`/panel/jobs/${current.id}/edit`}
-            className="rounded-lg bg-blue-800 px-4 py-2 font-semibold text-white hover:bg-blue-700"
+            className="rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-hover"
           >
             {t('jobPosting.actions.edit')}
           </Link>
@@ -227,7 +227,7 @@ export function JobPostingDetailPage() {
       ) : null}
 
       {/* Región viva siempre presente para que el cambio se anuncie. */}
-      <p role="status" aria-live="polite" className="mt-4 text-emerald-300 empty:hidden">
+      <p role="status" aria-live="polite" className="mt-4 text-success-fg empty:hidden">
         {notice?.tone === 'success' ? t(notice.key) : null}
       </p>
       {notice?.tone === 'error' ? <FormError className="mt-4">{t(notice.key)}</FormError> : null}
@@ -245,7 +245,7 @@ export function JobPostingDetailPage() {
         />
       ) : null}
 
-      <h2 className="mt-8 mb-3 text-lg font-semibold text-slate-100">
+      <h2 className="mt-8 mb-3 text-lg font-semibold text-fg">
         {t('jobPosting.detail.summary')}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2">
@@ -275,12 +275,12 @@ export function JobPostingDetailPage() {
         ) : null}
       </dl>
 
-      <h2 className="mt-8 mb-3 text-lg font-semibold text-slate-100">
+      <h2 className="mt-8 mb-3 text-lg font-semibold text-fg">
         {t('jobPosting.form.description')}
       </h2>
-      <p className="break-words whitespace-pre-line text-slate-200">{current.description}</p>
+      <p className="break-words whitespace-pre-line text-fg-muted">{current.description}</p>
 
-      <h2 className="mt-8 mb-3 text-lg font-semibold text-slate-100">
+      <h2 className="mt-8 mb-3 text-lg font-semibold text-fg">
         {t('jobPosting.form.requirements')}
       </h2>
       <RequirementGroups requirements={current.requirements} />

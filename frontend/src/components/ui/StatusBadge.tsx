@@ -15,9 +15,9 @@ const statusKeys: Record<JobPostingStatus, TranslationKey> = {
 }
 
 const statusClasses: Record<JobPostingStatus, string> = {
-  draft: 'border-slate-500 text-slate-200',
-  published: 'border-emerald-600 text-emerald-300',
-  closed: 'border-red-600 text-red-300',
+  draft: 'border-line-strong text-fg-muted',
+  published: 'border-success text-success-fg',
+  closed: 'border-danger text-danger-fg',
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {

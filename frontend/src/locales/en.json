@@ -177,5 +177,11 @@
     "backToList": "See all job postings",
     "closedNotice": "This job posting no longer accepts applications.",
     "notFoundTitle": "Job posting not found"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
   }
 }

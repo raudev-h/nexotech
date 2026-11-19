@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { resetEditorDraftState } from '../features/job-postings/editorDraftStorage'
+import { installMatchMedia, resetMatchMedia } from './matchMedia'
 import { server } from './msw/server'
 import { resetMockAuthState, resetMockPanelJobPostings } from './msw/state'
 
@@ -56,6 +57,7 @@ function installDialogPolyfill() {
 
 beforeAll(() => {
   installDialogPolyfill()
+  installMatchMedia()
   server.listen({ onUnhandledRequest: 'error' })
 
   const interceptedFetch = globalThis.fetch
@@ -81,6 +83,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup()
+  resetMatchMedia()
   localStorage.clear()
   sessionStorage.clear()
   server.resetHandlers()

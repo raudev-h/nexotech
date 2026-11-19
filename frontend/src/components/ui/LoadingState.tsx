@@ -5,7 +5,7 @@ interface LoadingStateProps {
 
 export function LoadingState({ message, className = '' }: LoadingStateProps) {
   return (
-    <p role="status" aria-live="polite" className={`text-slate-300 ${className}`}>
+    <p role="status" aria-live="polite" className={`text-fg-muted ${className}`}>
       {message}
     </p>
   )

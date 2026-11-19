@@ -24,7 +24,7 @@ interface LoadState {
 }
 
 const SECTION_CLASS =
-  'mx-auto flex max-w-3xl flex-col gap-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8'
+  'mx-auto flex max-w-3xl flex-col gap-6 rounded-2xl border border-line bg-surface p-6 sm:p-8'
 
 const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
 
@@ -35,7 +35,7 @@ function errorKey(code: string): TranslationKey {
 function BackToListLink() {
   const { t } = useTranslation()
   return (
-    <Link to="/" className="self-start text-blue-300 underline hover:text-blue-200">
+    <Link to="/" className="self-start text-link underline hover:text-link-hover">
       <span aria-hidden="true">← </span>
       {t('publicJobs.backToList')}
     </Link>
@@ -86,8 +86,8 @@ export function PublicJobDetailPage() {
     // Un borrador o un id inexistente: nunca un estado vacío ni reintento (CA-06-03).
     body = (
       <>
-        <h1 className="text-2xl font-bold text-slate-100">{t('publicJobs.notFoundTitle')}</h1>
-        <p className="text-slate-300">{t('errors.jobPostingNotFound')}</p>
+        <h1 className="text-2xl font-bold text-fg">{t('publicJobs.notFoundTitle')}</h1>
+        <p className="text-fg-muted">{t('errors.jobPostingNotFound')}</p>
       </>
     )
   } else if (current?.errorCode) {
@@ -104,19 +104,19 @@ export function PublicJobDetailPage() {
   } else {
     body = (
       <article className="flex flex-col gap-6">
-        <h1 className="text-3xl font-bold text-balance break-words text-slate-100">
+        <h1 className="text-3xl font-bold text-balance break-words text-fg">
           {detail.title}
         </h1>
 
         {detail.status === 'closed' ? (
           // Aviso estático: forma parte del contenido, no es un cambio que anunciar.
-          <p className="rounded-lg border border-amber-500/60 bg-amber-500/10 px-4 py-3 font-semibold text-amber-200">
+          <p className="rounded-lg border border-warning bg-warning-soft px-4 py-3 font-semibold text-warning-fg">
             {t('publicJobs.closedNotice')}
           </p>
         ) : null}
 
         <div>
-          <h2 className="mb-3 text-lg font-semibold text-slate-100">
+          <h2 className="mb-3 text-lg font-semibold text-fg">
             {t('jobPosting.detail.summary')}
           </h2>
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -144,14 +144,14 @@ export function PublicJobDetailPage() {
         </div>
 
         <div>
-          <h2 className="mb-3 text-lg font-semibold text-slate-100">
+          <h2 className="mb-3 text-lg font-semibold text-fg">
             {t('jobPosting.form.description')}
           </h2>
-          <p className="break-words whitespace-pre-line text-slate-200">{detail.description}</p>
+          <p className="break-words whitespace-pre-line text-fg-muted">{detail.description}</p>
         </div>
 
         <div>
-          <h2 className="mb-3 text-lg font-semibold text-slate-100">
+          <h2 className="mb-3 text-lg font-semibold text-fg">
             {t('jobPosting.form.requirements')}
           </h2>
           <RequirementGroups requirements={detail.requirements} />

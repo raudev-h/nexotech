@@ -17,8 +17,8 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <section role="alert" className={`flex flex-col items-center gap-3 text-center ${className}`}>
-      <h2 className="text-xl font-semibold text-slate-100">{title}</h2>
-      {description ? <p className="text-slate-300">{description}</p> : null}
+      <h2 className="text-xl font-semibold text-fg">{title}</h2>
+      {description ? <p className="text-fg-muted">{description}</p> : null}
       <Button variant="secondary" onClick={onRetry}>
         {retryLabel}
       </Button>

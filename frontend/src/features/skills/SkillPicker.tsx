@@ -110,8 +110,8 @@ export function SkillPicker({
         if (items.length === 0) return null
 
         return (
-          <fieldset key={category} className="rounded-lg border border-white/20 p-4">
-            <legend className="px-2 font-semibold text-slate-100">
+          <fieldset key={category} className="rounded-lg border border-line p-4">
+            <legend className="px-2 font-semibold text-fg">
               {t(skillCategoryKey(category))}
             </legend>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -119,7 +119,7 @@ export function SkillPicker({
                 <label
                   key={skill.id}
                   htmlFor={`skill-${skill.id}`}
-                  className="flex items-center gap-2 text-slate-200"
+                  className="flex items-center gap-2 text-fg-muted"
                 >
                   <input
                     id={`skill-${skill.id}`}

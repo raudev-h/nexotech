@@ -7,6 +7,7 @@ import {
   type JobRequirementDraft,
   type JobRequirementKind,
 } from './jobPostingValidation'
+import { controlClassName } from '../../components/ui/control'
 
 export interface RequirementsEditorProps {
   requirements: JobRequirementDraft[]
@@ -75,12 +76,12 @@ export function RequirementsEditor({
     <fieldset
       aria-describedby={error ? `${hintId} ${errorId}` : hintId}
       data-invalid={error ? 'true' : undefined}
-      className="flex flex-col gap-4 rounded-lg border border-white/20 p-4"
+      className="flex flex-col gap-4 rounded-lg border border-line p-4"
     >
-      <legend className="px-2 font-semibold text-slate-100">
+      <legend className="px-2 font-semibold text-fg">
         {t('jobPosting.form.requirements')}
       </legend>
-      <p id={hintId} className="text-xs text-slate-400">
+      <p id={hintId} className="text-xs text-fg-subtle">
         {t('jobPosting.form.requirementsHint')}
       </p>
 
@@ -98,10 +99,10 @@ export function RequirementsEditor({
             return (
               <li
                 key={requirement.skillId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-sunken px-3 py-2"
               >
-                <span className="font-medium text-slate-100">{name}</span>
-                <label className="flex items-center gap-2 text-sm text-slate-200">
+                <span className="font-medium text-fg">{name}</span>
+                <label className="flex items-center gap-2 text-sm text-fg-muted">
                   <span>{t('jobPosting.form.kind')}</span>
                   <select
                     aria-label={`${name} ${t('jobPosting.form.kind')}`}
@@ -113,7 +114,7 @@ export function RequirementsEditor({
                       )
                     }
                     disabled={disabled}
-                    className="rounded-lg border border-white/25 bg-slate-950/60 px-2 py-1 text-slate-100"
+                    className={`${controlClassName} px-2 py-1`}
                   >
                     {kindOptions.map((kind) => (
                       <option key={kind} value={kind}>
@@ -131,7 +132,7 @@ export function RequirementsEditor({
       ) : null}
 
       {error ? (
-        <p id={errorId} className="text-sm text-red-100">
+        <p id={errorId} className="text-sm text-danger-fg">
           {error}
         </p>
       ) : null}

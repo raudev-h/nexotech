@@ -32,7 +32,7 @@ function createParticles(width: number, height: number, count: number): Particle
 export function ParticleBackground({
   particleCount = DEFAULT_PARTICLE_COUNT,
   className = '',
-  overlayClassName = 'bg-slate-950/50',
+  overlayClassName = 'bg-sunken',
 }: ParticleBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
