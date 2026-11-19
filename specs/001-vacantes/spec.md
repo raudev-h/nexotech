@@ -354,7 +354,15 @@ Cada criterio tiene al menos un test. Los tests de API usan una base de datos de
 ## 12. Rendimiento
 
 - `GET /v1/job-openings` y `GET /v1/job-openings/{id}` ≤ 300 ms en el servidor (RNF-BE-09). Los requisitos se cargan con `selectinload`, nunca uno por vacante (N+1). Cada respuesta lleva la cabecera `Server-Timing`.
-- Medición local con 50 vacantes publicadas: listado p95 29 ms, detalle p95 8 ms. Falta repetirla en producción contra Supabase.
+- Medición local con 50 vacantes publicadas: listado p95 29 ms, detalle p95 8 ms.
+- **Medición en producción (19 de noviembre de 2026, 30 peticiones seguidas por endpoint, instancia despierta):** listado p95 358 ms (mediana 357); detalle p95 298 ms (mediana 297). Solo había 1 vacante publicada, no los datos de demo. Con más vacantes el listado sigue haciendo las mismas cuatro consultas, porque los requisitos se cargan con `selectinload`, así que no se espera un cambio grande, pero no está medido.
+- **El listado no cumple RNF-BE-09 y se acepta así para el MVP.** Desglose de `Server-Timing` (entradas `db-*`): el pool reutiliza la conexión, el ping del pool cuesta una ida y vuelta (~60 ms) y las cuatro consultas (COUNT, vacantes, requisitos y habilidades) cuestan unos 295 ms. Python apenas suma unos milisegundos. El tiempo lo marca la distancia hasta Supabase (us-west-2), no el código.
+- Ya aplicado: el ping del pool pasó de tres idas y vueltas a una (MR !23). El listado bajó de 479 a 357 ms.
+- **Pendiente, por orden de impacto estimado:**
+  1. Acercar las regiones de FastAPI Cloud y Supabase. Es lo único que baja todas las idas y vueltas a la vez.
+  2. Cargar requisitos y habilidades en una sola consulta (~60 ms).
+  3. Calcular el total con `count(*) OVER ()` junto al listado, con un COUNT de respaldo cuando la página sale vacía para no devolver un total falso (~60 ms).
+- La primera petición tras arrancar una instancia tarda unos 1,9 s: abre la conexión (~1 s) y prepara las consultas por primera vez. Queda fuera de RNF-BE-09, que mide con la instancia despierta.
 
 ## 13. Dependencias
 
