@@ -116,4 +116,5 @@ def instrument(engine: AsyncEngine) -> None:
         finally:
             _record("ping", started)
 
+    timed_ping.__wrapped__ = original_ping  # type: ignore[attr-defined]
     dialect.do_ping = timed_ping  # type: ignore[method-assign]
