@@ -183,5 +183,14 @@
     "system": "Sistema",
     "light": "Claro",
     "dark": "Oscuro"
+  },
+  "nav": {
+    "label": "Navegación principal",
+    "panel": "Panel",
+    "recruiterAccess": "Acceso reclutadores",
+    "skipToContent": "Saltar al contenido"
+  },
+  "footer": {
+    "tagline": "Contratar por evidencia, no por CV."
   }
 }

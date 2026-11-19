@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { EditorDraft } from '../job-postings/editorDraftStorage'
 import { useRouter } from '../../app/useRouter'
-import { BrandLogo } from '../../components/ui/BrandLogo'
 import { Button } from '../../components/ui/Button'
 import { FormError } from '../../components/ui/FormError'
 import { GlassPanel } from '../../components/ui/GlassPanel'
@@ -66,7 +65,6 @@ export function LoginPage() {
       />
 
       <GlassPanel as="section" className="relative z-10 w-full max-w-sm p-6">
-        <BrandLogo className="mb-5" />
         <h1 className="text-2xl font-bold">{t('auth.loginTitle')}</h1>
         <p className="mt-1 mb-5 text-sm text-fg-muted">{t('auth.welcome')}</p>
 

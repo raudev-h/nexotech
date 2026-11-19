@@ -4,7 +4,6 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
-import { LogoutButton } from '../auth/LogoutButton'
 import { useAuth } from '../auth/useAuth'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
@@ -116,9 +115,6 @@ export function JobPostingListPage() {
             ))}
           </ul>
         ) : null}
-      </div>
-      <div className="mt-8">
-        <LogoutButton />
       </div>
     </section>
   )

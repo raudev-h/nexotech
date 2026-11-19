@@ -183,5 +183,14 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "panel": "Dashboard",
+    "recruiterAccess": "Recruiter sign in",
+    "skipToContent": "Skip to content"
+  },
+  "footer": {
+    "tagline": "Hire on evidence, not résumés."
   }
 }
