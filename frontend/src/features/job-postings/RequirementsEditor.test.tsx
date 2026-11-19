@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { MOCK_SKILLS } from '../../test/msw/state'
@@ -101,8 +101,8 @@ describe('editor de requisitos (CA-03-06)', () => {
     const group = await screen.findByRole('group', {
       name: translate('es', 'jobPosting.form.requirements'),
     })
-    expect(within(group).getByRole('alert')).toHaveTextContent(
-      translate('es', 'validation.requirementsRequired'),
+    expect(group).toHaveAccessibleDescription(
+      expect.stringContaining(translate('es', 'validation.requirementsRequired')),
     )
   })
 })

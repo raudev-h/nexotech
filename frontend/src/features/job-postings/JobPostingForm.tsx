@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { FormError } from '../../components/ui/FormError'
+import { focusFirstInvalid } from '../../components/ui/focusFirstInvalid'
 import type { ApiFailure } from '../../lib/api/errors'
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
 import { RequirementsEditor } from './RequirementsEditor'
@@ -58,23 +60,22 @@ function emptyJobPostingForm(): JobPostingFormInput {
   }
 }
 
+const FORM_ERROR_CODES = [
+  'html_not_allowed',
+  'validation_error',
+  'invalid_job_requirements',
+  'authentication_required',
+  'service_unavailable',
+  'network',
+] as const satisfies readonly ErrorMessageCode[]
+
 function formErrorKey(failure: ApiFailure): TranslationKey | null {
-  switch (failure.code) {
-    case 'html_not_allowed':
-      return 'errors.htmlNotAllowed'
-    case 'validation_error':
-      return failure.fieldErrors ? null : 'errors.validation'
-    case 'invalid_job_requirements':
-      return 'errors.invalidRequirements'
-    case 'authentication_required':
-      return 'errors.authenticationRequired'
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    default:
-      return 'errors.unknown'
+  // Con errores por campo, el resumen genérico lo pinta el propio formulario.
+  if (failure.code === 'validation_error' && failure.fieldErrors) {
+    return null
   }
+
+  return errorMessageKey(failure.code, FORM_ERROR_CODES)
 }
 
 function serverFieldError(
@@ -144,6 +145,18 @@ export function JobPostingForm({
     () => initialValues ?? emptyJobPostingForm(),
   )
   const [localErrors, setLocalErrors] = useState<JobPostingValidationErrors>({})
+  const formRef = useRef<HTMLFormElement>(null)
+  // Cada envío fallido pide mover el foco al primer error (T-FE-12.02).
+  const [focusRequest, setFocusRequest] = useState(0)
+
+  useEffect(() => {
+    if (focusRequest > 0) focusFirstInvalid(formRef.current)
+  }, [focusRequest])
+
+  // Los errores por campo del servidor también llevan el foco al primero.
+  useEffect(() => {
+    if (apiError?.fieldErrors) focusFirstInvalid(formRef.current)
+  }, [apiError])
 
   const serverErrors: JobPostingValidationErrors = {}
   for (const field of [
@@ -188,6 +201,7 @@ export function JobPostingForm({
     setLocalErrors(validationErrors)
 
     if (hasJobPostingErrors(validationErrors)) {
+      setFocusRequest((count) => count + 1)
       return
     }
 
@@ -195,7 +209,7 @@ export function JobPostingForm({
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
       <Field
         id="job-title"
         label={t('jobPosting.form.title')}

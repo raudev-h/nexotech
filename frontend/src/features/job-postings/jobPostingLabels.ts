@@ -1,3 +1,4 @@
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import type { TranslationKey } from '../i18n/i18n'
 import type { JobPostingStatus } from './panelApi'
 
@@ -26,21 +27,15 @@ export function jobPostingActions(status: JobPostingStatus): JobPostingActions {
   }
 }
 
+const JOB_POSTING_ERROR_CODES = [
+  'job_posting_not_found',
+  'job_posting_not_editable',
+  'job_posting_transition_conflict',
+  'service_unavailable',
+  'network',
+  'authentication_required',
+] as const satisfies readonly ErrorMessageCode[]
+
 export function jobPostingErrorKey(code: string): TranslationKey {
-  switch (code) {
-    case 'job_posting_not_found':
-      return 'errors.jobPostingNotFound'
-    case 'job_posting_not_editable':
-      return 'errors.jobPostingNotEditable'
-    case 'job_posting_transition_conflict':
-      return 'errors.transitionConflict'
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    case 'authentication_required':
-      return 'errors.authenticationRequired'
-    default:
-      return 'errors.unknown'
-  }
+  return errorMessageKey(code, JOB_POSTING_ERROR_CODES)
 }

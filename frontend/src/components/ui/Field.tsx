@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { FormError } from './FormError'
+import { cloneElement, isValidElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 interface FieldProps {
   id: string
@@ -9,19 +9,41 @@ interface FieldProps {
   children: ReactNode
 }
 
+type DescribableProps = { 'aria-describedby'?: string }
+
+/**
+ * Etiqueta, pista y error de un control. El error se asocia con
+ * `aria-describedby` solo mientras se muestra y no es una región viva: lo
+ * anuncia el lector al recibir el foco tras un envío fallido (T-FE-12.02).
+ */
 export function Field({ id, label, error, hint, children }: FieldProps) {
+  const hintId = hint ? `${id}-hint` : null
+  const errorId = error ? `${id}-error` : null
+
+  const control = isValidElement<DescribableProps>(children)
+    ? cloneElement(children as ReactElement<DescribableProps>, {
+        'aria-describedby':
+          [children.props['aria-describedby'], hintId, errorId].filter(Boolean).join(' ') ||
+          undefined,
+      })
+    : children
+
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium text-slate-200">
         {label}
       </label>
-      {children}
-      {hint ? (
-        <p id={`${id}-hint`} className="text-xs text-slate-400">
+      {control}
+      {hintId ? (
+        <p id={hintId} className="text-xs text-slate-400">
           {hint}
         </p>
       ) : null}
-      {error ? <FormError id={`${id}-error`}>{error}</FormError> : null}
+      {errorId ? (
+        <p id={errorId} className="text-sm text-red-100">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { normalizeError } from '../../lib/api/errors'
 import { formatNumber } from '../i18n/format'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import {
   filtersFromSearch,
   searchFromFilters,
@@ -30,15 +31,10 @@ interface ListState {
   errorCode: string | null
 }
 
+const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
+
 function errorKey(code: string): TranslationKey {
-  switch (code) {
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    default:
-      return 'errors.unknown'
-  }
+  return errorMessageKey(code, LOAD_ERROR_CODES)
 }
 
 /** Añade una página sin repetir vacantes que ya estaban cargadas. */

@@ -75,7 +75,8 @@ describe('formulario de vacante (CA-03-01 a CA-03-05)', () => {
     )
 
     expect(onSubmit).not.toHaveBeenCalled()
-    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(4)
+    // Un único resumen anunciado; el detalle va junto a cada campo (T-FE-12.02).
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getAllByText(label('validation.required')).length).toBeGreaterThan(0)
   })
 

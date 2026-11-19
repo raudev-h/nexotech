@@ -8,6 +8,7 @@ import { LogoutButton } from '../auth/LogoutButton'
 import { useAuth } from '../auth/useAuth'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { JobPostingCard } from './JobPostingCard'
 import { getPanelJobPostingsRequest, type JobPostingSummary } from './panelApi'
 
@@ -17,15 +18,10 @@ interface PanelState {
   errorCode: string | null
 }
 
+const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
+
 function listErrorKey(code: string): TranslationKey {
-  switch (code) {
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    default:
-      return 'errors.unknown'
-  }
+  return errorMessageKey(code, LOAD_ERROR_CODES)
 }
 
 export function JobPostingListPage() {

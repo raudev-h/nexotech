@@ -13,6 +13,7 @@ import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { getPublicJobPostingRequest, type PublicJobPostingDetail } from './publicApi'
 
 interface LoadState {
@@ -24,15 +25,10 @@ interface LoadState {
 const SECTION_CLASS =
   'mx-auto flex max-w-3xl flex-col gap-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8'
 
+const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
+
 function errorKey(code: string): TranslationKey {
-  switch (code) {
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    default:
-      return 'errors.unknown'
-  }
+  return errorMessageKey(code, LOAD_ERROR_CODES)
 }
 
 function BackToListLink() {

@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { FormError } from '../../components/ui/FormError'
+import { useEffect, useId, useState } from 'react'
 import { getSkillsRequest, type Skill } from '../skills/skillApi'
 import { SkillPicker } from '../skills/SkillPicker'
 import { useTranslation } from '../i18n/useTranslation'
@@ -26,6 +25,8 @@ export function RequirementsEditor({
 }: RequirementsEditorProps) {
   const { t } = useTranslation()
   const [catalog, setCatalog] = useState<Skill[]>([])
+  const hintId = useId()
+  const errorId = useId()
 
   useEffect(() => {
     let active = true
@@ -71,11 +72,15 @@ export function RequirementsEditor({
   }
 
   return (
-    <fieldset className="flex flex-col gap-4 rounded-lg border border-white/20 p-4">
+    <fieldset
+      aria-describedby={error ? `${hintId} ${errorId}` : hintId}
+      data-invalid={error ? 'true' : undefined}
+      className="flex flex-col gap-4 rounded-lg border border-white/20 p-4"
+    >
       <legend className="px-2 font-semibold text-slate-100">
         {t('jobPosting.form.requirements')}
       </legend>
-      <p className="text-xs text-slate-400">
+      <p id={hintId} className="text-xs text-slate-400">
         {t('jobPosting.form.requirementsHint')}
       </p>
 
@@ -125,7 +130,11 @@ export function RequirementsEditor({
         </ul>
       ) : null}
 
-      {error ? <FormError>{error}</FormError> : null}
+      {error ? (
+        <p id={errorId} className="text-sm text-red-100">
+          {error}
+        </p>
+      ) : null}
     </fieldset>
   )
 }

@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { FormError } from '../../components/ui/FormError'
+import { focusFirstInvalid } from '../../components/ui/focusFirstInvalid'
 import { normalizeError, type ApiFailure } from '../../lib/api/errors'
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
 import { useAuth } from './useAuth'
@@ -14,23 +16,17 @@ import {
   type LoginValidationErrors,
 } from './loginValidation'
 
+const LOGIN_ERROR_CODES = [
+  'invalid_credentials',
+  'too_many_attempts',
+  'authentication_required',
+  'validation_error',
+  'service_unavailable',
+  'network',
+] as const satisfies readonly ErrorMessageCode[]
+
 function loginErrorKey(failure: ApiFailure): TranslationKey {
-  switch (failure.code) {
-    case 'invalid_credentials':
-      return 'errors.invalidCredentials'
-    case 'too_many_attempts':
-      return 'errors.tooManyAttempts'
-    case 'authentication_required':
-      return 'errors.authenticationRequired'
-    case 'validation_error':
-      return 'errors.validation'
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    default:
-      return 'errors.unknown'
-  }
+  return errorMessageKey(failure.code, LOGIN_ERROR_CODES)
 }
 
 const inputClasses =
@@ -47,6 +43,13 @@ export function LoginForm() {
   const [formError, setFormError] = useState<TranslationKey | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [locked, setLocked] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  // Cada envío fallido por validación pide mover el foco al primer error.
+  const [focusRequest, setFocusRequest] = useState(0)
+
+  useEffect(() => {
+    if (focusRequest > 0) focusFirstInvalid(formRef.current)
+  }, [focusRequest])
 
   const disabled = submitting || locked
 
@@ -64,6 +67,7 @@ export function LoginForm() {
     setFormError(null)
 
     if (hasLoginErrors(errors)) {
+      setFocusRequest((count) => count + 1)
       return
     }
 
@@ -84,7 +88,7 @@ export function LoginForm() {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
       <Field
         id="login-email"
         label={t('auth.email')}

@@ -5,6 +5,7 @@ import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { getSkillsRequest, type Skill, type SkillCategory } from './skillApi'
 import { skillCategoryKey } from './skillCategoryLabels'
 import { addSkillWithoutDuplicates, removeSkill } from './skillSelection'
@@ -23,15 +24,10 @@ export interface SkillPickerProps {
   disabled?: boolean
 }
 
+const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
+
 function catalogErrorKey(code: string): TranslationKey {
-  switch (code) {
-    case 'service_unavailable':
-      return 'errors.serviceUnavailable'
-    case 'network':
-      return 'errors.network'
-    default:
-      return 'errors.unknown'
-  }
+  return errorMessageKey(code, LOAD_ERROR_CODES)
 }
 
 export function SkillPicker({
