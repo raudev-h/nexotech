@@ -27,7 +27,7 @@ describe('acciones válidas por estado (T-FE-09.01, CA-04-01, CA-04-03, CA-04-04
   })
 
   it('traduce el conflicto de transición a un texto propio', () => {
-    expect(jobPostingErrorKey('job_posting_transition_conflict')).toBe(
+    expect(jobPostingErrorKey('invalid_status_transition')).toBe(
       'errors.transitionConflict',
     )
   })

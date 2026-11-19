@@ -40,7 +40,11 @@ type ActionNotice =
   | { tone: 'error'; key: TranslationKey }
 
 /** Errores tras los que el estado mostrado puede estar desfasado y se recarga. */
-const RELOAD_ON_ERROR = new Set(['job_posting_transition_conflict', 'job_posting_not_found'])
+const RELOAD_ON_ERROR = new Set([
+  'invalid_status_transition',
+  'job_opening_not_deletable',
+  'job_opening_not_found',
+])
 
 interface LoadState {
   detail: JobPostingDetail | null

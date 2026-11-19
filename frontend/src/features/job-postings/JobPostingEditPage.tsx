@@ -284,7 +284,7 @@ export function JobPostingEditPage() {
     } catch (error) {
       const failure = normalizeError(error)
       setApiError(failure)
-      if (failure.code === 'job_posting_not_editable') {
+      if (failure.code === 'job_opening_not_editable') {
         await reload()
       }
     } finally {

@@ -1,12 +1,19 @@
+import { fromWireFieldKey } from './wire'
+
+/**
+ * Códigos del contrato real que la interfaz traduce (plan backend §6.4 y §10).
+ * Cualquier otro (`not_found`, `internal_error`…) se trata como `unknown`.
+ */
 export const API_ERROR_CODES = [
   'invalid_credentials',
   'authentication_required',
   'too_many_attempts',
   'validation_error',
   'html_not_allowed',
-  'job_posting_not_found',
-  'job_posting_not_editable',
-  'job_posting_transition_conflict',
+  'job_opening_not_found',
+  'job_opening_not_editable',
+  'job_opening_not_deletable',
+  'invalid_status_transition',
   'invalid_job_requirements',
   'service_unavailable',
 ] as const
@@ -57,17 +64,17 @@ function normalizeFieldErrors(value: unknown): Record<string, string[]> | null {
 
   const result: Record<string, string[]> = {}
 
-  for (const [field, rawValue] of Object.entries(value)) {
-    if (typeof rawValue === 'string') {
-      result[field] = [rawValue]
-      continue
-    }
+  for (const [rawField, rawValue] of Object.entries(value)) {
+    const field = fromWireFieldKey(rawField)
+    const codes =
+      typeof rawValue === 'string'
+        ? [rawValue]
+        : Array.isArray(rawValue)
+          ? rawValue.filter((item): item is string => typeof item === 'string')
+          : []
 
-    if (Array.isArray(rawValue)) {
-      const messages = rawValue.filter((item): item is string => typeof item === 'string')
-      if (messages.length > 0) {
-        result[field] = messages
-      }
+    if (codes.length > 0) {
+      result[field] = [...new Set([...(result[field] ?? []), ...codes])]
     }
   }
 
@@ -84,7 +91,7 @@ export function failureFromResponse(status: number, body: unknown): ApiFailure {
     return {
       code: (body as { code: ApiErrorCode }).code,
       status,
-      fieldErrors: normalizeFieldErrors((body as { fieldErrors?: unknown }).fieldErrors),
+      fieldErrors: normalizeFieldErrors((body as { fields?: unknown }).fields),
     }
   }
 

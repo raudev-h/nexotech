@@ -8,6 +8,7 @@ import { server } from '../../test/msw/server'
 import { MOCK_JOB_POSTING_DETAILS } from '../../test/msw/state'
 import { formatDate } from '../i18n/format'
 import { translate, type TranslationKey } from '../i18n/i18n'
+import { toWireDetail } from '../../test/msw/wire'
 
 function label(key: TranslationKey): string {
   return translate('es', key)
@@ -47,9 +48,9 @@ describe('página de detalle público (T-FE-11.02, CA-06-01)', () => {
   it('muestra el estado de carga mientras pide la vacante', async () => {
     const posting = detail('published')
     server.use(
-      http.get(`${API_URL}/public/job-postings/:id`, async () => {
+      http.get(`${API_URL}/v1/job-openings/:id`, async () => {
         await delay(40)
-        return HttpResponse.json(posting)
+        return HttpResponse.json(toWireDetail(posting))
       }),
     )
     renderAt(`/jobs/${posting.id}`)
@@ -113,7 +114,7 @@ describe('página de detalle público (T-FE-11.02, CA-06-01)', () => {
       requirements: detail('published').requirements.filter((item) => item.kind === 'required'),
     }
     server.use(
-      http.get(`${API_URL}/public/job-postings/:id`, () => HttpResponse.json(posting)),
+      http.get(`${API_URL}/v1/job-openings/:id`, () => HttpResponse.json(toWireDetail(posting))),
     )
     renderAt(`/jobs/${posting.id}`)
 
@@ -143,7 +144,7 @@ describe('página de detalle público (T-FE-11.02, CA-06-01)', () => {
       description: '<img src=x onerror=alert(1)> descripción',
     }
     server.use(
-      http.get(`${API_URL}/public/job-postings/:id`, () => HttpResponse.json(posting)),
+      http.get(`${API_URL}/v1/job-openings/:id`, () => HttpResponse.json(toWireDetail(posting))),
     )
     renderAt(`/jobs/${posting.id}`)
 
@@ -234,14 +235,14 @@ describe('no encontrada y errores (CA-06-03, CA-05-06)', () => {
     const posting = detail('published')
     let calls = 0
     server.use(
-      http.get(`${API_URL}/public/job-postings/:id`, () => {
+      http.get(`${API_URL}/v1/job-openings/:id`, () => {
         calls += 1
         return calls === 1
           ? HttpResponse.json(
               { code: 'service_unavailable', message: 'secreto del servidor' },
               { status: 503 },
             )
-          : HttpResponse.json(posting)
+          : HttpResponse.json(toWireDetail(posting))
       }),
     )
     renderAt(`/jobs/${posting.id}`)
@@ -263,12 +264,12 @@ describe('no encontrada y errores (CA-06-03, CA-05-06)', () => {
     const published = detail('published')
     const closed = detail('closed')
     server.use(
-      http.get(`${API_URL}/public/job-postings/:id`, async ({ params }) => {
+      http.get(`${API_URL}/v1/job-openings/:id`, async ({ params }) => {
         if (params.id === closed.id) {
           await delay(60)
-          return HttpResponse.json(closed)
+          return HttpResponse.json(toWireDetail(closed))
         }
-        return HttpResponse.json(published)
+        return HttpResponse.json(toWireDetail(published))
       }),
     )
     renderAt(`/jobs/${published.id}`)

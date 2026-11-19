@@ -28,9 +28,10 @@ export function jobPostingActions(status: JobPostingStatus): JobPostingActions {
 }
 
 const JOB_POSTING_ERROR_CODES = [
-  'job_posting_not_found',
-  'job_posting_not_editable',
-  'job_posting_transition_conflict',
+  'job_opening_not_found',
+  'job_opening_not_editable',
+  'job_opening_not_deletable',
+  'invalid_status_transition',
   'service_unavailable',
   'network',
   'authentication_required',

@@ -53,6 +53,7 @@
     "jobPostingNotFound": "The job posting does not exist.",
     "jobPostingNotEditable": "The job posting can no longer be edited.",
     "transitionConflict": "The action had already been applied.",
+    "jobPostingNotDeletable": "This job posting can no longer be deleted: only drafts can be deleted.",
     "serviceUnavailable": "The service is unavailable.",
     "network": "Could not connect to the server.",
     "unknown": "An unexpected error occurred.",

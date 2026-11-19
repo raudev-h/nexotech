@@ -53,6 +53,7 @@
     "jobPostingNotFound": "La vacante no existe.",
     "jobPostingNotEditable": "La vacante ya no se puede editar.",
     "transitionConflict": "La acción ya se había aplicado.",
+    "jobPostingNotDeletable": "La vacante ya no se puede eliminar: solo se eliminan borradores.",
     "serviceUnavailable": "El servicio no está disponible.",
     "network": "No se pudo conectar con el servidor.",
     "unknown": "Ocurrió un error inesperado.",

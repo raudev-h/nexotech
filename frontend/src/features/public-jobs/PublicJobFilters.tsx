@@ -42,7 +42,7 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
     }
   }, [])
 
-  const hasFilters = Boolean(filters.level || filters.skillId)
+  const hasFilters = Boolean(filters.level || filters.skill)
 
   return (
     <search>
@@ -82,16 +82,16 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
           <select
             id={skillId}
             className={SELECT_CLASS}
-            value={filters.skillId ?? ''}
+            value={filters.skill ?? ''}
             onChange={(event) =>
-              onChange({ ...filters, skillId: event.target.value || undefined })
+              onChange({ ...filters, skill: event.target.value || undefined })
             }
           >
             <option value="">{t('publicJobs.anySkill')}</option>
             {groupByCategory(skills).map(([category, items]) => (
               <optgroup key={category} label={t(skillCategoryKey(category))}>
                 {items.map((skill) => (
-                  <option key={skill.id} value={skill.id}>
+                  <option key={skill.id} value={skill.slug}>
                     {skill.name}
                   </option>
                 ))}

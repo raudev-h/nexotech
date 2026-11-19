@@ -18,6 +18,7 @@ import { I18nProvider } from '../i18n/I18nProvider'
 import { translate, type TranslationKey } from '../i18n/i18n'
 import type { JobPostingStatus } from './panelApi'
 import { JobPostingDetailPage } from './JobPostingDetailPage'
+import { toWireDetail } from '../../test/msw/wire'
 
 function label(key: TranslationKey): string {
   return translate('es', key)
@@ -35,7 +36,7 @@ function renderPage(jobPostingId: string, token = MOCK_TOKEN) {
     session: {
       token,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      recruiter: { id: 1, email: MOCK_CREDENTIALS.email },
+      recruiter: { id: '30000000-0000-4000-8000-000000000001', email: MOCK_CREDENTIALS.email },
     },
     login: vi.fn(),
     logout: vi.fn(),
@@ -70,9 +71,9 @@ describe('detalle de vacante en el panel (CA-08-01, CA-08-02)', () => {
   it('muestra el estado de carga mientras pide la vacante (T-FE-08.02)', async () => {
     const posting = detailWithStatus('draft')
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/:id`, async () => {
+      http.get(`${API_URL}/v1/recruiter/job-openings/:id`, async () => {
         await delay(40)
-        return HttpResponse.json(posting)
+        return HttpResponse.json(toWireDetail(posting))
       }),
     )
 
@@ -164,7 +165,7 @@ describe('detalle de vacante en el panel (CA-08-01, CA-08-02)', () => {
       description: '<img src=x onerror=alert(1)> descripción',
     }
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/:id`, () => HttpResponse.json(posting)),
+      http.get(`${API_URL}/v1/recruiter/job-openings/:id`, () => HttpResponse.json(toWireDetail(posting))),
     )
     renderPage(posting.id)
 
@@ -231,7 +232,7 @@ describe('errores del detalle (CA-08-03)', () => {
 
   it('sin sesión válida muestra que hay que iniciar sesión y nunca el mensaje del servidor', async () => {
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/:id`, () =>
+      http.get(`${API_URL}/v1/recruiter/job-openings/:id`, () =>
         HttpResponse.json(
           { code: 'authentication_required', message: 'secreto del servidor' },
           { status: 401 },
@@ -251,11 +252,11 @@ describe('errores del detalle (CA-08-03)', () => {
     const posting = detailWithStatus('draft')
     let calls = 0
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/:id`, () => {
+      http.get(`${API_URL}/v1/recruiter/job-openings/:id`, () => {
         calls += 1
         return calls === 1
           ? HttpResponse.json({ code: 'service_unavailable' }, { status: 503 })
-          : HttpResponse.json(posting)
+          : HttpResponse.json(toWireDetail(posting))
       }),
     )
     renderPage(posting.id)
@@ -316,14 +317,16 @@ describe('publicar (T-FE-09.02, CA-04-08)', () => {
     const posting = detailWithStatus('draft')
     let calls = 0
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings/:id/publish`, async () => {
+      http.post(`${API_URL}/v1/recruiter/job-openings/:id/publish`, async () => {
         calls += 1
         await delay(60)
-        return HttpResponse.json({
+        return HttpResponse.json(
+          toWireDetail({
           ...posting,
           status: 'published',
           publishedAt: '2026-11-18T09:00:00.000Z',
-        })
+        }),
+      )
       }),
     )
     renderPage(posting.id)
@@ -369,7 +372,7 @@ describe('publicar (T-FE-09.02, CA-04-08)', () => {
     const user = userEvent.setup()
     const posting = detailWithStatus('draft')
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings/:id/publish`, () =>
+      http.post(`${API_URL}/v1/recruiter/job-openings/:id/publish`, () =>
         HttpResponse.json(
           { code: 'service_unavailable', message: 'secreto del servidor' },
           { status: 503 },
@@ -396,13 +399,15 @@ describe('cerrar (T-FE-09.03, CA-04-01, CA-04-03)', () => {
     const user = userEvent.setup()
     const posting = detailWithStatus('published')
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings/:id/close`, async () => {
+      http.post(`${API_URL}/v1/recruiter/job-openings/:id/close`, async () => {
         await delay(60)
-        return HttpResponse.json({
+        return HttpResponse.json(
+          toWireDetail({
           ...posting,
           status: 'closed',
           closedAt: '2026-11-18T09:00:00.000Z',
-        })
+        }),
+      )
       }),
     )
     renderPage(posting.id)
@@ -497,7 +502,7 @@ describe('eliminar borrador (T-FE-09.04, CA-04-04)', () => {
     const user = userEvent.setup()
     const posting = detailWithStatus('draft')
     server.use(
-      http.delete(`${API_URL}/recruiter/job-postings/:id`, async () => {
+      http.delete(`${API_URL}/v1/recruiter/job-openings/:id`, async () => {
         await delay(60)
         return new HttpResponse(null, { status: 204 })
       }),
@@ -532,13 +537,13 @@ describe('conflicto de transición (T-FE-09.05, CA-04-08)', () => {
     }
     let gets = 0
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/:id`, () => {
+      http.get(`${API_URL}/v1/recruiter/job-openings/:id`, () => {
         gets += 1
-        return HttpResponse.json(gets === 1 ? posting : alreadyPublished)
+        return HttpResponse.json(toWireDetail(gets === 1 ? posting : alreadyPublished))
       }),
-      http.post(`${API_URL}/recruiter/job-postings/:id/publish`, () =>
+      http.post(`${API_URL}/v1/recruiter/job-openings/:id/publish`, () =>
         HttpResponse.json(
-          { code: 'job_posting_transition_conflict', message: 'secreto' },
+          { code: 'invalid_status_transition', message: 'secreto' },
           { status: 409 },
         ),
       ),
@@ -571,16 +576,18 @@ describe('conflicto de transición (T-FE-09.05, CA-04-08)', () => {
     const posting = detailWithStatus('published')
     let gets = 0
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/:id`, () => {
+      http.get(`${API_URL}/v1/recruiter/job-openings/:id`, () => {
         gets += 1
         return HttpResponse.json(
-          gets === 1
-            ? posting
-            : { ...posting, status: 'closed', closedAt: '2026-11-18T08:00:00.000Z' },
+          toWireDetail(
+            gets === 1
+              ? posting
+              : { ...posting, status: 'closed', closedAt: '2026-11-18T08:00:00.000Z' },
+          ),
         )
       }),
-      http.post(`${API_URL}/recruiter/job-postings/:id/close`, () =>
-        HttpResponse.json({ code: 'job_posting_transition_conflict' }, { status: 409 }),
+      http.post(`${API_URL}/v1/recruiter/job-openings/:id/close`, () =>
+        HttpResponse.json({ code: 'invalid_status_transition' }, { status: 409 }),
       ),
     )
     renderPage(posting.id)
@@ -605,16 +612,18 @@ describe('conflicto de transición (T-FE-09.05, CA-04-08)', () => {
     const posting = detailWithStatus('draft')
     let gets = 0
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/:id`, () => {
+      http.get(`${API_URL}/v1/recruiter/job-openings/:id`, () => {
         gets += 1
         return HttpResponse.json(
-          gets === 1
-            ? posting
-            : { ...posting, status: 'published', publishedAt: '2026-11-18T08:00:00.000Z' },
+          toWireDetail(
+            gets === 1
+              ? posting
+              : { ...posting, status: 'published', publishedAt: '2026-11-18T08:00:00.000Z' },
+          ),
         )
       }),
-      http.delete(`${API_URL}/recruiter/job-postings/:id`, () =>
-        HttpResponse.json({ code: 'job_posting_transition_conflict' }, { status: 409 }),
+      http.delete(`${API_URL}/v1/recruiter/job-openings/:id`, () =>
+        HttpResponse.json({ code: 'job_opening_not_deletable', message: 'x' }, { status: 409 }),
       ),
     )
     renderPage(posting.id)
@@ -630,7 +639,7 @@ describe('conflicto de transición (T-FE-09.05, CA-04-08)', () => {
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      label('errors.transitionConflict'),
+      label('errors.jobPostingNotDeletable'),
     )
     await waitFor(() =>
       expect(field('jobPosting.detail.status')).toHaveTextContent(

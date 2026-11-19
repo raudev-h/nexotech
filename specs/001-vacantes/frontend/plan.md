@@ -1,6 +1,6 @@
 # Plan frontend · 001 Vacantes
 
-Versión 0.1 (borrador para revisar) · 14 de noviembre de 2026 · Raúl y Aniel
+Versión 0.2 · 19 de noviembre de 2026 · Raúl y Aniel (0.1: 14 de noviembre de 2026)
 Ruta en el repo: `specs/001-vacantes/frontend/plan.md`
 
 Estado: **en revisión**. No se escribe código hasta que este plan y el `backend/plan.md` estén aprobados (constitución I).
@@ -154,7 +154,9 @@ Si el contrato final usa otra envoltura, solo cambia `lib/api/errors.ts`; las fe
 
 ### 4.1. Tipos generados desde OpenAPI
 
-`src/lib/api/types.gen.ts` se genera con `openapi-typescript` a partir de `/openapi.json`. No se escriben a mano (constitución XI). Los tipos que el frontend consume son:
+`src/lib/api/types.gen.ts` se genera con `openapi-typescript` a partir de `frontend/openapi/openapi.json`, copia del `/openapi.json` real del backend (`npm run generate:api`). No se escriben a mano (constitución XI).
+
+Desde la Fase 13 el contrato real usa `snake_case` y los nombres de `backend/plan.md` §6 (`JobOpening*`, `seniority_level`, `work_mode`, `requirement_type`, `required_skills`/`preferred_skills`, `fields`, prefijo `/v1`). `src/lib/api/wire.ts` es la única frontera: traduce el formato real a los nombres de dominio de la tabla siguiente, que son los que usan las pantallas. Los tipos de dominio que el frontend consume son:
 
 | Tipo | Campos usados por el frontend | Origen |
 |---|---|---|
@@ -242,7 +244,13 @@ La única dependencia nueva que el plan necesita es `openapi-typescript` como de
 - **Por qué no basta lo instalado:** TypeScript no genera tipos desde OpenAPI; hacerlo a mano incumple la constitución XI y se desincroniza.
 - **Alternativas descartadas:** `openapi-fetch` (añade cliente de ejecución innecesario) y tipos manuales (prohibidos por la constitución).
 - **Licencia:** MIT.
-- **Pendiente:** aprobación según la constitución X. Si se aprueba, se fija en `package-lock.json`, se añade el script de generación y se declara en `THIRD_PARTY.md`.
+- **Estado:** **aprobada**. Fijada en `package-lock.json` (7.13.0), con el script `generate:api` y declarada en `THIRD_PARTY.md` (MIT).
+
+### 5.2. Estrategia mock y reconciliación
+
+- Fases 0–12: el frontend se construyó contra un contrato mock (`openapi.mock.json`) servido por MSW, para no bloquearse con el backend.
+- Fase 13: el mock se sustituye por el contrato real (`openapi/openapi.json`, idéntico al `/openapi.json` servido). MSW sigue en tests y en desarrollo (`VITE_ENABLE_MOCKS=true`), pero responde con las formas reales; ningún handler conserva formas solo del mock.
+- El token sigue en `Authorization: Bearer` (token opaco, C-16 del backend) y en `sessionStorage`; no hace falta cookie ni CSRF.
 
 ## 6. Rutas y control de acceso
 
@@ -519,10 +527,10 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 ## 11. Riesgos y decisiones abiertas
 
-1. **Contrato pendiente.** Sin `backend/plan.md` no están cerrados la ruta de login, el transporte del token, la forma del error, la paginación del panel ni el código de borrado no permitido. T-FE-01 puede prototiparse con MSW, pero no cerrarse.
-2. **Dependencia `openapi-typescript`.** Requiere aprobación explícita (constitución X). Sin ella no se cumplen la constitución XI ni RNF-BE-21; no se sustituye por tipos manuales.
-3. **Token en `sessionStorage`.** Es una decisión de frontend que debe confirmar el backend. Si el backend elige cookie `HttpOnly`, cambia el transporte y hay que añadir CSRF; el resto de la interfaz no cambia.
-4. **Paginación del panel.** La spec no la exige, pero RNF-BE-13 limita cualquier listado a 50. `backend/plan.md` debe decidir si el panel devuelve todos los elementos o si se pagina; si se pagina, el frontend reutiliza el patrón de la landing.
+1. **Contrato pendiente.** *Resuelto en la Fase 13*: login en `/v1/auth/login`, error `{code, message, fields?}`, borrado no permitido `409 job_opening_not_deletable`; ver §5.2.
+2. **Dependencia `openapi-typescript`.** *Resuelto*: aprobada (§5.1).
+3. **Token en `sessionStorage`.** *Resuelto*: el backend mantiene `Bearer` con token opaco; no cambia el transporte ni hace falta CSRF.
+4. **Paginación del panel.** *Resuelto*: el panel está paginado (máx. 50); el frontend pide páginas hasta completar `total` y muestra la lista entera.
 5. **SEO de la SPA.** La línea base ya cumple; se mantiene con metadatos y sin SSR. Si Lighthouse SEO baja de 90, se corrige el HTML público, no se migra de stack.
 6. **E2E no automatizado.** Se acepta para el MVP por la restricción de dependencias. El recorrido de la demo se valida con la suite de integración y una lista manual antes de la entrega.
 

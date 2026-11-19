@@ -59,7 +59,7 @@ describe('request', () => {
           {
             code: 'invalid_credentials',
             message: 'texto interno',
-            fieldErrors: { email: ['invalid'] },
+            fields: { email: ['invalid'] },
           },
           { status: 401 },
         ),

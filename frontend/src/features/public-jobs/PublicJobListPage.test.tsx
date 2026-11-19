@@ -12,7 +12,8 @@ import {
 } from '../../test/msw/state'
 import { formatNumber } from '../i18n/format'
 import { translate, type TranslationKey } from '../i18n/i18n'
-import type { PublicJobPostingPage, PublicJobPostingSummary } from './publicApi'
+import { toWirePage } from '../../test/msw/wire'
+import type { PublicJobPostingSummary } from './publicApi'
 
 function label(key: TranslationKey): string {
   return translate('es', key)
@@ -48,8 +49,7 @@ function summary(id: string, title: string): PublicJobPostingSummary {
 }
 
 function page(items: PublicJobPostingSummary[], pageNumber: number, total: number) {
-  const body: PublicJobPostingPage = { items, page: pageNumber, pageSize: 20, total }
-  return HttpResponse.json(body)
+  return HttpResponse.json(toWirePage({ items, page: pageNumber, pageSize: 20, total }))
 }
 
 function cardTitles() {
@@ -95,7 +95,7 @@ describe('listado de la landing (T-FE-10.02, CA-05-01)', () => {
     const user = userEvent.setup()
     const requestedPages: string[] = []
     server.use(
-      http.get(`${API_URL}/public/job-postings`, ({ request }) => {
+      http.get(`${API_URL}/v1/job-openings`, ({ request }) => {
         const pageNumber = new URL(request.url).searchParams.get('page') ?? '1'
         requestedPages.push(pageNumber)
         return pageNumber === '1'
@@ -118,7 +118,7 @@ describe('listado de la landing (T-FE-10.02, CA-05-01)', () => {
   it('deshabilita "Cargar más" mientras carga', async () => {
     const user = userEvent.setup()
     server.use(
-      http.get(`${API_URL}/public/job-postings`, async ({ request }) => {
+      http.get(`${API_URL}/v1/job-openings`, async ({ request }) => {
         const pageNumber = new URL(request.url).searchParams.get('page')
         if (pageNumber === '1') return page([summary('a', 'Alfa')], 1, 2)
         await delay(60)
@@ -141,7 +141,7 @@ describe('listado de la landing (T-FE-10.02, CA-05-01)', () => {
     const user = userEvent.setup()
     let secondPageCalls = 0
     server.use(
-      http.get(`${API_URL}/public/job-postings`, ({ request }) => {
+      http.get(`${API_URL}/v1/job-openings`, ({ request }) => {
         const pageNumber = new URL(request.url).searchParams.get('page')
         if (pageNumber === '1') return page([summary('a', 'Alfa')], 1, 2)
         secondPageCalls += 1
@@ -167,7 +167,7 @@ describe('listado de la landing (T-FE-10.02, CA-05-01)', () => {
 
   it('anuncia el número de resultados con formato del idioma', async () => {
     server.use(
-      http.get(`${API_URL}/public/job-postings`, () => page([summary('a', 'Alfa')], 1, 12345)),
+      http.get(`${API_URL}/v1/job-openings`, () => page([summary('a', 'Alfa')], 1, 12345)),
     )
     renderAt('/')
 
@@ -204,7 +204,7 @@ describe('tarjeta pública (T-FE-10.03, CA-05-04)', () => {
 
   it('escapa el título y no interpreta HTML', async () => {
     server.use(
-      http.get(`${API_URL}/public/job-postings`, () =>
+      http.get(`${API_URL}/v1/job-openings`, () =>
         page([summary('x', '<img src=x onerror=alert(1)>')], 1, 1),
       ),
     )
@@ -219,7 +219,7 @@ describe('tarjeta pública (T-FE-10.03, CA-05-04)', () => {
 
 describe('vacío frente a error (T-FE-10.04, CA-05-05, CA-05-06)', () => {
   it('sin vacantes publicadas muestra un estado vacío, no un error', async () => {
-    server.use(http.get(`${API_URL}/public/job-postings`, () => page([], 1, 0)))
+    server.use(http.get(`${API_URL}/v1/job-openings`, () => page([], 1, 0)))
     renderAt('/')
 
     expect(
@@ -235,7 +235,7 @@ describe('vacío frente a error (T-FE-10.04, CA-05-05, CA-05-06)', () => {
     const user = userEvent.setup()
     let calls = 0
     server.use(
-      http.get(`${API_URL}/public/job-postings`, () => {
+      http.get(`${API_URL}/v1/job-openings`, () => {
         calls += 1
         return calls === 1
           ? HttpResponse.json(
@@ -260,7 +260,7 @@ describe('vacío frente a error (T-FE-10.04, CA-05-05, CA-05-06)', () => {
   })
 
   it('un fallo de red también es un error, no un vacío', async () => {
-    server.use(http.get(`${API_URL}/public/job-postings`, () => HttpResponse.error()))
+    server.use(http.get(`${API_URL}/v1/job-openings`, () => HttpResponse.error()))
     renderAt('/')
 
     expect(await screen.findByRole('alert')).toHaveTextContent(label('errors.network'))
@@ -275,7 +275,7 @@ describe('filtros en la URL (T-FE-10.05, CA-05-07)', () => {
     const queries: Record<string, string>[] = []
     server.events.on('request:start', ({ request }) => {
       const url = new URL(request.url)
-      if (url.pathname.endsWith('/public/job-postings')) {
+      if (url.pathname.endsWith('/v1/job-openings')) {
         queries.push(Object.fromEntries(url.searchParams))
       }
     })
@@ -288,17 +288,17 @@ describe('filtros en la URL (T-FE-10.05, CA-05-07)', () => {
 
   it('al cargar con filtros en la URL los aplica y los muestra seleccionados', async () => {
     const queries = captureQueries()
-    renderAt(`/?level=junior&skill_id=${skill('postgresql').id}`)
+    renderAt('/?level=junior&skill=postgresql')
 
     await screen.findByRole('heading', { level: 2, name: posting('published').title })
 
     expect(screen.getByRole('combobox', { name: label('publicJobs.level') })).toHaveValue('junior')
     await waitFor(() =>
       expect(screen.getByRole('combobox', { name: label('publicJobs.skill') })).toHaveValue(
-        skill('postgresql').id,
+        'postgresql',
       ),
     )
-    expect(queries[0]).toMatchObject({ level: 'junior', skill_id: skill('postgresql').id })
+    expect(queries[0]).toMatchObject({ seniority_level: 'junior', skill: 'postgresql' })
   })
 
   it('cambiar un filtro actualiza la URL, vuelve a la primera página y sobrevive a la recarga', async () => {
@@ -316,7 +316,7 @@ describe('filtros en la URL (T-FE-10.05, CA-05-07)', () => {
     expect(
       await screen.findByRole('heading', { name: label('publicJobs.emptyTitle') }),
     ).toBeInTheDocument()
-    expect(queries.at(-1)).toMatchObject({ page: '1', level: 'senior' })
+    expect(queries.at(-1)).toMatchObject({ page: '1', seniority_level: 'senior' })
 
     // Recarga: se monta de nuevo la app con la misma URL.
     view.unmount()
@@ -337,9 +337,9 @@ describe('filtros en la URL (T-FE-10.05, CA-05-07)', () => {
     await waitFor(() =>
       expect(within(skillSelect).getByRole('option', { name: 'Docker' })).toBeInTheDocument(),
     )
-    await user.selectOptions(skillSelect, skill('docker').id)
+    await user.selectOptions(skillSelect, 'docker')
 
-    expect(window.location.search).toBe(`?skill_id=${skill('docker').id}`)
+    expect(window.location.search).toBe('?skill=docker')
     await waitFor(() => expect(cardTitles()).toEqual([posting('published').title]))
   })
 

@@ -23,7 +23,7 @@ function renderAt(route: string) {
     saveSession({
       token: MOCK_TOKEN,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      recruiter: { id: 1, email: MOCK_CREDENTIALS.email },
+      recruiter: { id: '30000000-0000-4000-8000-000000000001', email: MOCK_CREDENTIALS.email },
     })
   }
   window.history.replaceState({}, '', route)

@@ -1,9 +1,8 @@
 import { request } from '../../lib/api/client'
-import type { components } from '../../lib/api/types.gen'
+import type { Skill, SkillCategory } from '../../lib/api/wire'
 
-export type Skill = components['schemas']['Skill']
-export type SkillCategory = components['schemas']['SkillCategory']
+export type { Skill, SkillCategory }
 
 export function getSkillsRequest(): Promise<Skill[]> {
-  return request<Skill[]>('/skills')
+  return request<Skill[]>('/v1/skills')
 }

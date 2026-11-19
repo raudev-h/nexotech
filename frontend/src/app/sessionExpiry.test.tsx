@@ -11,6 +11,7 @@ import { translate } from '../features/i18n/i18n'
 import { API_URL } from '../lib/api'
 import { server } from '../test/msw/server'
 import { MOCK_CREDENTIALS, MOCK_TOKEN } from '../test/msw/state'
+import { toWireSession } from '../test/msw/wire'
 
 const t = (key: Parameters<typeof translate>[1]) => translate('es', key)
 
@@ -21,11 +22,11 @@ describe('aviso de caducidad mientras se edita', () => {
 
   it('guarda el borrador, muestra el aviso y redirige al login', async () => {
     const expiresAt = new Date(Date.now() + 500).toISOString()
-    const recruiter = { id: 1, email: MOCK_CREDENTIALS.email }
+    const recruiter = { id: '30000000-0000-4000-8000-000000000001', email: MOCK_CREDENTIALS.email }
 
     server.use(
-      http.get(`${API_URL}/auth/session`, () =>
-        HttpResponse.json({ token: MOCK_TOKEN, expiresAt, recruiter }),
+      http.get(`${API_URL}/v1/auth/session`, () =>
+        HttpResponse.json(toWireSession({ token: MOCK_TOKEN, expiresAt, recruiter })),
       ),
     )
     saveSession({ token: MOCK_TOKEN, expiresAt, recruiter })

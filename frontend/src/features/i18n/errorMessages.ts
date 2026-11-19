@@ -1,7 +1,7 @@
 import type { ApiFailureCode } from '../../lib/api/errors'
 import type { TranslationKey } from './i18n'
 
-/** Todo error que puede ver el usuario: los 10 `code` de la API, los locales y la caducidad. */
+/** Todo error que puede ver el usuario: los 11 `code` de la API, los locales y la caducidad. */
 export type ErrorMessageCode = ApiFailureCode | 'sessionExpired'
 
 /**
@@ -14,9 +14,10 @@ export const ERROR_MESSAGE_KEYS: Record<ErrorMessageCode, TranslationKey> = {
   too_many_attempts: 'errors.tooManyAttempts',
   validation_error: 'errors.validation',
   html_not_allowed: 'errors.htmlNotAllowed',
-  job_posting_not_found: 'errors.jobPostingNotFound',
-  job_posting_not_editable: 'errors.jobPostingNotEditable',
-  job_posting_transition_conflict: 'errors.transitionConflict',
+  job_opening_not_found: 'errors.jobPostingNotFound',
+  job_opening_not_editable: 'errors.jobPostingNotEditable',
+  job_opening_not_deletable: 'errors.jobPostingNotDeletable',
+  invalid_status_transition: 'errors.transitionConflict',
   invalid_job_requirements: 'errors.invalidRequirements',
   service_unavailable: 'errors.serviceUnavailable',
   network: 'errors.network',

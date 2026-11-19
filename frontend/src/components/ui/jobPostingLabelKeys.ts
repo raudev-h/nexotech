@@ -2,7 +2,7 @@ import type { TranslationKey } from '../../features/i18n/i18n'
 import type { components } from '../../lib/api/types.gen'
 
 type Level = components['schemas']['SeniorityLevel']
-type Modality = components['schemas']['JobPostingDetail']['modality']
+type Modality = components['schemas']['WorkMode']
 
 /** Claves de traducción compartidas por el panel y la landing. */
 export const levelKeys: Record<Level, TranslationKey> = {

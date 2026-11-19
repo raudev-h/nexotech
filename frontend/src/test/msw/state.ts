@@ -1,11 +1,15 @@
-import type { components } from '../../lib/api/types.gen'
+import type {
+  JobPostingDetail,
+  JobPostingSummary,
+  JobPostingUpdateRequest,
+  Skill,
+  SkillRef,
+} from '../../lib/api/wire'
 
-export type Skill = components['schemas']['Skill']
-export type SkillRef = components['schemas']['SkillRef']
-export type JobPostingSummary = components['schemas']['JobPostingSummary']
-export type JobPostingDetail = components['schemas']['JobPostingDetail']
-export type JobPostingUpdateRequest =
-  components['schemas']['JobPostingUpdateRequest']
+export type { JobPostingDetail, JobPostingSummary, JobPostingUpdateRequest, Skill, SkillRef }
+
+/** Id del reclutador simulado (UUID, como en el contrato real). */
+export const MOCK_RECRUITER_ID = '30000000-0000-4000-8000-000000000001'
 
 export const MOCK_TOKEN = 'mock-session-token'
 
@@ -217,7 +221,9 @@ export function summaryFromDetail(detail: JobPostingDetail): JobPostingSummary {
     title: detail.title,
     level: detail.level,
     modality: detail.modality,
+    location: detail.location,
     status: detail.status,
+    updatedAt: detail.updatedAt,
     requiredSkills: detail.requirements
       .filter((requirement) => requirement.kind === 'required')
       .map((requirement) => requirement.skill),
@@ -344,21 +350,22 @@ export interface MockPublicQuery {
   page: number
   pageSize: number
   level?: string | null
-  skillId?: string | null
+  /** Slug de la habilidad, como el parámetro `skill` del contrato. */
+  skill?: string | null
 }
 
 /**
  * Landing: solo `published`, por `publishedAt` DESC e `id` DESC. El filtro de
  * habilidad mira obligatorios y deseables (CA-05-07).
  */
-export function getMockPublicJobPostings({ page, pageSize, level, skillId }: MockPublicQuery) {
+export function getMockPublicJobPostings({ page, pageSize, level, skill }: MockPublicQuery) {
   const matching = jobPostingDetails
     .filter((detail) => detail.status === 'published')
     .filter((detail) => !level || detail.level === level)
     .filter(
       (detail) =>
-        !skillId ||
-        detail.requirements.some((requirement) => requirement.skill.id === skillId),
+        !skill ||
+        detail.requirements.some((requirement) => requirement.skill.slug === skill),
     )
     .sort(
       (a, b) =>

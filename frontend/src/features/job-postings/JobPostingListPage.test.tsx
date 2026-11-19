@@ -10,6 +10,7 @@ import { AuthContext, type AuthContextValue } from '../auth/authContext'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { translate } from '../i18n/i18n'
 import { JobPostingListPage } from './JobPostingListPage'
+import { wirePageOf } from '../../test/msw/wire'
 
 function renderList() {
   const value: AuthContextValue = {
@@ -17,7 +18,7 @@ function renderList() {
     session: {
       token: MOCK_TOKEN,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      recruiter: { id: 1, email: MOCK_CREDENTIALS.email },
+      recruiter: { id: '30000000-0000-4000-8000-000000000001', email: MOCK_CREDENTIALS.email },
     },
     login: vi.fn(),
     logout: vi.fn(),
@@ -38,9 +39,9 @@ function renderList() {
 describe('página de listado del panel', () => {
   it('muestra el estado de carga (T-FE-05.03)', async () => {
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, async () => {
+      http.get(`${API_URL}/v1/recruiter/job-openings`, async () => {
         await delay(40)
-        return HttpResponse.json(MOCK_PANEL_JOB_POSTINGS)
+        return HttpResponse.json(wirePageOf(MOCK_PANEL_JOB_POSTINGS))
       }),
     )
 
@@ -73,7 +74,7 @@ describe('página de listado del panel', () => {
 
   it('muestra el estado vacío cuando no hay vacantes (T-FE-05.03)', async () => {
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, () => HttpResponse.json([])),
+      http.get(`${API_URL}/v1/recruiter/job-openings`, () => HttpResponse.json(wirePageOf([]))),
     )
 
     renderList()
@@ -83,7 +84,7 @@ describe('página de listado del panel', () => {
 
   it('muestra el error y permite reintentar (T-FE-05.03)', async () => {
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, () =>
+      http.get(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json({ code: 'service_unavailable' }, { status: 503 }),
       ),
     )

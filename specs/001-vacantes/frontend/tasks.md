@@ -71,7 +71,7 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Depende de: T-FE-00.02.
   - Hecho cuando: `frontend/openapi/openapi.mock.json` es un OpenAPI válido con `POST /auth/login`, `GET /auth/session`, `POST /auth/logout`, `SessionResponse`, `Recruiter` y el sobre de error; no incluye endpoints fuera de alcance y coincide con la tabla del contrato mock.
 
-- [x] **T-FE-00.08 · Generar tipos desde el mock**
+- [x] **T-FE-00.08 · Generar tipos desde el mock** (reconfirmada en la Fase 13)
   - RF: RNF-BE-21; constitución XI.
   - Depende de: T-FE-00.07 y aprobación de `openapi-typescript` (ya aprobada).
   - Hecho cuando: `openapi-typescript` está en `devDependencies` y `package-lock.json`; `npm run generate:api` genera `src/lib/api/types.gen.ts` desde el mock; una segunda ejecución no produce diff; `tsc -b` pasa y no hay tipos de API escritos a mano.
@@ -132,7 +132,7 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - RF: RF-B-01 (CA-01-01, CA-01-02, CA-01-03 parcial, CA-01-05, CA-01-07, CA-01-08, CA-01-10); RNF-FE-01, RNF-FE-02, RNF-FE-09.
   - Depende de: T-FE-01.01 a T-FE-01.09.
   - Hecho cuando: no existe enlace ni pantalla de registro; `npm run test`, `npm run lint` y `npm run build` están verdes; el token no aparece en URL ni en logs; se anota que el cierre es provisional y queda la Fase 13.
-  - Nota: cierre **provisional** contra el contrato mock; se reconfirma en la Fase 13. La invitación visual a registrarse no es un enlace ni abre pantalla, porque el registro sigue fuera de alcance.
+  - Nota: cierre **reconfirmado** con el contrato real en la Fase 13 (T-FE-13.04). La invitación visual a registrarse no es un enlace ni abre pantalla, porque el registro sigue fuera de alcance.
 
 ## Fase 2 · T-FE-02: sesión, guardas, logout y caducidad
 
@@ -425,86 +425,98 @@ Nota: fase exclusivamente de interfaz; no consume la API ni necesita mocks, aunq
 
 ## Fase 11 · T-FE-11: detalle público
 
-- [ ] **T-FE-11.01 · Cliente del detalle público** ⛔
+- [x] **T-FE-11.01 · Cliente del detalle público** ⛔
   - RF: RF-B-06 (CA-06-03).
   - Depende de: T-FE-00.08.
   - Hecho cuando: el test devuelve el detalle de `published` y `closed`, y `404 job_posting_not_found` para inexistente o `draft`.
 
-- [ ] **T-FE-11.02 · Página de detalle público**
+- [x] **T-FE-11.02 · Página de detalle público**
   - RF: RF-B-06 (CA-06-01).
   - Depende de: T-FE-11.01, T-FE-00.06.
   - Hecho cuando: el test muestra todos los campos y separa los requisitos en obligatorios y deseables.
 
-- [ ] **T-FE-11.03 · Vacante cerrada por URL**
+- [x] **T-FE-11.03 · Vacante cerrada por URL**
   - RF: RF-B-06 (CA-06-02, CA-06-04).
   - Depende de: T-FE-11.02, T-FE-10.02.
   - Hecho cuando: el test muestra el aviso "ya no acepta postulaciones", la URL directa de la cerrada funciona y la vacante no aparece en el listado.
 
-- [ ] **T-FE-11.04 · Cierre de T-FE-11**
+- [x] **T-FE-11.04 · Cierre de T-FE-11**
   - RF: RF-B-06 (CA-06-01 a CA-06-04); RF-B-05 (CA-05-05, CA-05-06).
   - Depende de: T-FE-11.01 a T-FE-11.03.
   - Hecho cuando: la suite del detalle público está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
+  - Nota: cierre **provisional** contra el contrato mock ampliado con `GET /public/job-postings/{id}` (`published` y `closed` → `200 JobPostingDetail`; `draft` o inexistente → `404 job_posting_not_found`); se reconfirma en la Fase 13. `DetailField`, `DateValue` y `RequirementGroups` pasan a `components/ui/JobPostingDetailParts.tsx` y los usan el detalle del panel y el público, para que `public-jobs` no importe de `job-postings`. `npm run test` (333 tests), `npm run lint` y `npm run build` en verde; `npm run generate:api` reproducible.
 
 ## Fase 12 · T-FE-12: cierre de calidad
 
-- [ ] **T-FE-12.01 · Mapeo de todos los errores**
+- [x] **T-FE-12.01 · Mapeo de todos los errores**
   - RF: RF-B-07 (CA-07-06).
   - Depende de: T-FE-03.05, T-FE-11.04.
   - Hecho cuando: un test recorre los 10 `code` más `network`, `unknown` y `sessionExpired`; cada uno tiene clave y el `message` nunca se renderiza.
+  - Nota: catálogo único `features/i18n/errorMessages.ts` (`ERROR_MESSAGE_KEYS`, `errorMessageKey(code, allowed?)`); login, formulario, panel, landing, detalle público y catálogo de habilidades delegan en él manteniendo los códigos que admite cada pantalla. `errorMessages.test.tsx` recorre los 13 códigos en `es` y `en` y comprueba con MSW, en el login y en la landing, que el `message` del backend nunca se renderiza.
 
-- [ ] **T-FE-12.02 · Foco, aria-live y teclado**
+- [x] **T-FE-12.02 · Foco, aria-live y teclado**
   - RF: RNF-FE-05; RF-B-07 (CA-07-06).
   - Depende de: T-FE-12.01.
   - Hecho cuando: una prueba o checklist verifica que el foco va al primer error, `aria-live` anuncia los errores y todo se navega con teclado.
+  - Nota: `Field` asocia pista y error con `aria-describedby` (el error solo mientras se muestra) y el error de campo deja de ser región viva; tras un envío fallido, o con errores de campo del servidor, el foco va al primer control inválido (`components/ui/focusFirstInvalid.ts`; en requisitos, al primer control del grupo). El resumen del formulario y los errores del servidor siguen anunciándose con `role="alert"`. Se añade un `:focus-visible` global. `app/accessibility.test.tsx` cubre foco, `aria-describedby`, región viva y recorrido con Tab/Enter en login y vacante.
 
-- [ ] **T-FE-12.03 · Diseño adaptable**
+- [x] **T-FE-12.03 · Diseño adaptable**
   - RF: RNF-FE-03.
   - Depende de: T-FE-10.06, T-FE-11.04.
   - Hecho cuando: hay capturas a 360, 768 y 1280 px sin scroll horizontal ni solapamientos, adjuntas al MR.
+  - Nota: capturas a 360, 768 y 1280 px con Chrome headless sobre `vite` con MSW (landing, detalle público, login, panel, nueva vacante y detalle del panel): `scrollWidth === clientWidth` en las 18 combinaciones y sin elementos fuera del viewport. Las capturas se adjuntan al MR.
 
-- [ ] **T-FE-12.04 · Lighthouse y contraste**
+- [x] **T-FE-12.04 · Lighthouse y contraste**
   - RF: RNF-FE-04, RNF-FE-05, RNF-FE-06, RNF-FE-07, RNF-FE-08.
   - Depende de: T-FE-12.03.
   - Hecho cuando: el informe de Lighthouse sobre `vite preview` está adjunto con Performance ≥ 90, Accessibility ≥ 95, Best Practices ≥ 90, SEO ≥ 90 y contraste ≥ 4.5:1.
+  - Nota: Lighthouse 12 sobre `vite preview` (sin backend, la landing muestra el estado de error): landing 99/100/96/100, login 95/100/93/100, detalle público 99/100/96/100 (Performance/Accessibility/Best Practices/SEO); auditoría `color-contrast` superada en las tres. Informes HTML adjuntos al MR. Se reconfirma con el backend real en la Fase 13.
 
-- [ ] **T-FE-12.05 · Generación de tipos reproducible** ⛔
+- [x] **T-FE-12.05 · Generación de tipos reproducible** ⛔
   - RF: RNF-BE-21; constitución XI.
   - Depende de: T-FE-00.08 y contrato aprobado.
   - Hecho cuando: `npm run generate:api` no produce diff en `types.gen.ts` con el contrato aprobado.
+  - Nota: cierre **provisional**: `npm run generate:api` no produce diff en `types.gen.ts` con `openapi.mock.json`; falta repetirlo con el contrato aprobado en la Fase 13.
 
-- [ ] **T-FE-12.06 · Cierre de T-FE-12 y recorrido de demo**
+- [x] **T-FE-12.06 · Cierre de T-FE-12 y recorrido de demo**
   - RF: RF-B-01 (CA-01-11); RF-B-07 (CA-07-05, CA-07-06); RNF-FE-01 a RNF-FE-09.
   - Depende de: T-FE-12.01 a T-FE-12.05.
   - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` están verdes, y el recorrido manual de los pasos 1 y 2 de la demo está completo y adjunto al MR.
+  - Nota: cierre **provisional** contra el contrato mock; se reconfirma en la Fase 13. `npm run test` (382 tests), `npm run lint` y `npm run build` en verde. Recorrido de los pasos 1 y 2 de la demo en Chrome contra `vite` con MSW: login → nueva vacante «Backend Python semi-senior» → borrador → publicar → aparece en la landing → detalle público; capturas de cada paso adjuntas al MR.
 
 ## Fase 13 · T-FE-13: reconciliación del contrato
 
 Se ejecuta en cuanto exista `backend/plan.md` aprobado y `/openapi.json`. Si el contrato real llega antes de la fase 2, se adelanta; si no, va al final. Las tareas 00.08 y 01.* se reconfirman aquí.
 
-- [ ] **T-FE-13.01 · Reemplazar el mock por el contrato real**
+- [x] **T-FE-13.01 · Reemplazar el mock por el contrato real**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: `backend/plan.md` aprobado y `/openapi.json` disponible.
   - Hecho cuando: `frontend/openapi/openapi.json` contiene el contrato real, `npm run generate:api` apunta a él, `types.gen.ts` se regenera y el diff se revisa; `tsc -b` pasa.
+  - Nota: `openapi/openapi.json` exportado del backend (`app.openapi()`) y comparado byte a byte con el `/openapi.json` servido: idéntico. `openapi.mock.json` eliminado; `generate:api` apunta al real y es reproducible (sin diff). `contract.test.ts` verifica rutas `/v1`, esquemas `snake_case`, Bearer solo en rutas del reclutador y que no queda nada del mock.
 
-- [ ] **T-FE-13.02 · Adaptar cliente y MSW**
+- [x] **T-FE-13.02 · Adaptar cliente y MSW**
   - RF: RF-B-01; RNF-BE-21.
   - Depende de: T-FE-13.01.
   - Hecho cuando: los tests de login, sesión y logout pasan con las formas reales; no queda ningún handler con formas solo del mock; `lib/api/errors.ts` sigue normalizando los errores.
+  - Nota: `lib/api/wire.ts` es la única frontera entre el contrato real y los nombres de dominio de la interfaz; `errors.ts` lee `fields` (no `fieldErrors`), traduce `seniority_level`/`work_mode`/`requirements.N.*` a los campos del formulario y reconoce los 11 códigos reales (`job_opening_*`, `invalid_status_transition`, nuevo `job_opening_not_deletable` con texto propio). El panel recorre páginas hasta `total`; la landing filtra por `seniority_level` y `skill` (slug, también en la URL). MSW responde con las formas reales (`test/msw/wire.ts`). El formulario ya no marca campos con el `fields` de un 409. Verificado además contra el backend real en Docker: login, alta, publicación, landing y detalle, y los códigos `invalid_credentials`, `job_opening_not_deletable`, `invalid_status_transition` y `job_opening_not_editable`.
 
-- [ ] **T-FE-13.03 · Revisar transporte del token y seguridad**
+- [x] **T-FE-13.03 · Revisar transporte del token y seguridad**
   - RF: RF-B-01 (CA-01-03, CA-01-04); RNF-FE-09.
   - Depende de: T-FE-13.01.
   - Hecho cuando: si el backend mantiene `Bearer`, los tests no cambian; si elige cookie `HttpOnly`, se adapta `authStorage` y el cliente, se añade CSRF y se comprueba que el token no está en `localStorage`, URL ni logs.
+  - Nota: el backend mantiene `Bearer` con token opaco (C-16); los tests de transporte no cambian. `tokenTransport.test.tsx` comprueba que el token solo viaja en la cabecera de las rutas del reclutador y solo vive en `sessionStorage`, nunca en `localStorage`, en URLs ni en logs. `GET /v1/auth/session` no devuelve token: se conserva el de la sesión.
 
-- [ ] **T-FE-13.04 · Cerrar la reconciliación**
+- [x] **T-FE-13.04 · Cerrar la reconciliación**
   - RF: RNF-BE-21; RNF-FE-01, RNF-FE-02, RNF-FE-09.
   - Depende de: T-FE-13.01 a T-FE-13.03.
   - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` están verdes; las tareas 00.08 y 01.* se marcan reconfirmadas y el MR resume el diff del contrato.
+  - Nota: `npm run test` (52 archivos, 403 tests), `npm run lint` y `npm run build` en verde. Diff del contrato: `/public/job-postings` → `/v1/job-openings`, `/recruiter/job-postings` → `/v1/recruiter/job-openings`, `/auth/*` y `/skills` con `/v1`; `level`/`modality`/`kind` → `seniority_level`/`work_mode`/`requirement_type`; `requirements` → `required_skills` + `preferred_skills`; `fieldErrors` → `fields`; `expiresAt`/`displayName` → `expires_at`/`full_name`; id del reclutador numérico → UUID; filtro `skill_id` → `skill` (slug); panel paginado; códigos `job_posting_*` → `job_opening_*`, `invalid_status_transition` y `job_opening_not_deletable`. Las tareas 00.08 y 01.* quedan **reconfirmadas** con el contrato real.
 
-- [ ] **T-FE-13.05 · Actualizar la documentación de la dependencia**
+- [x] **T-FE-13.05 · Actualizar la documentación de la dependencia**
   - RF: constitución X.
   - Depende de: T-FE-13.04.
   - Hecho cuando: `frontend/plan.md` refleja `openapi-typescript` aprobado y la estrategia mock, y `THIRD_PARTY.md` contiene la versión y licencia MIT. Va en un MR de docs separado.
+  - Nota: `frontend/plan.md` v0.2 refleja `openapi-typescript` aprobado (§5.1), la estrategia mock y su reconciliación (§5.2), la frontera `lib/api/wire.ts` (§4.1) y los riesgos 1–4 resueltos (§11). `THIRD_PARTY.md` ya declaraba `openapi-typescript` 7.13.0 (MIT), igual que `package-lock.json`. Va en un MR de docs separado.
 
 ## Pendiente fuera de este archivo
 

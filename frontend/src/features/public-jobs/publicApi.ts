@@ -1,9 +1,20 @@
 import { request } from '../../lib/api/client'
 import type { components } from '../../lib/api/types.gen'
+import {
+  fromWireDetail,
+  fromWirePage,
+  type JobPostingDetail,
+  type JobPostingPage,
+  type JobPostingSummary,
+  type SeniorityLevel,
+} from '../../lib/api/wire'
 
-export type PublicJobPostingPage = components['schemas']['PublicJobPostingPage']
-export type PublicJobPostingSummary = PublicJobPostingPage['items'][number]
-export type SeniorityLevel = components['schemas']['SeniorityLevel']
+type Schemas = components['schemas']
+
+export type PublicJobPostingPage = JobPostingPage
+export type PublicJobPostingSummary = JobPostingSummary
+export type PublicJobPostingDetail = JobPostingDetail
+export type { SeniorityLevel }
 
 export const DEFAULT_PAGE_SIZE = 20
 export const MAX_PAGE_SIZE = 50
@@ -13,7 +24,8 @@ export interface PublicJobPostingsQuery {
   page?: number
   pageSize?: number
   level?: SeniorityLevel
-  skillId?: string
+  /** Slug de la habilidad; el contrato la busca en obligatorias y deseables. */
+  skill?: string
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -24,32 +36,34 @@ function clamp(value: number, min: number, max: number) {
  * Landing pública (CA-05-02, CA-05-03): sin sesión, paginada con `page` y
  * `page_size` (20 por defecto, 50 como máximo). El orden lo decide el servidor.
  */
-export function getPublicJobPostingsRequest({
+export async function getPublicJobPostingsRequest({
   page = 1,
   pageSize = DEFAULT_PAGE_SIZE,
   level,
-  skillId,
+  skill,
 }: PublicJobPostingsQuery = {}): Promise<PublicJobPostingPage> {
   const params = new URLSearchParams({
     page: String(clamp(page, 1, MAX_PAGE)),
     page_size: String(clamp(pageSize, 1, MAX_PAGE_SIZE)),
   })
-  if (level) params.set('level', level)
-  if (skillId) params.set('skill_id', skillId)
+  if (level) params.set('seniority_level', level)
+  if (skill) params.set('skill', skill)
 
-  return request<PublicJobPostingPage>(`/public/job-postings?${params.toString()}`)
+  return fromWirePage(
+    await request<Schemas['Page_JobOpeningSummary_']>(`/v1/job-openings?${params.toString()}`),
+  )
 }
-
-export type PublicJobPostingDetail = components['schemas']['JobPostingDetail']
 
 /**
  * Detalle público (CA-06-03): `published` y `closed` responden `200`; un borrador
- * o un id inexistente, `404 job_posting_not_found`.
+ * o un id inexistente, `404 job_opening_not_found`.
  */
-export function getPublicJobPostingRequest(
+export async function getPublicJobPostingRequest(
   jobPostingId: string,
 ): Promise<PublicJobPostingDetail> {
-  return request<PublicJobPostingDetail>(
-    `/public/job-postings/${encodeURIComponent(jobPostingId)}`,
+  return fromWireDetail(
+    await request<Schemas['JobOpeningDetail']>(
+      `/v1/job-openings/${encodeURIComponent(jobPostingId)}`,
+    ),
   )
 }

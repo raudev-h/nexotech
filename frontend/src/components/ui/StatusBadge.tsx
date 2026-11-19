@@ -2,7 +2,7 @@ import type { TranslationKey } from '../../features/i18n/i18n'
 import { useTranslation } from '../../features/i18n/useTranslation'
 import type { components } from '../../lib/api/types.gen'
 
-type JobPostingStatus = components['schemas']['JobPostingStatus']
+type JobPostingStatus = components['schemas']['JobOpeningStatus']
 
 interface StatusBadgeProps {
   status: JobPostingStatus

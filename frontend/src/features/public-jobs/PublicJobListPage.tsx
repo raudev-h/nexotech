@@ -63,9 +63,9 @@ export function PublicJobListPage() {
 
   useEffect(() => {
     let active = true
-    const { level, skillId } = filtersFromSearch(filterQuery)
+    const { level, skill } = filtersFromSearch(filterQuery)
 
-    getPublicJobPostingsRequest({ page: 1, level, skillId })
+    getPublicJobPostingsRequest({ page: 1, level, skill })
       .then((result) => {
         if (!active) return
         setState({
@@ -103,7 +103,7 @@ export function PublicJobListPage() {
 
   // Un estado de otra petición (filtros anteriores) no se muestra: se espera la nueva.
   const current = state?.requestKey === requestKey ? state : null
-  const hasFilters = Boolean(filters.level || filters.skillId)
+  const hasFilters = Boolean(filters.level || filters.skill)
 
   const applyFilters = (next: Filters) => {
     setLoadMoreError(null)
@@ -123,7 +123,7 @@ export function PublicJobListPage() {
       const result = await getPublicJobPostingsRequest({
         page: current.page + 1,
         level: filters.level,
-        skillId: filters.skillId,
+        skill: filters.skill,
       })
       const firstNew = result.items.find(
         (item) => !current.items.some((loaded) => loaded.id === item.id),

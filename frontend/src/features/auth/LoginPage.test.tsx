@@ -142,7 +142,7 @@ describe('LoginPage', () => {
 
   it('muestra el error de red traducido', async () => {
     server.use(
-      http.post(`${API_URL}/auth/login`, () => HttpResponse.error()),
+      http.post(`${API_URL}/v1/auth/login`, () => HttpResponse.error()),
     )
     renderAt('/login')
 

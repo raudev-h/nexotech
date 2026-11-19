@@ -78,11 +78,19 @@ function formErrorKey(failure: ApiFailure): TranslationKey | null {
   return errorMessageKey(failure.code, FORM_ERROR_CODES)
 }
 
+const FIELD_ERROR_CODES: ReadonlySet<string> = new Set([
+  'validation_error',
+  'html_not_allowed',
+  'invalid_job_requirements',
+])
+
 function serverFieldError(
   field: string,
   failure: ApiFailure | null | undefined,
 ): TranslationKey | null {
-  if (!failure?.fieldErrors) {
+  // Solo los errores de validación señalan campos. El 409 real de edición
+  // también trae `fields` (los campos bloqueados), pero no son errores de entrada.
+  if (!failure?.fieldErrors || !FIELD_ERROR_CODES.has(failure.code)) {
     return null
   }
 

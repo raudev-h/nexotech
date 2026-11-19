@@ -20,6 +20,8 @@ import {
   type EditorDraftForm,
 } from './editorDraftStorage'
 import { JobPostingEditPage } from './JobPostingEditPage'
+import { toWireDetail } from '../../test/msw/wire'
+import type { JobPostingDetail } from '../../lib/api/wire'
 
 const DRAFT = MOCK_JOB_POSTING_DETAILS.find((posting) => posting.status === 'draft')!
 const PUBLISHED = MOCK_JOB_POSTING_DETAILS.find(
@@ -52,7 +54,7 @@ function renderPage(jobPostingId: string) {
     session: {
       token: MOCK_TOKEN,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      recruiter: { id: 1, email: MOCK_CREDENTIALS.email },
+      recruiter: { id: '30000000-0000-4000-8000-000000000001', email: MOCK_CREDENTIALS.email },
     },
     login: vi.fn(),
     logout: vi.fn(),
@@ -175,11 +177,11 @@ describe('edición de vacante (CA-03-11, CA-03-12, CA-01-11)', () => {
 
     server.use(
       http.patch(
-        `${API_URL}/recruiter/job-postings/${PUBLISHED.id}`,
+        `${API_URL}/v1/recruiter/job-openings/${PUBLISHED.id}`,
         async ({ request }) => {
           received = (await request.json()) as Record<string, unknown>
           return HttpResponse.json({
-            ...(getMockJobPostingDetail(PUBLISHED.id) as object),
+            ...toWireDetail(getMockJobPostingDetail(PUBLISHED.id) as JobPostingDetail),
             ...received,
           })
         },
@@ -198,8 +200,8 @@ describe('edición de vacante (CA-03-11, CA-03-12, CA-01-11)', () => {
 
     await waitFor(() => expect(received).not.toBeNull())
     expect(received).toMatchObject({ title: 'Data analyst II' })
-    expect(received).not.toHaveProperty('level')
-    expect(received).not.toHaveProperty('modality')
+    expect(received).not.toHaveProperty('seniority_level')
+    expect(received).not.toHaveProperty('work_mode')
     expect(received).not.toHaveProperty('location')
     expect(received).not.toHaveProperty('requirements')
     expect(received).not.toHaveProperty('status')
@@ -210,11 +212,11 @@ describe('edición de vacante (CA-03-11, CA-03-12, CA-01-11)', () => {
 
     server.use(
       http.patch(
-        `${API_URL}/recruiter/job-postings/${DRAFT.id}`,
+        `${API_URL}/v1/recruiter/job-openings/${DRAFT.id}`,
         async ({ request }) => {
           received = (await request.json()) as Record<string, unknown>
           return HttpResponse.json({
-            ...(getMockJobPostingDetail(DRAFT.id) as object),
+            ...toWireDetail(getMockJobPostingDetail(DRAFT.id) as JobPostingDetail),
             ...received,
           })
         },
@@ -234,7 +236,7 @@ describe('edición de vacante (CA-03-11, CA-03-12, CA-01-11)', () => {
     )
 
     await waitFor(() => expect(received).not.toBeNull())
-    expect(received).toMatchObject({ level: 'senior', title: DRAFT.title })
+    expect(received).toMatchObject({ seniority_level: 'senior', title: DRAFT.title })
     expect(received).toHaveProperty('requirements')
     expect(received).not.toHaveProperty('status')
   })
@@ -249,12 +251,12 @@ describe('edición de vacante (CA-03-11, CA-03-12, CA-01-11)', () => {
     }
 
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/${DRAFT.id}`, () => {
+      http.get(`${API_URL}/v1/recruiter/job-openings/${DRAFT.id}`, () => {
         getCount += 1
-        return HttpResponse.json(getCount === 1 ? DRAFT : reloaded)
+        return HttpResponse.json(toWireDetail(getCount === 1 ? DRAFT : reloaded))
       }),
-      http.patch(`${API_URL}/recruiter/job-postings/${DRAFT.id}`, () =>
-        HttpResponse.json({ code: 'job_posting_not_editable' }, { status: 409 }),
+      http.patch(`${API_URL}/v1/recruiter/job-openings/${DRAFT.id}`, () =>
+        HttpResponse.json({ code: 'job_opening_not_editable' }, { status: 409 }),
       ),
     )
 

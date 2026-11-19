@@ -2,7 +2,8 @@ import type { SeniorityLevel } from './publicApi'
 
 export interface PublicJobFilters {
   level?: SeniorityLevel
-  skillId?: string
+  /** Slug de la habilidad: la URL queda legible y compartible. */
+  skill?: string
 }
 
 export const LEVELS: readonly SeniorityLevel[] = ['junior', 'semi_senior', 'senior']
@@ -11,23 +12,23 @@ function isLevel(value: string | null): value is SeniorityLevel {
   return value !== null && (LEVELS as readonly string[]).includes(value)
 }
 
-/** Lee `level` y `skill_id` de la URL; descarta valores vacíos o desconocidos. */
+/** Lee `level` y `skill` (slug) de la URL; descarta valores vacíos o desconocidos. */
 export function filtersFromSearch(search: string): PublicJobFilters {
   const params = new URLSearchParams(search)
   const level = params.get('level')
-  const skillId = params.get('skill_id')?.trim()
+  const skill = params.get('skill')?.trim()
 
   return {
     ...(isLevel(level) ? { level } : {}),
-    ...(skillId ? { skillId } : {}),
+    ...(skill ? { skill } : {}),
   }
 }
 
 /** Escribe solo los filtros activos, en un orden estable. */
-export function searchFromFilters({ level, skillId }: PublicJobFilters): string {
+export function searchFromFilters({ level, skill }: PublicJobFilters): string {
   const params = new URLSearchParams()
   if (level) params.set('level', level)
-  if (skillId) params.set('skill_id', skillId)
+  if (skill) params.set('skill', skill)
   const query = params.toString()
   return query ? `?${query}` : ''
 }

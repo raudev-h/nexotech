@@ -77,7 +77,7 @@ export function PublicJobDetailPage() {
   }, [detail, t])
 
   let body
-  if (current?.errorCode === 'job_posting_not_found') {
+  if (current?.errorCode === 'job_opening_not_found') {
     // Un borrador o un id inexistente: nunca un estado vacío ni reintento (CA-06-03).
     body = (
       <>

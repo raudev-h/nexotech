@@ -1,7 +1,6 @@
-import type { components } from '../../lib/api/types.gen'
-import type { SessionResponse } from './authApi'
+import type { Recruiter, SessionResponse } from '../../lib/api/wire'
 
-export type Recruiter = components['schemas']['Recruiter']
+export type { Recruiter }
 
 export interface StoredSession {
   token: string
@@ -36,7 +35,8 @@ function isRecruiter(value: unknown): value is Recruiter {
 
   const candidate = value as Record<string, unknown>
   return (
-    typeof candidate.id === 'number' &&
+    typeof candidate.id === 'string' &&
+    candidate.id.length > 0 &&
     typeof candidate.email === 'string' &&
     (candidate.displayName === undefined ||
       candidate.displayName === null ||

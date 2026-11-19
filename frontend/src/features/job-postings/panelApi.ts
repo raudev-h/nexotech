@@ -1,89 +1,121 @@
 import { request } from '../../lib/api/client'
 import type { components } from '../../lib/api/types.gen'
+import {
+  fromWireDetail,
+  fromWirePage,
+  toWireCreate,
+  toWireUpdate,
+  type JobPostingCreateRequest,
+  type JobPostingDetail,
+  type JobPostingStatus,
+  type JobPostingSummary,
+  type JobPostingUpdateRequest,
+} from '../../lib/api/wire'
 
-export type JobPostingSummary = components['schemas']['JobPostingSummary']
-export type JobPostingStatus = components['schemas']['JobPostingStatus']
-export type JobPostingDetail = components['schemas']['JobPostingDetail']
-export type JobPostingCreateRequest =
-  components['schemas']['JobPostingCreateRequest']
-export type JobPostingUpdateRequest =
-  components['schemas']['JobPostingUpdateRequest']
+type Schemas = components['schemas']
 
-export function getPanelJobPostingsRequest(
-  token: string,
-): Promise<JobPostingSummary[]> {
-  return request<JobPostingSummary[]>('/recruiter/job-postings', { token })
+export type {
+  JobPostingCreateRequest,
+  JobPostingDetail,
+  JobPostingStatus,
+  JobPostingSummary,
+  JobPostingUpdateRequest,
 }
 
-export function getJobPostingRequest(
+const BASE = '/v1/recruiter/job-openings'
+/** Máximo que admite el contrato por página. */
+const PANEL_PAGE_SIZE = 50
+/** Tope defensivo: 100 páginas de 50 son 5000 vacantes. */
+const MAX_PANEL_PAGES = 100
+
+function itemPath(jobPostingId: string) {
+  return `${BASE}/${encodeURIComponent(jobPostingId)}`
+}
+
+/**
+ * Todas las vacantes del panel, en los tres estados y sin filtrar por
+ * propietario. El contrato pagina (máx. 50): se piden páginas hasta completar
+ * `total`, conservando el orden del servidor.
+ */
+export async function getPanelJobPostingsRequest(token: string): Promise<JobPostingSummary[]> {
+  const postings: JobPostingSummary[] = []
+
+  for (let page = 1; page <= MAX_PANEL_PAGES; page += 1) {
+    const params = new URLSearchParams({ page: String(page), page_size: String(PANEL_PAGE_SIZE) })
+    const result = fromWirePage(
+      await request<Schemas['Page_JobOpeningSummary_']>(`${BASE}?${params.toString()}`, { token }),
+    )
+    postings.push(...result.items)
+
+    if (result.items.length === 0 || postings.length >= result.total) break
+  }
+
+  return postings
+}
+
+export async function getJobPostingRequest(
   token: string,
   jobPostingId: string,
 ): Promise<JobPostingDetail> {
-  return request<JobPostingDetail>(
-    `/recruiter/job-postings/${encodeURIComponent(jobPostingId)}`,
-    { token },
+  return fromWireDetail(
+    await request<Schemas['JobOpeningDetail']>(itemPath(jobPostingId), { token }),
   )
 }
 
-export function createJobPostingRequest(
+export async function createJobPostingRequest(
   token: string,
   body: JobPostingCreateRequest,
 ): Promise<JobPostingDetail> {
-  return request<JobPostingDetail>('/recruiter/job-postings', {
-    method: 'POST',
-    token,
-    body,
-  })
+  return fromWireDetail(
+    await request<Schemas['JobOpeningDetail']>(BASE, {
+      method: 'POST',
+      token,
+      body: toWireCreate(body),
+    }),
+  )
 }
 
-export function updateJobPostingRequest(
+export async function updateJobPostingRequest(
   token: string,
   jobPostingId: string,
   body: JobPostingUpdateRequest,
 ): Promise<JobPostingDetail> {
-  return request<JobPostingDetail>(
-    `/recruiter/job-postings/${encodeURIComponent(jobPostingId)}`,
-    {
+  return fromWireDetail(
+    await request<Schemas['JobOpeningDetail']>(itemPath(jobPostingId), {
       method: 'PATCH',
       token,
-      body,
-    },
+      body: toWireUpdate(body),
+    }),
   )
 }
 
-function transitionPath(jobPostingId: string, action: 'publish' | 'close') {
-  return `/recruiter/job-postings/${encodeURIComponent(jobPostingId)}/${action}`
+async function transition(
+  token: string,
+  jobPostingId: string,
+  action: 'publish' | 'close',
+): Promise<JobPostingDetail> {
+  return fromWireDetail(
+    await request<Schemas['JobOpeningDetail']>(`${itemPath(jobPostingId)}/${action}`, {
+      method: 'POST',
+      token,
+    }),
+  )
 }
 
 /** Transición `draft` → `published` (RF-B-04). */
-export function publishJobPostingRequest(
-  token: string,
-  jobPostingId: string,
-): Promise<JobPostingDetail> {
-  return request<JobPostingDetail>(transitionPath(jobPostingId, 'publish'), {
-    method: 'POST',
-    token,
-  })
+export function publishJobPostingRequest(token: string, jobPostingId: string) {
+  return transition(token, jobPostingId, 'publish')
 }
 
 /** Transición `published` → `closed` (RF-B-04). */
-export function closeJobPostingRequest(
-  token: string,
-  jobPostingId: string,
-): Promise<JobPostingDetail> {
-  return request<JobPostingDetail>(transitionPath(jobPostingId, 'close'), {
-    method: 'POST',
-    token,
-  })
+export function closeJobPostingRequest(token: string, jobPostingId: string) {
+  return transition(token, jobPostingId, 'close')
 }
 
-/** Elimina un borrador; la API responde `204` sin cuerpo (CA-04-04). */
-export function deleteJobPostingRequest(
-  token: string,
-  jobPostingId: string,
-): Promise<void> {
-  return request<void>(
-    `/recruiter/job-postings/${encodeURIComponent(jobPostingId)}`,
-    { method: 'DELETE', token },
-  )
+/**
+ * Elimina un borrador; la API responde `204` sin cuerpo (CA-04-04) y
+ * `409 job_opening_not_deletable` si ya no es borrador.
+ */
+export function deleteJobPostingRequest(token: string, jobPostingId: string): Promise<void> {
+  return request<void>(itemPath(jobPostingId), { method: 'DELETE', token })
 }

@@ -29,7 +29,7 @@ function renderPage() {
     session: {
       token: MOCK_TOKEN,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      recruiter: { id: 1, email: MOCK_CREDENTIALS.email },
+      recruiter: { id: '30000000-0000-4000-8000-000000000001', email: MOCK_CREDENTIALS.email },
     },
     login: vi.fn(),
     logout: vi.fn(),
@@ -86,14 +86,14 @@ describe('alta de vacante (CA-03-01 a CA-03-08, CA-03-10)', () => {
     expect(getMockPanelJobPostings()[0]?.status).toBe('draft')
   })
 
-  it('pinta los fieldErrors junto al campo y nunca el mensaje del servidor (T-FE-06.04)', async () => {
+  it('pinta los fields junto al campo y nunca el mensaje del servidor (T-FE-06.04)', async () => {
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings`, () =>
+      http.post(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json(
           {
             code: 'validation_error',
             message: 'SECRETO INTERNO',
-            fieldErrors: { title: ['missing'] },
+            fields: { title: ['missing'] },
           },
           { status: 422 },
         ),
@@ -115,12 +115,12 @@ describe('alta de vacante (CA-03-01 a CA-03-08, CA-03-10)', () => {
 
   it('maneja html_not_allowed y escapa el texto del servidor (T-FE-06.04)', async () => {
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings`, () =>
+      http.post(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json(
           {
             code: 'html_not_allowed',
             message: '<img src=x onerror=alert(1)>',
-            fieldErrors: { description: ['<b>no permitido</b>'] },
+            fields: { description: ['<b>no permitido</b>'] },
           },
           { status: 422 },
         ),
@@ -136,7 +136,7 @@ describe('alta de vacante (CA-03-01 a CA-03-08, CA-03-10)', () => {
               session: {
                 token: MOCK_TOKEN,
                 expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-                recruiter: { id: 1, email: MOCK_CREDENTIALS.email },
+                recruiter: { id: '30000000-0000-4000-8000-000000000001', email: MOCK_CREDENTIALS.email },
               },
               login: vi.fn(),
               logout: vi.fn(),
@@ -165,7 +165,7 @@ describe('alta de vacante (CA-03-01 a CA-03-08, CA-03-10)', () => {
 
   it('un error del servicio muestra su propio mensaje y no el resumen de campos', async () => {
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings`, () =>
+      http.post(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json({ code: 'service_unavailable' }, { status: 503 }),
       ),
     )

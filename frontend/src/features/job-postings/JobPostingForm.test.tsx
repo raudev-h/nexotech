@@ -260,3 +260,43 @@ describe('resumen de errores del formulario', () => {
     expect(screen.getAllByText(translate('en', 'errors.validation'))).toHaveLength(1)
   })
 })
+
+describe('errores por campo del contrato real (T-FE-13.02)', () => {
+  it('un 409 job_opening_not_editable con fields no se pinta como error de validación', () => {
+    render(
+      <I18nProvider initialLocale="es">
+        <JobPostingForm
+          onSubmit={vi.fn()}
+          apiError={{
+            code: 'job_opening_not_editable',
+            status: 409,
+            fieldErrors: { level: ['not_editable'] },
+          }}
+        />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByLabelText(label('jobPosting.form.level'))).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    )
+    expect(screen.queryByText(label('validation.invalidLevel'))).not.toBeInTheDocument()
+  })
+
+  it('un 422 con fields reales (seniority_level ya traducido a level) sí marca el campo', () => {
+    render(
+      <I18nProvider initialLocale="es">
+        <JobPostingForm
+          onSubmit={vi.fn()}
+          apiError={{ code: 'validation_error', status: 422, fieldErrors: { level: ['enum'] } }}
+        />
+      </I18nProvider>,
+    )
+
+    expect(screen.getByLabelText(label('jobPosting.form.level'))).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+    expect(screen.getByText(label('validation.invalidLevel'))).toBeInTheDocument()
+  })
+})

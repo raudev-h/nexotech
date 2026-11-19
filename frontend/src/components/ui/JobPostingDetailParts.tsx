@@ -3,9 +3,7 @@ import type { ReactNode } from 'react'
 import { formatDate } from '../../features/i18n/format'
 import type { TranslationKey } from '../../features/i18n/i18n'
 import { useTranslation } from '../../features/i18n/useTranslation'
-import type { components } from '../../lib/api/types.gen'
-
-type Requirement = components['schemas']['JobRequirement']
+import type { JobRequirement as Requirement } from '../../lib/api/wire'
 
 /** Par término/valor de un `<dl>` de detalle de vacante (panel y público). */
 export function DetailField({ term, children }: { term: TranslationKey; children: ReactNode }) {

@@ -35,7 +35,7 @@ function skillId(name: string): string {
 describe('SkillPicker de solo lectura', () => {
   it('muestra el estado de carga (T-FE-04.01)', async () => {
     server.use(
-      http.get(`${API_URL}/skills`, async () => {
+      http.get(`${API_URL}/v1/skills`, async () => {
         await delay(40)
         return HttpResponse.json(MOCK_SKILLS)
       }),
@@ -50,7 +50,7 @@ describe('SkillPicker de solo lectura', () => {
 
   it('muestra el error y permite reintentar (T-FE-04.01)', async () => {
     server.use(
-      http.get(`${API_URL}/skills`, () =>
+      http.get(`${API_URL}/v1/skills`, () =>
         HttpResponse.json({ code: 'service_unavailable' }, { status: 503 }),
       ),
     )

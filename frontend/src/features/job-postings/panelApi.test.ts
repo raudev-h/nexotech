@@ -10,6 +10,7 @@ import {
   MOCK_SKILLS,
   MOCK_TOKEN,
 } from '../../test/msw/state'
+import { toWireDetail, wirePageOf } from '../../test/msw/wire'
 import {
   closeJobPostingRequest,
   createJobPostingRequest,
@@ -26,28 +27,54 @@ describe('cliente del listado del panel', () => {
   it('devuelve las vacantes en los tres estados sin filtrar por propietario (T-FE-05.01)', async () => {
     const requestedUrls: string[] = []
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, ({ request }) => {
+      http.get(`${API_URL}/v1/recruiter/job-openings`, ({ request }) => {
         requestedUrls.push(request.url)
-        return HttpResponse.json(MOCK_PANEL_JOB_POSTINGS)
+        return HttpResponse.json(wirePageOf(MOCK_PANEL_JOB_POSTINGS))
       }),
     )
 
     const postings = await getPanelJobPostingsRequest(MOCK_TOKEN)
 
-    expect(postings).toEqual(MOCK_PANEL_JOB_POSTINGS)
+    expect(postings.map((posting) => posting.id)).toEqual(
+      MOCK_PANEL_JOB_POSTINGS.map((posting) => posting.id),
+    )
+    expect(postings[0]).toMatchObject({ level: 'semi_senior', modality: 'remote' })
     expect(new Set(postings.map((posting) => posting.status))).toEqual(
       new Set(['draft', 'published', 'closed']),
     )
     expect(requestedUrls).toHaveLength(1)
-    expect(new URL(requestedUrls[0] ?? '').search).toBe('')
+    const params = new URL(requestedUrls[0] ?? '').searchParams
+    expect(Object.fromEntries(params)).toEqual({ page: '1', page_size: '50' })
+  })
+
+  it('recorre todas las páginas del contrato real hasta completar el total (T-FE-13.02)', async () => {
+    const pages: string[] = []
+    server.use(
+      http.get(`${API_URL}/v1/recruiter/job-openings`, ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'))
+        pages.push(String(page))
+        const item = MOCK_PANEL_JOB_POSTINGS[page - 1]
+        return HttpResponse.json({
+          ...wirePageOf(item ? [item] : []),
+          page,
+          page_size: 1,
+          total: MOCK_PANEL_JOB_POSTINGS.length,
+        })
+      }),
+    )
+
+    const postings = await getPanelJobPostingsRequest(MOCK_TOKEN)
+
+    expect(pages).toEqual(['1', '2', '3'])
+    expect(postings).toHaveLength(MOCK_PANEL_JOB_POSTINGS.length)
   })
 
   it('envía la sesión en la cabecera Bearer (T-FE-05.01)', async () => {
     let authorization: string | null = null
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, ({ request }) => {
+      http.get(`${API_URL}/v1/recruiter/job-openings`, ({ request }) => {
         authorization = request.headers.get('Authorization')
-        return HttpResponse.json(MOCK_PANEL_JOB_POSTINGS)
+        return HttpResponse.json(wirePageOf(MOCK_PANEL_JOB_POSTINGS))
       }),
     )
 
@@ -58,7 +85,7 @@ describe('cliente del listado del panel', () => {
 
   it('normaliza un error del servicio (T-FE-05.01)', async () => {
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, () =>
+      http.get(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json({ code: 'service_unavailable' }, { status: 503 }),
       ),
     )
@@ -70,7 +97,7 @@ describe('cliente del listado del panel', () => {
 
   it('normaliza una sesión caducada sin mostrar el mensaje del servidor (T-FE-05.01)', async () => {
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, () =>
+      http.get(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json(
           { code: 'authentication_required', message: 'secreto' },
           { status: 401 },
@@ -85,7 +112,7 @@ describe('cliente del listado del panel', () => {
 
   it('permite reintentar después de un fallo de red (T-FE-05.01)', async () => {
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings`, () => HttpResponse.error()),
+      http.get(`${API_URL}/v1/recruiter/job-openings`, () => HttpResponse.error()),
     )
 
     await expect(getPanelJobPostingsRequest(MOCK_TOKEN)).rejects.toMatchObject({
@@ -93,8 +120,8 @@ describe('cliente del listado del panel', () => {
     })
 
     server.resetHandlers()
-    await expect(getPanelJobPostingsRequest(MOCK_TOKEN)).resolves.toEqual(
-      MOCK_PANEL_JOB_POSTINGS,
+    await expect(getPanelJobPostingsRequest(MOCK_TOKEN)).resolves.toHaveLength(
+      MOCK_PANEL_JOB_POSTINGS.length,
     )
   })
 })
@@ -117,21 +144,22 @@ describe('cliente del alta de vacante', () => {
     let received: unknown = null
 
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings`, async ({ request }) => {
+      http.post(`${API_URL}/v1/recruiter/job-openings`, async ({ request }) => {
         authorization = request.headers.get('Authorization')
         received = await request.json()
 
         return HttpResponse.json(
-          {
+          toWireDetail({
             id: '20000000-0000-4000-8000-000000000001',
             ...payload,
+            location: null,
             status: 'draft',
             requirements: [],
             createdAt: '2026-11-17T09:00:00.000Z',
             updatedAt: '2026-11-17T09:00:00.000Z',
             publishedAt: null,
             closedAt: null,
-          },
+          }),
           { status: 201 },
         )
       }),
@@ -142,7 +170,14 @@ describe('cliente del alta de vacante', () => {
     expect(created.status).toBe('draft')
     expect(authorization).toBe(`Bearer ${MOCK_TOKEN}`)
     expect(received).not.toHaveProperty('status')
-    expect(received).toEqual(payload)
+    expect(received).toEqual({
+      title: payload.title,
+      description: payload.description,
+      seniority_level: 'semi_senior',
+      work_mode: 'remote',
+      location: null,
+      requirements: [{ skill_id: python?.id, requirement_type: 'required' }],
+    })
   })
 
   it('a�ade el borrador al listado del panel (T-FE-06.05)', async () => {
@@ -159,12 +194,12 @@ describe('cliente del alta de vacante', () => {
 
   it('normaliza un 422 sin mostrar el mensaje del servidor (T-FE-06.05)', async () => {
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings`, () =>
+      http.post(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json(
           {
             code: 'validation_error',
             message: 'secreto',
-            fieldErrors: { title: ['missing'] },
+            fields: { title: ['missing'] },
           },
           { status: 422 },
         ),
@@ -182,7 +217,7 @@ describe('cliente del alta de vacante', () => {
 
   it('normaliza un servicio no disponible (T-FE-06.05)', async () => {
     server.use(
-      http.post(`${API_URL}/recruiter/job-postings`, () =>
+      http.post(`${API_URL}/v1/recruiter/job-openings`, () =>
         HttpResponse.json({ code: 'service_unavailable' }, { status: 503 }),
       ),
     )
@@ -201,11 +236,11 @@ describe('cliente de edición de vacante', () => {
     let requestedUrl = ''
 
     server.use(
-      http.get(`${API_URL}/recruiter/job-postings/${DRAFT_ID}`, ({ request }) => {
+      http.get(`${API_URL}/v1/recruiter/job-openings/${DRAFT_ID}`, ({ request }) => {
         authorization = request.headers.get('Authorization')
         requestedUrl = request.url
         const detail = getMockJobPostingDetail(DRAFT_ID)
-        return HttpResponse.json(detail)
+        return HttpResponse.json(detail && toWireDetail(detail))
       }),
     )
 
@@ -215,7 +250,7 @@ describe('cliente de edición de vacante', () => {
     expect(detail.title).toBe('Backend engineer')
     expect(authorization).toBe(`Bearer ${MOCK_TOKEN}`)
     expect(new URL(requestedUrl).pathname).toBe(
-      `/api/recruiter/job-postings/${DRAFT_ID}`,
+      `/api/v1/recruiter/job-openings/${DRAFT_ID}`,
     )
   })
 
@@ -225,13 +260,12 @@ describe('cliente de edición de vacante', () => {
     const payload: JobPostingUpdateRequest = { title: 'Backend engineer II' }
 
     server.use(
-      http.patch(`${API_URL}/recruiter/job-postings/${DRAFT_ID}`, async ({ request }) => {
+      http.patch(`${API_URL}/v1/recruiter/job-openings/${DRAFT_ID}`, async ({ request }) => {
         authorization = request.headers.get('Authorization')
         received = await request.json()
-        return HttpResponse.json({
-          ...(getMockJobPostingDetail(DRAFT_ID) as object),
-          title: 'Backend engineer II',
-        })
+        const current = getMockJobPostingDetail(DRAFT_ID)
+        if (!current) throw new Error('Falta el borrador')
+        return HttpResponse.json(toWireDetail({ ...current, title: 'Backend engineer II' }))
       }),
     )
 
@@ -242,11 +276,35 @@ describe('cliente de edición de vacante', () => {
     expect(received).toEqual(payload)
   })
 
-  it('normaliza el 409 job_posting_not_editable (T-FE-07.04)', async () => {
+  it('la edición viaja con los nombres del contrato real (T-FE-13.02)', async () => {
+    let received: unknown = null
     server.use(
-      http.patch(`${API_URL}/recruiter/job-postings/${DRAFT_ID}`, () =>
+      http.patch(`${API_URL}/v1/recruiter/job-openings/${DRAFT_ID}`, async ({ request }) => {
+        received = await request.json()
+        const current = getMockJobPostingDetail(DRAFT_ID)
+        if (!current) throw new Error('Falta el borrador')
+        return HttpResponse.json(toWireDetail(current))
+      }),
+    )
+
+    await updateJobPostingRequest(MOCK_TOKEN, DRAFT_ID, {
+      level: 'senior',
+      modality: 'hybrid',
+      requirements: [{ skillId: 's-1', kind: 'preferred' }],
+    })
+
+    expect(received).toEqual({
+      seniority_level: 'senior',
+      work_mode: 'hybrid',
+      requirements: [{ skill_id: 's-1', requirement_type: 'preferred' }],
+    })
+  })
+
+  it('normaliza el 409 job_opening_not_editable (T-FE-07.04)', async () => {
+    server.use(
+      http.patch(`${API_URL}/v1/recruiter/job-openings/${DRAFT_ID}`, () =>
         HttpResponse.json(
-          { code: 'job_posting_not_editable', message: 'secreto' },
+          { code: 'job_opening_not_editable', message: 'secreto' },
           { status: 409 },
         ),
       ),
@@ -255,7 +313,7 @@ describe('cliente de edición de vacante', () => {
     await expect(
       updateJobPostingRequest(MOCK_TOKEN, DRAFT_ID, { title: 'Otro título' }),
     ).rejects.toMatchObject({
-      failure: { code: 'job_posting_not_editable', status: 409 },
+      failure: { code: 'job_opening_not_editable', status: 409 },
     })
   })
 })
@@ -283,11 +341,11 @@ describe('cliente del detalle del panel', () => {
     })
   })
 
-  it('normaliza un 404 job_posting_not_found (T-FE-08.01)', async () => {
+  it('normaliza un 404 job_opening_not_found (T-FE-08.01)', async () => {
     await expect(
       getJobPostingRequest(MOCK_TOKEN, '10000000-0000-4000-8000-00000000ffff'),
     ).rejects.toMatchObject({
-      failure: { code: 'job_posting_not_found', status: 404 },
+      failure: { code: 'job_opening_not_found', status: 404 },
     })
   })
 })
@@ -314,7 +372,7 @@ describe('cliente de publicar, cerrar y eliminar', () => {
     server.events.removeAllListeners()
 
     expect(method).toBe('POST')
-    expect(pathname).toBe(`/api/recruiter/job-postings/${id}/publish`)
+    expect(pathname).toBe(`/api/v1/recruiter/job-openings/${id}/publish`)
     expect(authorization).toBe(`Bearer ${MOCK_TOKEN}`)
     expect(published.status).toBe('published')
     expect(published.publishedAt).not.toBeNull()
@@ -348,14 +406,23 @@ describe('cliente de publicar, cerrar y eliminar', () => {
     ['publicar una publicada', () => publishJobPostingRequest(MOCK_TOKEN, idWithStatus('published'))],
     ['publicar una cerrada', () => publishJobPostingRequest(MOCK_TOKEN, idWithStatus('closed'))],
     ['cerrar una cerrada', () => closeJobPostingRequest(MOCK_TOKEN, idWithStatus('closed'))],
-    ['eliminar una publicada', () => deleteJobPostingRequest(MOCK_TOKEN, idWithStatus('published'))],
-    ['eliminar una cerrada', () => deleteJobPostingRequest(MOCK_TOKEN, idWithStatus('closed'))],
-  ])('el mock rechaza %s con 409 y no cambia nada (T-FE-09.01)', async (_name, action) => {
+  ])('el mock rechaza %s con 409 invalid_status_transition y no cambia nada (T-FE-09.01)', async (_name, action) => {
     const before = getMockPanelJobPostings().map((item) => [item.id, item.status])
 
     await expect(action()).rejects.toMatchObject({
-      failure: { code: 'job_posting_transition_conflict', status: 409 },
+      failure: { code: 'invalid_status_transition', status: 409 },
     })
+    expect(getMockPanelJobPostings().map((item) => [item.id, item.status])).toEqual(before)
+  })
+
+  it.each(['published', 'closed'] as const)(
+    'eliminar una vacante %s responde 409 job_opening_not_deletable (T-FE-13.02)',
+    async (status) => {
+      const before = getMockPanelJobPostings().map((item) => [item.id, item.status])
+
+      await expect(
+        deleteJobPostingRequest(MOCK_TOKEN, idWithStatus(status)),
+      ).rejects.toMatchObject({ failure: { code: 'job_opening_not_deletable', status: 409 } })
     expect(getMockPanelJobPostings().map((item) => [item.id, item.status])).toEqual(before)
   })
 
@@ -376,6 +443,6 @@ describe('cliente de publicar, cerrar y eliminar', () => {
   it('una vacante inexistente responde 404 (T-FE-09.01)', async () => {
     await expect(
       publishJobPostingRequest(MOCK_TOKEN, '10000000-0000-4000-8000-00000000ffff'),
-    ).rejects.toMatchObject({ failure: { code: 'job_posting_not_found', status: 404 } })
+    ).rejects.toMatchObject({ failure: { code: 'job_opening_not_found', status: 404 } })
   })
 })

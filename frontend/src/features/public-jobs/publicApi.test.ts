@@ -4,33 +4,26 @@ import { API_URL } from '../../lib/api'
 import { server } from '../../test/msw/server'
 import {
   MOCK_PANEL_JOB_POSTINGS,
-  MOCK_SKILLS,
   transitionMockJobPosting,
 } from '../../test/msw/state'
+import { toWirePage } from '../../test/msw/wire'
 import {
   DEFAULT_PAGE_SIZE,
   getPublicJobPostingRequest,
   getPublicJobPostingsRequest,
   MAX_PAGE_SIZE,
-  type PublicJobPostingPage,
 } from './publicApi'
 
 function captureRequests() {
   const urls: URL[] = []
   const headers: Headers[] = []
   server.events.on('request:start', ({ request }) => {
-    if (new URL(request.url).pathname.endsWith('/public/job-postings')) {
+    if (new URL(request.url).pathname.endsWith('/v1/job-openings')) {
       urls.push(new URL(request.url))
       headers.push(request.headers)
     }
   })
   return { urls, headers }
-}
-
-function skillId(slug: string) {
-  const skill = MOCK_SKILLS.find((item) => item.slug === slug)
-  if (!skill) throw new Error(`Falta la habilidad ${slug}`)
-  return skill.id
 }
 
 function postingId(status: 'draft' | 'published' | 'closed') {
@@ -49,8 +42,8 @@ describe('cliente del listado público (T-FE-10.01, CA-05-02, CA-05-03)', () => 
     expect(DEFAULT_PAGE_SIZE).toBe(20)
     expect(urls[0]?.searchParams.get('page')).toBe('1')
     expect(urls[0]?.searchParams.get('page_size')).toBe('20')
-    expect(urls[0]?.searchParams.has('level')).toBe(false)
-    expect(urls[0]?.searchParams.has('skill_id')).toBe(false)
+    expect(urls[0]?.searchParams.has('seniority_level')).toBe(false)
+    expect(urls[0]?.searchParams.has('skill')).toBe(false)
     expect(headers[0]?.get('Authorization')).toBeNull()
   })
 
@@ -61,15 +54,15 @@ describe('cliente del listado público (T-FE-10.01, CA-05-02, CA-05-03)', () => 
       page: 3,
       pageSize: 10,
       level: 'junior',
-      skillId: skillId('docker'),
+      skill: 'docker',
     })
     server.events.removeAllListeners()
 
     expect(Object.fromEntries(urls[0]?.searchParams ?? [])).toEqual({
       page: '3',
       page_size: '10',
-      level: 'junior',
-      skill_id: skillId('docker'),
+      seniority_level: 'junior',
+      skill: 'docker',
     })
   })
 
@@ -87,7 +80,7 @@ describe('cliente del listado público (T-FE-10.01, CA-05-02, CA-05-03)', () => 
   })
 
   it('preserva el orden del servidor sin reordenar', async () => {
-    const body: PublicJobPostingPage = {
+    const body = toWirePage({
       items: [
         { ...MOCK_PANEL_JOB_POSTINGS[1]!, id: 'b', publishedAt: '2026-01-01T00:00:00.000Z' },
         { ...MOCK_PANEL_JOB_POSTINGS[1]!, id: 'c', publishedAt: '2026-09-01T00:00:00.000Z' },
@@ -96,8 +89,8 @@ describe('cliente del listado público (T-FE-10.01, CA-05-02, CA-05-03)', () => 
       page: 1,
       pageSize: 20,
       total: 3,
-    }
-    server.use(http.get(`${API_URL}/public/job-postings`, () => HttpResponse.json(body)))
+    })
+    server.use(http.get(`${API_URL}/v1/job-openings`, () => HttpResponse.json(body)))
 
     const page = await getPublicJobPostingsRequest()
 
@@ -107,7 +100,7 @@ describe('cliente del listado público (T-FE-10.01, CA-05-02, CA-05-03)', () => 
 
   it('normaliza un 503 service_unavailable', async () => {
     server.use(
-      http.get(`${API_URL}/public/job-postings`, () =>
+      http.get(`${API_URL}/v1/job-openings`, () =>
         HttpResponse.json({ code: 'service_unavailable', message: 'x' }, { status: 503 }),
       ),
     )
@@ -159,9 +152,9 @@ describe('mock del listado público (CA-05-01, CA-05-02, CA-05-07)', () => {
 
   it('el filtro por habilidad busca también en los requisitos deseables', async () => {
     // En «Data analyst», PostgreSQL es obligatoria y Docker solo deseable.
-    const byRequired = await getPublicJobPostingsRequest({ skillId: skillId('postgresql') })
-    const byPreferred = await getPublicJobPostingsRequest({ skillId: skillId('docker') })
-    const byAbsent = await getPublicJobPostingsRequest({ skillId: skillId('aws') })
+    const byRequired = await getPublicJobPostingsRequest({ skill: 'postgresql' })
+    const byPreferred = await getPublicJobPostingsRequest({ skill: 'docker' })
+    const byAbsent = await getPublicJobPostingsRequest({ skill: 'aws' })
 
     expect(byRequired.total).toBe(1)
     expect(byPreferred.total).toBe(1)
@@ -185,16 +178,16 @@ describe('cliente del detalle público (T-FE-11.01, CA-06-03)', () => {
     },
   )
 
-  it('un borrador responde 404 job_posting_not_found, como si no existiera', async () => {
+  it('un borrador responde 404 job_opening_not_found, como si no existiera', async () => {
     await expect(getPublicJobPostingRequest(postingId('draft'))).rejects.toMatchObject({
-      failure: { code: 'job_posting_not_found', status: 404 },
+      failure: { code: 'job_opening_not_found', status: 404 },
     })
   })
 
-  it('una vacante inexistente responde 404 job_posting_not_found', async () => {
+  it('una vacante inexistente responde 404 job_opening_not_found', async () => {
     await expect(
       getPublicJobPostingRequest('10000000-0000-4000-8000-00000000ffff'),
-    ).rejects.toMatchObject({ failure: { code: 'job_posting_not_found', status: 404 } })
+    ).rejects.toMatchObject({ failure: { code: 'job_opening_not_found', status: 404 } })
   })
 
   it('codifica el id en la ruta', async () => {
@@ -203,7 +196,7 @@ describe('cliente del detalle público (T-FE-11.01, CA-06-03)', () => {
     await getPublicJobPostingRequest('a/b?c').catch(() => undefined)
     server.events.removeAllListeners()
 
-    expect(urls[0]?.pathname).toBe('/api/public/job-postings/a%2Fb%3Fc')
+    expect(urls[0]?.pathname).toBe('/api/v1/job-openings/a%2Fb%3Fc')
   })
 })
 
@@ -212,7 +205,7 @@ function captureDetailRequests() {
   const headers: Headers[] = []
   server.events.on('request:start', ({ request }) => {
     const url = new URL(request.url)
-    if (/\/public\/job-postings\/[^/]+$/.test(url.pathname)) {
+    if (/\/v1\/job-openings\/[^/]+$/.test(url.pathname)) {
       urls.push(url)
       headers.push(request.headers)
     }

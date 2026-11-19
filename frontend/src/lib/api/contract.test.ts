@@ -1,201 +1,134 @@
 import { describe, expect, it } from 'vitest'
-import contract from '../../../openapi/openapi.mock.json'
+import contract from '../../../openapi/openapi.json'
 
-describe('contrato mock de las fases 0 a 11', () => {
-  it('expone autenticación, el catálogo y las rutas del panel', () => {
-    expect(Object.keys(contract.paths).sort()).toEqual([
-      '/auth/login',
-      '/auth/logout',
-      '/auth/session',
-      '/public/job-postings',
-      '/public/job-postings/{id}',
-      '/recruiter/job-postings',
-      '/recruiter/job-postings/{id}',
-      '/recruiter/job-postings/{id}/close',
-      '/recruiter/job-postings/{id}/publish',
-      '/skills',
+type Operation = {
+  security?: unknown
+  requestBody?: unknown
+  parameters?: { name: string; in: string; schema?: Record<string, unknown> }[]
+  responses: Record<string, unknown>
+}
+type PathItem = Partial<Record<'get' | 'post' | 'put' | 'patch' | 'delete', Operation>>
+type Schema = { properties?: Record<string, unknown>; required?: string[]; enum?: string[] }
+
+const paths = contract.paths as unknown as Record<string, PathItem>
+const schemas = contract.components.schemas as unknown as Record<string, Schema>
+
+function properties(name: string): string[] {
+  return Object.keys(schemas[name]?.properties ?? {}).sort()
+}
+
+describe('contrato real de /openapi.json (T-FE-13.01)', () => {
+  it('expone las rutas del backend con el prefijo /v1', () => {
+    expect(Object.keys(paths).filter((path) => path.startsWith('/v1')).sort()).toEqual([
+      '/v1/auth/login',
+      '/v1/auth/logout',
+      '/v1/auth/session',
+      '/v1/job-openings',
+      '/v1/job-openings/{job_opening_id}',
+      '/v1/recruiter/job-openings',
+      '/v1/recruiter/job-openings/{job_opening_id}',
+      '/v1/recruiter/job-openings/{job_opening_id}/close',
+      '/v1/recruiter/job-openings/{job_opening_id}/publish',
+      '/v1/skills',
     ])
   })
 
-  it('define SessionResponse, Recruiter, ErrorResponse, Skill y SkillCategory', () => {
-    expect(contract.components.schemas.SessionResponse).toBeDefined()
-    expect(contract.components.schemas.Recruiter).toBeDefined()
-    expect(contract.components.schemas.ErrorResponse).toBeDefined()
-    expect(contract.components.schemas.Skill).toBeDefined()
-    expect(contract.components.schemas.SkillCategory).toBeDefined()
+  it('ya no contiene ninguna ruta ni esquema del mock', () => {
+    const text = JSON.stringify(contract)
+    expect(text).not.toContain('job-postings')
+    expect(text).not.toContain('JobPosting')
+    expect(text).not.toContain('fieldErrors')
   })
 
-  it('el catálogo es de solo lectura y devuelve una lista', () => {
-    const skillsPath = contract.paths['/skills'] as {
-      get?: unknown
-      post?: unknown
-      put?: unknown
-      patch?: unknown
-      delete?: unknown
-    }
-    expect(skillsPath.get).toBeDefined()
-    expect(skillsPath.post).toBeUndefined()
-    expect(skillsPath.put).toBeUndefined()
-    expect(skillsPath.patch).toBeUndefined()
-    expect(skillsPath.delete).toBeUndefined()
-    expect(contract.components.schemas.SkillCategory.enum).toEqual([
-      'language',
-      'framework',
-      'database',
-      'tool',
-      'cloud',
+  it('el login devuelve token, expires_at y el reclutador sin contraseña', () => {
+    expect(properties('SessionOut')).toEqual(['expires_at', 'recruiter', 'token'])
+    expect(properties('SessionInfo')).toEqual(['expires_at', 'recruiter'])
+    expect(properties('RecruiterOut')).toEqual(['email', 'full_name', 'id'])
+    expect(properties('LoginRequest')).toEqual(['email', 'password'])
+  })
+
+  it('los errores llevan code, message y fields', () => {
+    expect(properties('ErrorResponse')).toEqual(['code', 'fields', 'message'])
+  })
+
+  it('el catálogo es de solo lectura y no expone alias ni recursos', () => {
+    expect(Object.keys(paths['/v1/skills'] ?? {})).toEqual(['get'])
+    expect(properties('SkillOut')).toEqual(['category', 'id', 'name', 'slug'])
+    expect(schemas.SkillCategory?.enum).toEqual(['language', 'framework', 'database', 'tool', 'cloud'])
+  })
+
+  it('las vacantes usan seniority_level, work_mode y requirement_type', () => {
+    expect(properties('JobOpeningCreate')).toEqual([
+      'description',
+      'location',
+      'requirements',
+      'seniority_level',
+      'title',
+      'work_mode',
     ])
-  })
-
-  it('define el listado y el alta del panel con los tres estados y sin filtro de propietario', () => {
-    const panelPath = contract.paths['/recruiter/job-postings'] as {
-      get?: { security?: unknown }
-      post?: { security?: unknown; requestBody?: unknown }
-      put?: unknown
-      patch?: unknown
-      delete?: unknown
-    }
-
-    expect(panelPath.get).toBeDefined()
-    expect(panelPath.get?.security).toBeDefined()
-    expect(panelPath.post).toBeDefined()
-    expect(panelPath.post?.security).toBeDefined()
-    expect(panelPath.post?.requestBody).toBeDefined()
-    expect(panelPath.put).toBeUndefined()
-    expect(panelPath.patch).toBeUndefined()
-    expect(panelPath.delete).toBeUndefined()
-    expect(contract.components.schemas.JobPostingSummary).toBeDefined()
-    expect(contract.components.schemas.JobPostingStatus.enum).toEqual([
-      'draft',
-      'published',
-      'closed',
-    ])
-  })
-
-  it('el alta no envía estado y devuelve el detalle en borrador', () => {
-    expect(contract.components.schemas.JobPostingCreateRequest).toBeDefined()
-    expect(contract.components.schemas.JobRequirementInput).toBeDefined()
-    expect(contract.components.schemas.JobPostingDetail).toBeDefined()
-    expect(
-      Object.keys(contract.components.schemas.JobPostingCreateRequest.properties),
-    ).not.toContain('status')
-    expect(
-      contract.components.schemas.JobRequirementKind.enum,
-    ).toEqual(['required', 'preferred'])
-  })
-
-  it('permite leer y editar una vacante con PATCH y sin enviar estado', () => {
-    const detailPath = contract.paths['/recruiter/job-postings/{id}'] as {
-      get?: { security?: unknown; parameters?: unknown }
-      patch?: { security?: unknown; parameters?: unknown; requestBody?: unknown }
-      put?: unknown
-      delete?: unknown
-    }
-
-    expect(detailPath.get).toBeDefined()
-    expect(detailPath.get?.security).toBeDefined()
-    expect(detailPath.get?.parameters).toBeDefined()
-    expect(detailPath.patch).toBeDefined()
-    expect(detailPath.patch?.security).toBeDefined()
-    expect(detailPath.patch?.parameters).toBeDefined()
-    expect(detailPath.patch?.requestBody).toBeDefined()
-    expect(detailPath.put).toBeUndefined()
-    const updateSchema = contract.components.schemas.JobPostingUpdateRequest as {
-      required?: unknown
-      properties: Record<string, unknown>
-    }
-    expect(contract.components.schemas.JobPostingUpdateRequest).toBeDefined()
-    expect(Object.keys(updateSchema.properties)).not.toContain('status')
-    expect(updateSchema.required).toBeUndefined()
-  })
-
-  it('expone publicar, cerrar y eliminar con sesión y sin cuerpo (T-FE-09)', () => {
-    const paths = contract.paths as Record<
-      string,
-      Record<string, { security?: unknown; requestBody?: unknown; responses?: Record<string, unknown> }>
-    >
-    const detailPath = paths['/recruiter/job-postings/{id}'] ?? {}
-    const publishPath = paths['/recruiter/job-postings/{id}/publish'] ?? {}
-    const closePath = paths['/recruiter/job-postings/{id}/close'] ?? {}
-
-    for (const operation of [detailPath.delete, publishPath.post, closePath.post]) {
-      expect(operation).toBeDefined()
-      expect(operation?.security).toBeDefined()
-      expect(operation?.requestBody).toBeUndefined()
-      expect(operation?.responses?.['409']).toBeDefined()
-    }
-    expect(detailPath.delete?.responses?.['204']).toBeDefined()
-    expect(publishPath.post?.responses?.['200']).toBeDefined()
-    expect(closePath.post?.responses?.['200']).toBeDefined()
-    expect(Object.keys(publishPath)).toEqual(['post'])
-    expect(Object.keys(closePath)).toEqual(['post'])
-  })
-
-  it('expone el listado público paginado sin sesión y con filtros (T-FE-10.01)', () => {
-    const publicPath = contract.paths['/public/job-postings'] as {
-      get?: {
-        security?: unknown
-        parameters?: { name: string; in: string; schema: Record<string, unknown> }[]
-        responses: Record<string, unknown>
-      }
-      post?: unknown
-    }
-    const parameters = Object.fromEntries(
-      (publicPath.get?.parameters ?? []).map((parameter) => [parameter.name, parameter]),
+    expect(properties('RequirementIn')).toEqual(['requirement_type', 'skill_id'])
+    expect(schemas.RequirementType?.enum).toEqual(['required', 'preferred'])
+    expect(schemas.SeniorityLevel?.enum).toEqual(['junior', 'semi_senior', 'senior'])
+    expect(schemas.JobOpeningStatus?.enum).toEqual(['draft', 'published', 'closed'])
+    expect(schemas.JobOpeningUpdate?.required).toBeUndefined()
+    expect(properties('JobOpeningUpdate')).not.toContain('status')
+    expect(properties('JobOpeningDetail')).toEqual(
+      expect.arrayContaining(['required_skills', 'preferred_skills', 'created_at', 'closed_at']),
     )
-
-    expect(publicPath.get).toBeDefined()
-    expect(publicPath.post).toBeUndefined()
-    expect(publicPath.get?.security).toEqual([])
-    expect(Object.keys(parameters).sort()).toEqual(['level', 'page', 'page_size', 'skill_id'])
-    expect(parameters.page?.schema).toMatchObject({ minimum: 1, maximum: 100000, default: 1 })
-    expect(parameters.page_size?.schema).toMatchObject({ minimum: 1, maximum: 50, default: 20 })
-    expect(publicPath.get?.responses['200']).toBeDefined()
-    expect(publicPath.get?.responses['422']).toBeDefined()
-    expect(publicPath.get?.responses['503']).toBeDefined()
-    expect(
-      Object.keys(contract.components.schemas.PublicJobPostingPage.properties).sort(),
-    ).toEqual(['items', 'page', 'pageSize', 'total'])
+    expect(properties('Page_JobOpeningSummary_')).toEqual(['items', 'page', 'page_size', 'total'])
   })
 
-  it('expone el detalle público sin sesión, con 404 para borrador o inexistente (T-FE-11.01)', () => {
-    const detailPath = contract.paths['/public/job-postings/{id}'] as {
-      get?: {
-        security?: unknown
-        parameters?: { name: string; in: string }[]
-        responses: Record<string, unknown>
-      }
-      post?: unknown
-      patch?: unknown
-      delete?: unknown
-    }
-
-    expect(detailPath.get).toBeDefined()
-    expect(detailPath.get?.security).toEqual([])
-    expect(detailPath.get?.parameters?.map((parameter) => parameter.name)).toEqual(['id'])
-    expect(Object.keys(detailPath.get?.responses ?? {}).sort()).toEqual(['200', '404', '503'])
-    expect(detailPath.post).toBeUndefined()
-    expect(detailPath.patch).toBeUndefined()
-    expect(detailPath.delete).toBeUndefined()
-  })
-
-  it('usa un token Bearer', () => {
-    expect(contract.components.securitySchemes.bearerAuth).toEqual({
+  it('las rutas del reclutador exigen Bearer; las públicas no', () => {
+    expect(contract.components.securitySchemes.HTTPBearer).toMatchObject({
       type: 'http',
       scheme: 'bearer',
     })
+
+    for (const [path, item] of Object.entries(paths)) {
+      for (const operation of Object.values(item)) {
+        const secured = Array.isArray(operation.security) && operation.security.length > 0
+        const needsSession =
+          path.startsWith('/v1/recruiter/') || path === '/v1/auth/session' || path === '/v1/auth/logout'
+        expect(secured, path).toBe(needsSession)
+      }
+    }
   })
 
-  it('no define endpoints de registro ni de refresh', () => {
-    const paths = Object.keys(contract.paths).join(' ')
-    expect(paths).not.toContain('register')
-    expect(paths).not.toContain('refresh')
-  })
-
-  it('no expone alias ni recursos de aprendizaje en el catálogo público', () => {
-    const properties = Object.keys(
-      contract.components.schemas.Skill.properties,
+  it('el listado público filtra por seniority_level y por slug de habilidad', () => {
+    const parameters = Object.fromEntries(
+      (paths['/v1/job-openings']?.get?.parameters ?? []).map((parameter) => [parameter.name, parameter]),
     )
-    expect(properties).toEqual(['id', 'slug', 'name', 'category'])
+
+    expect(Object.keys(parameters).sort()).toEqual(['page', 'page_size', 'seniority_level', 'skill'])
+    expect(parameters.page?.schema).toMatchObject({ minimum: 1, maximum: 100000, default: 1 })
+    expect(parameters.page_size?.schema).toMatchObject({ minimum: 1, maximum: 50, default: 20 })
+  })
+
+  it('el listado del panel está paginado y admite filtrar por estado', () => {
+    const parameters = (paths['/v1/recruiter/job-openings']?.get?.parameters ?? []).map(
+      (parameter) => parameter.name,
+    )
+    expect(parameters.sort()).toEqual(['page', 'page_size', 'status'])
+  })
+
+  it('publicar, cerrar y eliminar no llevan cuerpo y declaran 409', () => {
+    const detail = paths['/v1/recruiter/job-openings/{job_opening_id}'] ?? {}
+    for (const operation of [
+      detail.delete,
+      paths['/v1/recruiter/job-openings/{job_opening_id}/publish']?.post,
+      paths['/v1/recruiter/job-openings/{job_opening_id}/close']?.post,
+    ]) {
+      expect(operation).toBeDefined()
+      expect(operation?.requestBody).toBeUndefined()
+      expect(operation?.responses['409']).toBeDefined()
+    }
+    expect(detail.delete?.responses['204']).toBeDefined()
+    expect(detail.put).toBeUndefined()
+  })
+
+  it('no define registro ni refresh', () => {
+    const all = Object.keys(paths).join(' ')
+    expect(all).not.toContain('register')
+    expect(all).not.toContain('refresh')
   })
 })

@@ -17,9 +17,10 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   too_many_attempts: 429,
   validation_error: 422,
   html_not_allowed: 422,
-  job_posting_not_found: 404,
-  job_posting_not_editable: 409,
-  job_posting_transition_conflict: 409,
+  job_opening_not_found: 404,
+  job_opening_not_editable: 409,
+  job_opening_not_deletable: 409,
+  invalid_status_transition: 409,
   invalid_job_requirements: 422,
   service_unavailable: 503,
 }
@@ -30,8 +31,8 @@ function internalMessage(code: string): string {
 }
 
 describe('mapeo de todos los errores (T-FE-12.01, CA-07-06)', () => {
-  it('cubre los 10 code de la API más network, unknown y sessionExpired', () => {
-    expect(API_ERROR_CODES).toHaveLength(10)
+  it('cubre los 11 code del contrato real más network, unknown y sessionExpired', () => {
+    expect(API_ERROR_CODES).toHaveLength(11)
     expect([...ERROR_MESSAGE_CODES].sort()).toEqual(
       [...API_ERROR_CODES, 'network', 'unknown', 'sessionExpired'].sort(),
     )
@@ -58,7 +59,7 @@ describe('mapeo de todos los errores (T-FE-12.01, CA-07-06)', () => {
   })
 
   it('un code fuera de los admitidos en un contexto cae en errors.unknown', () => {
-    expect(errorMessageKey('job_posting_not_found', ['network'])).toBe('errors.unknown')
+    expect(errorMessageKey('job_opening_not_found', ['network'])).toBe('errors.unknown')
     expect(errorMessageKey('network', ['network'])).toBe('errors.network')
   })
 
@@ -66,7 +67,7 @@ describe('mapeo de todos los errores (T-FE-12.01, CA-07-06)', () => {
     'el login nunca renderiza el message del backend para %s',
     async (code) => {
       server.use(
-        http.post(`${API_URL}/auth/login`, () =>
+        http.post(`${API_URL}/v1/auth/login`, () =>
           HttpResponse.json(
             { code, message: internalMessage(code) },
             { status: STATUS_BY_CODE[code] },
@@ -97,7 +98,7 @@ describe('mapeo de todos los errores (T-FE-12.01, CA-07-06)', () => {
     'la landing nunca renderiza el message del backend para %s',
     async (code) => {
       server.use(
-        http.get(`${API_URL}/public/job-postings`, () =>
+        http.get(`${API_URL}/v1/job-openings`, () =>
           HttpResponse.json(
             { code, message: internalMessage(code) },
             { status: STATUS_BY_CODE[code] },
