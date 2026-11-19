@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from app.core.db_timing import instrument
+
 CONNECT_TIMEOUT_SECONDS = 5
 
 
@@ -43,7 +45,9 @@ def build_engine(**engine_options: Any) -> AsyncEngine:
         "connect_args": {"timeout": CONNECT_TIMEOUT_SECONDS},
     }
     options.update(engine_options)
-    return create_async_engine(get_database_url(), **options)
+    engine = create_async_engine(get_database_url(), **options)
+    instrument(engine)
+    return engine
 
 
 @lru_cache(maxsize=1)
