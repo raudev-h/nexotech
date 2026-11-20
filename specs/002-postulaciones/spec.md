@@ -1,11 +1,13 @@
 # Spec 002 · Postulaciones: postularse, seguimiento y pipeline
 
-Versión 0.3 · 20 de noviembre de 2026 · Raúl y Aniel
+Versión 0.4 · 20 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `specs/002-postulaciones/spec.md` (plan y tareas en `specs/002-postulaciones/backend/` y `specs/002-postulaciones/frontend/`)
 
 Estado: **en revisión** (pasa a *aprobada* cuando los dos la aprueben en el MR; constitución I)
 
 La v0.3 aplica las decisiones de la revisión QA de la v0.2 (30 hallazgos, todos resueltos). El informe completo, con el motivo de cada decisión, está en `specs/002-postulaciones/archive/findings-r1.md`; la sección 15 lo resume.
+
+La v0.4 recoge dos decisiones del plan de backend (`backend/plan.md`, Q-01 y Q-02, 20 nov): el plazo se aplica a cada comprobación, para no perder los resultados que ya llegaron (§6.5), y la falta de `GITHUB_TOKEN` responde `503` en lugar de `500` (§6.6).
 
 ## 1. Objetivo
 
@@ -113,18 +115,21 @@ El `422` gana siempre que haya algo que el candidato pueda corregir. En ningún 
 
 ### 6.5 Plazo (H-14)
 
-- El `gather` de las comprobaciones va dentro de `asyncio.timeout(CODE_HOST_VERIFY_TIMEOUT_SECONDS)` (biblioteca estándar). Lo que no termine a tiempo cuenta como `unavailable`. El timeout de `httpx` se fija con el mismo valor como segunda barrera.
+- Las comprobaciones comparten un plazo común: `deadline = loop.time() + CODE_HOST_VERIFY_TIMEOUT_SECONDS`. Cada una va dentro de su propio `asyncio.timeout_at(deadline)` (biblioteca estándar) y se lanzan juntas con `asyncio.gather`. La que no termine a tiempo cuenta como `unavailable`, y las demás conservan su resultado. El timeout de `httpx` se fija con el mismo valor como segunda barrera.
+- **Por qué no un solo `asyncio.timeout` alrededor del `gather`:** al vencer, cancela el `gather` entero, que no devuelve nada, y se perdería, p. ej., un `user_not_found` de GitHub ya recibido mientras GitLab no responde. El candidato recibiría `503` en lugar del `422` con su error corregible (§6.4, CA-B-07-06).
 - Por defecto, 1,5 s. Presupuesto en producción: unos 180 ms de validaciones en la base, 1,5 s como máximo de comprobación externa y unos 180 ms de inserción, unos 1,9 s en total, dentro de los 2 s de RNF-BE-10. **Si la base va lenta, el plazo se baja, no se sube.**
 
 ### 6.6 Configuración (H-04)
 
 | Variable | Obligatoria | Uso |
 |---|---|---|
-| `GITHUB_TOKEN` | **Sí** | Token *fine-grained* de solo lectura de repos públicos, creado desde una cuenta del equipo. Identifica a la plataforma ante GitHub (5000 peticiones/h); no da acceso a nada privado del candidato. Si falta, el cliente real lanza `RuntimeError`, igual que `DATABASE_URL` (`app/db/session.py`) |
+| `GITHUB_TOKEN` | **Sí** | Token *fine-grained* con acceso solo a repos públicos (*Public repositories*, sin permisos añadidos), creado desde la cuenta personal de un miembro del equipo. GitHub no ofrece una clave de API para proyectos, y sin token el límite es de 60 peticiones/h por IP. El token identifica a la plataforma ante GitHub (5000 peticiones/h) y solo lee lo que ya es público: no da acceso a nada privado del candidato ni de quien lo crea. Si falta o está vacío, la comprobación de GitHub cuenta como `unavailable` (→ `503 code_host_unavailable`) y se registra un ERROR "GITHUB_TOKEN no configurado" |
 | `GITLAB_BASE_URL` | No | Por defecto `https://gitlab.com` |
 | `CODE_HOST_VERIFY_TIMEOUT_SECONDS` | No | Por defecto `1.5` |
 
-Se documentan en `.env.example` sin valores. Los tests no necesitan `GITHUB_TOKEN`, porque usan el doble. Limitación aceptada: como con `DATABASE_URL`, si falta en producción el error salta en la primera postulación con GitHub y `smoke-prod` no lo detecta.
+Se documentan en `.env.example` sin valores. Los tests no necesitan `GITHUB_TOKEN`, porque usan el doble. `docker-compose.yml` pasa `GITHUB_TOKEN` al servicio `api` (plan B, RNF-BE-27).
+
+**Por qué `503` y no `RuntimeError` como `DATABASE_URL`:** sin base no funciona nada y `smoke-prod` lo detecta. Sin token, en cambio, solo fallan las postulaciones con GitHub, el pipeline no lo ve y el primero en notarlo sería un candidato. Con `503`, el formulario conserva lo que escribió (§13.1), y el ERROR del log lo distingue de una caída de GitHub. Limitación aceptada: `smoke-prod` no lo detecta; hay que comprobar la variable en FastAPI Cloud antes de la demo.
 
 ## 7. Token de seguimiento (RNF-BE-05)
 
