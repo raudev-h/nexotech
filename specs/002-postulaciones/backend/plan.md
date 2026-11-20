@@ -247,7 +247,7 @@ Cada fase deja la suite en verde. Las tareas irán en `specs/002-postulaciones/b
 
 | Fase | Contenido | Depende de |
 |---|---|---|
-| 0 | Preparación: `httpx` a `dependencies` y `THIRD_PARTY.md`; `hide_parameters=True`; `X-Tracking-Token` en CORS; P-10; relaciones ORM; excepciones; `.env.example`; docstrings de H-30; `docker-compose.yml` si se aprueba A-01 | — |
+| 0 | Preparación: `httpx` a `dependencies` y `THIRD_PARTY.md`; `hide_parameters=True`; `X-Tracking-Token` en CORS; P-10; relaciones ORM; excepciones; `.env.example`; docstrings de H-30 y, en el mismo commit, regenerar `frontend/openapi/openapi.json` y `types.gen.ts` (`npm run generate:api`) para que no falle `frontend-contract`; `docker-compose.yml` si se aprueba A-01 | — |
 | 1 | Integración: `core/ports.py`, `integrations/`, `get_code_host_verifier`, `tests/fakes.py`, tests con `MockTransport` | 0 |
 | 2 | Crear la postulación: esquemas, repositorio, servicio, router y `on_application_created` | 1 |
 | 3 | Seguimiento y `candidate_visible_stage` | 2 |
