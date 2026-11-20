@@ -5,7 +5,7 @@ import type { TranslationKey } from './i18n'
 export type ErrorMessageCode = ApiFailureCode | 'sessionExpired'
 
 /**
- * Catálogo único `code` → clave de traducción (CA-07-06). El `message` del
+ * Catálogo único `code` → clave de traducción (CA-10-06). El `message` del
  * backend nunca se muestra: solo sirve para depurar.
  */
 export const ERROR_MESSAGE_KEYS: Record<ErrorMessageCode, TranslationKey> = {

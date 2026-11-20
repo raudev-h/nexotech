@@ -22,7 +22,7 @@ function LocaleSwitcher() {
   )
 }
 
-describe('formato con Intl (CA-07-07)', () => {
+describe('formato con Intl (CA-10-07)', () => {
   it('formatea la fecha con Intl en español sin formato manual', () => {
     const result = formatDate('es', INSTANT)
 

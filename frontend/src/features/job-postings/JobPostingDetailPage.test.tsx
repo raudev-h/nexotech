@@ -67,7 +67,7 @@ afterEach(() => {
   window.history.replaceState({}, '', '/')
 })
 
-describe('detalle de vacante en el panel (CA-08-01, CA-08-02)', () => {
+describe('detalle de vacante en el panel (CA-11-01, CA-11-02)', () => {
   it('muestra el estado de carga mientras pide la vacante (T-FE-08.02)', async () => {
     const posting = detailWithStatus('draft')
     server.use(
@@ -176,7 +176,7 @@ describe('detalle de vacante en el panel (CA-08-01, CA-08-02)', () => {
   })
 })
 
-describe('acciones del detalle por estado (CA-08-01, CA-04-06)', () => {
+describe('acciones del detalle por estado (CA-11-01, CA-04-06)', () => {
   it.each(['draft', 'published'] as const)(
     'ofrece editar una vacante %s (T-FE-08.03)',
     async (status) => {
@@ -220,7 +220,7 @@ describe('acciones del detalle por estado (CA-08-01, CA-04-06)', () => {
   })
 })
 
-describe('errores del detalle (CA-08-03)', () => {
+describe('errores del detalle (CA-11-03)', () => {
   it('muestra un aviso amable si la vacante no existe', async () => {
     renderPage('10000000-0000-4000-8000-00000000ffff')
 

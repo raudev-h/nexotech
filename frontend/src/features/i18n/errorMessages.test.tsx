@@ -25,12 +25,12 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   service_unavailable: 503,
 }
 
-/** Texto interno del backend: nunca debe llegar a la pantalla (CA-07-06). */
+/** Texto interno del backend: nunca debe llegar a la pantalla (CA-10-06). */
 function internalMessage(code: string): string {
   return `MENSAJE_INTERNO_DEL_BACKEND_${code}`
 }
 
-describe('mapeo de todos los errores (T-FE-12.01, CA-07-06)', () => {
+describe('mapeo de todos los errores (T-FE-12.01, CA-10-06)', () => {
   it('cubre los 11 code del contrato real más network, unknown y sessionExpired', () => {
     expect(API_ERROR_CODES).toHaveLength(11)
     expect([...ERROR_MESSAGE_CODES].sort()).toEqual(

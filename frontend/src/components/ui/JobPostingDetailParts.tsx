@@ -55,7 +55,7 @@ export function RequirementList({
   )
 }
 
-/** Separa los requisitos en obligatorios y deseables (CA-06-01, CA-08-02). */
+/** Separa los requisitos en obligatorios y deseables (CA-06-01, CA-11-02). */
 export function RequirementGroups({ requirements }: { requirements: Requirement[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">

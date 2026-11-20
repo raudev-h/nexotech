@@ -17,7 +17,7 @@ function renderContent() {
   )
 }
 
-describe('contenido de usuario (CA-07-08, CA-03-09)', () => {
+describe('contenido de usuario (CA-10-08, CA-03-09)', () => {
   it('el título y la descripción no cambian al cambiar de idioma', async () => {
     const user = userEvent.setup()
     renderContent()

@@ -70,7 +70,7 @@ function visibleLiterals(file: string): string[] {
   return issues
 }
 
-describe('textos visibles centralizados (CA-07-04)', () => {
+describe('textos visibles centralizados (CA-10-04)', () => {
   it('ningún componente escribe texto fijo en el JSX', () => {
     const files = componentFiles(SRC)
 

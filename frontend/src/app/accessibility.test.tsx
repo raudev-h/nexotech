@@ -40,7 +40,7 @@ function renderJobForm(apiError: ApiFailure | null = null) {
   return { onSubmit, ...view }
 }
 
-describe('foco, aria-live y teclado (T-FE-12.02, RNF-FE-05, CA-07-06)', () => {
+describe('foco, aria-live y teclado (T-FE-12.02, RNF-FE-05, CA-10-06)', () => {
   describe('Field', () => {
     it('asocia la pista y el error al control con aria-describedby', () => {
       render(

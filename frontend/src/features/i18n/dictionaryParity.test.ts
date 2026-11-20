@@ -9,7 +9,7 @@ function copyDictionaries(): LocaleDictionaries {
   return structuredClone(dictionaries)
 }
 
-describe('paridad de diccionarios (CA-07-05)', () => {
+describe('paridad de diccionarios (CA-10-05)', () => {
   it('todas las claves existen en los dos idiomas y no están vacías', () => {
     expect(findParityIssues(dictionaries)).toEqual([])
   })
