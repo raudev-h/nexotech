@@ -39,7 +39,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: `build_engine` lo activa; un test provoca un error de base con un valor reconocible y comprueba que el valor no aparece en el texto de la excepción.
 
-- [ ] **T-BE-00.05 · `X-Tracking-Token` en CORS**
+- [x] **T-BE-00.05 · `X-Tracking-Token` en CORS**
   - RF: RNF-BE-02; CA-B-08-05.
   - Depende de: —.
   - Hecho cuando: `app/cors.py` lo añade a `allow_headers`; un test de `test_cors.py` hace el *preflight* desde un origen permitido y la respuesta permite la cabecera.
