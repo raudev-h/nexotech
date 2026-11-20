@@ -228,6 +228,11 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: despliegue de la rama.
   - Hecho cuando: con `Server-Timing` y unas pocas postulaciones hechas con cuentas del equipo, crear ≤ 2 s y seguimiento y listado del panel ≤ 300 ms en el p95 (evidencia aquí, como en 001 T-BE-07.01). Si crear se acerca a 2 s, se baja `CODE_HOST_VERIFY_TIMEOUT_SECONDS`.
 
+- [ ] **T-BE-07.04 · Test de modelos frente a migraciones**
+  - RF: RNF-BE-23; constitución VII.
+  - Depende de: T-BE-07.01 (con todos los modelos de 002 ya escritos).
+  - Hecho cuando: un test de `tests/test_db.py` compara los modelos con la base de test migrada (`alembic.autogenerate.compare_metadata`, lo mismo que hace `alembic check`) y falla si hay diferencias, para detectarlas con `pytest` en local y no solo en el job de migraciones del CI. Hoy ningún test lo cubre (lo vio el test-writer en T-BE-00.08; aprobado por Raúl el 20 nov).
+
 ## Cobertura
 
 | RF | Criterios | Tareas |
