@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.core.client_ip import get_client_ip
 from app.core.exceptions import InvalidCredentialsException, TooManyAttemptsException
 from app.core.rate_limit import LoginRateLimiter
 from app.services import auth as auth_service
@@ -151,6 +152,80 @@ async def test_ca_b_01_07_sixth_attempt_gets_429(client, recruiter):
     )
     assert response.status_code == 429
     assert response.json()["code"] == "too_many_attempts"
+
+
+# --- CA-B-01-07 · client IP behind the proxy (docs/decisions.md, 19 Nov 2026) --------
+
+
+def _request(headers: list[tuple[bytes, bytes]], client=("10.0.0.5", 1234)):
+    from starlette.requests import Request
+
+    return Request({"type": "http", "headers": headers, "client": client})
+
+
+@pytest.mark.parametrize(
+    ("forwarded_for", "expected"),
+    [
+        (b"198.51.100.20", "198.51.100.20"),
+        # The client wrote the first entry; the proxy appended the last one.
+        (b"203.0.113.7, 198.51.100.20", "198.51.100.20"),
+        (b"203.0.113.7,198.51.100.20 ", "198.51.100.20"),
+    ],
+)
+def test_ca_b_01_07_client_ip_is_the_entry_added_by_the_proxy(forwarded_for, expected):
+    request = _request([(b"x-forwarded-for", forwarded_for)])
+    assert get_client_ip(request) == expected
+
+
+def test_ca_b_01_07_client_ip_joins_repeated_forwarded_headers():
+    request = _request(
+        [(b"x-forwarded-for", b"203.0.113.7"), (b"x-forwarded-for", b"198.51.100.20")]
+    )
+    assert get_client_ip(request) == "198.51.100.20"
+
+
+@pytest.mark.parametrize("headers", [[], [(b"x-forwarded-for", b" , ")]])
+def test_client_ip_without_forwarded_header_is_the_connection(headers):
+    assert get_client_ip(_request(headers)) == "10.0.0.5"
+
+
+def test_client_ip_without_connection_is_unknown():
+    assert get_client_ip(_request([], client=None)) == "unknown"
+
+
+async def test_ca_b_01_07_forged_forwarded_for_does_not_bypass_the_limit(
+    client, recruiter
+):
+    email = recruiter.email
+    for attempt in range(5):
+        response = await client.post(
+            "/v1/auth/login",
+            json={"email": email, "password": "wrong-password"},
+            headers={"X-Forwarded-For": f"203.0.113.{attempt}, 198.51.100.20"},
+        )
+        assert response.status_code == 401
+    response = await client.post(
+        "/v1/auth/login",
+        json={"email": email, "password": RECRUITER_PASSWORD},
+        headers={"X-Forwarded-For": "203.0.113.99, 198.51.100.20"},
+    )
+    assert response.status_code == 429
+
+
+async def test_ca_b_01_07_another_client_is_not_blocked(client, recruiter):
+    email = recruiter.email
+    for _ in range(5):
+        await client.post(
+            "/v1/auth/login",
+            json={"email": email, "password": "wrong-password"},
+            headers={"X-Forwarded-For": "198.51.100.20"},
+        )
+    response = await client.post(
+        "/v1/auth/login",
+        json={"email": email, "password": RECRUITER_PASSWORD},
+        headers={"X-Forwarded-For": "198.51.100.21"},
+    )
+    assert response.status_code == 200
 
 
 def test_limiter_prunes_stale_keys(monkeypatch):
