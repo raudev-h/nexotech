@@ -1,6 +1,6 @@
 # Plan frontend · 001 Vacantes
 
-Versión 0.4 · 19 de noviembre de 2026 · Raúl y Aniel (0.3: próximos pasos; 0.2: contrato real; 0.1: 14 de noviembre de 2026)
+Versión 0.5 · 19 de noviembre de 2026 · Raúl y Aniel (0.4: fases 14–18; 0.3: próximos pasos; 0.2: contrato real; 0.1: 14 de noviembre de 2026)
 Ruta en el repo: `specs/001-vacantes/frontend/plan.md`
 
 Estado: **en revisión**. No se escribe código hasta que este plan y el `backend/plan.md` estén aprobados (constitución I).
@@ -585,3 +585,12 @@ El desglose con «Hecho cuando» está en `tasks.md`.
 1. Tipografía: pila de sistema.
 2. Sin dependencias ni licencias nuevas: no se añade `axe-core`; la accesibilidad se verifica con Lighthouse y la checklist.
 3. E2E: se mantiene el descarte de D-FE-17; el recorrido de la demo sigue siendo manual.
+
+### 13.5. Cambio de criterio: estilo banner (Fase 17b)
+
+La referencia visual es `Cinematic React Developer Recruitment Banner.png`. Sustituye a los puntos 1 y 2 de la 13.4 en lo que se refiere a la fuente y el color:
+
+1. **Tipografía:** Inter variable (subconjunto latin, `woff2`) incluida en el repo con su licencia OFL, sin paquete npm. Solo se aplica en las pantallas con foto; el panel mantiene la pila del sistema.
+2. **Color:** un único acento, `--accent ≈ #1EA7F3`, solo en texto e iconos de las pantallas con foto. Paneles y fondos siguen sin color.
+3. **Composición:** la vacante y el detalle van sin caja, directamente sobre la foto, con un velo degradado desde la izquierda para el contraste. Los filtros pasan a una barra compacta bajo la cabecera. La carga, el vacío y el error siguen en cristal.
+4. **Sin dependencias npm nuevas:** `axe-core` sigue descartado.

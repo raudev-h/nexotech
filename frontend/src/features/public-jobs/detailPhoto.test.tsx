@@ -113,7 +113,7 @@ describe('login con fondo optimizado (T-FE-17.07)', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: label('auth.loginTitle') })
 
     const screenRoot = heading.closest('.photo-theme')!
-    expect(screenRoot.querySelector('img')?.getAttribute('src')).toMatch(/login-1568.*\.webp$/)
+    expect(screenRoot.querySelector('img')?.getAttribute('src')).toMatch(/login-1915.*\.webp$/)
     expect(heading.closest('[data-glass]')).not.toBeNull()
   })
 })

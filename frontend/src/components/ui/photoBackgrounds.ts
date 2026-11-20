@@ -1,7 +1,7 @@
 import descripcion960 from '../../assets/backgrounds/descripcion-vacante-960.webp'
 import descripcion1672 from '../../assets/backgrounds/descripcion-vacante-1672.webp'
 import login960 from '../../assets/backgrounds/login-960.webp'
-import login1568 from '../../assets/backgrounds/login-1568.webp'
+import login1915 from '../../assets/backgrounds/login-1915.webp'
 import vacantes960 from '../../assets/backgrounds/vacantes-960.webp'
 import vacantes1672 from '../../assets/backgrounds/vacantes-1672.webp'
 
@@ -25,7 +25,7 @@ export const PHOTO_BACKGROUNDS = {
   ],
   login: [
     { src: login960, width: 960 },
-    { src: login1568, width: 1568 },
+    { src: login1915, width: 1915 },
   ],
 } as const satisfies Record<string, readonly [Variant, Variant]>
 
@@ -36,7 +36,7 @@ export type PhotoBackgroundName = keyof typeof PHOTO_BACKGROUNDS
  * está abajo: anclarla por abajo evita que se corte en ventanas anchas.
  */
 export const PHOTO_POSITIONS: Record<PhotoBackgroundName, string> = {
-  vacantes: 'object-center',
+  vacantes: 'object-left lg:object-center',
   descripcionVacante: 'object-bottom',
   login: 'object-center',
 }

@@ -600,106 +600,201 @@ Nota: antes de cada tarea se consulta `modern-web-guidance` (dark mode, `light-d
 
 ## Fase 16 · T-FE-16: shell y navegación
 
-- [ ] **T-FE-16.01 · Cabecera común**
+- [x] **T-FE-16.01 · Cabecera común**
   - RF: RF-B-01 (CA-01-10); RNF-FE-03, RNF-FE-05.
   - Depende de: T-FE-15.06.
   - Hecho cuando: `AppShell` muestra la marca (enlace a `/`), el enlace al panel con sesión o a «Acceso reclutadores» sin ella, y el idioma, el tema y el logout con sesión (reutiliza `LogoutButton`, `useAuth`, `Link` y `LanguageSelector`). Es transparente y superpuesta en login, landing y detalle público, y sólida con tokens en el panel y los formularios. Hay tests por estado de sesión y por ruta.
+  - Nota: `app/SiteHeader.tsx` tiene la marca (`BrandLogo` enlazado a `/`), un único `<nav>` «Navegación principal» con «Panel» si hay sesión o «Acceso reclutadores» si no (oculto en el propio login), idioma, tema y «Cerrar sesión» con sesión. La página actual se marca con `aria-current="page"` y subrayado, no solo con color (guía `navbar`). Es una sola fila que salta de línea en móvil; con un enlace no hace falta menú desplegable. El «Cerrar sesión» sale del panel y pasa a la cabecera. `app/photoRoutes.ts` decide la variante: hoy solo el login es pantalla con foto (cabecera transparente y superpuesta, sin selector de tema); la landing y el detalle público se suman en T-FE-17.01 y T-FE-17.06. En el resto, la cabecera es sólida (`bg-surface`, `border-line`). El logotipo del panel del login se retira porque la marca ya está en la cabecera.
 
-- [ ] **T-FE-16.02 · Pie de página**
+- [x] **T-FE-16.02 · Pie de página**
   - RF: RNF-FE-01.
   - Depende de: T-FE-16.01.
   - Hecho cuando: hay un pie mínimo sin textos fijos, con estilo cristal en las pantallas con foto, y la prueba de paridad sigue verde.
+  - Nota: `app/SiteFooter.tsx` muestra producto · año · lema traducido («Contratar por evidencia, no por CV.»), superpuesto en las pantallas con foto. Corrección tras revisión: casi imperceptible, sin fondo ni desenfoque, con borde superior muy tenue (`border-line/30`; sobre la foto `border-glass-line/30`, un 6 % de blanco) y texto pequeño que mantiene el contraste legible.
 
-- [ ] **T-FE-16.03 · Saltar al contenido**
+- [x] **T-FE-16.03 · Saltar al contenido**
   - RF: RNF-FE-05.
   - Depende de: T-FE-16.01.
   - Hecho cuando: el primer Tab muestra «Saltar al contenido» y Enter lleva el foco a `<main>`; lo verifica un test.
+  - Nota: `app/SkipLink.tsx` es el primer elemento enfocable; aparece al recibir el foco. Lleva al `h1` de la página dentro de `<main id="contenido">` o, si no hay, al propio `<main>` (`tabindex="-1"`), como recomienda la guía `accessibility`. Comprobado también en Chrome con teclado real. Cierre de la fase: `npm run test` (60 archivos, 602 tests), `npm run lint` y `npm run build` en verde; sin scroll horizontal a 360 y 1280 px en landing, login y panel.
 
 ## Fase 17 · T-FE-17: rediseño por pantalla
 
 Nota: la landing y el detalle público usan las fotos `src/assets/vacantes.png` y `src/assets/descripcion_vacante.png` con el estilo cristal (T-FE-15.04): texto blanco, componentes sin color y desenfoque transparente que no tapa el fondo. Cada pantalla conserva sus tests de comportamiento.
 
-- [ ] **T-FE-17.01 · Landing: fondo y maquetación**
+- [x] **T-FE-17.01 · Landing: fondo y maquetación**
   - RF: RF-B-05; RNF-FE-03.
   - Depende de: T-FE-15.05, T-FE-16.01.
   - Hecho cuando: `PhotoBackground` muestra `vacantes` a pantalla completa. Desde 768 px hay dos columnas: a la izquierda, un panel de filtros `GlassPanel` fijo (`sticky`) con título, introducción, filtros y recuento; a la derecha, las vacantes. Por debajo de 768 px los filtros van arriba en un panel plegable. Todo el texto es blanco y ningún componente tiene color. Los tests de T-FE-10 siguen verdes.
+  - Nota: la landing es un `PhotoScreen` con `vacantes`. Desde 768 px tiene dos columnas: `aside` «Filtrar vacantes» fijo con `GlassPanel` (título, introducción, recuento y filtros) y la columna de vacantes. En móvil los filtros van en `<details>` plegado (guía `search-hidden-content`) y el margen superior se amplía para que la cabecera de tres líneas no se monte. `photoRoutes` incluye ya landing y detalle: la cabecera y el pie son transparentes y no se ofrece el selector de tema (solo aparece en panel, formularios y 404).
+  - Ajuste (revisión de la landing): desde 1024 px las columnas tienen ancho fijo (`lg:grid-cols-[18rem_minmax(0,30rem)]`) y van a la izquierda, dejando libre ~34 % de la foto a 1280 px y ~56 % a 1920 px. Las `option` de los `select` sobre foto usan fondo `--canvas` y texto `--fg` (antes, blanco sobre blanco). Contraste mínimo medido 5,24:1.
 
-- [ ] **T-FE-17.02 · Landing: recuento siempre visible**
+- [x] **T-FE-17.02 · Landing: recuento siempre visible**
   - RF: RF-B-05 (CA-05-02, CA-05-07).
   - Depende de: T-FE-17.01.
   - Hecho cuando: el panel de filtros muestra en su `role="status"` el total de vacantes sin filtros, o el resultado con filtros, incluido 0, con textos en `es.json` y `en.json` y `formatNumber`; hay tests sin filtros, con filtros y con resultado 0.
+  - Nota: el recuento siempre está visible en el `role="status"` del panel de filtros: «N vacante(s) publicada(s)» sin filtros y «N vacante(s) con estos filtros» con filtros, incluido 0, con `formatNumber` y en ES/EN.
 
-- [ ] **T-FE-17.03 · Landing: una vacante por pantalla**
+- [x] **T-FE-17.03 · Landing: una vacante por pantalla**
   - RF: RF-B-05 (CA-05-04); RNF-FE-03.
   - Depende de: T-FE-17.01.
   - Hecho cuando: cada vacante ocupa la altura visible con `scroll-snap` (`mandatory` desde 768 px y `proximity` en móvil). La tarjeta `GlassPanel` solo muestra título, nivel · modalidad, ubicación, habilidades obligatorias en chips cristal y el enlace «Ver descripción». Un test comprueba que no incluye la descripción y que el enlace va a `/jobs/:id`.
+  - Nota: cada vacante ocupa `min-h-[calc(100svh-6rem)]` con `snap-start`. `html:has([data-route="home"])` aplica `scroll-snap-type: y proximity` y `mandatory` desde 48rem, con `scroll-padding-top`. La tarjeta `GlassPanel` muestra título, nivel · modalidad · ubicación, obligatorias en `Chip` y un único enlace «Ver descripción» con el título en texto oculto. El enlace lleva los filtros activos. Comprobado en Chrome: una sola vacante en el centro de la pantalla a 1280 y 360 px y sin scroll horizontal.
 
-- [ ] **T-FE-17.04 · Landing: carga al hacer scroll**
+- [x] **T-FE-17.04 · Landing: carga al hacer scroll**
   - RF: RF-B-05 (CA-05-02, CA-05-03); RNF-FE-05.
   - Depende de: T-FE-17.03.
   - Hecho cuando: un centinela con `IntersectionObserver` pide la página siguiente cerca de la última vacante. «Cargar más» se mantiene con estilo cristal como alternativa accesible, y se conservan el foco en la primera vacante nueva y el error con reintento. Hay test con un stub de `IntersectionObserver` en `src/test/setup.ts` y los tests de T-FE-10 siguen verdes.
+  - Nota: un centinela con `IntersectionObserver` (`rootMargin` 50 %) pide la página siguiente; sin repetir petición mientras carga y desaparece al terminar. Desde el scroll el foco no se mueve; desde «Cargar más», que se mantiene como alternativa accesible, va a la primera vacante nueva. Stub en `test/intersectionObserver.ts`.
 
-- [ ] **T-FE-17.05 · Landing: estados de carga, vacío y error**
+- [x] **T-FE-17.05 · Landing: estados de carga, vacío y error**
   - RF: RF-B-05 (CA-05-05, CA-05-06).
   - Depende de: T-FE-17.01.
   - Hecho cuando: los estados se muestran en `GlassPanel` con texto blanco, centrados en la columna de vacantes, y sus tests siguen verdes.
+  - Nota: carga, vacío y error en `GlassPanel` a pantalla completa en la columna de vacantes.
 
-- [ ] **T-FE-17.06 · Detalle público con foto**
+- [x] **T-FE-17.06 · Detalle público con foto**
   - RF: RF-B-06 (CA-06-01 a CA-06-04); RNF-FE-03.
   - Depende de: T-FE-15.05.
   - Hecho cuando: `PhotoBackground` muestra `descripcion_vacante` a pantalla completa. Un `GlassPanel` legible (60–75 caracteres por línea) contiene título, metadatos, descripción completa y requisitos con chips cristal. El aviso de «cerrada» se distingue con icono y negrita, sin color. «Volver a las vacantes» conserva los filtros. Hay test del fondo y los tests de T-FE-11 siguen verdes.
+  - Nota: el detalle es un `PhotoScreen` con `descripcionVacante` y un `GlassPanel` de `max-w-[70ch]`. El aviso de cerrada lleva icono, borde y negrita, sin token de color. «Volver a las vacantes» reconstruye la landing con los filtros recibidos en la URL del detalle. Requisitos con `Chip`. Contraste medido en Chrome con el peor píxel del fondo tras cada texto: el cielo del atardecer bajaba a 1,44:1. Corrección: `GlassPanel` oscurece el fondo con `backdrop-brightness-50` (no tapa la foto ni añade color) y en el tema de foto el texto secundario pasa a blanco al 95 % / 90 %. Mínimo medido: 4,59:1 en 48 textos de landing y detalle a 1280 y 360 px.
+  - Ajuste (revisión de la landing): el panel va a la izquierda desde 768 px (`md:mx-0`, `lg:px-10`) y deja libre la mitad derecha de la foto a 1280 px.
+  - Ajuste 2: la foto se ancla por abajo (`object-bottom`, `PHOTO_POSITIONS`) para que el portátil no se corte en ventanas anchas. En las pantallas con foto la cabecera va fija: se oculta al bajar y reaparece al subir, sin volver arriba del todo (`app/useHeaderReveal.ts`), con cristal fuera de la zona superior y `focus-within` para que el foco nunca quede tapado. Tests: `headerReveal.test.tsx`.
 
-- [ ] **T-FE-17.07 · Login con fondo optimizado**
+- [x] **T-FE-17.07 · Login con fondo optimizado**
   - RF: RF-B-01; RNF-FE-04.
   - Depende de: T-FE-15.05.
   - Hecho cuando: el login usa `PhotoBackground` y `GlassPanel` sin cambiar su comportamiento, y los tests de T-FE-01, T-FE-02 y T-FE-12.02 siguen verdes.
+  - Nota: el login ya usaba `PhotoScreen` (`login` en WebP) y `GlassPanel` desde T-FE-15.04; aquí se añade el test del fondo. Al compartir `GlassPanel`, también gana el oscurecimiento del fondo de T-FE-17.06.
 
-- [ ] **T-FE-17.08 · Panel con filtro por estado**
+- [x] **T-FE-17.08 · Panel con filtro por estado**
   - RF: RF-B-04 (CA-04-06); RNF-FE-03.
   - Depende de: T-FE-16.01.
   - Hecho cuando: hay un filtro por estado con recuento y estilo de tokens claro/oscuro; un test comprueba el filtrado y que la URL conserva el estado (patrón de `filterParams.ts`).
+  - Nota: el filtro por estado es un grupo de radios nativos (Tab y flechas) presentado como control segmentado: «Todas (N)», «Borrador (N)», «Publicada (N)» y «Cerrada (N)». Los recuentos se calculan en cliente sobre la lista completa. La opción elegida se marca con relleno y negrita, no solo con color. El estado va en `?status=` (`panelFilterParams.ts`, patrón de `filterParams.ts`). Hay mensaje propio para un estado sin vacantes.
 
-- [ ] **T-FE-17.09 · Selector de habilidades buscable**
+- [x] **T-FE-17.09 · Selector de habilidades buscable**
   - RF: RF-B-02 (CA-02-01, CA-02-03); RF-B-03 (CA-03-06).
   - Depende de: T-FE-15.03.
   - Hecho cuando: `SkillPicker` tiene un buscador por nombre o slug, mantiene la agrupación por categoría y muestra arriba las seleccionadas; un test con 33 o más habilidades cubre el filtro, la selección y el teclado; se reutiliza `skillSelection.ts`.
+  - Nota: `SkillPicker` tiene un buscador (`input type=search`) que ignora mayúsculas y acentos y busca por nombre o slug (`skillSearch.ts`). Mantiene la agrupación por categoría y las seleccionadas siguen visibles aunque no coincidan. En `RequirementsEditor` la lista de requisitos elegidos (con su tipo) va antes del buscador. Test con un catálogo de 33 habilidades y uso solo con teclado.
 
-- [ ] **T-FE-17.10 · Formulario de vacante por secciones**
+- [x] **T-FE-17.10 · Formulario de vacante por secciones**
   - RF: RF-B-03 (CA-03-01 a CA-03-05).
   - Depende de: T-FE-17.09.
   - Hecho cuando: hay secciones con encabezado y contador de caracteres en título y descripción (límites de `jobPostingValidation.ts`); los tests de foco y errores de T-FE-12.02 siguen verdes.
+  - Nota: secciones «Datos de la vacante», «Ubicación» y «Requisitos» con `h2`. En «Requisitos» la leyenda del grupo queda solo para lectores de pantalla. Las secciones no usan `aria-labelledby`, porque «Ubicación» duplicaría la etiqueta del campo. El contador «actual/máximo» de título y descripción va en `Field` y se asocia con `aria-describedby` sin región viva; al pasarse lo indica con texto («supera el máximo») además de color. Cierre de la fase: `npm run test` (65 archivos, 649 tests), `npm run lint` y `npm run build` en verde.
+
+## Fase 17b · T-FE-17b: estilo banner en landing y detalle
+
+Nota: la referencia es la imagen `Cinematic React Developer Recruitment Banner.png`, en la raíz del repo. La vacante y el detalle van sin caja, con el texto directamente sobre la foto y un velo degradado desde la izquierda. Se aplican la tipografía Inter, el azul de acento (≈ `#1EA7F3`) solo en texto e iconos, la píldora de nivel, un título grande con la habilidad resaltada, una fila de datos con iconos, un botón píldora blanco y aros decorativos.
+
+Los filtros pasan a una barra compacta bajo la cabecera. No hay subtítulo, porque la lista no trae la descripción, y se mantiene el alcance de la 001, sin postulación. Cambia el criterio de la 13.4 sobre la fuente y el color: ver `plan.md`, sección 13.5.
+
+- [x] **T-FE-17b.01 · Tokens, fuente y velo**
+  - RF: RNF-FE-03.
+  - Hecho cuando:
+    - `.photo-theme` define `--accent` y `--fg-soft`, y `@theme inline` expone `accent` y `fg-soft`;
+    - Inter variable (latin, `woff2`) está en `src/assets/fonts/` con su `OFL.txt`, cargada con `@font-face` y `font-display: swap`, y solo se aplica en `.photo-theme`;
+    - `PhotoScreen` acepta `scrim="left"` y pinta un degradado oscuro que no tapa la derecha de la foto;
+    - tests de CSS y de la primitiva.
+  - Nota: Inter variable latin (48 KB) en `src/assets/fonts/` con `OFL.txt`, `@font-face` local con `font-display: swap`; solo `.photo-theme` la usa (también el login). `--accent: #1ea7f3` (6,9:1 sobre `--canvas`) y `--fg-soft` al 80 %. `PhotoScreen scrim="left"` pinta `.photo-scrim-left`: degradado a la derecha desde 1024 px y velo uniforme en móvil. Tests: `bannerParts.test.tsx`; se actualiza el test de identidad que prohibía `@font-face`.
+- [x] **T-FE-17b.02 · Habilidad resaltada en el título**
+  - RF: RF-B-05 (CA-05-04).
+  - Hecho cuando: `highlightSkill(title, skills)` divide el título en partes `{ text, accent }`. Resalta la primera habilidad obligatoria que aparezca como palabra, sin distinguir mayúsculas ni acentos, y reutiliza la normalización de `skillSearch.ts`. Hay tests unitarios.
+  - Nota: `highlightSkill.ts` normaliza carácter a carácter con `fold` (exportado de `skillSearch.ts`) y corta el texto original; exige palabra completa (admite `Node.js`, `C#`). Componente `BannerTitle` (h1/h2, `clamp(2.5rem,5vw,4.75rem)`, semibold, `tracking-tight`).
+- [x] **T-FE-17b.03 · Primitivas del banner**
+  - Hecho cuando:
+    - `CategoryPill` (icono `</>` en acento y texto), `MetaRow` (modalidad, ubicación si la hay y fecha de publicación, con iconos y separadores verticales) y `DecorativeRings` existen;
+    - los iconos son `aria-hidden` y los aros no se anuncian;
+    - hay tests.
+  - Nota: `CategoryPill`, `MetaRow` (lista con nombre «Datos de la vacante» y prefijos solo para lectores), `DecorativeRings` (fijos, `-z-[4]`, desde 1024 px) e `icons.tsx` (SVG de línea, `aria-hidden`).
+- [x] **T-FE-17b.04 · Vacante estilo banner**
+  - RF: RF-B-05 (CA-05-04).
+  - Depende de: T-FE-17b.01–03.
+  - Hecho cuando:
+    - `PublicJobCard` es un `article` sin cristal, con píldora de nivel, `h2` grande con el acento, `MetaRow`, chips de las obligatorias y el botón píldora blanco «Ver descripción →» (con el título para lectores de pantalla);
+    - no muestra la descripción;
+    - se actualizan los tests de T-FE-17.03.
+  - Nota: `PublicJobCard` sin `GlassPanel`: píldora de nivel, `BannerTitle`, `MetaRow`, chips y enlace píldora `bg-fg text-canvas`. La landing usa `scrim="left"` y los aros; la columna es `max-w-[46rem]` a la izquierda.
+- [x] **T-FE-17b.05 · Barra de filtros**
+  - RF: RF-B-05 (CA-05-02, CA-05-07).
+  - Hecho cuando:
+    - desde 768 px el `h1` «Vacantes abiertas», el recuento (`role=status`), Nivel y Habilidad van en una barra fina fija bajo la cabecera, que se oculta y reaparece con ella (`useHeaderReveal`);
+    - en móvil se mantiene el `<details>` plegable;
+    - los tests de recuento, URL, carga al hacer scroll y estados siguen en verde.
+  - Nota: el `aside` es fijo desde 768 px (`md:top-16`), `md:pointer-events-none` con el panel `pointer-events-auto`, y se traslada con `useHeaderReveal` (`data-hidden`; `focus-within` lo devuelve). Se quita la introducción. `PublicJobFilters` pasa a fila compacta en escritorio. `scroll-padding-top: 9rem` desde 768 px. El contenedor tiene `snap-start` para que la carga no salte a la primera vacante (en móvil escondía la cabecera).
+  - Corrección: la barra no se ocultaba tras elegir un filtro con el ratón, porque el foco seguía en el `select` y `focus-within` la mantenía visible; lo mismo le pasaba a la cabecera con el idioma. Tampoco sirve `:focus-visible`: Chrome lo activa al pulsar cualquier tecla en el desplegable. Ahora `useHeaderReveal(enabled, ref)` solo revela si el foco entra en la barra o la cabecera tras un Tab, y el puntero anula la marca. Además, `.photo-theme optgroup` usa fondo `--canvas` y texto `--fg-soft`, porque los nombres de categoría del filtro de habilidad salían blanco sobre blanco. Verificado en Chrome con clic de ratón real.
+  - Corrección (parpadeo al filtrar): antes, al cambiar un filtro se descartaban las vacantes, aparecía «Cargando…» y el recuento se vaciaba, así que la barra encogía y volvía a crecer. Ahora se mantienen los resultados anteriores atenuados (`opacity-60`, `aria-busy`) con su recuento (`ListState.filtered`) hasta que llegan los nuevos, y se sustituyen con `withFilterTransition`: View Transition marcada con `data-transition="filter"`, un cruce de 200 + 320 ms sin acercamiento y sin animación con movimiento reducido. «Cargando…» queda solo para la primera carga. «Quitar filtros» reserva su sitio (`visibility: hidden`, `tabindex=-1` y `aria-hidden` sin filtros; en móvil, `max-md:hidden`). Comprobado en Chrome muestreando cada frame: nunca aparece «Cargando…», hay una sola transición y la barra solo cambia de ancho dentro del fundido. Tests: `filterTransition.test.tsx`.
+- [x] **T-FE-17b.06 · Detalle sin panel**
+  - RF: RF-B-06 (CA-06-01 a CA-06-04).
+  - Hecho cuando:
+    - el detalle tiene la misma cabecera de banner (píldora, título con acento y `MetaRow`), con la descripción (máximo 65 caracteres por línea) y los requisitos sobre el velo, sin `GlassPanel`;
+    - el aviso de cerrada mantiene el icono y la negrita;
+    - se actualizan los tests de T-FE-17.06.
+  - Nota: detalle sin cristal sobre `scrim="left"`: «Volver a las vacantes», píldora, `BannerTitle` h1 con la obligatoria en acento, `MetaRow`, aviso de cerrada, descripción `max-w-[65ch]` y requisitos. La ficha completa («Datos de la vacante»: fechas, «No aplica»…) va al final, así se conservan los tests de T-FE-11.
+  - Ajuste: el paso entre la landing y el detalle, en ambos sentidos y también con «atrás» del navegador, usa la View Transitions API. Lo hace `app/viewTransition.ts`, llamado desde `RouterProvider`, con `flushSync`. La pantalla anterior se desvanece en 280 ms y la nueva aparece en 520 ms con un leve `scale(1.015)` que se asienta. La cabecera (`view-transition-name: site-header`) queda quieta. No se anima con movimiento reducido ni sin soporte del navegador (mejora progresiva), ni en el resto de rutas. El vacío de la landing va sin panel, con titular de banner a la izquierda y descripción en `text-fg-soft`; carga y error siguen en cristal. Tests: `app/viewTransition.test.tsx` y `landingPhoto.test.tsx`. Verificado en Chrome: la transición arranca y termina en ida y vuelta, y el foco acaba en el `h1`.
+- [x] **T-FE-17b.07 · Verificación visual**
+  - Hecho cuando:
+    - hay capturas por CDP a 360, 1280 y 1920 px, comparadas con el banner;
+    - el contraste medido en el peor píxel es ≥ 4.5 en el texto normal y ≥ 3 en el título grande;
+    - no hay scroll horizontal y se ve una vacante por pantalla;
+    - test, lint y build en verde.
+  - Nota: Chrome con CDP a 360, 1280 y 1920 px: Inter cargada y título de 40, 64 y 76 px; sin scroll horizontal; en móvil arranca arriba con la cabecera visible. Contraste en el peor píxel, 80 textos: mínimo 4,68 (título del detalle). Lighthouse sobre `vite preview` con MSW: landing 98/100/96/100 (LCP 2,1 s, CLS 0) y detalle 98/100/96/100 (LCP 2,0 s, CLS 0). `npm run test` (68 archivos, 675 tests), `npm run lint` y `npm run build` en verde.
 
 ## Fase 18 · T-FE-18: tests, CI y evidencia
 
-- [ ] **T-FE-18.01 · Job `frontend-test` en CI**
+- [x] **T-FE-18.01 · Job `frontend-test` en CI**
   - RF: RNF-FE-01, RNF-FE-02.
   - Depende de: T-FE-13.04.
   - Hecho cuando: `.gitlab-ci.yml` tiene un job bloqueante que extiende `.frontend` y ejecuta `npm run test`; la pipeline está verde y fallaría si faltara una clave en `en.json`.
+  - Nota: el job `frontend-test` (etapa `test`, extiende `.frontend`, bloqueante) ejecuta `npm run test`, que incluye `dictionaryParity.test.ts`. Lo protege `src/ci/pipeline.test.ts`, que lee `.gitlab-ci.yml` como texto, sin dependencias. El YAML se validó con PyYAML. Hay que confirmar la pipeline real de GitLab en el MR: aquí no se puede ejecutar.
+  - Hallazgo al reproducir CI: el `node_modules` local tenía TypeScript 5.9.3, pero el lock fija 6.0.3 (lo que instalan Docker y CI). Con TS 6, el stub `src/test/intersectionObserver.ts` (T-FE-17.04) rompía `tsc -b` por faltar `scrollMargin`, así que `frontend-build` y la imagen `web` habrían fallado. Corregido; desde entonces se trabaja con `npm ci`.
 
-- [ ] **T-FE-18.02 · Deriva del contrato en CI**
+- [x] **T-FE-18.02 · Deriva del contrato en CI**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: T-FE-18.01.
   - Hecho cuando: un job exporta `/openapi.json` del backend, regenera los tipos y falla con `git diff --exit-code` si cambian `openapi/openapi.json` o `types.gen.ts`.
+  - Nota: `contract-export` (`.backend`, etapa `lint`) escribe `app.openapi()` con `indent=2` en `frontend/openapi/openapi.json` como artefacto. `frontend-contract` (`.frontend`, `needs: contract-export`) instala git, ejecuta `npm run generate:api` y `git diff --exit-code` sobre el contrato y `types.gen.ts`. Simulado en local: el export es idéntico byte a byte al versionado (exit 0). Con un campo añadido al esquema `SkillOut`, el diff da exit 1 (ficheros restaurados después).
 
-- [ ] **T-FE-18.03 · Smoke del frontend contra el backend real**
+- [x] **T-FE-18.03 · Smoke del frontend contra el backend real**
   - RF: RF-B-05; RNF-FE-09.
   - Depende de: T-FE-18.01.
   - Hecho cuando: `docker-smoke` comprueba que el frontend servido responde y que `/api/v1/job-openings` y `/api/v1/skills` pasan por el proxy/nginx; la pipeline está verde.
+  - Nota: `docker-smoke` comprueba desde el contenedor `web`, porque en CI no se publican puertos, la portada (`<div id="root">`), `/api/v1/job-openings` (`"items"`) y `/api/v1/skills` (array JSON) a través de nginx. Ejecutado en local con el compose de CI en un proyecto aislado (`nexotech-fase18`, `--env-file .env.example`): las tres comprobaciones pasan. Proyecto, volumen e imágenes eliminados después.
 
-- [ ] **T-FE-18.04 · Tests del rediseño**
+- [x] **T-FE-18.04 · Tests del rediseño**
   - RF: RNF-FE-01, RNF-FE-05, RNF-FE-06.
   - Depende de: T-FE-14 a T-FE-17.
   - Hecho cuando: hay tests de contraste de tokens, tema, `lang`, título, foco al navegar, cabecera por sesión y ruta, recuento de la landing, carga al hacer scroll, fondos fotográficos, búsqueda de habilidades y filtro por estado, todos en verde. Sin `axe-core` ni otras dependencias: la accesibilidad se verifica con Lighthouse y la checklist.
+  - Nota: las áreas que pide la tarea ya tenían tests de las fases 14 a 17b. Se añade `src/test/redesignCoverage.test.ts`, que relaciona cada área con su archivo de tests y falla si se borra. También comprueba que no hay `axe-core`, `pa11y` ni `lighthouse` como dependencias.
 
-- [ ] **T-FE-18.05 · Evidencia de calidad con el backend real**
+- [x] **T-FE-18.05 · Evidencia de calidad con el backend real**
   - RF: RNF-FE-03 a RNF-FE-08.
   - Depende de: T-FE-18.04.
   - Hecho cuando: el informe de Lighthouse sobre `vite preview` con el backend real y datos de demo, en claro y oscuro, cumple los umbrales; las capturas a 360, 768 y 1280 px de las seis pantallas en ambos temas no tienen scroll horizontal; en la landing hay exactamente una vacante visible a la vez y el texto blanco sobre la foto desenfocada mide ≥ 4.5:1; todo va adjunto al MR.
+  - Nota: medido contra el backend real en Docker con el seed de demo (33 habilidades, reclutador y vacante «Backend Python semi-senior») más dos vacantes creadas en el recorrido. Se usó el build de producción servido por nginx en lugar de `vite preview`: es el mismo `dist`.
+    - 36 capturas (6 pantallas × 360/768/1280 × claro/oscuro): ninguna con scroll horizontal; la landing muestra exactamente 1 vacante visible de 3 en todos los anchos.
+    - Contraste en el peor píxel sobre la foto, 64 textos: mínimo 4,68:1.
+    - Lighthouse (mediana de 5, claro y oscuro, en landing, detalle, login y 404): Accesibilidad, Buenas prácticas y SEO 100 en todas; LCP ≤ 1,1 s; CLS ≤ 0,02.
+    - Rendimiento: no es fiable en esta máquina. Con Docker Desktop activo aparecen tareas «no atribuibles» de 1,2–1,9 s que no son de la app (su JS suma unos 110 ms). Una página HTML estática sin JS saca 73 en 2 de 5 ejecuciones por lo mismo. Las ejecuciones limpias dan 99–100. Hay que repetir la medición de Rendimiento en un entorno sin esa carga.
+    - Las capturas y los informes están en el scratchpad de la sesión: pendiente adjuntarlos al MR.
 
 - [ ] **T-FE-18.06 · Cierre de la feature 001 en el frontend**
   - RF: RF-B-01 a RF-B-07 (parte frontend); RNF-FE-01 a RNF-FE-09.
   - Depende de: T-FE-18.01 a T-FE-18.05.
   - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` están verdes; el recorrido manual de los pasos 1 y 2 de la demo contra el backend real, en ES y EN y en ambos temas, va adjunto al MR; se han pasado `/security-review` y un code-reviewer final sobre el diff contra `main`.
+  - Estado: **abierta**.
+  - Hecho:
+    - `npm run test` (72 archivos, 716 tests), `npm run lint` y `npm run build` en verde con las dependencias del lock (TS 6).
+    - Recorrido automatizado en Chrome de los pasos 1 y 2 de la demo contra el backend real, en ES con tema claro y en EN con tema oscuro: login, crear borrador, publicar, verla en la landing (habilidad resaltada) y abrir el detalle. Sin fallos.
+    - `/security-review`: sin hallazgos.
+  - Pendiente, del code-reviewer final (sin bloqueantes, 4 importantes):
+    1. `JobPostingFormPage` no registra el borrador `new`, así que se incumple CA-B-01-11: al caducar la sesión se pierde la vacante a medio escribir. Confirmado.
+    2. En la edición, un 422 de validación muestra «error inesperado» en el aviso superior (`jobPostingErrorKey` no incluye esos códigos) y un 409 produce dos alertas. Confirmado.
+    3. Hay que commitear la CI, los tests de la fase 18 y el arreglo de `scrollMargin`, y adjuntar al MR una pipeline real en verde.
+    4. Hay que adjuntar al MR la evidencia de T-FE-18.05.
+  - Menores anotados: carrera entre «Cargar más» y un cambio de filtro; falta `key` por id en la edición; regiones vivas y foco al reintentar; selector de habilidad con un slug desconocido; promesa sin capturar en el logout; «Recuérdame» y «Regístrate» sin función; recursos sin usar y licencia de Inter en `THIRD_PARTY.md`.
 
 ## Pendiente fuera de este archivo
 

@@ -28,36 +28,36 @@
  */
 
 :root {
-  --canvas-light: #f5f7fb;
-  --canvas-dark: #0f172a;
-  --surface-light: #ffffff;
-  --surface-dark: #152036;
-  --sunken-light: #eef1f6;
-  --sunken-dark: #0b1222;
-  --hover-light: #e4e9f1;
-  --hover-dark: #1e2a44;
-  --fg-light: #0f172a;
-  --fg-dark: #f1f5f9;
-  --fg-muted-light: #334155;
-  --fg-muted-dark: #cbd5e1;
-  --fg-subtle-light: #4a5568;
-  --fg-subtle-dark: #9aa8bc;
-  --line-light: #d5dbe5;
-  --line-dark: #24324b;
-  --line-strong-light: #717c8f;
-  --line-strong-dark: #6b7a91;
-  --brand-light: #1d4ed8;
-  --brand-dark: #1e40af;
-  --brand-hover-light: #1e40af;
-  --brand-hover-dark: #1d4ed8;
-  --on-brand-light: #ffffff;
-  --on-brand-dark: #ffffff;
-  --link-light: #1d4ed8;
-  --link-dark: #93c5fd;
-  --link-hover-light: #1e3a8a;
-  --link-hover-dark: #bfdbfe;
-  --focus-light: #1d4ed8;
-  --focus-dark: #93c5fd;
+  --canvas-light: #f2f0e9;
+  --canvas-dark: #010405;
+  --surface-light: #f9f8f4;
+  --surface-dark: #0b1717;
+  --sunken-light: #e8e5db;
+  --sunken-dark: #070c0b;
+  --hover-light: #dedad0;
+  --hover-dark: #162728;
+  --fg-light: #010405;
+  --fg-dark: #f2f0e9;
+  --fg-muted-light: #263738;
+  --fg-muted-dark: #a0a69c;
+  --fg-subtle-light: #3b4a48;
+  --fg-subtle-dark: #a0a69c;
+  --line-light: #d3cfc3;
+  --line-dark: #263738;
+  --line-strong-light: #575d55;
+  --line-strong-dark: #7a8075;
+  --brand-light: #543319;
+  --brand-dark: #b58a50;
+  --brand-hover-light: #3e2512;
+  --brand-hover-dark: #c9a26b;
+  --on-brand-light: #f2f0e9;
+  --on-brand-dark: #010405;
+  --link-light: #543319;
+  --link-dark: #b58a50;
+  --link-hover-light: #3e2512;
+  --link-hover-dark: #d4b07c;
+  --focus-light: #543319;
+  --focus-dark: #b58a50;
   --danger-light: #b91c1c;
   --danger-dark: #dc2626;
   --danger-hover-light: #991b1b;
@@ -82,7 +82,7 @@
   --warning-soft-dark: #2b2210;
 
   /* Velo para degradados sobre fotos: igual en ambos modos. */
-  --scrim: #020617;
+  --scrim: #010405;
   /* Cristal: blanco translúcido que no tapa la foto (T-FE-15.04). */
   --glass: rgb(255 255 255 / 0.05);
   --glass-line: rgb(255 255 255 / 0.2);
@@ -381,7 +381,7 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgb(2 6 23 / 0.7);
+  background-color: rgb(1 4 5 / 0.7);
 }
 
 /* Indicador de foco visible para quien navega con teclado (RNF-FE-05, T-FE-12.02). */

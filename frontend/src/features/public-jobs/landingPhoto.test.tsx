@@ -80,6 +80,14 @@ describe('landing con foto: fondo y maquetación (T-FE-17.01)', () => {
     expect(photo?.getAttribute('src')).toMatch(/vacantes-1672.*\.webp$/)
   })
 
+  it('en móvil la foto se ancla a la izquierda para que no salga la persona cortada', async () => {
+    renderAt('/')
+    await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
+
+    const photo = landing().closest('.photo-theme')!.querySelector('img')
+    expect(photo).toHaveClass('object-left', 'lg:object-center')
+  })
+
   it('la barra de filtros es de cristal discreto y contiene título, filtros y recuento (T-FE-17b.05)', async () => {
     renderAt('/')
     await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })

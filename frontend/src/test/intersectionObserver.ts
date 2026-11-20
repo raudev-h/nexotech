@@ -9,6 +9,8 @@ const observers = new Set<StubObserver>()
 class StubObserver implements IntersectionObserver {
   readonly root = null
   readonly rootMargin: string
+  /** Exigido por los tipos DOM de TypeScript 6 (versión fijada en el lock). */
+  readonly scrollMargin = '0px'
   readonly thresholds: readonly number[] = [0]
   readonly targets = new Set<Element>()
   private readonly callback: Callback
