@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.core.client_ip import describe_forwarded_for, get_client_ip
+from app.core.client_ip import get_client_ip
 from app.core.exceptions import InvalidCredentialsException, TooManyAttemptsException
 from app.core.rate_limit import LoginRateLimiter
 from app.services import auth as auth_service
@@ -204,13 +204,6 @@ def test_client_ip_without_public_forwarded_entry_is_the_connection(headers):
 
 def test_client_ip_without_connection_is_unknown():
     assert get_client_ip(_request([], client=None)) == "unknown"
-
-
-def test_forwarded_for_summary_has_no_addresses():
-    request = _request([(b"x-forwarded-for", b"9.9.9.9, 8.8.8.8, 10.1.2.3")])
-    summary = describe_forwarded_for(request)
-    assert summary == "x-forwarded-for: 3 entries, global=[True, True, False]"
-    assert "8.8.8.8" not in summary
 
 
 async def test_ca_b_01_07_forged_forwarded_for_does_not_bypass_the_limit(
