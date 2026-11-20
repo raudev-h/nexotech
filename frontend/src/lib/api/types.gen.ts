@@ -191,7 +191,7 @@ export interface paths {
         };
         /**
          * Get Job Opening
-         * @description Any status, drafts included (RF-B-08).
+         * @description Any status, drafts included (RF-B-11).
          */
         get: operations["get_job_opening_v1_recruiter_job_openings__job_opening_id__get"];
         put?: never;

@@ -44,7 +44,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: `app/cors.py` lo añade a `allow_headers`; un test de `test_cors.py` hace el *preflight* desde un origen permitido y la respuesta permite la cabecera.
 
-- [ ] **T-BE-00.06 · Docstrings de H-30** (contrato)
+- [x] **T-BE-00.06 · Docstrings de H-30** (contrato)
   - RF: RF-B-11 (H-30).
   - Depende de: —.
   - Hecho cuando: `app/services/job_openings.py`, `app/schemas/job_openings.py` y `app/api/routers/recruiter_job_openings.py` citan RF-B-11 donde decían RF-B-08 con el significado de 001; contrato regenerado.

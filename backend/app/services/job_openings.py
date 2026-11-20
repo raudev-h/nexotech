@@ -1,5 +1,5 @@
 """Job opening rules: creation, edits by status, lifecycle and visibility
-(RF-B-03 to RF-B-06, RF-B-08).
+(RF-B-03 to RF-B-06, RF-B-11).
 
 Every operation validates everything before touching the session, and saves
 the job opening and its requirements in one transaction.

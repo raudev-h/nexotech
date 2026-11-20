@@ -1,4 +1,4 @@
-"""Job openings: input validation and output shapes (RF-B-03 to RF-B-06, RF-B-08).
+"""Job openings: input validation and output shapes (RF-B-03 to RF-B-06, RF-B-11).
 
 Rules that need the database or the current state (requirements, location by
 work mode, editable fields by status) live in ``services/job_openings.py``.
