@@ -17,13 +17,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.schemas.common import ErrorResponse
+from app.schemas.common import HTML_NOT_ALLOWED_ERROR_TYPE, ErrorResponse
 
 logger = logging.getLogger(__name__)
-
-# Pydantic error types that have their own API error code instead of the
-# generic ``validation_error``.
-HTML_NOT_ALLOWED_ERROR_TYPE = "html_not_allowed"
 
 _REQUEST_LOCATIONS = {"body", "query", "path", "header", "cookie"}
 

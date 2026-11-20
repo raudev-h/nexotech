@@ -4,7 +4,6 @@ Rules that need the database or the current state (requirements, location by
 work mode, editable fields by status) live in ``services/job_openings.py``.
 """
 
-import re
 import uuid
 from datetime import datetime
 from typing import Annotated, Self
@@ -18,7 +17,6 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from app.core.exceptions import HTML_NOT_ALLOWED_ERROR_TYPE
 from app.models import JobOpening
 from app.models.enums import (
     JobOpeningStatus,
@@ -26,7 +24,7 @@ from app.models.enums import (
     SeniorityLevel,
     WorkMode,
 )
-from app.schemas.common import NoNullCharacter
+from app.schemas.common import NoNullCharacter, blank_to_none, reject_html
 from app.schemas.skills import SkillRef
 
 TITLE_MIN_LENGTH = 3
@@ -34,176 +32,6 @@ TITLE_MAX_LENGTH = 120
 DESCRIPTION_MIN_LENGTH = 20
 DESCRIPTION_MAX_LENGTH = 5000
 LOCATION_MAX_LENGTH = 120
-
-# HTML elements (WHATWG living standard) plus obsolete ones browsers still
-# parse. Only these names count as an opening tag, so generics written in
-# technical job ads (List<String>, Promise<void>, Vec<T>) are plain text.
-HTML_ELEMENTS = frozenset(
-    [
-        "a",
-        "abbr",
-        "address",
-        "area",
-        "article",
-        "aside",
-        "audio",
-        "b",
-        "base",
-        "bdi",
-        "bdo",
-        "blockquote",
-        "body",
-        "br",
-        "button",
-        "canvas",
-        "caption",
-        "cite",
-        "code",
-        "col",
-        "colgroup",
-        "data",
-        "datalist",
-        "dd",
-        "del",
-        "details",
-        "dfn",
-        "dialog",
-        "div",
-        "dl",
-        "dt",
-        "em",
-        "embed",
-        "fieldset",
-        "figcaption",
-        "figure",
-        "footer",
-        "form",
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "head",
-        "header",
-        "hgroup",
-        "hr",
-        "html",
-        "i",
-        "iframe",
-        "img",
-        "input",
-        "ins",
-        "kbd",
-        "label",
-        "legend",
-        "li",
-        "link",
-        "main",
-        "map",
-        "mark",
-        "math",
-        "menu",
-        "meta",
-        "meter",
-        "nav",
-        "noscript",
-        "object",
-        "ol",
-        "optgroup",
-        "option",
-        "output",
-        "p",
-        "param",
-        "picture",
-        "pre",
-        "progress",
-        "q",
-        "rp",
-        "rt",
-        "ruby",
-        "s",
-        "samp",
-        "script",
-        "search",
-        "section",
-        "select",
-        "slot",
-        "small",
-        "source",
-        "span",
-        "strong",
-        "style",
-        "sub",
-        "summary",
-        "sup",
-        "svg",
-        "table",
-        "tbody",
-        "td",
-        "template",
-        "textarea",
-        "tfoot",
-        "th",
-        "thead",
-        "time",
-        "title",
-        "tr",
-        "track",
-        "u",
-        "ul",
-        "var",
-        "video",
-        "wbr",
-        "acronym",
-        "applet",
-        "basefont",
-        "bgsound",
-        "big",
-        "blink",
-        "center",
-        "dir",
-        "font",
-        "frame",
-        "frameset",
-        "image",
-        "isindex",
-        "keygen",
-        "marquee",
-        "menuitem",
-        "nobr",
-        "noembed",
-        "noframes",
-        "plaintext",
-        "rb",
-        "rtc",
-        "strike",
-        "tt",
-        "xmp",
-    ]
-)
-
-# Rejected (CA-B-03-10): "<" + a known element name followed by a space, "/"
-# or ">"; any closing tag "</x"; and "<!" (comments, doctype, CDATA). Case
-# does not matter: browsers parse <SCRIPT> like <script>.
-_HTML_TAG = re.compile(
-    r"<!|</[a-z]|<(?:"
-    + "|".join(sorted(HTML_ELEMENTS, key=len, reverse=True))
-    + r")(?=[\s/>])",
-    re.IGNORECASE,
-)
-
-
-def _reject_html(value: str) -> str:
-    if _HTML_TAG.search(value):
-        raise PydanticCustomError(
-            HTML_NOT_ALLOWED_ERROR_TYPE, "HTML tags are not allowed"
-        )
-    return value
-
-
-def _blank_to_none(value: str | None) -> str | None:
-    return value or None
 
 
 # strip_whitespace runs before the length check, so a value made only of
@@ -214,7 +42,7 @@ Title = Annotated[
         strip_whitespace=True, min_length=TITLE_MIN_LENGTH, max_length=TITLE_MAX_LENGTH
     ),
     NoNullCharacter,
-    AfterValidator(_reject_html),
+    AfterValidator(reject_html),
 ]
 Description = Annotated[
     str,
@@ -224,7 +52,7 @@ Description = Annotated[
         max_length=DESCRIPTION_MAX_LENGTH,
     ),
     NoNullCharacter,
-    AfterValidator(_reject_html),
+    AfterValidator(reject_html),
 ]
 Location = Annotated[
     Annotated[
@@ -233,7 +61,7 @@ Location = Annotated[
         NoNullCharacter,
     ]
     | None,
-    AfterValidator(_blank_to_none),
+    AfterValidator(blank_to_none),
 ]
 
 

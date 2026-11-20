@@ -49,7 +49,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: `app/services/job_openings.py`, `app/schemas/job_openings.py` y `app/api/routers/recruiter_job_openings.py` citan RF-B-11 donde decían RF-B-08 con el significado de 001; contrato regenerado.
 
-- [ ] **T-BE-00.07 · `reject_html` y `blank_to_none` en `schemas/common.py`**
+- [x] **T-BE-00.07 · `reject_html` y `blank_to_none` en `schemas/common.py`**
   - RF: spec §10.1 (P-10).
   - Depende de: —.
   - Hecho cuando: las dos funciones son públicas en `schemas/common.py`, `schemas/job_openings.py` las importa y los tests de 001 pasan sin cambios.
