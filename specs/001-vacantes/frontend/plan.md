@@ -104,15 +104,15 @@ src/
 
 | Módulo | Responsabilidad | RF que cubre | Depende de |
 |---|---|---|---|
-| `app` | Arranque, rutas, layout, guardas de sesión y redirecciones seguras | RF-B-01 (CA-01-03, CA-01-10), RF-B-07 (CA-07-02) | `auth`, `i18n`, `components/ui` |
-| `features/auth` | Estado de sesión, login, logout, caducidad, conservación del formulario y redirección de retorno | RF-B-01 completo, RF-B-08 (CA-08-03) | `lib/api`, `i18n`, `editorDraftStorage` |
-| `features/i18n` | Idiomas es/en, claves, paridad, formato de fechas y números | RF-B-07 completo | `locales` |
+| `app` | Arranque, rutas, layout, guardas de sesión y redirecciones seguras | RF-B-01 (CA-01-03, CA-01-10), RF-B-10 (CA-10-02) | `auth`, `i18n`, `components/ui` |
+| `features/auth` | Estado de sesión, login, logout, caducidad, conservación del formulario y redirección de retorno | RF-B-01 completo, RF-B-11 (CA-11-03) | `lib/api`, `i18n`, `editorDraftStorage` |
+| `features/i18n` | Idiomas es/en, claves, paridad, formato de fechas y números | RF-B-10 completo | `locales` |
 | `features/skills` | Lectura del catálogo, traducción de categorías, selector de habilidades de solo lectura | RF-B-02 (CA-02-01, CA-02-03), apoyo a RF-B-03 y RF-B-05 | `lib/api`, `i18n` |
-| `features/job-postings` | Panel: listado, detalle, alta, edición, publicación, cierre, borrado, validación de formulario y borradores locales | RF-B-03, RF-B-04, RF-B-08 | `auth`, `skills`, `i18n`, `lib/api` |
+| `features/job-postings` | Panel: listado, detalle, alta, edición, publicación, cierre, borrado, validación de formulario y borradores locales | RF-B-03, RF-B-04, RF-B-11 | `auth`, `skills`, `i18n`, `lib/api` |
 | `features/public-jobs` | Landing, filtros, paginación, detalle público y aviso de cerrada | RF-B-05, RF-B-06 | `skills`, `i18n`, `lib/api` |
-| `lib/api` | URL base, cabeceras, token, normalización de errores y tipos generados desde OpenAPI | Transversal (RF-B-01, RF-B-03 a RF-B-08), RNF-BE-21, RNF-BE-22 | contrato `/openapi.json` |
+| `lib/api` | URL base, cabeceras, token, normalización de errores y tipos generados desde OpenAPI | Transversal (RF-B-01, RF-B-03 a RF-B-06, RF-B-11), RNF-BE-21, RNF-BE-22 | contrato `/openapi.json` |
 | `components/ui` | Piezas visuales reutilizables y accesibles, sin lógica de negocio | Transversal, RNF-FE-03 a RNF-FE-06 | Tailwind |
-| `locales` | Todos los textos visibles, en español e inglés | RF-B-07 (CA-07-01, CA-07-04) | — |
+| `locales` | Todos los textos visibles, en español e inglés | RF-B-10 (CA-10-01, CA-10-04) | — |
 
 Regla de importación: `public-jobs` y `job-postings` no se importan entre sí. Lo que comparten (tarjeta, badges, requisitos, estados de carga) vive en `components/ui` o en un helper sin estado. No se crea un `shared/` genérico para evitar abstracciones prematuras.
 
@@ -132,7 +132,7 @@ El contrato definitivo lo publica el backend en `/openapi.json` y lo fija `backe
 | `GET /public/job-postings/{id}` | Detalle público de `published` o `closed` | Pública | RF-B-06 |
 | `GET /recruiter/job-postings` | Listado del panel con todos los estados | Token | RF-B-04 (CA-04-06, CA-04-07) |
 | `POST /recruiter/job-postings` | Crear borrador | Token | RF-B-03 |
-| `GET /recruiter/job-postings/{id}` | Detalle en el panel, incluido borrador | Token | RF-B-08 |
+| `GET /recruiter/job-postings/{id}` | Detalle en el panel, incluido borrador | Token | RF-B-11 |
 | `PATCH /recruiter/job-postings/{id}` | Editar según el estado | Token | RF-B-03 (CA-03-11) |
 | `DELETE /recruiter/job-postings/{id}` | Eliminar solo borradores | Token | RF-B-04 (CA-04-04) |
 | `POST /recruiter/job-postings/{id}/publish` | Transición `draft` → `published` | Token | RF-B-04 |
@@ -225,11 +225,11 @@ El cliente replica las reglas de la spec para dar respuesta inmediata, pero **la
 | D-FE-07 | Formularios controlados con validadores puros y componentes propios | Se pueden probar las reglas sin renderizar y se mapean directamente los `fieldErrors` del `422` | `react-hook-form` + `zod` descartado: dos dependencias y duplicación de reglas que el backend ya valida; validación nativa del navegador descartada: no cubre reglas cruzadas ni errores del servidor |
 | D-FE-08 | Tailwind y primitivas propias (`Button`, `Field`, `Dialog`…) | Tailwind ya está aprobado y el diseño es acotado; las primitivas permiten cuidar foco, etiquetas y contraste | Biblioteca de componentes (MUI, shadcn/ui) descartada: dependencia, tema y estilos ajenos para pocas piezas |
 | D-FE-09 | Token de sesión en `sessionStorage` y cabecera `Authorization: Bearer` | Sobrevive a la recarga de la pestaña, se borra al cerrar la pestaña o la sesión y no queda en la URL; encaja con una API sin cookies | `localStorage` descartado: persiste más de lo necesario y amplía la ventana de exposición; cookie `HttpOnly` descartada: exigiría definir CSRF y transporte en el backend, que aún no está en el contrato |
-| D-FE-10 | Errores por `code`, con `message` solo para desarrollo | Cumple RF-B-07 (CA-07-06) y RNF-BE-22; permite traducir y mantener estables los tests | Mostrar `message` descartado: rompe la constitución IX y filtra textos internos; usar el `detail` por defecto de FastAPI descartado: no es estable ni traducible |
+| D-FE-10 | Errores por `code`, con `message` solo para desarrollo | Cumple RF-B-10 (CA-10-06) y RNF-BE-22; permite traducir y mantener estables los tests | Mostrar `message` descartado: rompe la constitución IX y filtra textos internos; usar el `detail` por defecto de FastAPI descartado: no es estable ni traducible |
 | D-FE-11 | Paginación pública con botón "Cargar más" y acumulación de páginas | Es la opción más simple y accesible para móvil; la spec la permite expresamente | Paginación numerada descartada: más estado y controles para un listado corto; scroll infinito descartado: peor accesibilidad, SEO y testabilidad |
 | D-FE-12 | Filtros de la landing en la URL (`level`, `skill_id`) | Permite compartir y recargar la búsqueda sin perder el filtro; facilita las pruebas | Filtros solo en memoria descartados: se pierden al recargar o volver atrás |
 | D-FE-13 | Borrador del formulario en `sessionStorage`, con clave por vacante | Cumple CA-B-01-11 sin conservar datos para siempre ni mezclar ediciones de vacantes distintas | `localStorage` descartado: sobrevive a la sesión del navegador; memoria descartada: se pierde al redirigir al login |
-| D-FE-14 | Español por defecto; solo se usa el idioma guardado si existe | Cumple CA-B-07-01 al arrancar en español | Detección por `navigator.language` descartada: podría arrancar en inglés y contradecir la spec |
+| D-FE-14 | Español por defecto; solo se usa el idioma guardado si existe | Cumple CA-B-10-01 al arrancar en español | Detección por `navigator.language` descartada: podría arrancar en inglés y contradecir la spec |
 | D-FE-15 | SPA cliente, sin SSR | Es el stack fijado y el despliegue ya existe; el SEO se cubre con metadatos, `robots.txt` y contenido renderizado rápido | Migrar a Next.js/SSR descartado: cambia el stack y el despliegue por un requisito que la línea base ya aprueba |
 | D-FE-16 | Caducidad de sesión: aviso, redirección al login y restauración del borrador | Cumple CA-B-01-11 y evita pérdida de trabajo | Renovación silenciosa del token descartada: la spec fija caducidad máxima de 8 h y no define endpoint de refresco; ampliaría el alcance |
 | D-FE-17 | Tests con Vitest + Testing Library + MSW, sin E2E automatizado | Las herramientas ya están instaladas; MSW prueba la integración con el contrato sin red real | Playwright/Cypress descartado: dependencia nueva, navegador y tiempo de CI para un MVP; el recorrido crítico se cubre con integración y una lista manual de demo |
@@ -253,7 +253,7 @@ La única dependencia nueva que el plan necesita es `openapi-typescript` como de
 | `/login` | Inicio de sesión | Pública; si ya hay sesión, redirige al panel o a `returnTo` | RF-B-01 |
 | `/panel` | Listado de vacantes del equipo | Token | RF-B-04 |
 | `/panel/jobs/new` | Alta de vacante | Token | RF-B-03 |
-| `/panel/jobs/:id` | Detalle de cualquier vacante, incluido borrador | Token | RF-B-08 |
+| `/panel/jobs/:id` | Detalle de cualquier vacante, incluido borrador | Token | RF-B-11 |
 | `/panel/jobs/:id/edit` | Edición condicionada por estado | Token | RF-B-03 |
 | `*` | No encontrada | Pública | — |
 
@@ -270,9 +270,9 @@ Reglas:
 
 Los archivos `locales/es.json` y `locales/en.json` se organizan por espacios de nombres: `common`, `auth`, `jobPosting`, `publicJobs`, `skills`, `errors`, `validation`. No se usan textos visibles en componentes.
 
-La prueba de paridad recorre ambos objetos, compara el conjunto completo de claves y falla si una existe en un idioma y no en el otro (CA-B-07-05 y RNF-FE-01). También comprueba que no haya claves vacías.
+La prueba de paridad recorre ambos objetos, compara el conjunto completo de claves y falla si una existe en un idioma y no en el otro (CA-B-10-05 y RNF-FE-01). También comprueba que no haya claves vacías.
 
-Las categorías del catálogo se traducen con claves (`skills.category.language`, etc.). Los nombres de habilidades, los títulos y las descripciones se muestran sin pasar por traducción (CA-B-02-03, CA-B-03-09, CA-B-07-08).
+Las categorías del catálogo se traducen con claves (`skills.category.language`, etc.). Los nombres de habilidades, los títulos y las descripciones se muestran sin pasar por traducción (CA-B-02-03, CA-B-03-09, CA-B-10-08).
 
 ### 7.2. Errores de la API
 
@@ -293,7 +293,7 @@ Errores locales no emitidos por la API: `network` (fallo de red), `unknown` (res
 
 ### 7.3. Fechas y números
 
-Se usa `Intl.DateTimeFormat` e `Intl.NumberFormat` con el locale activo (`es` o `en`) para fechas de publicación, contadores de resultados y cualquier número visible (CA-B-07-07). No se usan formatos manuales con `/` o `,`.
+Se usa `Intl.DateTimeFormat` e `Intl.NumberFormat` con el locale activo (`es` o `en`) para fechas de publicación, contadores de resultados y cualquier número visible (CA-B-10-07). No se usan formatos manuales con `/` o `,`.
 
 ## 8. Estrategia de tests
 
@@ -374,7 +374,7 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 - Estructura de claves `auth.*`, `validation.*` y `errors.*` en ambos idiomas para todo lo visible en esta tarea.
 - MSW con el contrato de login acordado para probar sin backend.
 
-**RF y criterios:** RF-B-01 (CA-01-01, CA-01-02, CA-01-03 parcial, CA-01-05, CA-01-07, CA-01-08, CA-01-10); RF-B-07 (CA-07-01, CA-07-04, CA-07-06 parcial); RNF-FE-01, RNF-FE-02, RNF-FE-09.
+**RF y criterios:** RF-B-01 (CA-01-01, CA-01-02, CA-01-03 parcial, CA-01-05, CA-01-07, CA-01-08, CA-01-10); RF-B-10 (CA-10-01, CA-10-04, CA-10-06 parcial); RNF-FE-01, RNF-FE-02, RNF-FE-09.
 
 **Criterio de terminado:** los tests de login pasan; `lint` y `build` en verde; ningún texto visible fuera de `locales`; no se guarda la contraseña; el token no aparece en la URL ni en logs.
 
@@ -386,17 +386,17 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 **Incluye:** recuperación de sesión al recargar, guardas de rutas, logout con borrado en servidor, redirección segura, aviso de caducidad, conservación del borrador del formulario y restauración tras un login correcto.
 
-**RF y criterios:** RF-B-01 (CA-01-03, CA-01-04, CA-01-10, CA-01-11); RF-B-08 (CA-08-03); RNF-FE-09.
+**RF y criterios:** RF-B-01 (CA-01-03, CA-01-04, CA-01-10, CA-01-11); RF-B-11 (CA-11-03); RNF-FE-09.
 
 **Dependencia:** T-FE-01.
 
 ### T-FE-03 · Interfaz bilingüe completa
 
-**Objetivo:** cerrar la base de RF-B-07 que usan todas las pantallas.
+**Objetivo:** cerrar la base de RF-B-10 que usan todas las pantallas.
 
 **Incluye:** selector de idioma global, persistencia, `Intl`, prueba de paridad completa, revisión de que no hay textos fijos y que el contenido de usuario no se traduce.
 
-**RF y criterios:** RF-B-07 (todos); RNF-FE-01.
+**RF y criterios:** RF-B-10 (todos); RNF-FE-01.
 
 **Dependencia:** T-FE-01.
 
@@ -416,7 +416,7 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 **Incluye:** listado, estados vacío/error/reintento, acciones válidas por estado y enlaces a detalle, alta y edición.
 
-**RF y criterios:** RF-B-04 (CA-04-06, CA-04-07); RF-B-08 (CA-08-01 parcial).
+**RF y criterios:** RF-B-04 (CA-04-06, CA-04-07); RF-B-11 (CA-11-01 parcial).
 
 **Dependencia:** T-FE-02, T-FE-04.
 
@@ -446,7 +446,7 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 **Incluye:** todos los campos, requisitos separados, acciones según estado, estados de carga/error y `401`.
 
-**RF y criterios:** RF-B-08 (todos); RF-B-04 (CA-04-06).
+**RF y criterios:** RF-B-11 (todos); RF-B-04 (CA-04-06).
 
 **Dependencia:** T-FE-05.
 
@@ -466,7 +466,7 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 **Incluye:** listado de publicadas, tarjetas, "Cargar más", filtros por nivel y habilidad en URL, estados vacío/error/reintento y `503`.
 
-**RF y criterios:** RF-B-05 (todos); RF-B-04 (CA-04-02); RF-B-07 (CA-07-07, CA-07-08).
+**RF y criterios:** RF-B-05 (todos); RF-B-04 (CA-04-02); RF-B-10 (CA-10-07, CA-10-08).
 
 **Dependencia:** T-FE-03, T-FE-04, T-FE-09 para tener datos publicados.
 
@@ -486,7 +486,7 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 **Incluye:** repaso de todos los códigos de error, foco y `aria-live`, navegación por teclado, responsive, contraste, Lighthouse, revisión de textos en ambos idiomas, build y documentación de la tarea.
 
-**RF y criterios:** RF-B-01 (CA-01-11), RF-B-07 (CA-07-05, CA-07-06), RNF-FE-01 a RNF-FE-09.
+**RF y criterios:** RF-B-01 (CA-01-11), RF-B-10 (CA-10-05, CA-10-06), RNF-FE-01 a RNF-FE-09.
 
 **Dependencia:** todas las anteriores.
 
@@ -500,8 +500,8 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 | RF-B-04 | `job-postings`, `public-jobs` | CA-04-01, 02, 03, 04, 06, 07, 08 | CA-04-05; transiciones y borrado | T-FE-05, 09, 10 |
 | RF-B-05 | `public-jobs` | CA-05-01, 03, 04, 05, 06, 07 | CA-05-02; filtrado y paginación | T-FE-10 |
 | RF-B-06 | `public-jobs` | CA-06-01, 02, 03, 04 | Visibilidad pública y `404` | T-FE-11 |
-| RF-B-07 | `i18n`, todas | CA-07-01 a 07-08 | Textos de error traducibles y códigos estables | T-FE-01, 03, 12 |
-| RF-B-08 | `job-postings`, `app` | CA-08-01, 02, 03 | Autorización del endpoint | T-FE-02, 05, 08 |
+| RF-B-10 | `i18n`, todas | CA-10-01 a 10-08 | Textos de error traducibles y códigos estables | T-FE-01, 03, 12 |
+| RF-B-11 | `job-postings`, `app` | CA-11-01, 02, 03 | Autorización del endpoint | T-FE-02, 05, 08 |
 
 ### 10.1. Cobertura RNF frontend
 

@@ -37,12 +37,12 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
 ## Fase 0 · Base compartida
 
 - [x] **T-FE-00.01 · Router mínimo**
-  - RF: RF-B-01 (CA-01-03, CA-01-10); RF-B-07 (CA-07-02).
+  - RF: RF-B-01 (CA-01-03, CA-01-10); RF-B-10 (CA-10-02).
   - Depende de: —.
   - Hecho cuando: `routes.test.ts` resuelve `/`, `/jobs/:id`, `/login`, `/panel`, `/panel/jobs/new`, `/panel/jobs/:id`, `/panel/jobs/:id/edit` y `*`; `npm run test` verde.
 
 - [x] **T-FE-00.02 · Errores normalizados**
-  - RF: RF-B-07 (CA-07-06); apoyo a RF-B-01 y RF-B-03 a RF-B-08.
+  - RF: RF-B-10 (CA-10-06); apoyo a RF-B-01, RF-B-03 a RF-B-06 y RF-B-11.
   - Depende de: —.
   - Hecho cuando: un test unitario mapea los 10 `code` de la tabla de errores más `network` y `unknown`, conserva `fieldErrors` y nunca expone `message`.
 
@@ -52,22 +52,22 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: los tests cubren cabecera `Authorization`, timeout, respuesta no JSON y `401`; el token no viaja en la URL ni se escribe en logs.
 
 - [x] **T-FE-00.04 · i18n base y selector**
-  - RF: RF-B-07 (CA-07-01, CA-07-02, CA-07-03, CA-07-04).
+  - RF: RF-B-10 (CA-10-01, CA-10-02, CA-10-03, CA-10-04).
   - Depende de: T-FE-00.01.
   - Hecho cuando: el test arranca en `es`, cambia a `en`, persiste tras recarga y el selector es accesible; no hay texto visible fuera de `locales` en el shell.
 
 - [x] **T-FE-00.05 · App shell y providers**
-  - RF: RF-B-07 (CA-07-02); RF-B-01 (CA-01-03).
+  - RF: RF-B-10 (CA-10-02); RF-B-01 (CA-01-03).
   - Depende de: T-FE-00.01, T-FE-00.04.
   - Hecho cuando: `App` monta i18n y router; un test de humo renderiza `/` y `/login` sin errores y sin providers duplicados.
 
 - [x] **T-FE-00.06 · Primitivas UI**
-  - RF: RNF-FE-05, RNF-FE-06; apoyo a RF-B-03 y RF-B-07.
+  - RF: RNF-FE-05, RNF-FE-06; apoyo a RF-B-03 y RF-B-10.
   - Depende de: T-FE-00.04.
   - Hecho cuando: los tests por rol y etiqueta cubren `Button`, `Field`, `FormError`, `LoadingState`, `EmptyState` y `ErrorState`; ninguno contiene texto fijo.
 
 - [x] **T-FE-00.07 · Contrato mock de autenticación**
-  - RF: RF-B-01 (CA-01-01, CA-01-02, CA-01-03, CA-01-04, CA-01-07, CA-01-08, CA-01-10); RF-B-07 (CA-07-06); RNF-BE-21.
+  - RF: RF-B-01 (CA-01-01, CA-01-02, CA-01-03, CA-01-04, CA-01-07, CA-01-08, CA-01-10); RF-B-10 (CA-10-06); RNF-BE-21.
   - Depende de: T-FE-00.02.
   - Hecho cuando: `frontend/openapi/openapi.mock.json` es un OpenAPI válido con `POST /auth/login`, `GET /auth/session`, `POST /auth/logout`, `SessionResponse`, `Recruiter` y el sobre de error; no incluye endpoints fuera de alcance y coincide con la tabla del contrato mock.
 
@@ -94,12 +94,12 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: el test recorre `checking → anonymous` y `checking → authenticated`; las guardas se prueban en T-FE-02.01.
 
 - [x] **T-FE-01.03 · Validación local del login**
-  - RF: RF-B-01 (CA-01-08); RF-B-07 (CA-07-06 parcial).
+  - RF: RF-B-01 (CA-01-08); RF-B-10 (CA-10-06 parcial).
   - Depende de: T-FE-00.06, T-FE-01.02.
   - Hecho cuando: los tests marcan email inválido y contraseña fuera de 8–128; no se envía ninguna petición al servidor.
 
 - [x] **T-FE-01.04 · Enviar login y credenciales inválidas**
-  - RF: RF-B-01 (CA-01-01, CA-01-02); RF-B-07 (CA-07-06).
+  - RF: RF-B-01 (CA-01-01, CA-01-02); RF-B-10 (CA-10-06).
   - Depende de: T-FE-01.03, T-FE-00.03, T-FE-00.08.
   - Hecho cuando: contra MSW, el login correcto autentica; `invalid_credentials` muestra un mensaje genérico sin marcar ningún campo y el `message` del servidor no aparece; el handler usa los tipos generados.
 
@@ -152,7 +152,7 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: llama a `POST /auth/logout`, borra `nexotech.session` y redirige; un uso posterior del token recibe `401` en MSW.
 
 - [ ] **T-FE-02.04 · Manejo global de 401**
-  - RF: RF-B-01 (CA-01-03); RF-B-08 (CA-08-03).
+  - RF: RF-B-01 (CA-01-03); RF-B-11 (CA-11-03).
   - Depende de: T-FE-02.02.
   - Hecho cuando: cualquier llamada autenticada que recibe `401` limpia la sesión y redirige al login.
 
@@ -172,34 +172,34 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: tras un login correcto se ofrece recuperar el borrador y se vuelve a la pantalla de edición.
 
 - [ ] **T-FE-02.08 · Cierre de T-FE-02**
-  - RF: RF-B-01 (CA-01-03, CA-01-04, CA-01-10, CA-01-11); RF-B-08 (CA-08-03).
+  - RF: RF-B-01 (CA-01-03, CA-01-04, CA-01-10, CA-01-11); RF-B-11 (CA-11-03).
   - Depende de: T-FE-02.01 a T-FE-02.07.
   - Hecho cuando: los tests de sesión, guardas, logout y caducidad están verdes; `npm run test`, `npm run lint` y `npm run build` están verdes.
 
 ## Fase 3 · T-FE-03: interfaz bilingüe completa
 
 - [ ] **T-FE-03.01 · Claves completas por namespace**
-  - RF: RF-B-07 (CA-07-04).
+  - RF: RF-B-10 (CA-10-04).
   - Depende de: T-FE-00.04.
   - Hecho cuando: todos los textos actuales se resuelven por clave desde `es.json` y `en.json`, y la revisión no encuentra literales visibles.
 
 - [ ] **T-FE-03.02 · Prueba de paridad**
-  - RF: RF-B-07 (CA-07-05); RNF-FE-01.
+  - RF: RF-B-10 (CA-10-05); RNF-FE-01.
   - Depende de: T-FE-03.01.
   - Hecho cuando: el test falla si falta una clave o está vacía, y forma parte de `npm run test`.
 
 - [ ] **T-FE-03.03 · Formato con Intl**
-  - RF: RF-B-07 (CA-07-07).
+  - RF: RF-B-10 (CA-10-07).
   - Depende de: T-FE-00.04.
   - Hecho cuando: los tests de fecha y número en `es` y `en` usan `Intl` y no formatos manuales con `/` o `,`.
 
 - [ ] **T-FE-03.04 · Contenido de usuario sin traducir**
-  - RF: RF-B-07 (CA-07-08); RF-B-03 (CA-03-09).
+  - RF: RF-B-10 (CA-10-08); RF-B-03 (CA-03-09).
   - Depende de: T-FE-03.03.
   - Hecho cuando: al cambiar de idioma, el título y la descripción de la vacante no cambian; no hay literales visibles en componentes.
 
 - [ ] **T-FE-03.05 · Cierre de T-FE-03**
-  - RF: RF-B-07 (CA-07-01 a CA-07-08); RNF-FE-01.
+  - RF: RF-B-10 (CA-10-01 a CA-10-08); RNF-FE-01.
   - Depende de: T-FE-03.01 a T-FE-03.04.
   - Hecho cuando: el selector es accesible en todas las rutas, la elección persiste, la paridad pasa y `npm run test`, `npm run lint` y `npm run build` están verdes.
 
@@ -238,7 +238,7 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: MSW devuelve vacantes en los tres estados y el cliente no filtra por propietario.
 
 - [ ] **T-FE-05.02 · StatusBadge**
-  - RF: RF-B-04 (CA-04-06); RF-B-07 (CA-07-04).
+  - RF: RF-B-04 (CA-04-06); RF-B-10 (CA-10-04).
   - Depende de: T-FE-00.06, T-FE-03.01.
   - Hecho cuando: el test muestra `draft`, `published` y `closed` traducidos, sin texto fijo.
 
@@ -248,12 +248,12 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: los tests cubren carga, vacío, error y reintento, y se listan los tres estados.
 
 - [ ] **T-FE-05.04 · Tarjeta con acciones válidas**
-  - RF: RF-B-04 (CA-04-06, CA-04-08 parcial); RF-B-08 (CA-08-01 parcial).
+  - RF: RF-B-04 (CA-04-06, CA-04-08 parcial); RF-B-11 (CA-11-01 parcial).
   - Depende de: T-FE-05.03.
   - Hecho cuando: cada tarjeta enlaza al detalle y a la edición, y solo muestra las acciones válidas para su estado.
 
 - [ ] **T-FE-05.05 · Cierre de T-FE-05**
-  - RF: RF-B-04 (CA-04-06, CA-04-07); RF-B-08 (CA-08-01 parcial).
+  - RF: RF-B-04 (CA-04-06, CA-04-07); RF-B-11 (CA-11-01 parcial).
   - Depende de: T-FE-05.01 a T-FE-05.04.
   - Hecho cuando: los tests del listado están verdes; `npm run test`, `npm run lint` y `npm run build` están verdes.
 
@@ -275,7 +275,7 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: los tests cubren mínimo un obligatorio, máximo 20, sin duplicados y deseables opcionales.
 
 - [ ] **T-FE-06.04 · Errores del formulario**
-  - RF: RF-B-03 (CA-03-07, CA-03-10); RF-B-07 (CA-07-06).
+  - RF: RF-B-03 (CA-03-07, CA-03-10); RF-B-10 (CA-10-06).
   - Depende de: T-FE-06.03.
   - Hecho cuando: un test pinta los `fieldErrors` junto a cada campo y maneja `html_not_allowed`; el `message` no se muestra y el texto se escapa.
 
@@ -307,7 +307,7 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: un test espía el payload y verifica que no incluye campos bloqueados.
 
 - [ ] **T-FE-07.04 · Conflicto de edición (409)**
-  - RF: RF-B-03 (CA-03-11); RF-B-07 (CA-07-06).
+  - RF: RF-B-03 (CA-03-11); RF-B-10 (CA-10-06).
   - Depende de: T-FE-07.03.
   - Hecho cuando: `409 job_posting_not_editable` recarga el estado, bloquea los campos y no deja la interfaz en un estado optimista falso.
 
@@ -329,22 +329,22 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
 ## Fase 8 · T-FE-08: detalle en el panel
 
 - [ ] **T-FE-08.01 · Cliente del detalle del panel** ⛔
-  - RF: RF-B-08 (CA-08-01, CA-08-03).
+  - RF: RF-B-11 (CA-11-01, CA-11-03).
   - Depende de: T-FE-00.08.
   - Hecho cuando: MSW devuelve cualquier estado, incluido `draft`, y sin sesión responde `401 authentication_required`.
 
 - [ ] **T-FE-08.02 · Página de detalle del panel**
-  - RF: RF-B-08 (CA-08-01, CA-08-02).
+  - RF: RF-B-11 (CA-11-01, CA-11-02).
   - Depende de: T-FE-08.01, T-FE-00.06.
   - Hecho cuando: el test muestra todos los campos y separa los requisitos en obligatorios y deseables.
 
 - [ ] **T-FE-08.03 · Acciones por estado**
-  - RF: RF-B-08 (CA-08-01); RF-B-04 (CA-04-06).
+  - RF: RF-B-11 (CA-11-01); RF-B-04 (CA-04-06).
   - Depende de: T-FE-08.02, T-FE-05.04.
   - Hecho cuando: el test muestra solo las acciones válidas para el estado de la vacante.
 
 - [ ] **T-FE-08.04 · Cierre de T-FE-08**
-  - RF: RF-B-08 (CA-08-01, CA-08-02, CA-08-03).
+  - RF: RF-B-11 (CA-11-01, CA-11-02, CA-11-03).
   - Depende de: T-FE-08.01 a T-FE-08.03.
   - Hecho cuando: la suite del detalle está verde; `npm run test`, `npm run lint` y `npm run build` están verdes.
 
@@ -437,12 +437,12 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
 ## Fase 12 · T-FE-12: cierre de calidad
 
 - [ ] **T-FE-12.01 · Mapeo de todos los errores**
-  - RF: RF-B-07 (CA-07-06).
+  - RF: RF-B-10 (CA-10-06).
   - Depende de: T-FE-03.05, T-FE-11.04.
   - Hecho cuando: un test recorre los 10 `code` más `network`, `unknown` y `sessionExpired`; cada uno tiene clave y el `message` nunca se renderiza.
 
 - [ ] **T-FE-12.02 · Foco, aria-live y teclado**
-  - RF: RNF-FE-05; RF-B-07 (CA-07-06).
+  - RF: RNF-FE-05; RF-B-10 (CA-10-06).
   - Depende de: T-FE-12.01.
   - Hecho cuando: una prueba o checklist verifica que el foco va al primer error, `aria-live` anuncia los errores y todo se navega con teclado.
 
@@ -462,7 +462,7 @@ El mock solo crece cuando una fase lo necesita: `/skills` en la fase 4, job post
   - Hecho cuando: `npm run generate:api` no produce diff en `types.gen.ts` con el contrato aprobado.
 
 - [ ] **T-FE-12.06 · Cierre de T-FE-12 y recorrido de demo**
-  - RF: RF-B-01 (CA-01-11); RF-B-07 (CA-07-05, CA-07-06); RNF-FE-01 a RNF-FE-09.
+  - RF: RF-B-01 (CA-01-11); RF-B-10 (CA-10-05, CA-10-06); RNF-FE-01 a RNF-FE-09.
   - Depende de: T-FE-12.01 a T-FE-12.05.
   - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` están verdes, y el recorrido manual de los pasos 1 y 2 de la demo está completo y adjunto al MR.
 
