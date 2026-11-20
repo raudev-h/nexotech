@@ -6,11 +6,11 @@ Lista de librerías, frameworks, imágenes y recursos de terceros usados en NEXO
 
 ## Backend
 
-Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `uvicorn[standard]`, `asyncpg`, `sqlalchemy[asyncio]`, `alembic`, `argon2-cffi` y `pydantic[email]`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `httpx`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
+Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `httpx`, `uvicorn[standard]`, `asyncpg`, `sqlalchemy[asyncio]`, `alembic`, `argon2-cffi` y `pydantic[email]`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
 
 **Origen de los datos.** Versiones, titulares y licencias obtenidos con `uv run pip-licenses --with-system --with-authors` (en `backend/`), la misma herramienta del job `backend-licencias`; `--with-system` incluye `pip-licenses` y sus dependencias, que la herramienta se excluye a sí misma. Cuando el paquete no declara autor se toma el campo `Maintainer` (`click`, `MarkupSafe`) o el aviso de copyright de su archivo `LICENSE` (`rich-toolkit`). La separación entre ejecución y desarrollo sale de `uv export --no-dev` y `uv export --only-dev`, y quién trae cada transitiva, de `uv tree`.
 
-**Licencias no permisivas.** Ninguna dependencia es GPL, AGPL ni LGPL. La única que no es permisiva es `certifi` (**MPL-2.0**, copyleft débil a nivel de archivo): se usa sin modificar, no obliga a publicar el código propio y **no va en la imagen de la API** (solo tests y despliegue). Todas las dependencias de ejecución tienen licencia permisiva.
+**Licencias no permisivas.** Ninguna dependencia es GPL, AGPL ni LGPL. La única que no es permisiva es `certifi` (**MPL-2.0**, copyleft débil a nivel de archivo): se usa sin modificar, no obliga a publicar el código propio y **sí va en la imagen de la API** (la trae `httpx`); la constitución 0.4 (principio X) acepta MPL-2.0 para componentes sin modificar. El resto de las dependencias de ejecución tiene licencia permisiva.
 
 ### Dependencias de ejecución
 
@@ -26,6 +26,7 @@ Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que u
 | argon2-cffi-bindings | 26.2.0 | Hynek Schlawack | MIT | Transitiva de `argon2-cffi` (enlace con la implementación en C de Argon2) |
 | asyncpg | 0.32.0 | MagicStack Inc | Apache-2.0 | **Directa.** Driver asíncrono de PostgreSQL |
 | cffi | 2.1.1 | Armin Rigo, Maciej Fijalkowski | MIT-0 | Transitiva de `argon2-cffi` (vía argon2-cffi-bindings) |
+| certifi | 2026.10.23 | Kenneth Reitz | ⚠️ MPL-2.0 (copyleft débil) | Transitiva de `httpx` (certificados raíz para las conexiones HTTPS); también la usan los tests y `fastapi-cloud-cli`. Se usa sin modificar |
 | click | 8.5.1 | Pallets | BSD-3-Clause | Transitiva de `uvicorn[standard]` y de `fastapi-cli` (vía rich-toolkit) |
 | colorama | 0.4.6 | Jonathan Hartley | BSD (según PyPI) | Transitiva de `click`, **solo en Windows**: está en el lock pero no se instala en Linux ni en la imagen |
 | dnspython | 2.9.2 | Bob Halley | ISC | Transitiva de `pydantic[email]` (vía email-validator) |
@@ -35,6 +36,8 @@ Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que u
 | greenlet | 3.5.6 | Alexey Borzenkov | MIT AND PSF-2.0 | Transitiva de `sqlalchemy[asyncio]` (puente entre la API asíncrona y el núcleo síncrono de SQLAlchemy) |
 | h11 | 0.16.0 | Nathaniel J. Smith | MIT | Transitiva de `uvicorn[standard]` |
 | httptools | 0.9.0 | Yury Selivanov | MIT | Transitiva de `uvicorn[standard]` |
+| httpcore | 1.0.9 | Tom Christie | BSD-3-Clause | Transitiva de `httpx` |
+| httpx | 0.28.1 | Tom Christie | BSD-3-Clause | **Directa.** Cliente HTTP para comprobar usuarios en GitHub y GitLab (spec 002); también lo usan los tests (`TestClient` de FastAPI) y `fastapi-cloud-cli` |
 | idna | 3.20 | Kim Davies | BSD-3-Clause | Transitiva de `fastapi` (vía anyio) y de `pydantic[email]` (vía email-validator) |
 | Mako | 1.4.3 | Mike Bayer | MIT | Transitiva de `alembic` (plantillas de los scripts de migración) |
 | markdown-it-py | 4.2.0 | Chris Sewell | MIT | Transitiva de `fastapi-cli` (vía rich) |
@@ -66,9 +69,6 @@ Grupo `dev` de `backend/pyproject.toml` y sus transitivas, salvo las de desplieg
 
 | Componente | Versión | Titular | Licencia | Uso |
 |---|---|---|---|---|
-| certifi | 2026.10.23 | Kenneth Reitz | ⚠️ MPL-2.0 (copyleft débil) | Transitiva de httpx y de sentry-sdk |
-| httpcore | 1.0.9 | Tom Christie | BSD-3-Clause | Transitiva de httpx |
-| httpx | 0.28.1 | Tom Christie | BSD-3-Clause | Cliente HTTP que necesita el `TestClient` de FastAPI en los tests; también lo usa `fastapi-cloud-cli` |
 | iniconfig | 2.3.1 | Ronny Pfannschmidt, Holger Krekel | MIT | Transitiva de pytest |
 | packaging | 26.3 | Donald Stufft | Apache-2.0 OR BSD-2-Clause | Transitiva de pytest |
 | pip-licenses | 5.5.5 | raimon49 | MIT | Revisión de licencias en el CI |
