@@ -66,7 +66,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 ## Fase 1 · Integración con GitHub y GitLab
 
-- [ ] **T-BE-01.01 · Puerto y doble de prueba**
+- [x] **T-BE-01.01 · Puerto y doble de prueba**
   - RF: spec §6.1 (P-01, P-02).
   - Depende de: —.
   - Hecho cuando: `app/core/ports.py` define `CodeHostVerifier` (`timeout_seconds` y `async verify(provider, username) -> AccountCheck`), `AccountCheck` y `AccountCheckOutcome`; `tests/fakes.py` define `FakeCodeHostVerifier` con resultados por `(provider, username)`, retraso opcional, `asyncio.Barrier` opcional y registro de llamadas; un test del doble cubre esas cuatro cosas.
