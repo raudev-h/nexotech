@@ -1,6 +1,6 @@
 # Plan frontend · 001 Vacantes
 
-Versión 0.1 (borrador para revisar) · 14 de noviembre de 2026 · Raúl y Aniel
+Versión 0.5 · 19 de noviembre de 2026 · Raúl y Aniel (0.4: fases 14–18; 0.3: próximos pasos; 0.2: contrato real; 0.1: 14 de noviembre de 2026)
 Ruta en el repo: `specs/001-vacantes/frontend/plan.md`
 
 Estado: **en revisión**. No se escribe código hasta que este plan y el `backend/plan.md` estén aprobados (constitución I).
@@ -154,7 +154,9 @@ Si el contrato final usa otra envoltura, solo cambia `lib/api/errors.ts`; las fe
 
 ### 4.1. Tipos generados desde OpenAPI
 
-`src/lib/api/types.gen.ts` se genera con `openapi-typescript` a partir de `/openapi.json`. No se escriben a mano (constitución XI). Los tipos que el frontend consume son:
+`src/lib/api/types.gen.ts` se genera con `openapi-typescript` a partir de `frontend/openapi/openapi.json`, copia del `/openapi.json` real del backend (`npm run generate:api`). No se escriben a mano (constitución XI).
+
+Desde la Fase 13 el contrato real usa `snake_case` y los nombres de `backend/plan.md` §6 (`JobOpening*`, `seniority_level`, `work_mode`, `requirement_type`, `required_skills`/`preferred_skills`, `fields`, prefijo `/v1`). `src/lib/api/wire.ts` es la única frontera: traduce el formato real a los nombres de dominio de la tabla siguiente, que son los que usan las pantallas. Los tipos de dominio que el frontend consume son:
 
 | Tipo | Campos usados por el frontend | Origen |
 |---|---|---|
@@ -242,7 +244,13 @@ La única dependencia nueva que el plan necesita es `openapi-typescript` como de
 - **Por qué no basta lo instalado:** TypeScript no genera tipos desde OpenAPI; hacerlo a mano incumple la constitución XI y se desincroniza.
 - **Alternativas descartadas:** `openapi-fetch` (añade cliente de ejecución innecesario) y tipos manuales (prohibidos por la constitución).
 - **Licencia:** MIT.
-- **Pendiente:** aprobación según la constitución X. Si se aprueba, se fija en `package-lock.json`, se añade el script de generación y se declara en `THIRD_PARTY.md`.
+- **Estado:** **aprobada**. Fijada en `package-lock.json` (7.13.0), con el script `generate:api` y declarada en `THIRD_PARTY.md` (MIT).
+
+### 5.2. Estrategia mock y reconciliación
+
+- Fases 0–12: el frontend se construyó contra un contrato mock (`openapi.mock.json`) servido por MSW, para no bloquearse con el backend.
+- Fase 13: el mock se sustituye por el contrato real (`openapi/openapi.json`, idéntico al `/openapi.json` servido). MSW sigue en tests y en desarrollo (`VITE_ENABLE_MOCKS=true`), pero responde con las formas reales; ningún handler conserva formas solo del mock.
+- El token sigue en `Authorization: Bearer` (token opaco, C-16 del backend) y en `sessionStorage`; no hace falta cookie ni CSRF.
 
 ## 6. Rutas y control de acceso
 
@@ -519,10 +527,10 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 
 ## 11. Riesgos y decisiones abiertas
 
-1. **Contrato pendiente.** Sin `backend/plan.md` no están cerrados la ruta de login, el transporte del token, la forma del error, la paginación del panel ni el código de borrado no permitido. T-FE-01 puede prototiparse con MSW, pero no cerrarse.
-2. **Dependencia `openapi-typescript`.** Requiere aprobación explícita (constitución X). Sin ella no se cumplen la constitución XI ni RNF-BE-21; no se sustituye por tipos manuales.
-3. **Token en `sessionStorage`.** Es una decisión de frontend que debe confirmar el backend. Si el backend elige cookie `HttpOnly`, cambia el transporte y hay que añadir CSRF; el resto de la interfaz no cambia.
-4. **Paginación del panel.** La spec no la exige, pero RNF-BE-13 limita cualquier listado a 50. `backend/plan.md` debe decidir si el panel devuelve todos los elementos o si se pagina; si se pagina, el frontend reutiliza el patrón de la landing.
+1. **Contrato pendiente.** *Resuelto en la Fase 13*: login en `/v1/auth/login`, error `{code, message, fields?}`, borrado no permitido `409 job_opening_not_deletable`; ver §5.2.
+2. **Dependencia `openapi-typescript`.** *Resuelto*: aprobada (§5.1).
+3. **Token en `sessionStorage`.** *Resuelto*: el backend mantiene `Bearer` con token opaco; no cambia el transporte ni hace falta CSRF.
+4. **Paginación del panel.** *Resuelto*: el panel está paginado (máx. 50); el frontend pide páginas hasta completar `total` y muestra la lista entera.
 5. **SEO de la SPA.** La línea base ya cumple; se mantiene con metadatos y sin SSR. Si Lighthouse SEO baja de 90, se corrige el HTML público, no se migra de stack.
 6. **E2E no automatizado.** Se acepta para el MVP por la restricción de dependencias. El recorrido de la demo se valida con la suite de integración y una lista manual antes de la entrega.
 
@@ -532,3 +540,57 @@ El orden respeta la dependencia real: sin login no hay panel; sin panel no hay v
 2. Escribir `backend/plan.md` con el contrato definitivo y las decisiones de servidor.
 3. Generar `tasks.md` a partir de ambos planes, con T-FE-01 (login) como primera tarea.
 4. Detenerse antes de tocar código (constitución I y `docs/AGENTS.md`).
+
+## 13. Próximos pasos tras la Fase 13
+
+Las fases 0–13 están cerradas contra el contrato real. Queda llevar la feature 001 a calidad de producto. El alcance es solo la 001: la postulación y F1, F3 y F6 tendrán su propia spec.
+
+### 13.1. Hallazgos
+
+| Área | Hallazgo |
+|---|---|
+| CI | No hay job que ejecute `npm run test`: la paridad ES/EN (RNF-FE-01) no se valida en CI. Tampoco se detecta la deriva del contrato. |
+| i18n / a11y / SEO | `<html lang>` es fijo; `document.title` solo cambia en las páginas públicas; la navegación SPA no mueve el foco ni anuncia la página. |
+| Diseño | No hay tokens ni modo claro; los colores `slate`/`blue` están repetidos en cada componente; no hay cabecera con marca, navegación global ni pie. |
+| UX | Con el catálogo real (33 habilidades) el `SkillPicker` es muy largo y no tiene búsqueda; el panel no filtra por estado aunque el contrato lo admite. |
+| Rendimiento | El login carga una imagen de 177 KB y un canvas de partículas; falta respetar `prefers-reduced-motion`. |
+| Deuda | `App.css`, `ApiStatus.tsx` y varios assets están sin uso; los enlaces antiguos `?skill_id=` no filtran. |
+| Evidencia | Lighthouse se midió sin backend; las capturas son del diseño actual. |
+
+### 13.2. Dirección de diseño
+
+Sistema propio con tokens semánticos en `@theme` (Tailwind v4), valores claro y oscuro con `light-dark()` y `color-scheme: light dark`, preferencia del sistema por defecto y selector opcional. Identidad NEXOTECH (logotipo, favicon, `theme-color`), tipografía de sistema. Contraste ≥ 4.5:1 en ambos modos, verificado con un test.
+
+Pantallas con foto (login, landing y detalle público): siempre usan el estilo cristal del panel del login, sea cual sea el tema. Fondo `white/5`, borde `white/20`, desenfoque, texto blanco y componentes sin color de relleno, sin tapar la foto.
+
+- **Landing:** `vacantes` a pantalla completa. Desde 768 px, el panel de filtros va a la izquierda con el recuento: el total sin filtros o el resultado de los filtros, incluido 0. Se muestra una sola vacante por pantalla, solo con lo principal, con `scroll-snap`, y la página siguiente se carga al hacer scroll. «Cargar más» se mantiene como alternativa accesible.
+- **Detalle público:** `descripcion_vacante` como fondo y la descripción completa en un panel cristal.
+
+Las fotos se sirven en WebP con `srcset`, convertidas sin dependencias nuevas.
+
+### 13.3. Fases
+
+| Fase | Objetivo |
+|---|---|
+| T-FE-14 | Higiene: código muerto, `lang`, título por ruta, foco al navegar, `?skill_id=` |
+| T-FE-15 | Sistema de diseño: tokens, tema claro/oscuro, primitivas, estilo cristal, fondos fotográficos optimizados, identidad |
+| T-FE-16 | Shell: cabecera común, pie, saltar al contenido |
+| T-FE-17 | Landing con foto (filtros a la izquierda con recuento, una vacante por pantalla, carga al hacer scroll), detalle público con foto, login, panel con filtro por estado, selector buscable y formulario |
+| T-FE-18 | CI (`frontend-test`, deriva del contrato, smoke), tests del rediseño, evidencia y cierre |
+
+El desglose con «Hecho cuando» está en `tasks.md`.
+
+### 13.4. Decisiones tomadas
+
+1. Tipografía: pila de sistema.
+2. Sin dependencias ni licencias nuevas: no se añade `axe-core`; la accesibilidad se verifica con Lighthouse y la checklist.
+3. E2E: se mantiene el descarte de D-FE-17; el recorrido de la demo sigue siendo manual.
+
+### 13.5. Cambio de criterio: estilo banner (Fase 17b)
+
+La referencia visual es `Cinematic React Developer Recruitment Banner.png`. Sustituye a los puntos 1 y 2 de la 13.4 en lo que se refiere a la fuente y el color:
+
+1. **Tipografía:** Inter variable (subconjunto latin, `woff2`) incluida en el repo con su licencia OFL, sin paquete npm. Solo se aplica en las pantallas con foto; el panel mantiene la pila del sistema.
+2. **Color:** un único acento, `--accent ≈ #1EA7F3`, solo en texto e iconos de las pantallas con foto. Paneles y fondos siguen sin color.
+3. **Composición:** la vacante y el detalle van sin caja, directamente sobre la foto, con un velo degradado desde la izquierda para el contraste. Los filtros pasan a una barra compacta bajo la cabecera. La carga, el vacío y el error siguen en cristal.
+4. **Sin dependencias npm nuevas:** `axe-core` sigue descartado.

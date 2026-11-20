@@ -17,7 +17,7 @@ function sessionResponse(): SessionResponse {
     token: 'token-secreto',
     expiresAt: future,
     recruiter: {
-      id: 3,
+      id: 'r-3',
       email: 'ana@example.com',
       displayName: 'Ana',
     },
@@ -32,7 +32,7 @@ describe('authStorage', () => {
       token: 'token-secreto',
       expiresAt: future,
       recruiter: {
-        id: 3,
+        id: 'r-3',
         email: 'ana@example.com',
         displayName: 'Ana',
       },

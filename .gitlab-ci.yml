@@ -148,6 +148,50 @@ frontend-licencias:
     - npx --yes license-checker --production --summary
     - npx --yes license-checker --production --failOn "GPL;AGPL;LGPL"
 
+# T-FE-18.01: suite completa del frontend, bloqueante. Incluye la paridad de
+# diccionarios ES/EN (RNF-FE-01): falla si falta una clave en en.json.
+frontend-test:
+  extends: .frontend
+  stage: test
+  script:
+    - npm run test
+
+# T-FE-18.02: deriva del contrato (constitución XI). El backend exporta su
+# OpenAPI con el mismo formato que frontend/openapi/openapi.json; el job
+# siguiente regenera types.gen.ts y falla si cualquiera de los dos cambia
+# respecto a lo versionado. Arreglo: copiar el contrato nuevo, ejecutar
+# `npm run generate:api` y revisar el diff en el MR.
+contract-export:
+  extends: .backend
+  stage: lint
+  script:
+    - |
+      uv run python - <<'PY'
+      import json
+      from app.main import app
+
+      with open("../frontend/openapi/openapi.json", "w", encoding="utf-8") as f:
+          f.write(json.dumps(app.openapi(), indent=2, ensure_ascii=False))
+      PY
+  artifacts:
+    paths:
+      - frontend/openapi/openapi.json
+    expire_in: 1 day
+  rules:
+    - exists:
+        - backend/uv.lock
+        - frontend/package.json
+
+frontend-contract:
+  extends: .frontend
+  stage: test
+  needs: [contract-export]
+  script:
+    - apk add --no-cache git
+    - npm run generate:api
+    - git diff --stat -- openapi/openapi.json src/lib/api/types.gen.ts
+    - git diff --exit-code -- openapi/openapi.json src/lib/api/types.gen.ts
+
 frontend-build:
   extends: .frontend
   stage: build
@@ -178,6 +222,11 @@ docker-smoke:
   script:
     - docker compose up -d --build --wait --wait-timeout 120
     - docker compose ps
+    # T-FE-18.03: el frontend servido responde y nginx reenvía /api al backend.
+    # Los puertos no se publican en CI: se comprueba desde el contenedor web.
+    - docker compose exec -T web wget -qO- http://127.0.0.1:8080/ | grep -q '<div id="root">'
+    - docker compose exec -T web wget -qO- http://127.0.0.1:8080/api/v1/job-openings | grep -q '"items"'
+    - docker compose exec -T web wget -qO- http://127.0.0.1:8080/api/v1/skills | grep -q '^\['
   after_script:
     - docker compose logs --no-color --tail=50
     - docker compose down -v

@@ -26,8 +26,7 @@ describe('primitivas UI', () => {
       </Field>,
     )
 
-    expect(screen.getByLabelText('Email')).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Este campo es obligatorio')
+    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('Este campo es obligatorio')
   })
 
   it('FormError se anuncia con role alert', () => {

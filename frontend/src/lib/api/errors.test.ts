@@ -2,13 +2,73 @@ import { describe, expect, it } from 'vitest'
 import { API_ERROR_CODES, ApiHttpError, normalizeError } from './errors'
 
 describe('normalizeError', () => {
-  it('mapea los 10 códigos estables de la API', () => {
+  it('reconoce los 11 códigos del contrato real (T-FE-13.02)', () => {
+    expect([...API_ERROR_CODES].sort()).toEqual(
+      [
+        'authentication_required',
+        'html_not_allowed',
+        'invalid_credentials',
+        'invalid_job_requirements',
+        'invalid_status_transition',
+        'job_opening_not_deletable',
+        'job_opening_not_editable',
+        'job_opening_not_found',
+        'service_unavailable',
+        'too_many_attempts',
+        'validation_error',
+      ].sort(),
+    )
+  })
+
+  it.each(['job_posting_not_found', 'job_posting_not_editable', 'job_posting_transition_conflict'])(
+    'el código del mock %s ya no se reconoce',
+    (code) => {
+      expect(normalizeError(new ApiHttpError(409, { code })).code).toBe('unknown')
+    },
+  )
+
+  it('lee los errores por campo de fields, no de fieldErrors', () => {
+    const failure = normalizeError(
+      new ApiHttpError(422, {
+        code: 'validation_error',
+        message: 'x',
+        fieldErrors: { title: ['missing'] },
+      }),
+    )
+
+    expect(failure.fieldErrors).toBeNull()
+  })
+
+  it('traduce las claves de fields a los nombres de campo del formulario', () => {
+    const failure = normalizeError(
+      new ApiHttpError(422, {
+        code: 'invalid_job_requirements',
+        message: 'x',
+        fields: {
+          seniority_level: ['enum'],
+          work_mode: ['enum'],
+          'requirements.0.skill_id': ['uuid_parsing'],
+          requirements: ['missing_required_skill'],
+          unknown_skill_ids: ['s-9'],
+        },
+      }),
+    )
+
+    expect(failure.fieldErrors).toEqual({
+      level: ['enum'],
+      modality: ['enum'],
+      requirements: ['uuid_parsing', 'missing_required_skill'],
+      unknown_skill_ids: ['s-9'],
+    })
+  })
+
+  it('mapea los códigos estables de la API', () => {
     for (const code of API_ERROR_CODES) {
       const failure = normalizeError(
         new ApiHttpError(400, {
           code,
           message: 'detalle interno que no debe mostrarse',
-          fieldErrors: { title: ['required'] },
+          fields: { title: ['required'] },
         }),
       )
 
@@ -19,11 +79,11 @@ describe('normalizeError', () => {
     }
   })
 
-  it('normaliza fieldErrors con valores sueltos a listas', () => {
+  it('normaliza fields con valores sueltos a listas', () => {
     const failure = normalizeError(
       new ApiHttpError(422, {
         code: 'validation_error',
-        fieldErrors: { title: 'required', description: ['too_short'] },
+        fields: { title: 'required', description: ['too_short'] },
       }),
     )
 

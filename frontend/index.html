@@ -1,11 +1,29 @@
 <!doctype html>
-<html lang="es">                                 
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="NEXOTECH: reclutamiento técnico con perfiles verificados desde GitHub y GitLab y matching explicable." />  <!-- 3 -->
-    <title>NEXOTECH</title>                           
+    <!-- Tema: sigue al sistema; el script aplica la preferencia guardada antes del primer pintado (T-FE-15.02). -->
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var scheme = localStorage.getItem('nexotech.colorScheme')
+        if (scheme === 'light' || scheme === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = scheme
+        }
+      } catch (error) {}
+    </script>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f0e9" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#010405" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>NEXOTECH</title>
+    <meta name="description" content="NEXOTECH: reclutamiento técnico con perfiles verificados desde GitHub y GitLab y matching explicable." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="NEXOTECH" />
+    <meta property="og:title" content="NEXOTECH · Vacantes tecnológicas" />
+    <meta property="og:description" content="Reclutamiento técnico con perfiles verificados desde GitHub y GitLab y matching explicable." />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:locale:alternate" content="en_US" />
   </head>
   <body>
     <div id="root"></div>

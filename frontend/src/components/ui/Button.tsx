@@ -1,17 +1,18 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode
   variant?: ButtonVariant
+  ref?: Ref<HTMLButtonElement>
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-blue-800 text-white hover:bg-blue-700',
-  secondary: 'border border-slate-500 text-slate-100 hover:bg-slate-800',
-  danger: 'bg-red-600 text-white hover:bg-red-500',
-  ghost: 'text-slate-100 hover:bg-slate-800',
+  primary: 'bg-brand text-on-brand hover:bg-brand-hover',
+  secondary: 'border border-line-strong text-fg hover:bg-hover',
+  danger: 'bg-danger text-on-brand hover:bg-danger-hover',
+  ghost: 'text-fg hover:bg-hover',
 }
 
 export function Button({

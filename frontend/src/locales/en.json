@@ -12,7 +12,8 @@
     "emptyTitle": "No results",
     "emptyDescription": "There is no content to show yet.",
     "errorTitle": "Something went wrong",
-    "errorDescription": "The operation could not be completed."
+    "errorDescription": "The operation could not be completed.",
+    "notFoundTitle": "Page not found"
   },
   "auth": {
     "loginTitle": "Login",
@@ -23,11 +24,24 @@
     "submit": "Login",
     "submitting": "Signing in…",
     "noAccount": "Don't have an account?",
-    "signup": "Signup"
+    "signup": "Signup",
+    "logout": "Sign out",
+    "loggingOut": "Signing out…",
+    "draftFound": "We found an unsaved draft for this job posting.",
+    "restoreDraft": "Restore draft",
+    "discardDraft": "Discard draft"
   },
   "panel": {
     "title": "Panel",
-    "signedInAs": "Signed in as"
+    "signedInAs": "Signed in as",
+    "newJob": "New job posting",
+    "emptyTitle": "No job postings yet",
+    "emptyDescription": "When you create a job posting, it will appear here with its status.",
+    "filter": {
+      "legend": "Status",
+      "all": "All",
+      "empty": "There are no job openings with this status."
+    }
   },
   "errors": {
     "invalidCredentials": "Incorrect email or password.",
@@ -39,6 +53,7 @@
     "jobPostingNotFound": "The job posting does not exist.",
     "jobPostingNotEditable": "The job posting can no longer be edited.",
     "transitionConflict": "The action had already been applied.",
+    "jobPostingNotDeletable": "This job posting can no longer be deleted: only drafts can be deleted.",
     "serviceUnavailable": "The service is unavailable.",
     "network": "Could not connect to the server.",
     "unknown": "An unexpected error occurred.",
@@ -47,16 +62,152 @@
   "validation": {
     "emailInvalid": "Enter a valid email.",
     "passwordLength": "The password must be between 8 and 128 characters.",
-    "required": "This field is required."
+    "required": "This field is required.",
+    "titleLength": "The title must be between 3 and 120 characters.",
+    "descriptionLength": "The description must be between 20 and 5000 characters.",
+    "locationRequired": "Location is required for this work mode.",
+    "locationLength": "Location cannot exceed 120 characters.",
+    "invalidLevel": "Select a valid level.",
+    "invalidModality": "Select a valid work mode.",
+    "htmlNotAllowed": "HTML tags are not allowed.",
+    "requirementsRequired": "Add at least one required skill.",
+    "requirementsMax": "You cannot add more than 20 requirements.",
+    "requirementsDuplicate": "You cannot repeat a skill."
   },
   "skills": {
     "category": {
       "language": "Language",
       "framework": "Framework",
       "database": "Database",
-      "tool": "Tool"
+      "tool": "Tool",
+      "cloud": "Cloud"
+    },
+    "searchLabel": "Search skill",
+    "searchEmpty": "No skill matches your search."
+  },
+  "jobPosting": {
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "closed": "Closed"
+    },
+    "level": {
+      "junior": "Junior",
+      "semiSenior": "Semi-senior",
+      "senior": "Senior"
+    },
+    "modality": {
+      "remote": "Remote",
+      "onsite": "On-site",
+      "hybrid": "Hybrid"
+    },
+    "actions": {
+      "view": "View details",
+      "edit": "Edit",
+      "backToPanel": "Back to panel",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "close": "Close posting",
+      "closing": "Closing…",
+      "delete": "Delete",
+      "deleting": "Deleting…"
+    },
+    "detail": {
+      "status": "Status",
+      "createdAt": "Created",
+      "updatedAt": "Last updated",
+      "publishedAt": "Published",
+      "closedAt": "Closed",
+      "summary": "Job details",
+      "requiredRequirements": "Required",
+      "preferredRequirements": "Nice to have",
+      "noPreferred": "No nice-to-have requirements.",
+      "noLocation": "Not applicable"
+    },
+    "form": {
+      "createTitle": "New job posting",
+      "createDescription": "Describe the job posting and add its requirements. It will be saved as a draft.",
+      "editTitle": "Edit job posting",
+      "editDescription": "Update the fields allowed according to the job posting status.",
+      "title": "Title",
+      "titleHint": "Between 3 and 120 characters.",
+      "description": "Description",
+      "descriptionHint": "Between 20 and 5000 characters.",
+      "level": "Level",
+      "levelPlaceholder": "Select a level",
+      "modality": "Work mode",
+      "modalityPlaceholder": "Select a work mode",
+      "location": "Location",
+      "locationHint": "Required unless remote.",
+      "requirements": "Requirements",
+      "requirementsHint": "At least one required and a maximum of 20.",
+      "kind": "Type",
+      "kindRequired": "Required",
+      "kindPreferred": "Preferred",
+      "remove": "Remove",
+      "create": "Create job posting",
+      "creating": "Creating job posting…",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "draftFound": "We found an unsaved draft for this job posting.",
+      "restoreDraft": "Restore draft",
+      "discardDraft": "Discard draft",
+      "closedNotice": "This job posting is closed and can no longer be edited.",
+      "sectionDetails": "Job opening details",
+      "sectionLocation": "Location",
+      "sectionRequirements": "Requirements",
+      "overLimit": "over the limit"
+    },
+    "transitions": {
+      "title": "Actions",
+      "published": "Job posting published. It now appears on the landing page.",
+      "closed": "Job posting closed. It no longer accepts applications.",
+      "deleteTitle": "Delete this draft?",
+      "deleteDescription": "This action cannot be undone.",
+      "deleteConfirm": "Delete draft"
     }
   },
-  "jobPosting": {},
-  "publicJobs": {}
+  "publicJobs": {
+    "title": "Open positions",
+    "intro": "Find your next challenge in tech.",
+    "filtersTitle": "Filter job postings",
+    "level": "Level",
+    "skill": "Skill",
+    "anyLevel": "All levels",
+    "anySkill": "All skills",
+    "clearFilters": "Clear filters",
+    "resultOne": "job posting",
+    "resultMany": "job postings",
+    "loadMore": "Load more",
+    "loadingMore": "Loading more…",
+    "emptyTitle": "No published job postings",
+    "emptyDescription": "Check back soon: we publish new positions often.",
+    "emptyFilteredDescription": "No job postings match these filters. Try clearing them.",
+    "requiredSkills": "Required skills",
+    "backToList": "Back to job openings",
+    "closedNotice": "This job posting no longer accepts applications.",
+    "notFoundTitle": "Job posting not found",
+    "countTotalOne": "published job opening",
+    "countTotalMany": "published job openings",
+    "countFilteredOne": "job opening with these filters",
+    "countFilteredMany": "job openings with these filters",
+    "viewDescription": "View description",
+    "listLabel": "Job openings"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "panel": "Dashboard",
+    "recruiterAccess": "Recruiter sign in",
+    "skipToContent": "Skip to content"
+  },
+  "footer": {
+    "tagline": "Hire on evidence, not résumés."
+  }
 }

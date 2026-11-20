@@ -12,7 +12,8 @@
     "emptyTitle": "No hay resultados",
     "emptyDescription": "Todavía no hay contenido para mostrar.",
     "errorTitle": "Algo salió mal",
-    "errorDescription": "No se pudo completar la operación."
+    "errorDescription": "No se pudo completar la operación.",
+    "notFoundTitle": "Página no encontrada"
   },
   "auth": {
     "loginTitle": "Login",
@@ -23,11 +24,24 @@
     "submit": "Login",
     "submitting": "Entrando…",
     "noAccount": "¿No tienes una cuenta?",
-    "signup": "Regístrate"
+    "signup": "Regístrate",
+    "logout": "Cerrar sesión",
+    "loggingOut": "Cerrando sesión…",
+    "draftFound": "Encontramos un borrador sin guardar de esta vacante.",
+    "restoreDraft": "Recuperar borrador",
+    "discardDraft": "Descartar borrador"
   },
   "panel": {
     "title": "Panel",
-    "signedInAs": "Sesión iniciada como"
+    "signedInAs": "Sesión iniciada como",
+    "newJob": "Nueva vacante",
+    "emptyTitle": "Todavía no hay vacantes",
+    "emptyDescription": "Cuando crees una vacante, aparecerá aquí con su estado.",
+    "filter": {
+      "legend": "Estado",
+      "all": "Todas",
+      "empty": "No hay vacantes en este estado."
+    }
   },
   "errors": {
     "invalidCredentials": "Email o contraseña incorrectos.",
@@ -39,6 +53,7 @@
     "jobPostingNotFound": "La vacante no existe.",
     "jobPostingNotEditable": "La vacante ya no se puede editar.",
     "transitionConflict": "La acción ya se había aplicado.",
+    "jobPostingNotDeletable": "La vacante ya no se puede eliminar: solo se eliminan borradores.",
     "serviceUnavailable": "El servicio no está disponible.",
     "network": "No se pudo conectar con el servidor.",
     "unknown": "Ocurrió un error inesperado.",
@@ -47,16 +62,152 @@
   "validation": {
     "emailInvalid": "Introduce un email válido.",
     "passwordLength": "La contraseña debe tener entre 8 y 128 caracteres.",
-    "required": "Este campo es obligatorio."
+    "required": "Este campo es obligatorio.",
+    "titleLength": "El título debe tener entre 3 y 120 caracteres.",
+    "descriptionLength": "La descripción debe tener entre 20 y 5000 caracteres.",
+    "locationRequired": "La ubicación es obligatoria para esta modalidad.",
+    "locationLength": "La ubicación no puede superar 120 caracteres.",
+    "invalidLevel": "Selecciona un nivel válido.",
+    "invalidModality": "Selecciona una modalidad válida.",
+    "htmlNotAllowed": "No se permiten etiquetas HTML.",
+    "requirementsRequired": "Añade al menos un requisito obligatorio.",
+    "requirementsMax": "No puedes añadir más de 20 requisitos.",
+    "requirementsDuplicate": "No puedes repetir una habilidad."
   },
   "skills": {
     "category": {
       "language": "Lenguaje",
       "framework": "Framework",
       "database": "Base de datos",
-      "tool": "Herramienta"
+      "tool": "Herramienta",
+      "cloud": "Nube"
+    },
+    "searchLabel": "Buscar habilidad",
+    "searchEmpty": "Ninguna habilidad coincide con la búsqueda."
+  },
+  "jobPosting": {
+    "status": {
+      "draft": "Borrador",
+      "published": "Publicada",
+      "closed": "Cerrada"
+    },
+    "level": {
+      "junior": "Junior",
+      "semiSenior": "Semi-senior",
+      "senior": "Senior"
+    },
+    "modality": {
+      "remote": "Remoto",
+      "onsite": "Presencial",
+      "hybrid": "Híbrido"
+    },
+    "actions": {
+      "view": "Ver detalle",
+      "edit": "Editar",
+      "backToPanel": "Volver al panel",
+      "publish": "Publicar",
+      "publishing": "Publicando…",
+      "close": "Cerrar vacante",
+      "closing": "Cerrando…",
+      "delete": "Eliminar",
+      "deleting": "Eliminando…"
+    },
+    "detail": {
+      "status": "Estado",
+      "createdAt": "Creada",
+      "updatedAt": "Última modificación",
+      "publishedAt": "Publicada",
+      "closedAt": "Cerrada",
+      "summary": "Datos de la vacante",
+      "requiredRequirements": "Obligatorios",
+      "preferredRequirements": "Deseables",
+      "noPreferred": "No hay requisitos deseables.",
+      "noLocation": "No aplica"
+    },
+    "form": {
+      "createTitle": "Nueva vacante",
+      "createDescription": "Describe la vacante y añade sus requisitos. Se guardará como borrador.",
+      "editTitle": "Editar vacante",
+      "editDescription": "Actualiza los campos permitidos según el estado de la vacante.",
+      "title": "Título",
+      "titleHint": "Entre 3 y 120 caracteres.",
+      "description": "Descripción",
+      "descriptionHint": "Entre 20 y 5000 caracteres.",
+      "level": "Nivel",
+      "levelPlaceholder": "Selecciona un nivel",
+      "modality": "Modalidad",
+      "modalityPlaceholder": "Selecciona una modalidad",
+      "location": "Ubicación",
+      "locationHint": "Obligatoria salvo en remoto.",
+      "requirements": "Requisitos",
+      "requirementsHint": "Al menos uno obligatorio y un máximo de 20.",
+      "kind": "Tipo",
+      "kindRequired": "Obligatorio",
+      "kindPreferred": "Deseable",
+      "remove": "Quitar",
+      "create": "Crear vacante",
+      "creating": "Creando vacante…",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "saved": "Cambios guardados.",
+      "draftFound": "Encontramos un borrador sin guardar de esta vacante.",
+      "restoreDraft": "Recuperar borrador",
+      "discardDraft": "Descartar borrador",
+      "closedNotice": "Esta vacante está cerrada y ya no se puede editar.",
+      "sectionDetails": "Datos de la vacante",
+      "sectionLocation": "Ubicación",
+      "sectionRequirements": "Requisitos",
+      "overLimit": "supera el máximo"
+    },
+    "transitions": {
+      "title": "Acciones",
+      "published": "Vacante publicada. Ya aparece en la landing.",
+      "closed": "Vacante cerrada. Deja de aceptar postulaciones.",
+      "deleteTitle": "¿Eliminar este borrador?",
+      "deleteDescription": "Esta acción no se puede deshacer.",
+      "deleteConfirm": "Eliminar borrador"
     }
   },
-  "jobPosting": {},
-  "publicJobs": {}
+  "publicJobs": {
+    "title": "Vacantes abiertas",
+    "intro": "Encuentra tu próximo reto en tecnología.",
+    "filtersTitle": "Filtrar vacantes",
+    "level": "Nivel",
+    "skill": "Habilidad",
+    "anyLevel": "Todos los niveles",
+    "anySkill": "Todas las habilidades",
+    "clearFilters": "Quitar filtros",
+    "resultOne": "vacante",
+    "resultMany": "vacantes",
+    "loadMore": "Cargar más",
+    "loadingMore": "Cargando más…",
+    "emptyTitle": "No hay vacantes publicadas",
+    "emptyDescription": "Vuelve pronto: publicamos nuevas vacantes con frecuencia.",
+    "emptyFilteredDescription": "Ninguna vacante coincide con los filtros. Prueba a quitarlos.",
+    "requiredSkills": "Habilidades obligatorias",
+    "backToList": "Volver a las vacantes",
+    "closedNotice": "Esta vacante ya no acepta postulaciones.",
+    "notFoundTitle": "Vacante no encontrada",
+    "countTotalOne": "vacante publicada",
+    "countTotalMany": "vacantes publicadas",
+    "countFilteredOne": "vacante con estos filtros",
+    "countFilteredMany": "vacantes con estos filtros",
+    "viewDescription": "Ver descripción",
+    "listLabel": "Vacantes"
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Oscuro"
+  },
+  "nav": {
+    "label": "Navegación principal",
+    "panel": "Panel",
+    "recruiterAccess": "Acceso reclutadores",
+    "skipToContent": "Saltar al contenido"
+  },
+  "footer": {
+    "tagline": "Contratar por evidencia, no por CV."
+  }
 }

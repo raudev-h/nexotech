@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   getInitialLocale,
@@ -7,6 +7,7 @@ import {
   type Locale,
   type TranslationKey,
 } from './i18n'
+import { formatDate, formatNumber, type DateInput } from './format'
 import { I18nContext, type I18nContextValue } from './i18nContext'
 
 interface I18nProviderProps {
@@ -25,6 +26,11 @@ function persistLocale(locale: Locale) {
 export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
   const [locale, setLocaleState] = useState<Locale>(() => initialLocale ?? getInitialLocale())
 
+  // El idioma de la página sigue al de la interfaz (WCAG 3.1.1, T-FE-14.02).
+  useEffect(() => {
+    document.documentElement.lang = locale
+  }, [locale])
+
   const setLocale = useCallback((nextLocale: Locale) => {
     setLocaleState(nextLocale)
     persistLocale(nextLocale)
@@ -35,9 +41,12 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
     [locale],
   )
 
+  const showDate = useCallback((value: DateInput) => formatDate(locale, value), [locale])
+  const showNumber = useCallback((value: number) => formatNumber(locale, value), [locale])
+
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t }),
-    [locale, setLocale, t],
+    () => ({ locale, setLocale, t, formatDate: showDate, formatNumber: showNumber }),
+    [locale, setLocale, t, showDate, showNumber],
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>

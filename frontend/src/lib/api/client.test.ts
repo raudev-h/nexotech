@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { subscribeToAuthenticationRequired } from './authEvents'
 import { request } from './client'
 import { ApiFailureError } from './errors'
 
@@ -58,7 +59,7 @@ describe('request', () => {
           {
             code: 'invalid_credentials',
             message: 'texto interno',
-            fieldErrors: { email: ['invalid'] },
+            fields: { email: ['invalid'] },
           },
           { status: 401 },
         ),
@@ -102,6 +103,42 @@ describe('request', () => {
     await expect(request('/auth/session')).rejects.toMatchObject({
       failure: { code: 'unknown', status: 200, fieldErrors: null },
     })
+  })
+
+  it('avisa cuando una petición autenticada recibe 401', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({ code: 'authentication_required' }, { status: 401 }),
+      ),
+    )
+    const listener = vi.fn()
+    const unsubscribe = subscribeToAuthenticationRequired(listener)
+
+    await expect(
+      request('/auth/session', { token: 'token-secreto' }),
+    ).rejects.toBeInstanceOf(ApiFailureError)
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+
+  it('no avisa en un 401 sin token, como el login', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({ code: 'invalid_credentials' }, { status: 401 }),
+      ),
+    )
+    const listener = vi.fn()
+    const unsubscribe = subscribeToAuthenticationRequired(listener)
+
+    await expect(
+      request('/auth/login', { method: 'POST', body: {} }),
+    ).rejects.toBeInstanceOf(ApiFailureError)
+
+    expect(listener).not.toHaveBeenCalled()
+    unsubscribe()
   })
 
   it('aborta la petición al superar el timeout', async () => {
