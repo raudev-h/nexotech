@@ -1,6 +1,6 @@
 # Constitución de NEXOTECH
 
-Versión 0.3 (borrador para revisar) · 17 de noviembre de 2026 · Raúl y Aniel
+Versión 0.4 (borrador para revisar) · 19 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `docs/constitution.md`
 
 Este documento recoge los principios que no se negocian en ninguna feature. Si una spec, un plan o una tarea contradice la constitución, manda la constitución. Lo que no está aquí lo decide la spec de cada feature.
@@ -82,6 +82,7 @@ Este documento recoge los principios que no se negocian en ninguna feature. Si u
 - Antes de proponer una, el agente comprueba si el problema se resuelve con la biblioteca estándar, con las dependencias que ya están instaladas o con poco código propio. **Solo pregunta si la dependencia es estrictamente necesaria.**
 - Al preguntar, explica: qué problema resuelve, por qué no basta con lo que ya hay, qué alternativas descartó y su licencia.
 - Solo se aceptan licencias permisivas (MIT, BSD, Apache 2.0…). Toda dependencia aprobada se fija en el lockfile (`uv.lock` o `package-lock.json`) y se declara en `THIRD_PARTY.md`.
+- Excepción: se acepta MPL-2.0 (copyleft débil, a nivel de archivo) para componentes que se usan **sin modificar**. Su obligación solo afecta a los archivos de ese componente que se modifiquen y distribuyan, así que no alcanza al código propio. Se declaran en `THIRD_PARTY.md` con su licencia.
 
 ## XI. El contrato de la API es la frontera
 
@@ -106,7 +107,15 @@ Este documento recoge los principios que no se negocian en ninguna feature. Si u
 ## Gobernanza
 
 - Cambiar esta constitución requiere un MR propio aprobado por los dos. Cada cambio sube la versión y se anota en el historial.
+- Un cambio acotado, acordado por los dos, puede ir en un commit propio dentro del MR de docs de una feature, en lugar de un MR aparte. El commit solo toca la constitución y su mensaje explica el cambio.
 - Cuando un agente detecta que una regla le impide cumplir una spec, lo señala; no se salta la regla.
+
+## Historial
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 0.4 | 19 nov 2026 | Principio X: se acepta MPL-2.0 para componentes sin modificar (lo necesita `httpx`, que depende de `certifi`; hallazgo H-07 de la spec 002). Gobernanza: los cambios acotados y acordados pueden ir en un commit propio dentro del MR de docs de una feature. |
+| 0.3 | 17 nov 2026 | Versión anterior a este historial; las versiones hasta la 0.3 no tienen el cambio detallado (ver `git log -- docs/constitution.md`). |
 
 ## Glosario del dominio (español → código)
 
