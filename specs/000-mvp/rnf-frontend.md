@@ -15,3 +15,5 @@ Las auditorías se hacen siempre sobre el build de producción, con el perfil m�
 | RNF-FE-07 | Buenas prácticas | Lighthouse Best Practices ≥ 90 | Lighthouse |
 | RNF-FE-08 | SEO | Lighthouse SEO ≥ 90 | Lighthouse |
 | RNF-FE-09 | Seguridad | Ningún secreto en el frontend: toda variable `VITE_*` se considera pública. Las llamadas a servicios con clave (p. ej. el LLM) pasan por el backend | Revisión de código en cada MR |
+| RNF-FE-10 | Seguimiento sin Referer | La página de seguimiento (`/tracking`) se sirve con `Referrer-Policy: no-referrer`, para que nada de la URL viaje en la cabecera `Referer` al pulsar un enlace externo (p. ej. a GitHub). El token ya va en el fragmento, que el navegador nunca envía; esto es una segunda barrera | `frontend/public/_headers` (Cloudflare Pages) y las cabeceras de la respuesta en DevTools |
+| RNF-FE-11 | Seguimiento sin indexar | La página de seguimiento se sirve con `X-Robots-Tag: noindex`, para que ningún buscador la indexe si alguien comparte su enlace | `frontend/public/_headers` y las cabeceras de la respuesta en DevTools |

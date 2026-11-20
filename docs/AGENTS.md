@@ -50,6 +50,7 @@ backend/app/
 ├── repositories/    # Único sitio con consultas SQLAlchemy. No contienen reglas de negocio
 ├── models/          # Modelos ORM (ya existen)
 ├── core/            # Configuración, seguridad, errores comunes
+├── integrations/    # Clientes de servicios externos (GitHub, GitLab, LLM). Implementan los `Protocol` de `core/ports.py`
 └── db/              # Base, engine y sesión
 
 Flujo obligatorio: router → service → repository → model.
@@ -59,6 +60,7 @@ Un router nunca llama a un repository directamente; un repository nunca lanza er
 - Lo externo (LLM, API de GitHub/GitLab) se usa siempre a través de un `Protocol`
   en `app/core/ports.py` (o junto a su servicio), con una implementación real y una falsa para tests.
   Los servicios reciben la interfaz, nunca la clase concreta.
+  Las implementaciones reales van en `app/integrations/` y los dobles de prueba en `tests/fakes.py`.
 - Las conexiones se hacen con `Depends()` de FastAPI; los tests las sustituyen con `app.dependency_overrides`.
 - La lógica de F1, F3 y F6 son funciones puras: reciben datos, devuelven datos, sin sesión de BD, sin red, sin LLM.
 - Los repositorios son clases concretas sobre SQLAlchemy; no llevan interfaz.
@@ -68,6 +70,7 @@ Un router nunca llama a un repository directamente; un repository nunca lanza er
 
 * Antes de tocar código, lee `docs/constitution.md`, `docs/producto.md`, los RNF de tu parte y la carpeta de la feature activa en `specs/`.
 * Flujo de cada feature: **`spec.md` → `plan.md` → `tasks.md` → código**. La spec es una sola por feature; el plan y las tareas se escriben por separado en `backend/` y `frontend/` dentro de la carpeta de la feature.
+  * Al escribir la `spec.md` de una feature, revisa la tabla "Cobertura y pendientes entre specs" de `specs/000-mvp/rf.md` (§10): cada fila dirigida a esa feature se incorpora a la spec o se rechaza con su motivo. Al cerrar una spec, añade a esa tabla todo lo que se aplace a otra feature, para que no se pierda.
   * Si la feature no tiene `plan.md`, genéralo a partir de la spec y **detente** para que lo revisemos.
   * Si no tiene `tasks.md`, genéralo a partir del plan y **detente** de nuevo.
   * Después, implementa una tarea cada vez y márcala como hecha en `tasks.md`.
@@ -79,6 +82,19 @@ Un router nunca llama a un repository directamente; un repository nunca lanza er
   * modificar los archivos compartidos (`docs/`, `AGENTS.md` y la `spec.md` de una feature). Esos cambios van en un MR propio, sin código.
 * No leas ni modifiques `.env.production`. Ningún secreto va al repo ni a los logs. Si añades una variable de entorno, documéntala en `.env.example` sin valor real.
 * Solo datos sintéticos o públicos.
+
+## Evaluar si vale la pena
+
+Cuando aparezca una funcionalidad o un detalle que no está en la spec (una propuesta del equipo, algo que surge al revisar o algo que el agente cree útil), **no lo implementes ni lo descartes sin más: evalúalo y recomienda**. Raúl quiere esta evaluación siempre, aunque no la pida. Incluye:
+
+* **Esfuerzo:** tiempo aproximado en backend y en frontend, con tests y textos en los dos idiomas.
+* **Riesgos técnicos:** rendimiento, concurrencia, seguridad y privacidad.
+* **Base de datos:** si necesita migración y si es compatible con la versión anterior.
+* **Contrato de la API:** si el cambio es aditivo o incompatible (principio XI).
+* **Otras specs y decisiones:** a qué features o decisiones tomadas afecta (`docs/decisions.md`, `rf.md` §10).
+* **Alcance:** si lo pide algún RF y si aparece en la demo (principio II). Si no, qué habría que cambiar en `rf.md` y `producto.md` para incluirlo.
+* **Valor:** qué aporta a la demo o al producto frente a lo que queda por hacer de F1, F3 y F6.
+* **Recomendación clara:** incluirlo ahora, anotarlo en `rf.md` §10 para más adelante o descartarlo, con el motivo.
 
 ## Al terminar cualquier tarea
 

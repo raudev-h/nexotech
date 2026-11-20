@@ -42,7 +42,7 @@ El mini-reto técnico (**F2**) queda fuera hasta que F1, F3 y F6 estén terminad
 2. La vacante aparece en la landing.
 3. Una candidata se postula con su usuario de GitHub.
 4. El sistema analiza sus repos públicos y construye su perfil verificado: cada habilidad enlaza a su prueba.
-5. La reclutadora ve las postulaciones ordenadas por encaje y, en cada una, qué requisitos cumple, con qué evidencia y qué falta.
+5. La reclutadora ve las postulaciones ordenadas por encaje y, en cada una, qué requisitos cumple, con qué evidencia y qué falta. Pasa a la candidata a entrevista (la puntuación ordena, pero decide ella) y filtra la lista para ver solo las postulaciones en entrevista.
 6. Descarta a otro candidato. El sistema propone una retroalimentación con ruta de aprendizaje; ella la revisa y la publica.
 7. El candidato descartado abre su enlace de seguimiento y lee la retroalimentación.
 
@@ -96,14 +96,25 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 
 #### RF-B-08 · Seguimiento de la postulación · I
 - Con su enlace, el candidato ve la vacante, la fecha de postulación, la etapa actual, su perfil verificado (F1) y su retroalimentación, si ya está publicada (F6).
+- La etapa se le muestra simplificada (decisión del 19 nov): **recibida**, **en revisión** (también cuando está en entrevista u oferta) o **descartada**. Descartada solo se muestra cuando la retroalimentación ya está publicada; hasta entonces ve "en revisión". Así el descarte no se nota antes de que llegue la explicación.
 - No ve la puntuación de encaje ni las notas internas.
 - Un token inválido responde `404` sin revelar si la postulación existe.
 
 #### RF-B-09 · Gestionar las postulaciones de una vacante · I
 - El reclutador ve las postulaciones de cada vacante con nombre, fecha, etapa, puntuación de encaje (F3) y estado del análisis (F1).
 - Puede mover una postulación por las etapas recibida → en revisión → entrevista → oferta, o descartarla desde cualquier etapa activa.
+- Puede filtrar las postulaciones de una vacante por etapa.
 - Descartar exige completar el flujo de RF-F6-01.
 - La postulación guarda solo su etapa actual; no hay historial de cambios.
+
+#### RF-B-10 · Interfaz bilingüe · I
+- Toda la interfaz está en español e inglés; arranca en español y el usuario puede cambiar de idioma en cualquier pantalla (constitución IX).
+- Los errores de la API se muestran por su código, traducidos; el contenido que escriben los usuarios no se traduce.
+- Detalle y criterios: `specs/001-vacantes/spec.md` (en 001 se numeró RF-B-07; ver su C-17).
+
+#### RF-B-11 · Detalle de vacante en el panel · I
+- El reclutador ve el detalle de cualquier vacante, borradores incluidos, con todos sus campos y los requisitos separados en obligatorios y deseables.
+- Detalle y criterios: `specs/001-vacantes/spec.md` (en 001 se numeró RF-B-08; ver su C-17).
 
 ### 4.2 F1 · Perfil verificado desde GitHub/GitLab
 
@@ -134,7 +145,9 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 - El LLM redacta un resumen de 3 a 5 frases **a partir de las habilidades y evidencias ya detectadas**, no leyendo el código libremente.
 - Si el LLM no responde, se usa un resumen de plantilla.
 
-#### RF-F1-06 · Verificación de propiedad de la cuenta · D *(ver decisión D1)*
+#### RF-F1-06 · Verificación de propiedad de la cuenta · I *(decisión D1, 19 nov)*
+> **Prioritario para la spec de F1.** Sin esta verificación, cualquiera puede postularse con el usuario de otra persona y presentar su código como propio, y la tesis "contratar por evidencia" deja de sostenerse. Pendiente para esa spec: añadir la verificación al recorrido de la demo (§3) y a la trazabilidad (§7), como exige la constitución II.
+
 - El sistema muestra al candidato un código único para que lo añada a la bio de su cuenta.
 - El sistema lo comprueba con la API y marca la cuenta como "propiedad verificada".
 - Sin verificar, el perfil se muestra igual, con la etiqueta "propiedad no verificada".
@@ -204,25 +217,27 @@ Esto **no** se construye, aunque un agente lo sugiera:
 
 | # | Decisión | Opciones | Propuesta |
 |---|---|---|---|
-| D1 | ¿Cómo sabemos que la cuenta de GitHub/GitLab es del candidato? | (a) No se comprueba · (b) Código en la bio · (c) OAuth | (a) para el MVP y (b) como deseable (RF-F1-06). Preparar la respuesta para el jurado |
 | D2 | ¿El candidato tiene cuenta? | (a) Enlace privado de seguimiento · (b) Registro con login | (a): menos trabajo, y la demo no lo necesita |
 | D4 | ¿El candidato ve su perfil verificado? | (a) Sí · (b) No | (a): le aporta valor y es transparente |
 
 **Decididas**
 - 13 nov · Se puede postular sin GitHub ni GitLab, con habilidades declaradas que pesan menos en el matching (antes D3).
 - 13 nov · No se guarda historial de cambios de etapa; la postulación solo tiene su etapa actual.
+- 19 nov · D1: la propiedad de la cuenta se comprueba con un código en la bio (opción b), y RF-F1-06 pasa a imprescindible. Sin comprobarla, cualquiera puede postularse con el usuario de otra persona. OAuth sigue fuera del alcance.
 
 ## 7. Trazabilidad: demo → requisitos
 
 | Paso de la demo | Requisitos |
 |---|---|
-| 1. Publicar la vacante | RF-B-01, RF-B-02, RF-B-03, RF-B-04 |
+| 1. Publicar la vacante | RF-B-01, RF-B-02, RF-B-03, RF-B-04, RF-B-11 |
 | 2. La vacante aparece en la landing | RF-B-05, RF-B-06 |
 | 3. La candidata se postula | RF-B-07, RF-F1-07 |
 | 4. Perfil verificado | RF-F1-01 a RF-F1-04 |
-| 5. Postulaciones ordenadas y explicadas | RF-B-09, RF-F3-01 a RF-F3-04 |
+| 5. Postulaciones ordenadas y explicadas; paso a entrevista y filtro por etapa | RF-B-09, RF-F3-01 a RF-F3-04 |
 | 6. Descarte con retroalimentación | RF-F6-01 a RF-F6-04 |
 | 7. El candidato lee su retroalimentación | RF-B-08 |
+
+RF-B-10 (interfaz bilingüe) es transversal: aplica a todos los pasos.
 
 ## 8. Entidades que se desprenden
 
@@ -241,7 +256,29 @@ Lo que no tiene tabla: el análisis y la retroalimentación son columnas de `Pos
 
 ## 9. Orden de implementación sugerido
 
-1. **Feature 1**, en marcha: RF-B-01 a RF-B-06 (publicar una vacante y que aparezca en la landing).
+1. **Feature 1**, en marcha: RF-B-01 a RF-B-06, RF-B-10 y RF-B-11 (publicar una vacante y que aparezca en la landing, con la interfaz bilingüe).
 2. **Postulación y pipeline**: RF-B-07 a RF-B-09.
 3. **F1**, después **F3** (depende de F1) y después **F6** (depende de F3).
 4. Los requisitos deseables, en ese mismo orden.
+
+## 10. Cobertura y pendientes entre specs
+
+Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de una feature**, se revisan las filas dirigidas a ella: cada una se incorpora a la spec o se rechaza con su motivo, y entonces se borra de aquí. **Al cerrar una spec**, lo que se aplace se añade a esta tabla. Regla en `docs/AGENTS.md`.
+
+| Requisito | Cubierto en | Queda para | Qué falta | Origen |
+|---|---|---|---|---|
+| RF-B-08 | 002 | F1, F6 | El perfil verificado en el seguimiento (F1; depende de D4) y la retroalimentación publicada, campo `feedback` (F6). Se añaden a la respuesta como cambio aditivo. **Para D4:** la spec 002 no devuelve nombre, email ni usuarios en el seguimiento, para que un enlace filtrado no revele quién se postuló; los enlaces a la evidencia (`github.com/<usuario>/…`) volverían a revelarlo, así que D4 tiene que decidir si es aceptable | spec 002 §6.1; H-08; H-16 |
+| RF-B-09 | 002 | F1, F3 | `analysis_status` (y `analysis_error`) en el listado y el detalle del reclutador (F1); `fit_score` y `covers_all_required_skills` en el listado, y el orden por puntuación (F3). Cambios aditivos | H-08; H-18 |
+| RF-F3-03 | — | F3 | El filtro "cubre todos los obligatorios" | spec 002 §2 |
+| RF-F1-01 | — | F1 | Rellenar `on_application_created` (lanzar el análisis) y ampliar el cliente de GitHub/GitLab de la spec 002 para leer repos. Al desplegar F1, analizar las postulaciones que estén en `pending`: las creadas antes de F1 y las que dejó así un fallo del punto de extensión (H-01). Añadir `analysis_status` al seguimiento | spec 002 §3; H-08; H-18 |
+| RF-F1-06 | — | F1 | Implementarla (imprescindible desde el 19 nov) y añadirla al recorrido de la demo (§3) y a la trazabilidad (§7), como exige la constitución II | H-04; D1 |
+| RNF-BE-11, RNF-BE-15 | — | F1 | Proteger la cuota de GitHub ante abuso: el formulario es público y cada análisis gasta hasta 150 peticiones, así que unas 33 postulaciones agotan la cuota de una hora. En la spec 002 se aceptó el riesgo | H-03 |
+| — | — | F1 | Postulaciones de demo en el seed, con cuentas del equipo o creadas para la demo (RNF-BE-31) | spec 002 §2 |
+| RF-F6-02 | — | F6 | Rellenar `on_application_rejected` (generar el borrador de retroalimentación) | spec 002 §3 |
+| RF-F6-04 | — | F6 | Si el reclutador nunca aprueba la retroalimentación, el candidato ve "en revisión" para siempre. Mitigarlo sin publicarla sola (constitución IV), p. ej. con un aviso en el panel de los descartes sin publicar desde hace más de N días | H-05 |
+| CA-B-01-07 | 001 | Rama `fix/` | El límite de intentos de login se salta falsificando `X-Forwarded-For` en producción. Usar la IP que añade el proxy de FastAPI Cloud, tras comprobar qué cabecera reenvía | `docs/decisions.md`, 19 nov |
+| RF-B-08 | 002 | Después del MVP | Recuperar un enlace de seguimiento perdido por correo (endpoint de reenvío que genera un token nuevo y lo envía solo al email registrado). Solo si hay dominio propio y un proveedor viable desde Cuba | H-01; `docs/decisions.md`, 19 nov |
+| RF-B-09 | 002 | Después del MVP | Permitir retroceder una etapa entre las etapas activas, para corregir un avance equivocado (el descarte sigue siendo irreversible). ~15 min de backend, sin migración ni riesgo técnico; el candidato no lo nota (H-05). Cambia la decisión Q2 de la spec 002 (solo se avanza) | H-19 |
+| RF-B-11 | 001 | Rama del backend de 002 | Corregir tres docstrings que citan RF-B-08 con el significado antiguo de 001 (ahora RF-B-11): `app/services/job_openings.py`, `app/schemas/job_openings.py` y `app/api/routers/recruiter_job_openings.py`. Van con código, no en un MR de docs | H-30 |
+
+Los códigos H-NN remiten a `specs/002-postulaciones/archive/findings-r1.md`.

@@ -183,5 +183,5 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 
 ## 6. Fuera de esta versión
 
-- RF-F1-06 (verificación de propiedad, deseable): añadirá a `applications` `ownership_challenge_code` y `ownership_verified_at` en su propia migración.
+- RF-F1-06 (verificación de propiedad, imprescindible desde el 19 nov): añadirá a `applications` `ownership_challenge_code` y `ownership_verified_at` en su propia migración.
 - F2 (mini-reto): sus tablas tendrán su propio documento.
