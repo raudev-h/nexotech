@@ -59,7 +59,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: las dos relaciones existen con `lazy="raise"`; `alembic check` no detecta cambios de esquema.
 
-- [ ] **T-BE-00.09 · Excepciones nuevas**
+- [x] **T-BE-00.09 · Excepciones nuevas**
   - RF: RNF-BE-22; spec §11.
   - Depende de: —.
   - Hecho cuando: `core/exceptions.py` define las diez de la sección 10 del plan (`ApplicationNotFoundException` hereda de `NotFoundException`; `fields` en `InvalidDeclaredSkillsException`, `InvalidCodeHostAccountsException` y `CodeHostUnavailableException`); el test parametrizado de excepciones comprueba código y estado de cada una.

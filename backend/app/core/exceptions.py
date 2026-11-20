@@ -76,6 +76,36 @@ class HtmlNotAllowedException(AppException):
     message = "HTML tags are not allowed"
 
 
+class ApplicationRequiresEvidenceSourceException(AppException):
+    status_code = 422
+    code = "application_requires_evidence_source"
+    message = "The application needs a GitHub or GitLab account or at least one declared skill"
+
+
+class RepoAnalysisConsentRequiredException(AppException):
+    status_code = 422
+    code = "repo_analysis_consent_required"
+    message = "Consent is required to analyze the repositories"
+
+
+class InvalidDeclaredSkillsException(AppException):
+    status_code = 422
+    code = "invalid_declared_skills"
+    message = "The declared skills are not valid"
+
+
+class InvalidCodeHostAccountsException(AppException):
+    status_code = 422
+    code = "invalid_code_host_accounts"
+    message = "The code host accounts are not valid"
+
+
+class RejectionReasonRequiredException(AppException):
+    status_code = 422
+    code = "rejection_reason_required"
+    message = "A rejection reason is required"
+
+
 class InvalidCredentialsException(AppException):
     status_code = 401
     code = "invalid_credentials"
@@ -105,6 +135,11 @@ class JobOpeningNotFoundException(NotFoundException):
     message = "Job opening not found"
 
 
+class ApplicationNotFoundException(NotFoundException):
+    code = "application_not_found"
+    message = "Application not found"
+
+
 class JobOpeningNotEditableException(AppException):
     status_code = 409
     code = "job_opening_not_editable"
@@ -123,6 +158,24 @@ class InvalidStatusTransitionException(AppException):
     message = "Status transition not allowed"
 
 
+class JobOpeningNotAcceptingApplicationsException(AppException):
+    status_code = 409
+    code = "job_opening_not_accepting_applications"
+    message = "The job opening is not accepting applications"
+
+
+class ApplicationAlreadyExistsException(AppException):
+    status_code = 409
+    code = "application_already_exists"
+    message = "The candidate already applied to this job opening"
+
+
+class InvalidStageTransitionException(AppException):
+    status_code = 409
+    code = "invalid_stage_transition"
+    message = "Stage transition not allowed"
+
+
 class MethodNotAllowedException(AppException):
     status_code = 405
     code = "method_not_allowed"
@@ -133,6 +186,12 @@ class ServiceUnavailableException(AppException):
     status_code = 503
     code = "service_unavailable"
     message = "Service temporarily unavailable"
+
+
+class CodeHostUnavailableException(AppException):
+    status_code = 503
+    code = "code_host_unavailable"
+    message = "The code host is temporarily unavailable"
 
 
 class InternalServerException(AppException):
