@@ -16,6 +16,9 @@ import { useTranslation } from '../i18n/useTranslation'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { getPublicJobPostingRequest, type PublicJobPostingDetail } from './publicApi'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
+import { GlassPanel } from '../../components/ui/GlassPanel'
+import { PhotoScreen } from '../../components/ui/PhotoScreen'
+import { filtersFromSearch, searchFromFilters } from './filterParams'
 
 interface LoadState {
   requestKey: string
@@ -23,8 +26,6 @@ interface LoadState {
   errorCode: string | null
 }
 
-const SECTION_CLASS =
-  'mx-auto flex max-w-3xl flex-col gap-6 rounded-2xl border border-line bg-surface p-6 sm:p-8'
 
 const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
 
@@ -32,10 +33,15 @@ function errorKey(code: string): TranslationKey {
   return errorMessageKey(code, LOAD_ERROR_CODES)
 }
 
+/** Vuelve a la landing con los filtros con los que se llegó (T-FE-17.06). */
 function BackToListLink() {
   const { t } = useTranslation()
+  const { search } = useRouter()
   return (
-    <Link to="/" className="self-start text-link underline hover:text-link-hover">
+    <Link
+      to={`/${searchFromFilters(filtersFromSearch(search))}`}
+      className="self-start text-link underline underline-offset-4 hover:text-link-hover"
+    >
       <span aria-hidden="true">← </span>
       {t('publicJobs.backToList')}
     </Link>
@@ -110,7 +116,20 @@ export function PublicJobDetailPage() {
 
         {detail.status === 'closed' ? (
           // Aviso estático: forma parte del contenido, no es un cambio que anunciar.
-          <p className="rounded-lg border border-warning bg-warning-soft px-4 py-3 font-semibold text-warning-fg">
+          // Sin color propio: se distingue por el icono, el borde y la negrita (T-FE-17.06).
+          <p className="flex items-center gap-3 rounded-lg border border-line-strong px-4 py-3 font-semibold text-fg">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="h-5 w-5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7.5v5.5M12 16.5h.01" />
+            </svg>
             {t('publicJobs.closedNotice')}
           </p>
         ) : null}
@@ -163,9 +182,14 @@ export function PublicJobDetailPage() {
   // El contenedor y el enlace de vuelta son estables entre estados, así no se
   // recrean al terminar la carga y no se pierden el foco ni un clic en curso.
   return (
-    <section data-route="publicJobDetail" className={SECTION_CLASS}>
-      <BackToListLink />
-      {body}
-    </section>
+    <PhotoScreen background="descripcionVacante">
+      <section data-route="publicJobDetail" className="px-4 pt-36 pb-20 sm:pt-24">
+        {/* Medida de lectura de ~70 caracteres sobre la foto, en cristal. */}
+        <GlassPanel className="mx-auto flex max-w-[70ch] flex-col gap-6 p-6 sm:p-10">
+          <BackToListLink />
+          {body}
+        </GlassPanel>
+      </section>
+    </PhotoScreen>
   )
 }

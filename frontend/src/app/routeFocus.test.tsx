@@ -59,7 +59,11 @@ describe('foco y anuncio al navegar (T-FE-14.04, RNF-FE-05)', () => {
 
     const card = (await screen.findByRole('heading', { level: 2, name: PUBLISHED.title }))
       .closest('article') as HTMLElement
-    await user.click(within(card).getByRole('link', { name: PUBLISHED.title }))
+    await user.click(
+      within(card).getByRole('link', {
+        name: `${translate('es', 'publicJobs.viewDescription')} ${PUBLISHED.title}`,
+      }),
+    )
 
     const heading = await screen.findByRole('heading', { level: 1, name: PUBLISHED.title })
     await waitFor(() => expect(heading).toHaveFocus())

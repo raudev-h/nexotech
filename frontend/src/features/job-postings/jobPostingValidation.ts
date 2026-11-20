@@ -50,9 +50,9 @@ export type JobPostingValidationErrors = Partial<
 >
 
 const TITLE_MIN = 3
-const TITLE_MAX = 120
+export const TITLE_MAX = 120
 const DESCRIPTION_MIN = 20
-const DESCRIPTION_MAX = 5000
+export const DESCRIPTION_MAX = 5000
 const LOCATION_MAX = 120
 
 const HTML_ELEMENTS = [

@@ -36,7 +36,12 @@
     "signedInAs": "Sesión iniciada como",
     "newJob": "Nueva vacante",
     "emptyTitle": "Todavía no hay vacantes",
-    "emptyDescription": "Cuando crees una vacante, aparecerá aquí con su estado."
+    "emptyDescription": "Cuando crees una vacante, aparecerá aquí con su estado.",
+    "filter": {
+      "legend": "Estado",
+      "all": "Todas",
+      "empty": "No hay vacantes en este estado."
+    }
   },
   "errors": {
     "invalidCredentials": "Email o contraseña incorrectos.",
@@ -76,7 +81,9 @@
       "database": "Base de datos",
       "tool": "Herramienta",
       "cloud": "Nube"
-    }
+    },
+    "searchLabel": "Buscar habilidad",
+    "searchEmpty": "Ninguna habilidad coincide con la búsqueda."
   },
   "jobPosting": {
     "status": {
@@ -146,7 +153,11 @@
       "draftFound": "Encontramos un borrador sin guardar de esta vacante.",
       "restoreDraft": "Recuperar borrador",
       "discardDraft": "Descartar borrador",
-      "closedNotice": "Esta vacante está cerrada y ya no se puede editar."
+      "closedNotice": "Esta vacante está cerrada y ya no se puede editar.",
+      "sectionDetails": "Datos de la vacante",
+      "sectionLocation": "Ubicación",
+      "sectionRequirements": "Requisitos",
+      "overLimit": "supera el máximo"
     },
     "transitions": {
       "title": "Acciones",
@@ -174,9 +185,15 @@
     "emptyDescription": "Vuelve pronto: publicamos nuevas vacantes con frecuencia.",
     "emptyFilteredDescription": "Ninguna vacante coincide con los filtros. Prueba a quitarlos.",
     "requiredSkills": "Habilidades obligatorias",
-    "backToList": "Ver todas las vacantes",
+    "backToList": "Volver a las vacantes",
     "closedNotice": "Esta vacante ya no acepta postulaciones.",
-    "notFoundTitle": "Vacante no encontrada"
+    "notFoundTitle": "Vacante no encontrada",
+    "countTotalOne": "vacante publicada",
+    "countTotalMany": "vacantes publicadas",
+    "countFilteredOne": "vacante con estos filtros",
+    "countFilteredMany": "vacantes con estos filtros",
+    "viewDescription": "Ver descripción",
+    "listLabel": "Vacantes"
   },
   "theme": {
     "label": "Tema",

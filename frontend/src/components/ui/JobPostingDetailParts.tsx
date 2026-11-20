@@ -4,6 +4,7 @@ import { formatDate } from '../../features/i18n/format'
 import type { TranslationKey } from '../../features/i18n/i18n'
 import { useTranslation } from '../../features/i18n/useTranslation'
 import type { JobRequirement as Requirement } from '../../lib/api/wire'
+import { Chip } from './Chip'
 
 /** Par término/valor de un `<dl>` de detalle de vacante (panel y público). */
 export function DetailField({ term, children }: { term: TranslationKey; children: ReactNode }) {
@@ -42,11 +43,8 @@ export function RequirementList({
       {requirements.length > 0 ? (
         <ul aria-labelledby={headingId} className="flex flex-wrap gap-2">
           {requirements.map((requirement) => (
-            <li
-              key={requirement.skill.id}
-              className="rounded-full border border-line-strong px-3 py-1 text-sm text-fg"
-            >
-              {requirement.skill.name}
+            <li key={requirement.skill.id}>
+              <Chip>{requirement.skill.name}</Chip>
             </li>
           ))}
         </ul>

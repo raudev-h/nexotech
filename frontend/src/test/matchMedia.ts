@@ -8,6 +8,8 @@ type Listener = (event: MediaQueryListEvent) => void
 const state = {
   colorScheme: 'light' as 'light' | 'dark',
   reducedMotion: false,
+  /** Ancho del viewport simulado: escritorio por defecto. */
+  viewportWidth: 1280,
 }
 
 const lists = new Set<{ query: string; listeners: Set<Listener> }>()
@@ -17,6 +19,11 @@ function matches(query: string): boolean {
   if (query.includes('prefers-color-scheme: light')) return state.colorScheme === 'light'
   if (query.includes('prefers-reduced-motion: reduce')) return state.reducedMotion
   if (query.includes('prefers-reduced-motion: no-preference')) return !state.reducedMotion
+  const minWidth = /min-width:\s*([\d.]+)(rem|px)/.exec(query)
+  if (minWidth?.[1]) {
+    const px = Number(minWidth[1]) * (minWidth[2] === 'rem' ? 16 : 1)
+    return state.viewportWidth >= px
+  }
   return false
 }
 
@@ -61,8 +68,14 @@ export function setReducedMotion(reduce: boolean) {
   notify()
 }
 
+export function setViewportWidth(width: number) {
+  state.viewportWidth = width
+  notify()
+}
+
 export function resetMatchMedia() {
   state.colorScheme = 'light'
   state.reducedMotion = false
+  state.viewportWidth = 1280
   lists.clear()
 }

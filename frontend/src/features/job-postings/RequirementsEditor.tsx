@@ -14,6 +14,8 @@ export interface RequirementsEditorProps {
   onChange: (requirements: JobRequirementDraft[]) => void
   error?: string | null
   disabled?: boolean
+  /** Si la sección ya tiene un encabezado visible, la leyenda queda solo para lectores de pantalla. */
+  legendHidden?: boolean
 }
 
 const kindOptions: JobRequirementKind[] = ['required', 'preferred']
@@ -23,6 +25,7 @@ export function RequirementsEditor({
   onChange,
   error,
   disabled = false,
+  legendHidden = false,
 }: RequirementsEditorProps) {
   const { t } = useTranslation()
   const [catalog, setCatalog] = useState<Skill[]>([])
@@ -78,18 +81,12 @@ export function RequirementsEditor({
       data-invalid={error ? 'true' : undefined}
       className="flex flex-col gap-4 rounded-lg border border-line p-4"
     >
-      <legend className="px-2 font-semibold text-fg">
+      <legend className={legendHidden ? 'sr-only' : 'px-2 font-semibold text-fg'}>
         {t('jobPosting.form.requirements')}
       </legend>
       <p id={hintId} className="text-xs text-fg-subtle">
         {t('jobPosting.form.requirementsHint')}
       </p>
-
-      <SkillPicker
-        selectedSkillIds={selectedSkillIds}
-        onSelectionChange={handleSelectionChange}
-        disabled={disabled}
-      />
 
       {requirements.length > 0 ? (
         <ul className="flex flex-col gap-2">
@@ -130,6 +127,12 @@ export function RequirementsEditor({
           })}
         </ul>
       ) : null}
+
+      <SkillPicker
+        selectedSkillIds={selectedSkillIds}
+        onSelectionChange={handleSelectionChange}
+        disabled={disabled}
+      />
 
       {error ? (
         <p id={errorId} className="text-sm text-danger-fg">

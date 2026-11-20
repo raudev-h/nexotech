@@ -14,7 +14,7 @@ export function GlassPanel({ as: Tag = 'div', className = '', children, ...props
   return (
     <Tag
       data-glass=""
-      className={`rounded-2xl border border-glass-line bg-glass shadow-2xl backdrop-blur-md ${className}`}
+      className={`rounded-2xl border border-glass-line bg-glass shadow-2xl backdrop-blur-md backdrop-brightness-50 ${className}`}
       {...props}
     >
       {children}

@@ -36,7 +36,12 @@
     "signedInAs": "Signed in as",
     "newJob": "New job posting",
     "emptyTitle": "No job postings yet",
-    "emptyDescription": "When you create a job posting, it will appear here with its status."
+    "emptyDescription": "When you create a job posting, it will appear here with its status.",
+    "filter": {
+      "legend": "Status",
+      "all": "All",
+      "empty": "There are no job openings with this status."
+    }
   },
   "errors": {
     "invalidCredentials": "Incorrect email or password.",
@@ -76,7 +81,9 @@
       "database": "Database",
       "tool": "Tool",
       "cloud": "Cloud"
-    }
+    },
+    "searchLabel": "Search skill",
+    "searchEmpty": "No skill matches your search."
   },
   "jobPosting": {
     "status": {
@@ -146,7 +153,11 @@
       "draftFound": "We found an unsaved draft for this job posting.",
       "restoreDraft": "Restore draft",
       "discardDraft": "Discard draft",
-      "closedNotice": "This job posting is closed and can no longer be edited."
+      "closedNotice": "This job posting is closed and can no longer be edited.",
+      "sectionDetails": "Job opening details",
+      "sectionLocation": "Location",
+      "sectionRequirements": "Requirements",
+      "overLimit": "over the limit"
     },
     "transitions": {
       "title": "Actions",
@@ -174,9 +185,15 @@
     "emptyDescription": "Check back soon: we publish new positions often.",
     "emptyFilteredDescription": "No job postings match these filters. Try clearing them.",
     "requiredSkills": "Required skills",
-    "backToList": "See all job postings",
+    "backToList": "Back to job openings",
     "closedNotice": "This job posting no longer accepts applications.",
-    "notFoundTitle": "Job posting not found"
+    "notFoundTitle": "Job posting not found",
+    "countTotalOne": "published job opening",
+    "countTotalMany": "published job openings",
+    "countFilteredOne": "job opening with these filters",
+    "countFilteredMany": "job openings with these filters",
+    "viewDescription": "View description",
+    "listLabel": "Job openings"
   },
   "theme": {
     "label": "Theme",

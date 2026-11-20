@@ -192,8 +192,8 @@
   --sunken: rgb(255 255 255 / 0.07);
   --hover: rgb(255 255 255 / 0.14);
   --fg: #ffffff;
-  --fg-muted: rgb(255 255 255 / 0.88);
-  --fg-subtle: rgb(255 255 255 / 0.78);
+  --fg-muted: rgb(255 255 255 / 0.95);
+  --fg-subtle: rgb(255 255 255 / 0.9);
   --line: rgb(255 255 255 / 0.2);
   --line-strong: rgb(255 255 255 / 0.45);
   --brand: rgb(255 255 255 / 0.14);
@@ -253,6 +253,21 @@
   --color-scrim: var(--scrim);
   --color-glass: var(--glass);
   --color-glass-line: var(--glass-line);
+}
+
+/*
+ * Landing: una vacante por pantalla (T-FE-17.03). El documento es el
+ * contenedor de desplazamiento; cada vacante encaja al inicio. Por proximidad
+ * en móvil (no atrapa el desplazamiento de los filtros) y obligatorio en
+ * escritorio. El margen superior deja sitio a la cabecera superpuesta.
+ */
+html:has([data-route="home"]) {
+  scroll-snap-type: y proximity;
+  scroll-padding-top: 6rem;
+
+  @media (min-width: 48rem) {
+    scroll-snap-type: y mandatory;
+  }
 }
 
 /* Sin esto, el desplazamiento dentro del diálogo o sobre el fondo arrastra la página. */

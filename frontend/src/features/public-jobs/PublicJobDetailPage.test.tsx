@@ -169,12 +169,16 @@ describe('página de detalle público (T-FE-11.02, CA-06-01)', () => {
     ).toBeInTheDocument()
   })
 
-  it('desde la landing, el título de la tarjeta abre el detalle dentro de la app', async () => {
+  it('desde la landing, «Ver descripción» abre el detalle dentro de la app', async () => {
     const user = userEvent.setup()
     const posting = detail('published')
     renderAt('/')
 
-    await user.click(await screen.findByRole('link', { name: posting.title }))
+    await user.click(
+      await screen.findByRole('link', {
+        name: `${label('publicJobs.viewDescription')} ${posting.title}`,
+      }),
+    )
 
     expect(window.location.pathname).toBe(`/jobs/${posting.id}`)
     expect(

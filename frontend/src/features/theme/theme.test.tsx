@@ -19,8 +19,9 @@ function selector() {
   return screen.getByRole('combobox', { name: t('theme.label') })
 }
 
+/** Una página sin foto: las pantallas con foto no ofrecen el selector de tema. */
 function renderApp() {
-  window.history.replaceState({}, '', '/')
+  window.history.replaceState({}, '', '/ruta-sin-foto')
   return render(<App />)
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import type { SyntheticEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { levelKeys } from '../../components/ui/jobPostingLabelKeys'
 import { useTranslation } from '../i18n/useTranslation'
@@ -12,7 +13,13 @@ interface PublicJobFiltersProps {
   onChange: (filters: Filters) => void
 }
 
-const SELECT_CLASS = `${controlClassName} min-h-11 px-3 py-2`
+const SELECT_CLASS = `${controlClassName} min-h-11 w-full px-3 py-2`
+
+const WIDE_QUERY = '(min-width: 48rem)'
+
+function isWideViewport(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(WIDE_QUERY).matches
+}
 
 function groupByCategory(skills: Skill[]) {
   const groups = new Map<SkillCategory, Skill[]>()
@@ -44,68 +51,89 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
 
   const hasFilters = Boolean(filters.level || filters.skill)
 
+  // Desplegados en escritorio; en móvil empiezan plegados para que la primera
+  // vacante se vea antes (T-FE-17.01). `<details>` mantiene el contenido accesible.
+  const [open, setOpen] = useState(isWideViewport)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const query = window.matchMedia(WIDE_QUERY)
+    const handle = () => {
+      if (query.matches) setOpen(true)
+    }
+    query.addEventListener('change', handle)
+    return () => query.removeEventListener('change', handle)
+  }, [])
+
   return (
-    <search>
-      <form
-        aria-label={t('publicJobs.filtersTitle')}
-        className="flex flex-wrap items-end gap-4"
-        onSubmit={(event) => event.preventDefault()}
-      >
-        <div className="flex flex-col gap-1">
-          <label htmlFor={levelId} className="text-sm font-medium text-fg-muted">
-            {t('publicJobs.level')}
-          </label>
-          <select
-            id={levelId}
-            className={SELECT_CLASS}
-            value={filters.level ?? ''}
-            onChange={(event) =>
-              onChange({
-                ...filters,
-                level: (event.target.value || undefined) as Filters['level'],
-              })
-            }
-          >
-            <option value="">{t('publicJobs.anyLevel')}</option>
-            {LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {t(levelKeys[level])}
-              </option>
-            ))}
-          </select>
-        </div>
+    <details
+      open={open}
+      onToggle={(event: SyntheticEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer rounded-lg py-1 font-semibold text-fg md:hidden">
+        {t('publicJobs.filtersTitle')}
+      </summary>
+      <search className="mt-3 block md:mt-0">
+        <form
+          aria-label={t('publicJobs.filtersTitle')}
+          className="flex flex-col gap-4"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <div className="flex flex-col gap-1">
+            <label htmlFor={levelId} className="text-sm font-medium text-fg-muted">
+              {t('publicJobs.level')}
+            </label>
+            <select
+              id={levelId}
+              className={SELECT_CLASS}
+              value={filters.level ?? ''}
+              onChange={(event) =>
+                onChange({
+                  ...filters,
+                  level: (event.target.value || undefined) as Filters['level'],
+                })
+              }
+            >
+              <option value="">{t('publicJobs.anyLevel')}</option>
+              {LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {t(levelKeys[level])}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor={skillId} className="text-sm font-medium text-fg-muted">
-            {t('publicJobs.skill')}
-          </label>
-          <select
-            id={skillId}
-            className={SELECT_CLASS}
-            value={filters.skill ?? ''}
-            onChange={(event) =>
-              onChange({ ...filters, skill: event.target.value || undefined })
-            }
-          >
-            <option value="">{t('publicJobs.anySkill')}</option>
-            {groupByCategory(skills).map(([category, items]) => (
-              <optgroup key={category} label={t(skillCategoryKey(category))}>
-                {items.map((skill) => (
-                  <option key={skill.id} value={skill.slug}>
-                    {skill.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor={skillId} className="text-sm font-medium text-fg-muted">
+              {t('publicJobs.skill')}
+            </label>
+            <select
+              id={skillId}
+              className={SELECT_CLASS}
+              value={filters.skill ?? ''}
+              onChange={(event) =>
+                onChange({ ...filters, skill: event.target.value || undefined })
+              }
+            >
+              <option value="">{t('publicJobs.anySkill')}</option>
+              {groupByCategory(skills).map(([category, items]) => (
+                <optgroup key={category} label={t(skillCategoryKey(category))}>
+                  {items.map((skill) => (
+                    <option key={skill.id} value={skill.slug}>
+                      {skill.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
 
-        {hasFilters ? (
-          <Button variant="ghost" className="min-h-11" onClick={() => onChange({})}>
-            {t('publicJobs.clearFilters')}
-          </Button>
-        ) : null}
-      </form>
-    </search>
+          {hasFilters ? (
+            <Button variant="ghost" className="min-h-11 self-start" onClick={() => onChange({})}>
+              {t('publicJobs.clearFilters')}
+            </Button>
+          ) : null}
+        </form>
+      </search>
+    </details>
   )
 }

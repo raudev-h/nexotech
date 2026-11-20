@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
+import { controlClassName } from '../../components/ui/control'
 import { normalizeError } from '../../lib/api/errors'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
@@ -9,6 +10,7 @@ import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { getSkillsRequest, type Skill, type SkillCategory } from './skillApi'
 import { skillCategoryKey } from './skillCategoryLabels'
 import { addSkillWithoutDuplicates, removeSkill } from './skillSelection'
+import { matchesSkillQuery } from './skillSearch'
 
 const CATEGORY_ORDER: SkillCategory[] = [
   'language',
@@ -42,6 +44,8 @@ export function SkillPicker({
     errorCode: string | null
   }>({ requestId: 0, skills: null, errorCode: null })
   const [reloadCount, setReloadCount] = useState(0)
+  const [query, setQuery] = useState('')
+  const searchId = useId()
 
   useEffect(() => {
     let active = true
@@ -103,10 +107,32 @@ export function SkillPicker({
     )
   }
 
+  // Las seleccionadas siguen visibles aunque no coincidan, para poder quitarlas.
+  const visible = skills.filter(
+    (skill) => selectedSkillIds.includes(skill.id) || matchesSkillQuery(skill, query),
+  )
+
   return (
     <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={searchId} className="text-sm font-medium text-fg-muted">
+          {t('skills.searchLabel')}
+        </label>
+        <input
+          id={searchId}
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          disabled={disabled}
+          autoComplete="off"
+          className={`${controlClassName} px-3 py-2`}
+        />
+      </div>
+
+      {visible.length === 0 ? <p className="text-fg-muted">{t('skills.searchEmpty')}</p> : null}
+
       {CATEGORY_ORDER.map((category) => {
-        const items = skills.filter((skill) => skill.category === category)
+        const items = visible.filter((skill) => skill.category === category)
         if (items.length === 0) return null
 
         return (

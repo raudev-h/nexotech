@@ -20,6 +20,8 @@ import {
   type JobPostingValidationErrors,
   type SeniorityLevel,
   type WorkMode,
+  TITLE_MAX,
+  DESCRIPTION_MAX,
 } from './jobPostingValidation'
 import { controlClassName } from '../../components/ui/control'
 
@@ -46,6 +48,9 @@ const modalityKeys: Record<WorkMode, TranslationKey> = {
   onsite: 'jobPosting.modality.onsite',
   hybrid: 'jobPosting.modality.hybrid',
 }
+
+/** Encabezado de cada sección del formulario (T-FE-17.10). */
+const SECTION_HEADING = 'border-b border-line pb-2 text-lg font-semibold text-fg'
 
 function emptyJobPostingForm(): JobPostingFormInput {
   return {
@@ -196,6 +201,12 @@ export function JobPostingForm({
     onValuesChange?.(next)
   }
 
+  // Contador «actual/máximo»; al pasarse, también lo dice con texto (no solo color).
+  function counter(length: number, max: number) {
+    const over = length > max
+    return { text: `${length}/${max}${over ? ` · ${t('jobPosting.form.overLimit')}` : ''}`, over }
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -215,11 +226,16 @@ export function JobPostingForm({
   }
 
   return (
-    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form ref={formRef} noValidate onSubmit={handleSubmit} className="flex flex-col gap-8">
+      <section className="flex flex-col gap-5">
+        <h2 className={SECTION_HEADING}>
+          {t('jobPosting.form.sectionDetails')}
+        </h2>
       <Field
         id="job-title"
         label={t('jobPosting.form.title')}
         hint={t('jobPosting.form.titleHint')}
+        counter={counter(values.title.length, TITLE_MAX)}
         error={errors.title ? t(errors.title) : null}
       >
         <input
@@ -238,6 +254,7 @@ export function JobPostingForm({
         id="job-description"
         label={t('jobPosting.form.description')}
         hint={t('jobPosting.form.descriptionHint')}
+        counter={counter(values.description.length, DESCRIPTION_MAX)}
         error={errors.description ? t(errors.description) : null}
       >
         <textarea
@@ -297,7 +314,12 @@ export function JobPostingForm({
           ))}
         </select>
       </Field>
+      </section>
 
+      <section className="flex flex-col gap-5">
+        <h2 className={SECTION_HEADING}>
+          {t('jobPosting.form.sectionLocation')}
+        </h2>
       <Field
         id="job-location"
         label={t('jobPosting.form.location')}
@@ -315,13 +337,20 @@ export function JobPostingForm({
           className={`${controlClassName} px-3 py-2`}
         />
       </Field>
+      </section>
 
-      <RequirementsEditor
-        requirements={values.requirements}
-        onChange={(requirements) => update('requirements', requirements)}
-        error={errors.requirements ? t(errors.requirements) : null}
-        disabled={!isEditable('requirements')}
-      />
+      <section className="flex flex-col gap-5">
+        <h2 className={SECTION_HEADING}>
+          {t('jobPosting.form.sectionRequirements')}
+        </h2>
+        <RequirementsEditor
+          requirements={values.requirements}
+          onChange={(requirements) => update('requirements', requirements)}
+          error={errors.requirements ? t(errors.requirements) : null}
+          disabled={!isEditable('requirements')}
+          legendHidden
+        />
+      </section>
 
       {hasFieldErrors ? (
         <FormError>{t('errors.validation')}</FormError>

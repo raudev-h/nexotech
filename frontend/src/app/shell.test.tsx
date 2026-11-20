@@ -49,6 +49,15 @@ describe('cabecera común (T-FE-16.01)', () => {
     )
     expect(within(header()).queryByRole('button', { name: t('auth.logout') })).not.toBeInTheDocument()
     expect(within(header()).getByRole('combobox', { name: t('common.language') })).toBeInTheDocument()
+    // La landing es una pantalla con foto: su aspecto no depende del tema.
+    expect(within(header()).queryByRole('combobox', { name: t('theme.label') })).toBeNull()
+  })
+
+  it('en las pantallas sin foto (panel) sí se ofrece el selector de tema', async () => {
+    startSession()
+    renderAt('/panel')
+
+    await screen.findByRole('heading', { level: 1, name: t('panel.title') })
     expect(within(header()).getByRole('combobox', { name: t('theme.label') })).toBeInTheDocument()
   })
 
@@ -124,7 +133,7 @@ describe('cabecera común (T-FE-16.01)', () => {
   })
 
   it('se recorre con Tab en orden: salto, marca, navegación, idioma y tema', async () => {
-    renderAt('/')
+    renderAt('/ruta-sin-foto')
     const user = userEvent.setup()
 
     await user.tab()
@@ -156,7 +165,7 @@ describe('cabecera común (T-FE-16.01)', () => {
 
 describe('pie de página (T-FE-16.02)', () => {
   it('muestra el producto, el año y el lema traducido', () => {
-    renderAt('/')
+    renderAt('/ruta-sin-foto')
 
     const footer = screen.getByRole('contentinfo')
     expect(footer).toHaveTextContent(t('common.appName'))

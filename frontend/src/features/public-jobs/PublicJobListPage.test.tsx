@@ -173,7 +173,7 @@ describe('listado de la landing (T-FE-10.02, CA-05-01)', () => {
 
     await screen.findByRole('heading', { level: 2, name: 'Alfa' })
     expect(within(landing()).getByRole('status')).toHaveTextContent(
-      `${formatNumber('es', 12345)} ${label('publicJobs.resultMany')}`,
+      `${formatNumber('es', 12345)} ${label('publicJobs.countTotalMany')}`,
     )
     expect(formatNumber('es', 12345)).toBe('12.345')
   })
@@ -196,7 +196,11 @@ describe('tarjeta pública (T-FE-10.03, CA-05-04)', () => {
     ])
     // Docker es deseable en esta vacante: no se muestra en la tarjeta.
     expect(within(card).queryByText('Docker')).not.toBeInTheDocument()
-    expect(within(card).getByRole('link', { name: published.title })).toHaveAttribute(
+    expect(
+      within(card).getByRole('link', {
+        name: `${label('publicJobs.viewDescription')} ${published.title}`,
+      }),
+    ).toHaveAttribute(
       'href',
       `/jobs/${published.id}`,
     )

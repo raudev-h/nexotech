@@ -27,6 +27,9 @@ describe('estilo cristal (T-FE-15.04)', () => {
     const panel = screen.getByText('Contenido')
     expect(panel.tagName).toBe('SECTION')
     expect(panel).toHaveClass('bg-glass', 'border-glass-line', 'backdrop-blur-md')
+    // Oscurece lo que queda detrás (sin taparlo ni añadir color) para que el
+    // texto blanco llegue a 4.5:1 incluso sobre zonas claras de la foto (T-FE-17).
+    expect(panel).toHaveClass('backdrop-brightness-50')
     expect(panel).toHaveAttribute('data-glass')
   })
 
@@ -46,6 +49,8 @@ describe('estilo cristal (T-FE-15.04)', () => {
   it('en el tema de foto los tokens pasan a blanco translúcido y la marca pierde el color', () => {
     const block = /\.photo-theme\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(block).toMatch(/--fg:\s*#ffffff/)
+    expect(block).toMatch(/--fg-muted:\s*rgb\(255 255 255 \/ 0\.95\)/)
+    expect(block).toMatch(/--fg-subtle:\s*rgb\(255 255 255 \/ 0\.9\)/)
     expect(block).toMatch(/--brand:\s*rgb\(255 255 255 \/ [0-9.]+\)/)
     expect(block).toMatch(/--line:\s*rgb\(255 255 255 \/ [0-9.]+\)/)
     expect(block).toMatch(/--surface:\s*rgb\(255 255 255 \/ [0-9.]+\)/)
@@ -89,8 +94,8 @@ describe('estilo cristal (T-FE-15.04)', () => {
     },
   )
 
-  it('fuera del login el selector de tema sigue disponible', () => {
-    window.history.replaceState({}, '', '/')
+  it('fuera de las pantallas con foto el selector de tema sigue disponible', () => {
+    window.history.replaceState({}, '', '/ruta-sin-foto')
     render(<App />)
 
     expect(
