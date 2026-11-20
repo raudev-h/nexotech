@@ -10,11 +10,13 @@ from app.core.openapi import install_openapi
 from app.core.timing import ServerTimingMiddleware
 from app.cors import configure_cors_from_env
 from app.db.session import dispose_engine
+from app.integrations.code_hosts import close_http_client
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
+    await close_http_client()
     await dispose_engine()
 
 

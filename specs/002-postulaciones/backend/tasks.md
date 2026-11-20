@@ -71,7 +71,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: `app/core/ports.py` define `CodeHostVerifier` (`timeout_seconds` y `async verify(provider, username) -> AccountCheck`), `AccountCheck` y `AccountCheckOutcome`; `tests/fakes.py` define `FakeCodeHostVerifier` con resultados por `(provider, username)`, retraso opcional, `asyncio.Barrier` opcional y registro de llamadas; un test del doble cubre esas cuatro cosas.
 
-- [ ] **T-BE-01.02 · Cliente compartido y configuración**
+- [x] **T-BE-01.02 · Cliente compartido y configuración**
   - RF: RNF-BE-15, RNF-BE-29; spec §6.2, §6.5, §6.6 (P-03, P-04).
   - Depende de: T-BE-01.01.
   - Hecho cuando: `app/integrations/code_hosts.py` crea un `httpx.AsyncClient` por proceso al primer uso (`follow_redirects=False`, timeout = `CODE_HOST_VERIFY_TIMEOUT_SECONDS`, 1,5 por defecto), el `lifespan` lo cierra, un valor no numérico o ≤ 0 lanza `RuntimeError`, `GITLAB_BASE_URL` vale `https://gitlab.com` por defecto y los loggers `httpx` y `httpcore` quedan en WARNING con comentario del porqué; tests de cada punto.
