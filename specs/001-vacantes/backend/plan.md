@@ -11,9 +11,9 @@ Este plan fija el **contrato definitivo** que consume `specs/001-vacantes/fronte
 
 ## 1. Alcance
 
-Backend de RF-B-01 a RF-B-06 y RF-B-08 de la spec: autenticación del reclutador, catálogo y seed, CRUD y ciclo de vida de vacantes, listado y detalle públicos, detalle en el panel y contrato de errores traducibles (parte servidor de RF-B-07).
+Backend de RF-B-01 a RF-B-06 y RF-B-11 de la spec: autenticación del reclutador, catálogo y seed, CRUD y ciclo de vida de vacantes, listado y detalle públicos, detalle en el panel y contrato de errores traducibles (parte servidor de RF-B-10).
 
-Fuera: todo lo de la sección 3 de la spec, más la parte de interfaz de RF-B-07 y la sección 10 («Interfaz»), que son del frontend.
+Fuera: todo lo de la sección 3 de la spec, más la parte de interfaz de RF-B-10 y la sección 10 («Interfaz»), que son del frontend.
 
 ## 2. Decisiones (16 nov 2026, Raúl)
 
@@ -106,11 +106,11 @@ backend/app/
 
 | Módulo | Responsabilidad | RF |
 |---|---|---|
-| `core/exceptions.py` | `AppException` y sus subclases; el manejador global y la traducción de excepciones ajenas (sección 10) | RNF-BE-16, RNF-BE-22, CA-B-07-06 |
+| `core/exceptions.py` | `AppException` y sus subclases; el manejador global y la traducción de excepciones ajenas (sección 10) | RNF-BE-16, RNF-BE-22, CA-B-10-06 |
 | `core/security.py` | `hash_password`, `verify_password`, `DUMMY_HASH`, `new_session_token`, `hash_session_token`, `SESSION_TTL` | RF-B-01, RNF-BE-03 |
 | `services/auth.py` | Login, logout, resolver la sesión, límite de intentos | RF-B-01 |
 | `services/job_openings.py` | Validación de negocio, edición por estado, transiciones, borrado; una transacción por operación | RF-B-03, RF-B-04 |
-| `repositories/job_openings.py` | Consultas con `selectinload` de requisitos y skills, listados ordenados y paginados | RF-B-03 a RF-B-06, RF-B-08 |
+| `repositories/job_openings.py` | Consultas con `selectinload` de requisitos y skills, listados ordenados y paginados | RF-B-03 a RF-B-06, RF-B-11 |
 | `seed/` | Carga idempotente del catálogo, reclutador y vacante de demo | RF-B-02, RNF-BE-27 |
 
 ## 6. Contrato de la API
@@ -308,14 +308,14 @@ Cada fase deja la suite en verde. Las tareas están en `specs/001-vacantes/backe
 | RF-B-04 | CA-B-04-01 a 08 y CA-API-10 a 12. CA-B-04-06 y el botón de CA-B-04-08 son también del frontend | 3, 4 |
 | RF-B-05 | CA-B-05-01 a 07 y CA-API-08, 09 y 14 | 5, 6 |
 | RF-B-06 | CA-B-06-01 a 04 y CA-API-15 | 5 |
-| RF-B-07 | CA-B-07-06, parte servidor: `code` estable | 0 |
-| RF-B-08 | CA-B-08-01 a 03 | 3 |
+| RF-B-10 | CA-B-10-06, parte servidor: `code` estable | 0 |
+| RF-B-11 | CA-B-11-01 a 03 | 3 |
 
 ## 14. Riesgos
 
 1. **Contrato del frontend.** Las fases 0 y 1 del frontend ya están cerradas contra un mock con otros nombres (sección 6.4). Cuanto antes se publique `/openapi.json` de la fase 2, menos rehace el frontend.
 2. **Límite de intentos por instancia** (7.2). Si FastAPI Cloud escala a varias instancias, el límite efectivo se multiplica.
-3. **Numeración de los RF (C-17).** Sigue abierta en la spec: RF-B-07 y RF-B-08 son la interfaz bilingüe y el detalle del panel, aunque el borrador de backend reservaba RF-B-07 en adelante para postulaciones.
+3. **Numeración de los RF (C-17).** Resuelta el 19 de noviembre: manda `specs/000-mvp/rf.md`, donde RF-B-07 a RF-B-09 son postulaciones. La interfaz bilingüe pasa a RF-B-10 y el detalle del panel a RF-B-11.
 4. **IP real del cliente.** `fastapi run` solo acepta `X-Forwarded-For` de `127.0.0.1` y `::1` (valor por defecto de `FORWARDED_ALLOW_IPS` en uvicorn). Si el proxy de FastAPI Cloud no es local, todos los clientes comparten su IP y la clave del límite de intentos queda en el email: sigue limitando los intentos por cuenta, pero cualquiera que conozca el email de un reclutador puede bloquearlo 15 minutos. Tras el despliegue hay que registrar una vez `request.client.host`; si es la IP del proxy, configurar `FORWARDED_ALLOW_IPS` con las IP del proxy (o `*` si la app solo es accesible a través de él) o aceptar el riesgo para el MVP.
 
 ## 15. Próximos pasos

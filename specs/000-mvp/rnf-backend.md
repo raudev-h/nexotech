@@ -67,8 +67,3 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | ID | Requisito | Criterio medible | Cómo se comprueba |
 |---|---|---|---|
 | RNF-BE-31 | Datos sintéticos | Solo datos sintéticos o públicos (regla del evento). Las postulaciones de demo usan cuentas de GitHub/GitLab del equipo o creadas para la demo, nunca de terceros | Revisión de los datos semilla |
-
-## Para añadir a `rnf-frontend.md` (Aniel)
-
-- **Página de seguimiento:** `Referrer-Policy: no-referrer`, para que el token no viaje en la cabecera `Referer` al pulsar un enlace a GitHub, y `noindex`, para que ningún buscador la indexe. En Cloudflare Pages se configura con un archivo `_headers` en `public/`.
-- **Errores de la API:** se traducen a partir de su código (RNF-BE-22), no mostrando el mensaje tal cual llega.
