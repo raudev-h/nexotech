@@ -24,12 +24,12 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - RF: RNF-BE-27 (A-01 del plan).
   - Hecha: commit `89c5984`.
 
-- [ ] **T-BE-00.02 · `httpx` a dependencias de ejecución**
+- [x] **T-BE-00.02 · `httpx` a dependencias de ejecución**
   - RF: spec §16; RNF-BE-24, RNF-BE-25.
   - Depende de: —.
   - Hecho cuando: `httpx` está en `dependencies` de `pyproject.toml` y no en `dev`; `uv.lock` actualizado; `THIRD_PARTY.md` lista `httpx`, `httpcore` y `certifi` como de ejecución y la nota de `certifi` (MPL-2.0) ya no dice que no va en la imagen; el job de licencias pasa.
 
-- [ ] **T-BE-00.03 · Variables nuevas en `.env.example`**
+- [x] **T-BE-00.03 · Variables nuevas en `.env.example`**
   - RF: RNF-BE-01, RNF-BE-28; spec §6.6.
   - Depende de: —.
   - Hecho cuando: `.env.example` documenta `GITHUB_TOKEN` (vacío; cómo crearlo según spec §6.6), `GITLAB_BASE_URL` y `CODE_HOST_VERIFY_TIMEOUT_SECONDS` con su valor por defecto en el comentario.
