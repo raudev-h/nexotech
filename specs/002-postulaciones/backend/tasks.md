@@ -34,7 +34,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: `.env.example` documenta `GITHUB_TOKEN` (vacío; cómo crearlo según spec §6.6), `GITLAB_BASE_URL` y `CODE_HOST_VERIFY_TIMEOUT_SECONDS` con su valor por defecto en el comentario.
 
-- [ ] **T-BE-00.04 · `hide_parameters=True` en el engine**
+- [x] **T-BE-00.04 · `hide_parameters=True` en el engine**
   - RF: RNF-BE-29; spec §12.
   - Depende de: —.
   - Hecho cuando: `build_engine` lo activa; un test provoca un error de base con un valor reconocible y comprueba que el valor no aparece en el texto de la excepción.

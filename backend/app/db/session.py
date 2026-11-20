@@ -48,6 +48,9 @@ def build_engine(**engine_options: Any) -> AsyncEngine:
     """Create an engine with the project settings; options override them."""
     options: dict[str, Any] = {
         "pool_pre_ping": True,
+        # Error traces show the SQL but not the bound values, so candidate
+        # email and name never reach the logs (RNF-BE-29).
+        "hide_parameters": True,
         "connect_args": {"timeout": CONNECT_TIMEOUT_SECONDS},
     }
     options.update(engine_options)

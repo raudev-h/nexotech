@@ -5,11 +5,12 @@ from pathlib import Path
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import DBAPIError
 
 from app import models
 from app.db.base import Base
-from app.db.session import dispose_engine, get_database_url, get_engine
+from app.db.session import build_engine, dispose_engine, get_database_url, get_engine
 from app.main import app as fastapi_app
 from tests.helpers import asgi_client
 
@@ -99,3 +100,26 @@ async def test_health_db_returns_503_when_database_is_unreachable(
     # Logged once, by the global handler, with the connection error chained.
     assert len(caplog.records) == 1
     assert caplog.records[0].exc_info[1].__cause__ is not None
+
+
+async def test_database_error_does_not_expose_parameter_values(migrated_database):
+    """T-BE-00.04 (spec 002 §12, RNF-BE-29): build_engine hides parameters.
+
+    The failing statement references a column that does not exist, so the
+    server error itself never echoes the value: if the marker shows up in the
+    exception text it came from SQLAlchemy's "[parameters: ...]" section.
+    """
+    marker = "secret-marker-1234"
+    engine = build_engine()
+    try:
+        async with engine.connect() as connection:
+            with pytest.raises(DBAPIError) as error:
+                await connection.execute(
+                    text("SELECT id FROM skills WHERE no_such_column = :value"),
+                    {"value": marker},
+                )
+    finally:
+        await engine.dispose()
+    message = str(error.value)
+    assert "no_such_column" in message  # the SQL is still reported
+    assert marker not in message
