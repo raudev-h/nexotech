@@ -32,7 +32,7 @@ Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ve
   - Eliminada en la v0.3 del plan: sin JWT no hay secreto que leer, y la caducidad de 8 horas es una constante de `core/security.py`.
 
 - [x] **T-BE-00.04 · `AppException` y subclases**
-  - RF: RNF-BE-22; CA-B-07-06 (parte servidor).
+  - RF: RNF-BE-22; CA-B-10-06 (parte servidor).
   - Depende de: —.
   - Hecho cuando: `core/exceptions.py` define la jerarquía de la sección 10 del plan y `schemas/common.py` define `ErrorResponse`; un test parametrizado comprueba código y estado de cada subclase.
 
@@ -183,12 +183,12 @@ Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ve
   - Hecho cuando: lista vacantes de todos los reclutadores en cualquier estado, por `updated_at DESC, id DESC`, paginado y con filtro `status`.
 
 - [x] **T-BE-03.07 · `GET /v1/recruiter/job-openings/{id}`**
-  - RF: RF-B-08 (CA-B-08-01, CA-B-08-02, CA-B-08-03).
+  - RF: RF-B-11 (CA-B-11-01, CA-B-11-02, CA-B-11-03).
   - Depende de: T-BE-03.05.
   - Hecho cuando: devuelve cualquier estado, incluido `draft`, con requisitos separados en `required_skills` y `preferred_skills`; un id inexistente da `404 job_opening_not_found`.
 
 - [x] **T-BE-03.08 · `401` en todas las rutas de reclutador**
-  - RF: RF-B-01 (CA-B-01-03); RF-B-08 (CA-B-08-03); CA-API-13; RNF-BE-04.
+  - RF: RF-B-01 (CA-B-01-03); RF-B-11 (CA-B-11-03); CA-API-13; RNF-BE-04.
   - Depende de: T-BE-03.07.
   - Hecho cuando: un test parametrizado recorre las rutas `/v1/recruiter/*` sacadas de `app.routes` y todas responden `401 authentication_required` sin token.
 
@@ -269,7 +269,8 @@ Estado: **aprobadas por Raúl**, en ejecución. Pendientes: T-BE-00.07 (falta ve
   - RF: RNF-BE-09.
   - Depende de: T-BE-05.03.
   - Hecho cuando: un middleware añade `Server-Timing` a cada respuesta; con los datos de demo, 50 peticiones seguidas a listado y detalle públicos quedan ≤ 300 ms en el p95 (evidencia en el MR).
-  - Evidencia (local, Postgres en Docker, 50 vacantes publicadas con 6 requisitos): listado de 50 → p95 29,0 ms; detalle → p95 8,4 ms. Falta repetirla en producción contra Supabase.
+  - Evidencia (local, Postgres en Docker, 50 vacantes publicadas con 6 requisitos): listado de 50 → p95 29,0 ms; detalle → p95 8,4 ms.
+  - Evidencia (producción, 19 de noviembre de 2026, 30 peticiones, 1 vacante publicada): listado → p95 358 ms; detalle → p95 298 ms. El listado no cumple; se acepta como desviación para el MVP (`spec.md`, sección 12, y `docs/decisions.md`). `Server-Timing` desglosa además el tiempo de base de datos en `db-connect`, `db-ping` y `db-query` (MR !22).
 
 - [ ] **T-BE-07.02 · Contrato en `/openapi.json`**
   - RF: RNF-BE-21.

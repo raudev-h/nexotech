@@ -1,11 +1,11 @@
 # Spec 001 · Vacantes
 
-Versión 0.5 · 17 de noviembre de 2026 · Raúl y Aniel
+Versión 0.6 · 19 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `specs/001-vacantes/spec.md` (plan y tareas en `specs/001-vacantes/backend/` y `specs/001-vacantes/frontend/`)
 
 Estado: **en revisión** (pasa a *aprobada* cuando los dos la aprueben en el MR)
 
-La v0.4 fusionó los borradores de backend y de frontend y dejó sus diferencias abiertas. Esta versión aplica las decisiones que Raúl tomó el 16 y 17 de noviembre al planificar e implementar el backend (`specs/001-vacantes/backend/plan.md`, v0.3), y las de las revisiones del código. La sección 15 registra cómo se resolvió cada contradicción. Solo queda abierta la numeración de los RF (C-17).
+La v0.4 fusionó los borradores de backend y de frontend y dejó sus diferencias abiertas. Esta versión aplica las decisiones que Raúl tomó el 16 y 17 de noviembre al planificar e implementar el backend (`specs/001-vacantes/backend/plan.md`, v0.3), y las de las revisiones del código. La sección 15 registra cómo se resolvió cada contradicción. La v0.6 resuelve la última, la numeración de los RF (C-17): la interfaz bilingüe pasa a RF-B-10 y el detalle del panel a RF-B-11, para no chocar con `specs/000-mvp/rf.md`.
 
 Cubre: los **pasos 1 y 2 de la demo** (`docs/producto.md`): publicar la vacante y verla en la landing.
 Depende de: `specs/000-mvp/data-model.md` (tablas `recruiters`, `recruiter_sessions`, `skills`, `job_openings`, `job_opening_requirements`).
@@ -112,7 +112,7 @@ Prefijo **`/v1`**: el frontend llama a `/api/v1/…` y el proxy de Vite (que qui
 |---|---|---|
 | `GET /v1/recruiter/job-openings` | Todas las vacantes de la empresa, en cualquier estado, por `updated_at DESC, id DESC`. Filtro opcional `status`. Paginado | RF-B-04 |
 | `POST /v1/recruiter/job-openings` | Crea la vacante en `draft`. `created_by_recruiter_id` = reclutador de la sesión. `201` con el detalle | RF-B-03 |
-| `GET /v1/recruiter/job-openings/{id}` | Detalle en cualquier estado | RF-B-08 |
+| `GET /v1/recruiter/job-openings/{id}` | Detalle en cualquier estado | RF-B-11 |
 | `PATCH /v1/recruiter/job-openings/{id}` | Edición parcial: aplica solo los campos presentes, según el estado (sección 6). Si llegan `requirements`, reemplazan el conjunto completo y se llama a `on_requirements_changed`. Un cuerpo vacío responde `422` | RF-B-03 |
 | `DELETE /v1/recruiter/job-openings/{id}` | Elimina un borrador (`204`) | RF-B-04 |
 | `POST /v1/recruiter/job-openings/{id}/publish` | `draft` → `published`; fija `published_at` | RF-B-04 |
@@ -307,26 +307,26 @@ Cada criterio tiene al menos un test. Los tests de API usan una base de datos de
 - CA-B-06-03 · Si la vacante no existe o está en `draft`, entonces la API pública debe responder `404` con código `job_opening_not_found`.
 - CA-B-06-04 · El sistema no debe mostrar una vacante cerrada en el listado, pero debe mantener su detalle accesible por URL con el aviso.
 
-### RF-B-07 · Interfaz bilingüe · I
+### RF-B-10 · Interfaz bilingüe · I
 
-**Por qué:** la constitución IX exige español e inglés desde la primera feature, y esta monta la base que usan las demás. (Numeración: ver C-17.)
+**Por qué:** la constitución IX exige español e inglés desde la primera feature, y esta monta la base que usan las demás. (Antes RF-B-07; ver C-17.)
 
-- CA-B-07-01 · El sistema debe arrancar la interfaz en español.
-- CA-B-07-02 · El sistema debe ofrecer un selector de idioma accesible en cualquier pantalla.
-- CA-B-07-03 · Cuando el usuario cambia de idioma, el sistema debe conservar la elección en el navegador entre visitas.
-- CA-B-07-04 · El sistema no debe escribir ningún texto visible en los componentes; cada texto debe resolverse por una clave de los archivos `locales/es.json` y `locales/en.json`.
-- CA-B-07-05 · Cuando se ejecuta la suite de tests, el sistema debe comprobar que cada clave existe en los dos idiomas y debe hacer fallar el pipeline si falta una.
-- CA-B-07-06 · La interfaz debe mostrar los errores de la API por su `code` y no debe mostrar el campo `message` al usuario.
-- CA-B-07-07 · El sistema debe formatear fechas y números con `Intl` según el idioma activo.
-- CA-B-07-08 · El sistema no debe traducir el título ni la descripción de las vacantes.
+- CA-B-10-01 · El sistema debe arrancar la interfaz en español.
+- CA-B-10-02 · El sistema debe ofrecer un selector de idioma accesible en cualquier pantalla.
+- CA-B-10-03 · Cuando el usuario cambia de idioma, el sistema debe conservar la elección en el navegador entre visitas.
+- CA-B-10-04 · El sistema no debe escribir ningún texto visible en los componentes; cada texto debe resolverse por una clave de los archivos `locales/es.json` y `locales/en.json`.
+- CA-B-10-05 · Cuando se ejecuta la suite de tests, el sistema debe comprobar que cada clave existe en los dos idiomas y debe hacer fallar el pipeline si falta una.
+- CA-B-10-06 · La interfaz debe mostrar los errores de la API por su `code` y no debe mostrar el campo `message` al usuario.
+- CA-B-10-07 · El sistema debe formatear fechas y números con `Intl` según el idioma activo.
+- CA-B-10-08 · El sistema no debe traducir el título ni la descripción de las vacantes.
 
-### RF-B-08 · Detalle de vacante en el panel · I
+### RF-B-11 · Detalle de vacante en el panel · I
 
-**Por qué:** la reclutadora necesita ver cualquier vacante, incluidos los borradores, antes de editarla o publicarla. (Numeración: ver C-17.)
+**Por qué:** la reclutadora necesita ver cualquier vacante, incluidos los borradores, antes de editarla o publicarla. (Antes RF-B-08; ver C-17.)
 
-- CA-B-08-01 · El panel debe ofrecer una vista de detalle de cualquier vacante, incluido un borrador.
-- CA-B-08-02 · La vista de detalle del panel debe mostrar todos los campos y los requisitos separados en obligatorios y deseables.
-- CA-B-08-03 · Si no hay una sesión válida, entonces la API del panel debe responder `401` con código `authentication_required` al solicitar el detalle.
+- CA-B-11-01 · El panel debe ofrecer una vista de detalle de cualquier vacante, incluido un borrador.
+- CA-B-11-02 · La vista de detalle del panel debe mostrar todos los campos y los requisitos separados en obligatorios y deseables.
+- CA-B-11-03 · Si no hay una sesión válida, entonces la API del panel debe responder `401` con código `authentication_required` al solicitar el detalle.
 
 ### Criterios de API
 
@@ -354,7 +354,15 @@ Cada criterio tiene al menos un test. Los tests de API usan una base de datos de
 ## 12. Rendimiento
 
 - `GET /v1/job-openings` y `GET /v1/job-openings/{id}` ≤ 300 ms en el servidor (RNF-BE-09). Los requisitos se cargan con `selectinload`, nunca uno por vacante (N+1). Cada respuesta lleva la cabecera `Server-Timing`.
-- Medición local con 50 vacantes publicadas: listado p95 29 ms, detalle p95 8 ms. Falta repetirla en producción contra Supabase.
+- Medición local con 50 vacantes publicadas: listado p95 29 ms, detalle p95 8 ms.
+- **Medición en producción (19 de noviembre de 2026, 30 peticiones seguidas por endpoint, instancia despierta):** listado p95 358 ms (mediana 357); detalle p95 298 ms (mediana 297). Solo había 1 vacante publicada, no los datos de demo. Con más vacantes el listado sigue haciendo las mismas cuatro consultas, porque los requisitos se cargan con `selectinload`, así que no se espera un cambio grande, pero no está medido.
+- **El listado no cumple RNF-BE-09 y se acepta así para el MVP.** Desglose de `Server-Timing` (entradas `db-*`): el pool reutiliza la conexión, el ping del pool cuesta una ida y vuelta (~60 ms) y las cuatro consultas (COUNT, vacantes, requisitos y habilidades) cuestan unos 295 ms. Python apenas suma unos milisegundos. El tiempo lo marca la distancia hasta Supabase (us-west-2), no el código.
+- Ya aplicado: el ping del pool pasó de tres idas y vueltas a una (MR !23). El listado bajó de 479 a 357 ms.
+- **Pendiente, por orden de impacto estimado:**
+  1. Acercar las regiones de FastAPI Cloud y Supabase. Es lo único que baja todas las idas y vueltas a la vez.
+  2. Cargar requisitos y habilidades en una sola consulta (~60 ms).
+  3. Calcular el total con `count(*) OVER ()` junto al listado, con un COUNT de respaldo cuando la página sale vacía para no devolver un total falso (~60 ms).
+- La primera petición tras arrancar una instancia tarda unos 1,9 s: abre la conexión (~1 s) y prepara las consultas por primera vez. Queda fuera de RNF-BE-09, que mide con la instancia despierta.
 
 ## 13. Dependencias
 
@@ -372,7 +380,7 @@ Cada criterio tiene al menos un test. Los tests de API usan una base de datos de
 
 ## 15. Contradicciones entre los borradores: resolución
 
-La v0.4 recogía las diferencias entre el borrador de backend y el de frontend. Todas están resueltas salvo C-17.
+La v0.4 recogía las diferencias entre el borrador de backend y el de frontend. Todas están resueltas; C-17, en la v0.6.
 
 ### 15.1 Los dos borradores decían cosas distintas
 
@@ -393,7 +401,7 @@ La v0.4 recogía las diferencias entre el borrador de backend y el de frontend. 
 | C-13 | Recursos de aprendizaje | `{title, url, language}` con `es`/`en` y `https` | Backend, más el `https` del frontend |
 | C-14 | Categorías | Cinco, incluida `cloud`, como el modelo de datos | Backend |
 | C-16 | Forma del token | Token opaco de 256 bits, guardado como SHA-256 (se descartó JWT: el logout en el servidor obliga a consultar la base igualmente) | Frontend |
-| C-17 | Numeración RF-B-07 y RF-B-08 | **Abierta.** Esta spec usa RF-B-07 para la interfaz bilingüe y RF-B-08 para el detalle del panel; el borrador de backend reservaba RF-B-07 en adelante para postulaciones, según un `rf.md` que no existe en el repo | — |
+| C-17 | Numeración de la interfaz bilingüe y del detalle del panel | **Resuelta (19 nov).** `specs/000-mvp/rf.md` ya está en el repo y manda: RF-B-07 a RF-B-09 son postulaciones. La interfaz bilingüe pasa de RF-B-07 a **RF-B-10** y el detalle del panel de RF-B-08 a **RF-B-11**, con sus criterios (hallazgo H-30 de la spec 002) | — |
 
 ### 15.2 Solo un borrador lo contemplaba
 
@@ -420,7 +428,7 @@ Todas se adoptaron como reglas de la spec:
 ### 15.3 Notas de la fusión
 
 - **N-01.** Resuelta: el login del backend se implementó en esta feature (antes solo existía el del frontend, contra un mock).
-- **N-02.** Sigue vigente: `specs/000-mvp/rf.md` no existe en el repo (relacionado con C-17).
+- **N-02.** Resuelta: `specs/000-mvp/rf.md` está en el repo desde el MR !25 (19 de noviembre).
 - **N-03.** El contrato real difiere del mock del frontend (rutas, `fields` en lugar de `fieldErrors`, `snake_case`, códigos `job_opening_*`). La lista completa está en la sección 6.4 de `specs/001-vacantes/backend/plan.md`; el frontend la absorbe en su Fase 13.
 
 ## 16. Trazabilidad

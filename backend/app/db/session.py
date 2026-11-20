@@ -4,6 +4,9 @@ The database URL comes only from DATABASE_URL (RNF-BE-01, RNF-BE-28), so the
 same code talks to the local Docker Postgres, the CI database and Supabase.
 For Supabase use the session pooler (port 5432) with ``?ssl=require``: the
 transaction pooler (port 6543) does not support prepared statements.
+
+``pool_pre_ping`` stays on, with a one round trip ping: asyncpg's own ping is
+BEGIN + ``;`` + ROLLBACK (three round trips, ~180 ms against Supabase).
 """
 
 import os
@@ -11,14 +14,19 @@ from collections.abc import AsyncIterator
 from functools import lru_cache
 from typing import Any
 
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.util import await_
+
+from app.core.db_timing import instrument
 
 CONNECT_TIMEOUT_SECONDS = 5
+TRANSACTION_POOLER_PORT = 6543
 
 
 def get_database_url() -> str:
@@ -43,7 +51,43 @@ def build_engine(**engine_options: Any) -> AsyncEngine:
         "connect_args": {"timeout": CONNECT_TIMEOUT_SECONDS},
     }
     options.update(engine_options)
-    return create_async_engine(get_database_url(), **options)
+    database_url = get_database_url()
+    engine = create_async_engine(database_url, **options)
+    if make_url(database_url).port != TRANSACTION_POOLER_PORT:
+        _use_single_round_trip_ping(engine)
+    instrument(engine)
+    return engine
+
+
+def _use_single_round_trip_ping(engine: AsyncEngine) -> None:
+    """Replace asyncpg's pre-ping (three round trips) with a bare ``SELECT 1``.
+
+    asyncpg wraps its ping in BEGIN/ROLLBACK only so it works behind a
+    transaction pooler, where a statement outside a transaction may reach a
+    different server (SQLAlchemy #10226). With a direct connection or the
+    session pooler the connection is ours, so the bare statement is enough.
+    That is why the transaction pooler port keeps the original ping.
+
+    ``execute`` without arguments uses the simple query protocol: one round
+    trip, no prepare. Not ``;`` as asyncpg uses with ``fetchrow``: through the
+    simple protocol an empty query has no command status and asyncpg's
+    ``execute`` raises AttributeError, which the pool would not treat as a
+    disconnect. Errors go through the adapter's own translation, as in
+    asyncpg's ``ping()``, so a dead connection becomes a DBAPI disconnect and
+    the pool replaces it instead of failing the request.
+    """
+    if engine.dialect.driver != "asyncpg":
+        return
+
+    def ping(dbapi_connection: Any) -> bool:
+        try:
+            await_(dbapi_connection.driver_connection.execute("SELECT 1"))
+        # Not swallowed: _handle_exception always re-raises, translated.
+        except Exception as error:  # noqa: BLE001
+            dbapi_connection._handle_exception(error)
+        return True
+
+    engine.sync_engine.dialect.do_ping = ping  # type: ignore[method-assign]
 
 
 @lru_cache(maxsize=1)

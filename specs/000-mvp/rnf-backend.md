@@ -28,6 +28,8 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | RNF-BE-12 | Matching | Calcular la puntuación y la explicación de una postulación tarda ≤ 100 ms, sin red ni LLM | Test de rendimiento con datos de ejemplo |
 | RNF-BE-13 | Paginación | Ningún listado devuelve más de 50 elementos por respuesta | Tests de los listados |
 
+**Desviación aceptada de RNF-BE-09 (19 de noviembre de 2026).** En producción, el listado público de vacantes tarda unos 358 ms en el p95 y supera el objetivo de 300 ms. El detalle cumple, con un p95 de 298 ms. La causa es la distancia entre FastAPI Cloud y Supabase (us-west-2): cada ida y vuelta a la base cuesta unos 60 ms y el listado necesita cinco. Se prioriza terminar las funcionalidades del MVP y la optimización queda pendiente. El objetivo de 300 ms se mantiene. Medición, motivo y opciones pendientes: `docs/decisions.md` y `specs/001-vacantes/spec.md`, sección 12.
+
 ## Disponibilidad y tolerancia a fallos
 
 | ID | Requisito | Criterio medible | Cómo se comprueba |
@@ -65,8 +67,3 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | ID | Requisito | Criterio medible | Cómo se comprueba |
 |---|---|---|---|
 | RNF-BE-31 | Datos sintéticos | Solo datos sintéticos o públicos (regla del evento). Las postulaciones de demo usan cuentas de GitHub/GitLab del equipo o creadas para la demo, nunca de terceros | Revisión de los datos semilla |
-
-## Para añadir a `rnf-frontend.md` (Aniel)
-
-- **Página de seguimiento:** `Referrer-Policy: no-referrer`, para que el token no viaje en la cabecera `Referer` al pulsar un enlace a GitHub, y `noindex`, para que ningún buscador la indexe. En Cloudflare Pages se configura con un archivo `_headers` en `public/`.
-- **Errores de la API:** se traducen a partir de su código (RNF-BE-22), no mostrando el mensaje tal cual llega.

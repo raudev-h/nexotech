@@ -1,13 +1,12 @@
 from fastapi import APIRouter, Request, Response, status
 
 from app.api.dependencies import CurrentSessionDep, SessionDep, SessionTokenDep
+from app.core.client_ip import get_client_ip
 from app.schemas.auth import LoginRequest, RecruiterOut, SessionInfo, SessionOut
 from app.schemas.common import error_responses
 from app.services import auth as auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-UNKNOWN_CLIENT = "unknown"
 
 
 @router.post("/login", responses=error_responses(401, 422, 429, 503))
@@ -19,7 +18,7 @@ async def login(
         session,
         email=body.email,
         password=body.password,
-        client_ip=request.client.host if request.client else UNKNOWN_CLIENT,
+        client_ip=get_client_ip(request),
     )
     return SessionOut(
         token=issued.token,
