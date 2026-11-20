@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.core.client_ip import get_client_ip
+from app.core.client_ip import describe_forwarded_for, get_client_ip
 from app.core.exceptions import InvalidCredentialsException, TooManyAttemptsException
 from app.core.rate_limit import LoginRateLimiter
 from app.services import auth as auth_service
@@ -154,7 +154,9 @@ async def test_ca_b_01_07_sixth_attempt_gets_429(client, recruiter):
     assert response.json()["code"] == "too_many_attempts"
 
 
-# --- CA-B-01-07 · client IP behind the proxy (docs/decisions.md, 19 Nov 2026) --------
+# --- CA-B-01-07 · client IP behind the proxy (docs/decisions.md, 19-20 Nov 2026) -----
+# Public addresses (8.8.8.8, 1.1.1.1, 9.9.9.9) stand for clients; the documentation
+# ranges (203.0.113.0/24…) are not global, so they would be skipped like proxies.
 
 
 def _request(headers: list[tuple[bytes, bytes]], client=("10.0.0.5", 1234)):
@@ -166,31 +168,49 @@ def _request(headers: list[tuple[bytes, bytes]], client=("10.0.0.5", 1234)):
 @pytest.mark.parametrize(
     ("forwarded_for", "expected"),
     [
-        (b"198.51.100.20", "198.51.100.20"),
-        # The client wrote the first entry; the proxy appended the last one.
-        (b"203.0.113.7, 198.51.100.20", "198.51.100.20"),
-        (b"203.0.113.7,198.51.100.20 ", "198.51.100.20"),
+        (b"8.8.8.8", "8.8.8.8"),
+        # Internal proxies append private addresses after the client.
+        (b"8.8.8.8, 10.1.2.3", "8.8.8.8"),
+        (b"8.8.8.8, 10.1.2.3, 100.64.0.7", "8.8.8.8"),
+        # The client wrote the first entries; the edge proxy appended the real one.
+        (b"9.9.9.9, 1.1.1.1, 8.8.8.8, 10.1.2.3", "8.8.8.8"),
+        (b"9.9.9.9,8.8.8.8 ,10.1.2.3", "8.8.8.8"),
+        (b"not-an-ip, 8.8.8.8, 10.1.2.3", "8.8.8.8"),
     ],
 )
-def test_ca_b_01_07_client_ip_is_the_entry_added_by_the_proxy(forwarded_for, expected):
+def test_ca_b_01_07_client_ip_is_the_last_public_entry(forwarded_for, expected):
     request = _request([(b"x-forwarded-for", forwarded_for)])
     assert get_client_ip(request) == expected
 
 
 def test_ca_b_01_07_client_ip_joins_repeated_forwarded_headers():
     request = _request(
-        [(b"x-forwarded-for", b"203.0.113.7"), (b"x-forwarded-for", b"198.51.100.20")]
+        [(b"x-forwarded-for", b"9.9.9.9"), (b"x-forwarded-for", b"8.8.8.8, 10.1.2.3")]
     )
-    assert get_client_ip(request) == "198.51.100.20"
+    assert get_client_ip(request) == "8.8.8.8"
 
 
-@pytest.mark.parametrize("headers", [[], [(b"x-forwarded-for", b" , ")]])
-def test_client_ip_without_forwarded_header_is_the_connection(headers):
+@pytest.mark.parametrize(
+    "headers",
+    [
+        [],
+        [(b"x-forwarded-for", b" , ")],
+        [(b"x-forwarded-for", b"10.0.0.1, 192.168.1.1")],
+    ],
+)
+def test_client_ip_without_public_forwarded_entry_is_the_connection(headers):
     assert get_client_ip(_request(headers)) == "10.0.0.5"
 
 
 def test_client_ip_without_connection_is_unknown():
     assert get_client_ip(_request([], client=None)) == "unknown"
+
+
+def test_forwarded_for_summary_has_no_addresses():
+    request = _request([(b"x-forwarded-for", b"9.9.9.9, 8.8.8.8, 10.1.2.3")])
+    summary = describe_forwarded_for(request)
+    assert summary == "x-forwarded-for: 3 entries, global=[True, True, False]"
+    assert "8.8.8.8" not in summary
 
 
 async def test_ca_b_01_07_forged_forwarded_for_does_not_bypass_the_limit(
@@ -201,29 +221,31 @@ async def test_ca_b_01_07_forged_forwarded_for_does_not_bypass_the_limit(
         response = await client.post(
             "/v1/auth/login",
             json={"email": email, "password": "wrong-password"},
-            headers={"X-Forwarded-For": f"203.0.113.{attempt}, 198.51.100.20"},
+            headers={"X-Forwarded-For": f"9.9.9.{attempt}, 8.8.8.8, 10.1.2.3"},
         )
         assert response.status_code == 401
     response = await client.post(
         "/v1/auth/login",
         json={"email": email, "password": RECRUITER_PASSWORD},
-        headers={"X-Forwarded-For": "203.0.113.99, 198.51.100.20"},
+        headers={"X-Forwarded-For": "9.9.9.99, 8.8.8.8, 10.1.2.3"},
     )
     assert response.status_code == 429
 
 
-async def test_ca_b_01_07_another_client_is_not_blocked(client, recruiter):
+async def test_ca_b_01_07_another_client_behind_the_same_proxy_is_not_blocked(
+    client, recruiter
+):
     email = recruiter.email
     for _ in range(5):
         await client.post(
             "/v1/auth/login",
             json={"email": email, "password": "wrong-password"},
-            headers={"X-Forwarded-For": "198.51.100.20"},
+            headers={"X-Forwarded-For": "8.8.8.8, 10.1.2.3"},
         )
     response = await client.post(
         "/v1/auth/login",
         json={"email": email, "password": RECRUITER_PASSWORD},
-        headers={"X-Forwarded-For": "198.51.100.21"},
+        headers={"X-Forwarded-For": "1.1.1.1, 10.1.2.3"},
     )
     assert response.status_code == 200
 
