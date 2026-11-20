@@ -1,8 +1,11 @@
 import { Link } from '../../app/Link'
+import { CategoryPill } from '../../components/ui/CategoryPill'
 import { Chip } from '../../components/ui/Chip'
-import { GlassPanel } from '../../components/ui/GlassPanel'
-import { levelKeys, modalityKeys } from '../../components/ui/jobPostingLabelKeys'
+import { ArrowRightIcon } from '../../components/ui/icons'
+import { levelKeys } from '../../components/ui/jobPostingLabelKeys'
+import { MetaRow } from '../../components/ui/MetaRow'
 import { useTranslation } from '../i18n/useTranslation'
+import { BannerTitle } from './BannerTitle'
 import type { PublicJobPostingSummary } from './publicApi'
 
 interface PublicJobCardProps {
@@ -12,27 +15,19 @@ interface PublicJobCardProps {
 }
 
 /**
- * Vacante de la landing (CA-05-04, T-FE-17.03): solo lo principal, en cristal
- * y texto blanco. Un único enlace por vacante, cuyo nombre incluye el título.
+ * Vacante de la landing con el estilo banner (CA-05-04, T-FE-17b.04): sin
+ * caja, directamente sobre la foto. Píldora de nivel, titular grande con la
+ * habilidad en acento, fila de datos, obligatorias y un único enlace.
  */
 export function PublicJobCard({ jobPosting, filterQuery = '' }: PublicJobCardProps) {
   const { t } = useTranslation()
-  const { id, title, level, modality, location, requiredSkills } = jobPosting
+  const { id, title, level, modality, location, requiredSkills, publishedAt } = jobPosting
 
   return (
-    <GlassPanel as="article" className="flex w-full flex-col gap-5 p-6 sm:p-10">
-      <h2 className="text-3xl font-bold text-balance break-words text-fg sm:text-4xl">{title}</h2>
-      <p className="flex flex-wrap gap-x-2 text-lg text-fg-muted">
-        <span>{t(levelKeys[level])}</span>
-        <span aria-hidden="true">·</span>
-        <span>{t(modalityKeys[modality])}</span>
-        {location ? (
-          <>
-            <span aria-hidden="true">·</span>
-            <span>{location}</span>
-          </>
-        ) : null}
-      </p>
+    <article className="flex w-full flex-col gap-7">
+      <CategoryPill label={t('publicJobs.level')}>{t(levelKeys[level])}</CategoryPill>
+      <BannerTitle as="h2" title={title} skills={requiredSkills} />
+      <MetaRow modality={modality} location={location} publishedAt={publishedAt} />
       {requiredSkills.length > 0 ? (
         <ul aria-label={t('publicJobs.requiredSkills')} className="flex flex-wrap gap-2">
           {requiredSkills.map((skill) => (
@@ -44,12 +39,12 @@ export function PublicJobCard({ jobPosting, filterQuery = '' }: PublicJobCardPro
       ) : null}
       <Link
         to={`/jobs/${id}${filterQuery}`}
-        className="self-start rounded-lg border border-line-strong px-5 py-2.5 font-semibold text-fg transition-colors hover:bg-hover"
+        className="mt-2 inline-flex min-h-14 items-center gap-3 self-start rounded-full bg-fg px-8 text-lg font-semibold text-canvas shadow-2xl transition-colors hover:bg-fg-soft"
       >
         {t('publicJobs.viewDescription')}
         <span className="sr-only"> {title}</span>
-        <span aria-hidden="true"> →</span>
+        <ArrowRightIcon className="h-5 w-5" />
       </Link>
-    </GlassPanel>
+    </article>
   )
 }

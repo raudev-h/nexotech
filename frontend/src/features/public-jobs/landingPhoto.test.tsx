@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -80,18 +80,75 @@ describe('landing con foto: fondo y maquetación (T-FE-17.01)', () => {
     expect(photo?.getAttribute('src')).toMatch(/vacantes-1672.*\.webp$/)
   })
 
-  it('el panel de filtros es de cristal y contiene título, introducción, filtros y recuento', async () => {
+  it('la barra de filtros es de cristal discreto y contiene título, filtros y recuento (T-FE-17b.05)', async () => {
     renderAt('/')
     await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
 
     const panel = filtersPanel()
-    expect(panel.closest('[data-glass]') ?? panel.querySelector('[data-glass]')).not.toBeNull()
+    expect(panel.querySelector('[data-glass]')).not.toBeNull()
     expect(within(panel).getByRole('heading', { level: 1, name: label('publicJobs.title') })).toBeInTheDocument()
-    expect(within(panel).getByText(label('publicJobs.intro'))).toBeInTheDocument()
     expect(within(panel).getByRole('combobox', { name: label('publicJobs.level') })).toBeInTheDocument()
+    expect(within(panel).getByRole('combobox', { name: label('publicJobs.skill') })).toBeInTheDocument()
     expect(within(panel).getByRole('status')).toBeInTheDocument()
-    // Las vacantes van en su propia columna, fuera del panel de filtros.
+    // Las vacantes van fuera de la barra.
     expect(within(panel).queryByRole('article')).toBeNull()
+    // Desde 768 px es una barra fija bajo la cabecera.
+    expect(panel).toHaveClass('md:fixed', 'md:inset-x-0')
+  })
+
+  it('la barra fija no bloquea clics fuera de su panel y la página arranca arriba', async () => {
+    renderAt('/')
+    await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
+    const panel = filtersPanel()
+
+    expect(panel).toHaveClass('md:pointer-events-none')
+    expect(panel.querySelector('[data-glass]')).toHaveClass('pointer-events-auto')
+    // Punto de encaje al principio: al cargar, el scroll-snap no salta a la
+    // primera vacante (lo que escondería la cabecera en móvil).
+    expect(landing()).toHaveClass('snap-start')
+  })
+
+  it('la barra de filtros se oculta al bajar y reaparece al subir, junto con la cabecera', async () => {
+    renderAt('/')
+    await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
+    const panel = filtersPanel()
+    const scrollTo = (y: number) =>
+      act(() => {
+        Object.defineProperty(window, 'scrollY', { value: y, configurable: true, writable: true })
+        fireEvent.scroll(window)
+      })
+
+    expect(panel).toHaveAttribute('data-hidden', 'false')
+    scrollTo(900)
+    expect(panel).toHaveAttribute('data-hidden', 'true')
+    scrollTo(800)
+    expect(panel).toHaveAttribute('data-hidden', 'false')
+    scrollTo(0)
+  })
+
+  it('tras elegir un filtro con el ratón, la barra se oculta igual al bajar', async () => {
+    renderAt('/')
+    await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
+    const panel = filtersPanel()
+    const level = within(panel).getByRole('combobox', { name: label('publicJobs.level') })
+    const scrollTo = (y: number) =>
+      act(() => {
+        Object.defineProperty(window, 'scrollY', { value: y, configurable: true, writable: true })
+        fireEvent.scroll(window)
+      })
+
+    // El foco se queda en el desplegable: no debe dejar la barra fija.
+    fireEvent.pointerDown(level)
+    act(() => level.focus())
+    scrollTo(900)
+    expect(document.activeElement).toBe(level)
+    expect(panel).toHaveAttribute('data-hidden', 'true')
+
+    // Con el teclado, al llegar el foco a la barra oculta, reaparece.
+    fireEvent.keyDown(document, { key: 'Tab' })
+    act(() => within(panel).getByRole('combobox', { name: label('publicJobs.skill') }).focus())
+    expect(panel).toHaveAttribute('data-hidden', 'false')
+    scrollTo(0)
   })
 
   it('en escritorio los filtros están desplegados; en móvil van plegados y se abren', async () => {
@@ -171,14 +228,45 @@ describe('recuento siempre visible (T-FE-17.02)', () => {
 })
 
 describe('una vacante por pantalla (T-FE-17.03)', () => {
-  it('cada vacante es un panel de cristal que ocupa la altura visible y encaja al hacer scroll', async () => {
+  it('cada vacante va sin caja, ocupa la altura visible y encaja al hacer scroll (T-FE-17b.04)', async () => {
     renderAt('/')
     const heading = await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
 
     const card = heading.closest('article')!
-    expect(card).toHaveAttribute('data-glass')
+    expect(card).not.toHaveAttribute('data-glass')
+    expect(card.closest('[data-glass]')).toBeNull()
     const item = card.closest('li')!
     expect(item).toHaveClass('snap-start', 'min-h-[calc(100svh-6rem)]')
+  })
+
+  it('la vacante tiene el estilo banner: píldora de nivel, fila de datos y botón píldora blanco', async () => {
+    renderAt('/')
+    const heading = await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
+    const card = heading.closest('article')!
+
+    const pill = card.querySelector('[data-pill]')!
+    expect(pill).toHaveTextContent(`${label('publicJobs.level')}: ${label('jobPosting.level.junior')}`)
+    expect(within(card).getByRole('list', { name: label('jobPosting.detail.summary') })).toHaveTextContent(
+      label('jobPosting.modality.onsite'),
+    )
+    expect(heading).toHaveClass('tracking-tight')
+    const link = within(card).getByRole('link')
+    expect(link).toHaveClass('rounded-full', 'bg-fg', 'text-canvas')
+  })
+
+  it('resalta en acento la habilidad obligatoria que aparece en el título', async () => {
+    server.use(
+      http.get(`${API_URL}/v1/job-openings`, () =>
+        HttpResponse.json(
+          toWirePage({ items: [summary('id-py', 'Backend en Python')], page: 1, pageSize: 20, total: 1 }),
+        ),
+      ),
+    )
+    renderAt('/')
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Backend en Python' })
+
+    const accent = within(heading).getByText('Python')
+    expect(accent).toHaveClass('text-accent')
   })
 
   it('la tarjeta solo muestra lo principal: título, nivel, modalidad, ubicación y obligatorias', async () => {
@@ -221,6 +309,34 @@ describe('una vacante por pantalla (T-FE-17.03)', () => {
       'href',
       `/jobs/${PUBLISHED.id}?level=junior`,
     )
+  })
+
+  it('en escritorio la vacante va en una columna a la izquierda, sobre el velo y con los aros', async () => {
+    renderAt('/')
+    await screen.findByRole('heading', { level: 2, name: PUBLISHED.title })
+
+    const list = screen.getByRole('region', { name: label('publicJobs.listLabel') })
+    expect(list).toHaveClass('max-w-[46rem]')
+    expect(list).not.toHaveClass('mx-auto')
+    const root = landing().closest('.photo-theme')!
+    expect(root.querySelector('[data-scrim="left"]')).not.toBeNull()
+    expect(root.querySelectorAll('[data-ring]')).toHaveLength(2)
+  })
+
+  it('las opciones de los desplegables se leen sobre la foto: fondo oscuro y texto blanco', () => {
+    const css = readFileSync(resolve(cwd(), 'src/index.css'), 'utf8')
+    const block = /\.photo-theme\s+option\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+
+    expect(block).toMatch(/background-color:\s*var\(--canvas\)/)
+    expect(block).toMatch(/color:\s*var\(--fg\)/)
+  })
+
+  it('los nombres de categoría del desplegable de habilidades también se leen', () => {
+    const css = readFileSync(resolve(cwd(), 'src/index.css'), 'utf8')
+    const block = /\.photo-theme\s+optgroup\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+
+    expect(block).toMatch(/background-color:\s*var\(--canvas\)/)
+    expect(block).toMatch(/color:\s*var\(--fg-soft\)/)
   })
 
   it('el CSS encaja una vacante por pantalla: obligatorio en escritorio y por proximidad en móvil', () => {
@@ -301,12 +417,16 @@ describe('estados de carga, vacío y error (T-FE-17.05)', () => {
     expect(loading.closest('[data-glass]')).not.toBeNull()
   })
 
-  it('el vacío se muestra en un panel de cristal', async () => {
+  it('el vacío se muestra sin panel, con el mismo formato que las vacantes', async () => {
     pages(0, 20)
     renderAt('/')
 
-    const empty = await screen.findByRole('heading', { name: label('publicJobs.emptyTitle') })
-    expect(empty.closest('[data-glass]')).not.toBeNull()
+    const empty = await screen.findByRole('heading', { level: 2, name: label('publicJobs.emptyTitle') })
+    expect(empty.closest('[data-glass]')).toBeNull()
+    // Titular de banner a la izquierda, como el título de una vacante.
+    expect(empty).toHaveClass('tracking-tight', 'font-semibold')
+    expect(empty.closest('[data-empty]')).not.toHaveClass('text-center')
+    expect(screen.getByText(label('publicJobs.emptyDescription'))).toHaveClass('text-fg-soft')
   })
 
   it('el error se muestra en un panel de cristal', async () => {

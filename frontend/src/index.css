@@ -1,6 +1,20 @@
 @import "tailwindcss";
 
 /*
+ * Inter (T-FE-17b.01): fuente del estilo banner, servida desde el repo con su
+ * licencia (`assets/fonts/OFL.txt`). Subconjunto latin variable (400–700). Solo
+ * la usa el tema de foto; el panel sigue con la pila del sistema.
+ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/InterVariable-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
  * Sistema de diseño NEXOTECH (T-FE-15).
  *
  * 1. Valores crudos `--<token>-light` / `--<token>-dark` (los comprueba
@@ -213,10 +227,28 @@
   --warning: rgb(255 255 255 / 0.45);
   --warning-fg: #fde68a;
   --warning-soft: rgb(255 255 255 / 0.08);
+  /* Estilo banner (T-FE-17b.01): un único acento, solo en texto e iconos. */
+  --accent: #1ea7f3;
+  --fg-soft: rgb(255 255 255 / 0.8);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv11", "ss01";
   color-scheme: dark;
   /* Las propiedades de color heredadas se vuelven a declarar en el subárbol. */
   accent-color: var(--brand);
   color: var(--fg);
+}
+
+/* La lista desplegable de un <select> la pinta el sistema con fondo opaco: sin
+   esto hereda el texto blanco sobre fondo blanco y las opciones no se leen. */
+.photo-theme option {
+  background-color: var(--canvas);
+  color: var(--fg);
+}
+
+/* Los nombres de categoría (`<optgroup>`) tienen el mismo problema. */
+.photo-theme optgroup {
+  background-color: var(--canvas);
+  color: var(--fg-soft);
 }
 
 @theme {
@@ -253,6 +285,27 @@
   --color-scrim: var(--scrim);
   --color-glass: var(--glass);
   --color-glass-line: var(--glass-line);
+  --color-accent: var(--accent);
+  --color-fg-soft: var(--fg-soft);
+}
+
+/*
+ * Velo del estilo banner (T-FE-17b.01): oscurece solo la zona del texto, a la
+ * izquierda, sin color y sin tapar la derecha de la foto. En pantallas
+ * estrechas el texto ocupa todo el ancho, así que el velo cubre toda la foto.
+ */
+.photo-scrim-left {
+  background-image: linear-gradient(to bottom, rgb(2 6 23 / 0.55), rgb(2 6 23 / 0.7));
+
+  @media (min-width: 64rem) {
+    background-image: linear-gradient(
+      to right,
+      rgb(2 6 23 / 0.8) 0%,
+      rgb(2 6 23 / 0.6) 35%,
+      rgb(2 6 23 / 0.2) 55%,
+      transparent 70%
+    );
+  }
 }
 
 /*
@@ -267,6 +320,56 @@ html:has([data-route="home"]) {
 
   @media (min-width: 48rem) {
     scroll-snap-type: y mandatory;
+    /* Cabecera más barra de filtros fijas (T-FE-17b.05). */
+    scroll-padding-top: 9rem;
+  }
+}
+
+/*
+ * Transición landing ↔ detalle (View Transitions API, `app/viewTransition.ts`):
+ * la pantalla anterior se desvanece y la nueva aparece con un leve
+ * asentamiento. La cabecera tiene nombre propio, así que queda quieta. Sin
+ * animación si se pide movimiento reducido.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: 280ms cubic-bezier(0.4, 0, 1, 1) both page-fade-out;
+  }
+
+  ::view-transition-new(root) {
+    animation: 520ms cubic-bezier(0.2, 0.7, 0.2, 1) 80ms both page-fade-in;
+  }
+
+  /* Cambio de filtro: cruce corto de resultados, sin acercamiento. */
+  html[data-transition="filter"]::view-transition-old(root) {
+    animation: 200ms ease-out both page-fade-out;
+  }
+
+  html[data-transition="filter"]::view-transition-new(root) {
+    animation: 320ms ease-out both filter-fade-in;
+  }
+}
+
+@keyframes filter-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-site-header] {
+  view-transition-name: site-header;
+}
+
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
   }
 }
 

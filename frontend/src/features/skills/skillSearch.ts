@@ -1,8 +1,13 @@
 import type { Skill } from './skillApi'
 
+/** Minúsculas y sin acentos, sin recortar: «Nó» → «no». */
+export function fold(value: string): string {
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+}
+
 /** Minúsculas, sin acentos y sin espacios en los extremos: «Nóde » → «node». */
 function normalize(value: string): string {
-  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+  return fold(value).trim()
 }
 
 /**

@@ -30,3 +30,13 @@ export const PHOTO_BACKGROUNDS = {
 } as const satisfies Record<string, readonly [Variant, Variant]>
 
 export type PhotoBackgroundName = keyof typeof PHOTO_BACKGROUNDS
+
+/**
+ * Encuadre de cada foto con `object-cover`. En `descripcionVacante` el portátil
+ * está abajo: anclarla por abajo evita que se corte en ventanas anchas.
+ */
+export const PHOTO_POSITIONS: Record<PhotoBackgroundName, string> = {
+  vacantes: 'object-center',
+  descripcionVacante: 'object-bottom',
+  login: 'object-center',
+}

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { RouterContext, type RouterContextValue } from './routerContext'
+import { withViewTransition } from './viewTransition'
 
 interface RouterProviderProps {
   children: ReactNode
@@ -33,19 +34,31 @@ export function RouterProvider({ children, initialPath }: RouterProviderProps) {
     initialPath ? locationOf(initialPath) : currentLocation(),
   )
 
+  // Ruta pintada ahora: decide si el cambio se anima (landing ↔ detalle).
+  const pathnameRef = useRef(location.pathname)
   useEffect(() => {
-    const handlePopState = () => setLocation(currentLocation())
+    pathnameRef.current = location.pathname
+  }, [location.pathname])
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = currentLocation()
+      withViewTransition(pathnameRef.current, next.pathname, () => setLocation(next))
+    }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
-    if (options?.replace) {
-      window.history.replaceState({}, '', to)
-    } else {
-      window.history.pushState({}, '', to)
-    }
-    setLocation(locationOf(to))
+    const next = locationOf(to)
+    withViewTransition(pathnameRef.current, next.pathname, () => {
+      if (options?.replace) {
+        window.history.replaceState({}, '', to)
+      } else {
+        window.history.pushState({}, '', to)
+      }
+      setLocation(next)
+    })
   }, [])
 
   const value = useMemo<RouterContextValue>(

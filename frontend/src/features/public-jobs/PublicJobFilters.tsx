@@ -13,7 +13,7 @@ interface PublicJobFiltersProps {
   onChange: (filters: Filters) => void
 }
 
-const SELECT_CLASS = `${controlClassName} min-h-11 w-full px-3 py-2`
+const SELECT_CLASS = `${controlClassName} min-h-11 w-full px-3 py-2 md:min-h-9 md:w-auto md:py-1 md:text-sm`
 
 const WIDE_QUERY = '(min-width: 48rem)'
 
@@ -75,11 +75,11 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
       <search className="mt-3 block md:mt-0">
         <form
           aria-label={t('publicJobs.filtersTitle')}
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center md:gap-4"
           onSubmit={(event) => event.preventDefault()}
         >
-          <div className="flex flex-col gap-1">
-            <label htmlFor={levelId} className="text-sm font-medium text-fg-muted">
+          <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
+            <label htmlFor={levelId} className="text-sm font-medium text-fg-soft">
               {t('publicJobs.level')}
             </label>
             <select
@@ -102,8 +102,8 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
             </select>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label htmlFor={skillId} className="text-sm font-medium text-fg-muted">
+          <div className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
+            <label htmlFor={skillId} className="text-sm font-medium text-fg-soft">
               {t('publicJobs.skill')}
             </label>
             <select
@@ -127,11 +127,18 @@ export function PublicJobFilters({ filters, onChange }: PublicJobFiltersProps) {
             </select>
           </div>
 
-          {hasFilters ? (
-            <Button variant="ghost" className="min-h-11 self-start" onClick={() => onChange({})}>
-              {t('publicJobs.clearFilters')}
-            </Button>
-          ) : null}
+          {/* Siempre en el DOM: sin filtros reserva su sitio invisible (y en móvil
+              no ocupa), así la barra no cambia de ancho de golpe al filtrar. */}
+          <Button
+            variant="ghost"
+            className={`min-h-11 self-start md:min-h-9 md:self-auto ${hasFilters ? '' : 'max-md:hidden'}`}
+            style={hasFilters ? undefined : { visibility: 'hidden' }}
+            aria-hidden={hasFilters ? undefined : true}
+            tabIndex={hasFilters ? undefined : -1}
+            onClick={() => onChange({})}
+          >
+            {t('publicJobs.clearFilters')}
+          </Button>
         </form>
       </search>
     </details>

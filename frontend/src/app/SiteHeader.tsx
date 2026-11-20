@@ -6,10 +6,15 @@ import { useTranslation } from '../features/i18n/useTranslation'
 import { ThemeSelector } from '../features/theme/ThemeSelector'
 import { Link } from './Link'
 import type { RouteId } from './routes'
+import { useHeaderReveal } from './useHeaderReveal'
+import { useRef } from 'react'
 
 interface SiteHeaderProps {
   routeId: RouteId
-  /** En pantallas con foto: transparente y superpuesta, sin selector de tema. */
+  /**
+   * En pantallas con foto: superpuesta y sin selector de tema. Va fija: se
+   * oculta al bajar y reaparece al subir, con cristal si no está arriba.
+   */
   overPhoto: boolean
 }
 
@@ -33,14 +38,22 @@ export function SiteHeader({ routeId, overPhoto }: SiteHeaderProps) {
   const { t } = useTranslation()
   const { session } = useAuth()
   const onPanel = PANEL_ROUTES.has(routeId)
+  const headerRef = useRef<HTMLElement>(null)
+  const { hidden, scrolled } = useHeaderReveal(overPhoto, headerRef)
+
+  const photoClassName = [
+    'photo-theme fixed inset-x-0 top-0 z-20 text-fg transition-[translate,background-color] duration-300 motion-reduce:transition-none',
+    hidden ? '-translate-y-full' : 'translate-y-0',
+    scrolled ? 'border-b border-glass-line/30 bg-glass backdrop-blur-md backdrop-brightness-50' : '',
+  ].join(' ')
 
   return (
     <header
-      className={
-        overPhoto
-          ? 'photo-theme absolute inset-x-0 top-0 z-20 text-fg'
-          : 'border-b border-line bg-surface text-fg'
-      }
+      ref={headerRef}
+      data-site-header=""
+      data-hidden={overPhoto ? String(hidden) : undefined}
+      data-scrolled={overPhoto ? String(scrolled) : undefined}
+      className={overPhoto ? photoClassName : 'border-b border-line bg-surface text-fg'}
     >
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <Link

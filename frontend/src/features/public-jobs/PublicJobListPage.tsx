@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useRouter } from '../../app/useRouter'
 import { Button } from '../../components/ui/Button'
-import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { FormError } from '../../components/ui/FormError'
 import { GlassPanel } from '../../components/ui/GlassPanel'
 import { LoadingState } from '../../components/ui/LoadingState'
+import { DecorativeRings } from '../../components/ui/DecorativeRings'
 import { PhotoScreen } from '../../components/ui/PhotoScreen'
 import { normalizeError } from '../../lib/api/errors'
 import { formatNumber } from '../i18n/format'
@@ -25,6 +25,8 @@ import {
   type PublicJobPostingSummary,
 } from './publicApi'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
+import { useHeaderReveal } from '../../app/useHeaderReveal'
+import { withFilterTransition } from '../../app/viewTransition'
 
 interface ListState {
   /** Petición a la que pertenece este estado: filtros + reintento. */
@@ -33,6 +35,8 @@ interface ListState {
   page: number
   total: number
   errorCode: string | null
+  /** Si la petición llevaba filtros: el recuento y el vacío lo dicen. */
+  filtered: boolean
 }
 
 const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
@@ -69,6 +73,10 @@ export function PublicJobListPage() {
   const loadingMoreRef = useRef(false)
   const listRef = useRef<HTMLUListElement>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
+  // La barra de filtros se oculta y reaparece con la cabecera (T-FE-17b.05).
+  const barRef = useRef<HTMLElement>(null)
+  const { hidden: barHidden } = useHeaderReveal(true, barRef)
+  const hasShownResultsRef = useRef(false)
 
   useDocumentTitle(t('publicJobs.title'))
 
@@ -83,17 +91,25 @@ export function PublicJobListPage() {
   useEffect(() => {
     let active = true
     const { level, skill } = filtersFromSearch(filterQuery)
+    const filtered = Boolean(level || skill)
 
     getPublicJobPostingsRequest({ page: 1, level, skill })
       .then((result) => {
         if (!active) return
-        setState({
-          requestKey,
-          items: result.items,
-          page: result.page,
-          total: result.total,
-          errorCode: null,
-        })
+        const apply = () =>
+          setState({
+            requestKey,
+            items: result.items,
+            page: result.page,
+            total: result.total,
+            errorCode: null,
+            filtered,
+          })
+        // Al cambiar de filtro los resultados nuevos entran con un fundido; la
+        // primera carga no se anima.
+        if (hasShownResultsRef.current) withFilterTransition(apply)
+        else apply()
+        hasShownResultsRef.current = true
       })
       .catch((reason: unknown) => {
         if (!active) return
@@ -103,6 +119,7 @@ export function PublicJobListPage() {
           page: 0,
           total: 0,
           errorCode: normalizeError(reason).code,
+          filtered,
         })
       })
 
@@ -120,9 +137,9 @@ export function PublicJobListPage() {
       ?.focus()
   }, [focusId])
 
-  // Un estado de otra petición (filtros anteriores) no se muestra: se espera la nueva.
+  // Estado de la petición actual. Uno de otra petición (filtros anteriores) no
+  // se usa para paginar, pero sí se sigue mostrando mientras llega el nuevo.
   const current = state?.requestKey === requestKey ? state : null
-  const hasFilters = Boolean(filters.level || filters.skill)
 
   const applyFilters = (next: Filters) => {
     setLoadMoreError(null)
@@ -171,6 +188,11 @@ export function PublicJobListPage() {
   }
 
   const ready = current && current.errorCode === null ? current : null
+  // Al cambiar de filtro se mantienen los resultados anteriores (atenuados)
+  // hasta que llegan los nuevos: sin «Cargando…» ni saltos en la barra.
+  const stale = !current && state && state.errorCode === null ? state : null
+  const visible = ready ?? stale
+  const refreshing = stale !== null
   const hasMore = ready ? ready.items.length < ready.total : false
   const canAutoLoad = Boolean(ready && hasMore && !loadMoreError)
 
@@ -195,42 +217,56 @@ export function PublicJobListPage() {
     return () => observer.disconnect()
   }, [canAutoLoad, ready?.items.length])
 
-  const countText = ready
-    ? `${formatNumber(locale, ready.total)} ${t(
-        hasFilters
-          ? ready.total === 1
+  const countText = visible
+    ? `${formatNumber(locale, visible.total)} ${t(
+        visible.filtered
+          ? visible.total === 1
             ? 'publicJobs.countFilteredOne'
             : 'publicJobs.countFilteredMany'
-          : ready.total === 1
+          : visible.total === 1
             ? 'publicJobs.countTotalOne'
             : 'publicJobs.countTotalMany',
       )}`
     : null
 
   return (
-    <PhotoScreen background="vacantes">
-      <div
-        data-route="home"
-        className="mx-auto grid max-w-6xl gap-6 px-4 pt-36 pb-20 sm:pt-24 md:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)] md:gap-10"
-      >
-        {/* Filtros a la izquierda de la foto, fijos al desplazar (T-FE-17.01). */}
+    <PhotoScreen background="vacantes" scrim="left">
+      <DecorativeRings />
+      <div data-route="home" className="snap-start px-4 pt-36 pb-20 sm:pt-24 md:pt-40 lg:px-10">
+        {/* Barra de filtros (T-FE-17b.05): en móvil, en el flujo y plegable; desde
+            768 px, fija bajo la cabecera, y se oculta y reaparece con ella; también
+            reaparece si el foco llega con el tabulador (`useHeaderReveal`). */}
         <aside
+          ref={barRef}
           aria-label={t('publicJobs.filtersTitle')}
-          className="md:sticky md:top-24 md:self-start"
+          data-hidden={String(barHidden)}
+          className={`z-10 transition-transform duration-300 motion-reduce:transition-none md:pointer-events-none md:fixed md:inset-x-0 md:top-16 md:px-4 lg:px-10 ${
+            barHidden ? 'md:-translate-y-[calc(100%+5rem)]' : ''
+          }`}
         >
-          <GlassPanel className="flex flex-col gap-4 p-6">
-            <h1 className="text-3xl font-bold text-balance text-fg">{t('publicJobs.title')}</h1>
-            <p className="text-fg-muted">{t('publicJobs.intro')}</p>
-            {/* Una sola región educada para el recuento (T-FE-17.02). */}
-            <p role="status" aria-live="polite" className="font-semibold text-fg empty:hidden">
-              {countText}
-            </p>
+          <GlassPanel className="pointer-events-auto flex flex-col gap-3 p-4 md:inline-flex md:flex-row md:flex-wrap md:items-center md:gap-x-6 md:gap-y-2 md:px-5 md:py-2.5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="text-xl font-semibold tracking-tight text-fg md:text-base">
+                {t('publicJobs.title')}
+              </h1>
+              {/* Una sola región educada para el recuento (T-FE-17.02). */}
+              <p role="status" aria-live="polite" className="text-sm text-fg-soft empty:hidden">
+                {countText}
+              </p>
+            </div>
             <PublicJobFilters filters={filters} onChange={applyFilters} />
           </GlassPanel>
         </aside>
 
-        <section aria-label={t('publicJobs.listLabel')} className="min-w-0">
-          {current === null ? (
+        {/* Una sola columna a la izquierda: la derecha de la foto queda libre. */}
+        <section
+          aria-label={t('publicJobs.listLabel')}
+          aria-busy={refreshing}
+          className={`mt-6 max-w-[46rem] min-w-0 transition-opacity duration-300 motion-reduce:transition-none md:mt-0 ${
+            refreshing ? 'opacity-60' : ''
+          }`}
+        >
+          {current === null && !stale ? (
             <StatePanel>
               <LoadingState message={t('common.loading')} />
             </StatePanel>
@@ -247,25 +283,29 @@ export function PublicJobListPage() {
             </StatePanel>
           ) : null}
 
-          {ready && ready.items.length === 0 ? (
-            <StatePanel>
-              <EmptyState
-                title={t('publicJobs.emptyTitle')}
-                description={t(
-                  hasFilters ? 'publicJobs.emptyFilteredDescription' : 'publicJobs.emptyDescription',
-                )}
-              />
-            </StatePanel>
+          {visible && visible.items.length === 0 ? (
+            // Sin vacantes: mismo formato que una vacante (titular sobre la foto, sin caja).
+            <div
+              data-empty=""
+              className="flex min-h-[calc(100svh-6rem)] flex-col justify-center gap-6 py-8 md:min-h-[calc(100svh-9rem)]"
+            >
+              <h2 className="text-[clamp(2.25rem,4.5vw,4rem)] leading-[1.05] font-semibold tracking-tight text-balance text-fg">
+                {t('publicJobs.emptyTitle')}
+              </h2>
+              <p className="max-w-[40ch] text-lg text-fg-soft">
+                {t(visible.filtered ? 'publicJobs.emptyFilteredDescription' : 'publicJobs.emptyDescription')}
+              </p>
+            </div>
           ) : null}
 
-          {ready && ready.items.length > 0 ? (
+          {visible && visible.items.length > 0 ? (
             // Una vacante por pantalla: cada una ocupa la altura visible y encaja al desplazar.
             <ul ref={listRef}>
-              {ready.items.map((posting) => (
+              {visible.items.map((posting) => (
                 <li
                   key={posting.id}
                   data-job-id={posting.id}
-                  className="flex min-h-[calc(100svh-6rem)] snap-start items-center py-4"
+                  className="flex min-h-[calc(100svh-6rem)] snap-start items-center py-8 md:min-h-[calc(100svh-9rem)]"
                 >
                   <PublicJobCard jobPosting={posting} filterQuery={filterQuery} />
                 </li>

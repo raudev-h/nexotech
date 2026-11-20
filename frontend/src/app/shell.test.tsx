@@ -113,7 +113,7 @@ describe('cabecera común (T-FE-16.01)', () => {
     renderAt('/login')
 
     await screen.findByRole('heading', { level: 1, name: t('auth.loginTitle') })
-    expect(header()).toHaveClass('photo-theme', 'absolute')
+    expect(header()).toHaveClass('photo-theme', 'fixed')
     expect(header()).not.toHaveClass('bg-surface')
     expect(within(header()).getByRole('link', { name: t('common.appName') })).toBeInTheDocument()
     expect(within(header()).queryByRole('link', { name: t('nav.recruiterAccess') })).toBeNull()

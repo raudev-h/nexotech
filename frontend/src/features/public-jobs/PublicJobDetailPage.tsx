@@ -16,8 +16,10 @@ import { useTranslation } from '../i18n/useTranslation'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { getPublicJobPostingRequest, type PublicJobPostingDetail } from './publicApi'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
-import { GlassPanel } from '../../components/ui/GlassPanel'
+import { CategoryPill } from '../../components/ui/CategoryPill'
+import { MetaRow } from '../../components/ui/MetaRow'
 import { PhotoScreen } from '../../components/ui/PhotoScreen'
+import { BannerTitle } from './BannerTitle'
 import { filtersFromSearch, searchFromFilters } from './filterParams'
 
 interface LoadState {
@@ -40,7 +42,7 @@ function BackToListLink() {
   return (
     <Link
       to={`/${searchFromFilters(filtersFromSearch(search))}`}
-      className="self-start text-link underline underline-offset-4 hover:text-link-hover"
+      className="self-start text-fg-soft underline underline-offset-4 hover:text-fg"
     >
       <span aria-hidden="true">← </span>
       {t('publicJobs.backToList')}
@@ -109,10 +111,19 @@ export function PublicJobDetailPage() {
     body = <LoadingState message={t('common.loading')} />
   } else {
     body = (
-      <article className="flex flex-col gap-6">
-        <h1 className="text-3xl font-bold text-balance break-words text-fg">
-          {detail.title}
-        </h1>
+      <article className="flex flex-col gap-8">
+        {/* Cabecera estilo banner (T-FE-17b.06), como la vacante de la landing. */}
+        <div className="flex flex-col gap-6">
+          <CategoryPill label={t('publicJobs.level')}>{t(levelKeys[detail.level])}</CategoryPill>
+          <BannerTitle
+            as="h1"
+            title={detail.title}
+            skills={detail.requirements
+              .filter((item) => item.kind === 'required')
+              .map((item) => item.skill)}
+          />
+          <MetaRow modality={detail.modality} location={detail.location} publishedAt={detail.publishedAt} />
+        </div>
 
         {detail.status === 'closed' ? (
           // Aviso estático: forma parte del contenido, no es un cambio que anunciar.
@@ -133,6 +144,22 @@ export function PublicJobDetailPage() {
             {t('publicJobs.closedNotice')}
           </p>
         ) : null}
+
+        <div>
+          <h2 className="mb-3 text-lg font-semibold text-fg">
+            {t('jobPosting.form.description')}
+          </h2>
+          <p className="max-w-[65ch] text-lg leading-relaxed break-words whitespace-pre-line text-fg-soft">
+            {detail.description}
+          </p>
+        </div>
+
+        <div>
+          <h2 className="mb-3 text-lg font-semibold text-fg">
+            {t('jobPosting.form.requirements')}
+          </h2>
+          <RequirementGroups requirements={detail.requirements} />
+        </div>
 
         <div>
           <h2 className="mb-3 text-lg font-semibold text-fg">
@@ -161,20 +188,6 @@ export function PublicJobDetailPage() {
             ) : null}
           </dl>
         </div>
-
-        <div>
-          <h2 className="mb-3 text-lg font-semibold text-fg">
-            {t('jobPosting.form.description')}
-          </h2>
-          <p className="break-words whitespace-pre-line text-fg-muted">{detail.description}</p>
-        </div>
-
-        <div>
-          <h2 className="mb-3 text-lg font-semibold text-fg">
-            {t('jobPosting.form.requirements')}
-          </h2>
-          <RequirementGroups requirements={detail.requirements} />
-        </div>
       </article>
     )
   }
@@ -182,13 +195,14 @@ export function PublicJobDetailPage() {
   // El contenedor y el enlace de vuelta son estables entre estados, así no se
   // recrean al terminar la carga y no se pierden el foco ni un clic en curso.
   return (
-    <PhotoScreen background="descripcionVacante">
-      <section data-route="publicJobDetail" className="px-4 pt-36 pb-20 sm:pt-24">
-        {/* Medida de lectura de ~70 caracteres sobre la foto, en cristal. */}
-        <GlassPanel className="mx-auto flex max-w-[70ch] flex-col gap-6 p-6 sm:p-10">
+    <PhotoScreen background="descripcionVacante" scrim="left">
+      <section data-route="publicJobDetail" className="px-4 pt-36 pb-24 sm:pt-28 lg:px-10">
+        {/* Sin caja, sobre el velo y a la izquierda: la derecha de la foto queda
+            a la vista en escritorio (T-FE-17b.06). */}
+        <div className="flex max-w-[46rem] flex-col gap-8">
           <BackToListLink />
           {body}
-        </GlassPanel>
+        </div>
       </section>
     </PhotoScreen>
   )

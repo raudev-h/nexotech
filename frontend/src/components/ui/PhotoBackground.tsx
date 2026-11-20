@@ -1,4 +1,4 @@
-import { PHOTO_BACKGROUNDS, type PhotoBackgroundName } from './photoBackgrounds'
+import { PHOTO_BACKGROUNDS, PHOTO_POSITIONS, type PhotoBackgroundName } from './photoBackgrounds'
 
 interface PhotoBackgroundProps {
   background: PhotoBackgroundName
@@ -20,7 +20,7 @@ export function PhotoBackground({ background }: PhotoBackgroundProps) {
       alt=""
       fetchPriority="high"
       decoding="async"
-      className="pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover"
+      className={`pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover ${PHOTO_POSITIONS[background]}`}
     />
   )
 }

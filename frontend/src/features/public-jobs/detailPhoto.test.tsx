@@ -35,14 +35,29 @@ describe('detalle público con foto (T-FE-17.06)', () => {
     expect(screen.queryByRole('combobox', { name: label('theme.label') })).toBeNull()
   })
 
-  it('el contenido va en un panel de cristal con medida de lectura', async () => {
+  it('la foto se encuadra por abajo para que el portátil no se corte', async () => {
+    renderAt(`/jobs/${PUBLISHED.id}`)
+    await screen.findByRole('heading', { level: 1, name: PUBLISHED.title })
+
+    expect(detailPage().closest('.photo-theme')!.querySelector('img')).toHaveClass('object-bottom')
+  })
+
+  it('el detalle va sin caja, con cabecera de banner, velo y medida de lectura (T-FE-17b.06)', async () => {
     renderAt(`/jobs/${PUBLISHED.id}`)
     const heading = await screen.findByRole('heading', { level: 1, name: PUBLISHED.title })
 
-    const panel = heading.closest('[data-glass]')!
-    expect(panel).not.toBeNull()
-    expect(panel).toHaveClass('max-w-[70ch]')
-    expect(within(panel as HTMLElement).getByText(PUBLISHED.description)).toBeInTheDocument()
+    expect(heading.closest('[data-glass]')).toBeNull()
+    expect(heading).toHaveClass('tracking-tight')
+    const page = detailPage()
+    expect(page.querySelector('[data-pill]')).toHaveTextContent(label('jobPosting.level.junior'))
+    expect(within(page).getByRole('list', { name: label('jobPosting.detail.summary') })).toHaveTextContent(
+      label('jobPosting.modality.onsite'),
+    )
+    const description = within(page).getByText(PUBLISHED.description)
+    expect(description).toHaveClass('max-w-[65ch]')
+    // A la izquierda en escritorio: la derecha de la foto queda a la vista.
+    expect(page).toHaveClass('lg:px-10')
+    expect(page.closest('.photo-theme')!.querySelector('[data-scrim="left"]')).not.toBeNull()
   })
 
   it('el aviso de vacante cerrada usa icono y negrita, sin color propio', async () => {

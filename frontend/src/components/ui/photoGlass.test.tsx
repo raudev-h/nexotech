@@ -219,8 +219,12 @@ describe('identidad NEXOTECH (T-FE-15.06)', () => {
     expect(favicon).toContain('prefers-color-scheme: dark')
   })
 
-  it('la tipografía es la pila del sistema, sin fuentes externas', () => {
-    expect(html).not.toMatch(/fonts\.googleapis|@font-face/)
-    expect(css).not.toMatch(/@font-face|@import url\(/)
+  // T-FE-17b.01: Inter se sirve desde el repo (no desde un servicio externo)
+  // y solo en el tema de foto; el resto sigue con la pila del sistema.
+  it('no se cargan fuentes externas; la única fuente propia está en el repo', () => {
+    expect(html).not.toMatch(/fonts\.googleapis|fonts\.gstatic|@font-face/)
+    expect(css).not.toMatch(/@import url\(/)
+    expect(css.match(/@font-face/g)).toHaveLength(1)
+    expect(css).toMatch(/src:\s*url\("\.\/assets\/fonts\//)
   })
 })
