@@ -26,6 +26,7 @@ from app.models.enums import (
     RejectionReason,
     string_enum,
 )
+from app.models.job_opening import JobOpening
 
 _REJECTION_REASON_VALUES = ", ".join(f"'{reason.value}'" for reason in RejectionReason)
 
@@ -150,6 +151,7 @@ class Application(TimestampMixin, Base):
         DateTime(timezone=True)
     )
 
+    job_opening: Mapped[JobOpening] = relationship(lazy="raise")
     skill_evidence: Mapped[list["SkillEvidence"]] = relationship(  # noqa: F821
         back_populates="application",
         cascade="all, delete-orphan",

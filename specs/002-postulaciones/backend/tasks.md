@@ -54,7 +54,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: las dos funciones son públicas en `schemas/common.py`, `schemas/job_openings.py` las importa y los tests de 001 pasan sin cambios.
 
-- [ ] **T-BE-00.08 · Relaciones `Application.job_opening` y `SkillEvidence.skill`**
+- [x] **T-BE-00.08 · Relaciones `Application.job_opening` y `SkillEvidence.skill`**
   - RF: plan §7.1.
   - Depende de: —.
   - Hecho cuando: las dos relaciones existen con `lazy="raise"`; `alembic check` no detecta cambios de esquema.
