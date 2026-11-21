@@ -1,3 +1,4 @@
+import type { components as ApplicationComponents } from './applications.mock.gen'
 import type { components } from './types.gen'
 
 /**
@@ -185,6 +186,12 @@ export function toWireUpdate(body: JobPostingUpdateRequest): Schemas['JobOpening
 const FIELD_ALIASES: Record<string, string> = {
   seniority_level: 'level',
   work_mode: 'modality',
+  candidate_name: 'candidateName',
+  candidate_email: 'candidateEmail',
+  github_username: 'githubUsername',
+  gitlab_username: 'gitlabUsername',
+  declared_skill_ids: 'declaredSkillIds',
+  internal_note: 'internalNote',
 }
 
 /**
@@ -194,4 +201,193 @@ const FIELD_ALIASES: Record<string, string> = {
 export function fromWireFieldKey(key: string): string {
   const root = key.split('.')[0] ?? key
   return FIELD_ALIASES[root] ?? root
+}
+
+// ---------------------------------------------------------------------------
+// 002 · Postulaciones
+//
+// Tipos del contrato SIMULADO (`openapi/applications.mock.json`, D-FE-33).
+// En la fase 27 este import pasa a `./types.gen` y se borra el mock: el resto
+// del frontend solo ve los tipos de dominio de abajo.
+// ---------------------------------------------------------------------------
+
+type AppSchemas = ApplicationComponents['schemas']
+
+export type ApplicationStage = AppSchemas['ApplicationStage']
+export type CandidateVisibleStage = AppSchemas['CandidateVisibleStage']
+export type RejectionReason = AppSchemas['RejectionReason']
+export type PreferredLanguage = AppSchemas['PreferredLanguage']
+/** Etapas a las que se puede avanzar con `/stage`; `rejected` va por `/reject`. */
+export type AdvanceStage = AppSchemas['StageChangeRequest']['stage']
+export type DeclaredSkill = AppSchemas['DeclaredSkill']
+
+/** Lo que escribe el candidato. Los usuarios vacíos llegan como `''`. */
+export interface ApplicationCreateRequest {
+  candidateName: string
+  candidateEmail: string
+  githubUsername: string
+  gitlabUsername: string
+  declaredSkillIds: string[]
+  preferredLanguage: PreferredLanguage
+  repoAnalysisConsent: boolean
+}
+
+export interface ApplicationCreated {
+  applicationId: string
+  trackingToken: string
+  jobOpening: { id: string; title: string }
+}
+
+export interface ApplicationJobOpening {
+  id: string
+  title: string
+  status: JobPostingStatus
+}
+
+export interface ApplicationTracking {
+  jobOpening: ApplicationJobOpening
+  appliedAt: string
+  stage: CandidateVisibleStage
+  declaredSkills: DeclaredSkill[]
+}
+
+export interface ApplicationSummary {
+  id: string
+  candidateName: string
+  createdAt: string
+  stage: ApplicationStage
+  githubUsername: string | null
+  gitlabUsername: string | null
+}
+
+export interface ApplicationDetail extends ApplicationSummary {
+  jobOpening: ApplicationJobOpening
+  candidateEmail: string
+  repoAnalysisConsent: boolean
+  preferredLanguage: PreferredLanguage
+  declaredSkills: DeclaredSkill[]
+  rejectionReasons: RejectionReason[]
+  rejectionInternalNote: string | null
+  updatedAt: string
+}
+
+export interface ApplicationPage {
+  items: ApplicationSummary[]
+  page: number
+  pageSize: number
+  total: number
+}
+
+export interface RejectApplicationRequest {
+  reasons: RejectionReason[]
+  internalNote: string
+}
+
+/** Un usuario vacío o con solo espacios no se indica, igual que en la API. */
+function usernameOrNull(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+/**
+ * Sin ninguna cuenta no hay repositorios que analizar, así que el
+ * consentimiento viaja en `false` aunque la casilla se marcara antes.
+ */
+export function toWireApplicationCreate(
+  body: ApplicationCreateRequest,
+): AppSchemas['ApplicationCreate'] {
+  const github = usernameOrNull(body.githubUsername)
+  const gitlab = usernameOrNull(body.gitlabUsername)
+
+  return {
+    candidate_name: body.candidateName,
+    candidate_email: body.candidateEmail,
+    github_username: github,
+    gitlab_username: gitlab,
+    declared_skill_ids: body.declaredSkillIds,
+    preferred_language: body.preferredLanguage,
+    repo_analysis_consent: github !== null || gitlab !== null ? body.repoAnalysisConsent : false,
+  }
+}
+
+export function fromWireApplicationCreated(
+  created: AppSchemas['ApplicationCreated'],
+): ApplicationCreated {
+  return {
+    applicationId: created.application_id,
+    trackingToken: created.tracking_token,
+    jobOpening: { id: created.job_opening.id, title: created.job_opening.title },
+  }
+}
+
+function fromWireApplicationJobOpening(
+  jobOpening: AppSchemas['ApplicationJobOpening'],
+): ApplicationJobOpening {
+  return { id: jobOpening.id, title: jobOpening.title, status: jobOpening.status }
+}
+
+export function fromWireTracking(tracking: AppSchemas['ApplicationTracking']): ApplicationTracking {
+  return {
+    jobOpening: fromWireApplicationJobOpening(tracking.job_opening),
+    appliedAt: tracking.applied_at,
+    stage: tracking.stage,
+    declaredSkills: tracking.declared_skills.map(({ slug, name }) => ({ slug, name })),
+  }
+}
+
+export function fromWireApplicationSummary(
+  summary: AppSchemas['ApplicationSummary'],
+): ApplicationSummary {
+  return {
+    id: summary.id,
+    candidateName: summary.candidate_name,
+    createdAt: summary.created_at,
+    stage: summary.stage,
+    githubUsername: summary.github_username ?? null,
+    gitlabUsername: summary.gitlab_username ?? null,
+  }
+}
+
+export function fromWireApplicationDetail(
+  detail: AppSchemas['ApplicationDetail'],
+): ApplicationDetail {
+  return {
+    id: detail.id,
+    jobOpening: fromWireApplicationJobOpening(detail.job_opening),
+    candidateName: detail.candidate_name,
+    candidateEmail: detail.candidate_email,
+    githubUsername: detail.github_username ?? null,
+    gitlabUsername: detail.gitlab_username ?? null,
+    repoAnalysisConsent: detail.repo_analysis_consent,
+    preferredLanguage: detail.preferred_language,
+    stage: detail.stage,
+    declaredSkills: detail.declared_skills.map(({ slug, name }) => ({ slug, name })),
+    rejectionReasons: detail.rejection_reasons,
+    rejectionInternalNote: detail.rejection_internal_note ?? null,
+    createdAt: detail.created_at,
+    updatedAt: detail.updated_at,
+  }
+}
+
+export function fromWireApplicationPage(
+  page: AppSchemas['Page_ApplicationSummary_'],
+): ApplicationPage {
+  return {
+    items: page.items.map(fromWireApplicationSummary),
+    page: page.page,
+    pageSize: page.page_size,
+    total: page.total,
+  }
+}
+
+export function toWireStageChange(stage: AdvanceStage): AppSchemas['StageChangeRequest'] {
+  return { stage }
+}
+
+/** Motivos sin repetir (P-07) y nota vacía como `null` (InternalNote). */
+export function toWireReject(body: RejectApplicationRequest): AppSchemas['RejectRequest'] {
+  return {
+    reasons: [...new Set(body.reasons)],
+    internal_note: body.internalNote.trim() === '' ? null : body.internalNote,
+  }
 }

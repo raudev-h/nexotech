@@ -57,7 +57,17 @@
     "serviceUnavailable": "The service is unavailable.",
     "network": "Could not connect to the server.",
     "unknown": "An unexpected error occurred.",
-    "sessionExpired": "Your session has expired."
+    "sessionExpired": "Your session has expired.",
+    "applicationRequiresEvidenceSource": "Add at least one GitHub or GitLab account or one declared skill.",
+    "repoAnalysisConsentRequired": "We need your consent to analyze your repositories.",
+    "invalidDeclaredSkills": "Review the declared skills.",
+    "invalidCodeHostAccounts": "Review the GitHub or GitLab accounts.",
+    "codeHostUnavailable": "We could not check your accounts right now. Your data is kept: try again in a few minutes.",
+    "applicationAlreadyExists": "There is already an application with this email for this job posting. A lost tracking link cannot be recovered.",
+    "jobOpeningNotAcceptingApplications": "This job posting no longer accepts applications.",
+    "applicationNotFound": "The application does not exist or the link is not valid.",
+    "invalidStageTransition": "The application stage changed in the meantime. We have loaded its current state.",
+    "rejectionReasonRequired": "Choose at least one rejection reason."
   },
   "validation": {
     "emailInvalid": "Enter a valid email.",

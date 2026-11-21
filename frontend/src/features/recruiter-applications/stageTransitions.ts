@@ -2,9 +2,9 @@
  * Etapas de una postulación y qué avances ofrece el panel (spec 002 §8).
  *
  * El backend decide y responde `409 invalid_stage_transition`; esto solo evita
- * ofrecer botones que fallarían seguro. Los valores coinciden con el enum `Stage`
- * del contrato; en T-FE-20.01 se ata este tipo al de `types.gen.ts` para que un
- * cambio del contrato rompa el build.
+ * ofrecer botones que fallarían seguro. Los valores coinciden con el enum
+ * `ApplicationStage` del contrato: `applicationsContract.test.ts` lo comprueba
+ * con `expectTypeOf`, así que un cambio del contrato rompe el build (T-FE-20.01).
  */
 export const STAGES = ['received', 'in_review', 'interview', 'offer', 'rejected'] as const
 

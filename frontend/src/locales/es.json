@@ -57,7 +57,17 @@
     "serviceUnavailable": "El servicio no está disponible.",
     "network": "No se pudo conectar con el servidor.",
     "unknown": "Ocurrió un error inesperado.",
-    "sessionExpired": "Tu sesión ha caducado."
+    "sessionExpired": "Tu sesión ha caducado.",
+    "applicationRequiresEvidenceSource": "Añade al menos una cuenta de GitHub o GitLab o una habilidad declarada.",
+    "repoAnalysisConsentRequired": "Para analizar tus repositorios necesitamos tu consentimiento.",
+    "invalidDeclaredSkills": "Revisa las habilidades declaradas.",
+    "invalidCodeHostAccounts": "Revisa las cuentas de GitHub o GitLab.",
+    "codeHostUnavailable": "No pudimos comprobar tus cuentas ahora. Tus datos se conservan: inténtalo de nuevo en unos minutos.",
+    "applicationAlreadyExists": "Ya hay una postulación con este email para esta vacante. Si perdiste el enlace de seguimiento, no se puede recuperar.",
+    "jobOpeningNotAcceptingApplications": "Esta vacante ya no acepta postulaciones.",
+    "applicationNotFound": "La postulación no existe o el enlace no es válido.",
+    "invalidStageTransition": "La etapa de la postulación cambió mientras tanto. Hemos cargado su estado actual.",
+    "rejectionReasonRequired": "Elige al menos un motivo de descarte."
   },
   "validation": {
     "emailInvalid": "Introduce un email válido.",

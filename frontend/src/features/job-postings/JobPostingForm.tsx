@@ -93,13 +93,17 @@ function serverFieldError(
 ): TranslationKey | null {
   // Solo los errores de validación señalan campos. El 409 real de edición
   // también trae `fields` (los campos bloqueados), pero no son errores de entrada.
-  if (!failure?.fieldErrors || !FIELD_ERROR_CODES.has(failure.code)) {
+  if (
+    !failure ||
+    (!failure.fieldErrors && !failure.unknownSkillIds) ||
+    !FIELD_ERROR_CODES.has(failure.code)
+  ) {
     return null
   }
 
   const codes =
-    failure.fieldErrors[field] ??
-    (field === 'requirements' ? failure.fieldErrors.unknown_skill_ids : undefined)
+    failure.fieldErrors?.[field] ??
+    (field === 'requirements' ? failure.unknownSkillIds : undefined)
 
   if (!codes || codes.length === 0) {
     return null

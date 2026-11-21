@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada).
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
 
 ## Convenciones
 
@@ -14,7 +14,7 @@ Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprob
 - `[ ]` pendiente · `[x]` hecha.
 - **RF**: requisito y criterios `CA` que cubre o refleja la tarea.
 - **Hecho cuando**: condición verificable (un test, un comando o una evidencia en el MR).
-- ⛔ **Backend fase N**: necesita el `/openapi.json` real de esa fase del backend (`backend/plan.md` §12). No se usa un contrato mock (D-FE-30).
+- ⛔ **Backend fase N**: la tarea cubre endpoints de esa fase del backend (`backend/plan.md` §12). Desde el 20 nov ya no bloquea: se hace sobre el contrato simulado (D-FE-33) y la fase 27 la revisa contra el `/openapi.json` real.
 - Al cerrar cada tarea: `npm run test`, `npm run lint` y `npm run build` en verde, y todo texto nuevo en `es.json` y `en.json`.
 
 ## Fase 19 · Piezas sin contrato
@@ -66,45 +66,47 @@ Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprob
 
 ## Fase 20 · Contrato y cliente
 
-- [ ] **T-FE-20.01 · Regenerar los tipos (crear)** ⛔ Backend fase 2
+Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato simulado** (D-FE-33, autorizado el 20 nov): `openapi/applications.mock.json`, escrito a partir de `backend/plan.md` §6, con sus tipos en `src/lib/api/applications.mock.gen.ts` (`npm run generate:api:mock`). `openapi/openapi.json` y `types.gen.ts` no se tocan. La fase 27 lo sustituye por el `/openapi.json` real.
+
+- [x] **T-FE-20.01 · Contrato simulado y tipos (crear)** · *mock, D-FE-33*
   - RF: RF-B-07; RNF-BE-21.
   - Depende de: —.
-  - Hecho cuando: `openapi/openapi.json` es una copia del `/openapi.json` del backend, `npm run generate:api` deja `ApplicationCreate` y `ApplicationCreated` en `types.gen.ts`, y `contract.test.ts` y `npm run build` pasan.
+  - Hecho cuando: `openapi/applications.mock.json` describe las seis operaciones y los esquemas de `backend/plan.md` §6; `npm run generate:api:mock` deja `ApplicationCreate` y `ApplicationCreated` en `applications.mock.gen.ts`; `applicationsContract.test.ts` fija rutas, seguridad, campos y enums (y que `Stage` es el enum `ApplicationStage`); y `npm run build` pasa.
 
-- [ ] **T-FE-20.02 · Códigos de error nuevos**
+- [x] **T-FE-20.02 · Códigos de error nuevos**
   - RF: RF-B-07; RF-B-08; RF-B-09; RF-F6-01; RNF-BE-22.
   - Depende de: T-FE-19.06, T-FE-19.07.
   - Hecho cuando: los 10 códigos de plan §8 están en `API_ERROR_CODES` con texto en `ERROR_MESSAGE_KEYS` en los dos idiomas; `errors.test.ts` comprueba que ninguno sale como `unknown`; `fields.unknown_skill_ids` queda en `unknownSkillIds` y no entre los códigos; y `errorMessages.test.tsx` pasa.
 
-- [ ] **T-FE-20.03 · Mapeo de la postulación en `wire.ts`**
+- [x] **T-FE-20.03 · Mapeo de la postulación en `wire.ts`**
   - RF: RF-B-07; RF-F1-07.
   - Depende de: T-FE-20.01.
-  - Hecho cuando: `wire.test.ts` comprueba lo siguiente:
+  - Hecho cuando: `applicationWire.test.ts` comprueba lo siguiente:
     - `toWireApplicationCreate` envía los usuarios vacíos como `null` y `repo_analysis_consent: false` sin cuentas.
     - `fromWireApplicationCreated` hace el mapeo de vuelta.
     - Los seis alias nuevos de `FIELD_ALIASES` funcionan (p. ej. `github_username` → `githubUsername`).
 
-- [ ] **T-FE-20.04 · `createApplicationRequest`**
+- [x] **T-FE-20.04 · `createApplicationRequest`**
   - RF: RF-B-07 (CA-B-07-01).
   - Depende de: T-FE-20.03.
-  - Hecho cuando: un test con MSW comprueba que la petición va a `POST /api/v1/job-openings/{id}/applications` con el cuerpo en `snake_case` y sin `Authorization`, que un `201` devuelve el dominio y que un `422` devuelve `ApiFailure` con `fieldErrors`.
+  - Hecho cuando: un test con MSW (`applicationApi.test.ts`) comprueba que la petición va a `POST /api/v1/job-openings/{id}/applications` con el cuerpo en `snake_case` y sin `Authorization`, que un `201` devuelve el dominio y que un `422` devuelve `ApiFailure` con `fieldErrors`.
 
-- [ ] **T-FE-20.05 · MSW: crear postulación**
+- [x] **T-FE-20.05 · MSW: crear postulación**
   - RF: RF-B-07.
   - Depende de: T-FE-20.04.
-  - Hecho cuando: `handlers.ts` y `state.ts` crean postulaciones en memoria con un token sintético y responden `409 application_already_exists` con un email repetido; `handlers.test.ts` lo comprueba con los tipos generados.
+  - Hecho cuando: `handlers.ts` y `state.ts` crean postulaciones en memoria con un token sintético y responden `409 application_already_exists` con un email repetido; `applicationHandlers.test.ts` lo comprueba con los tipos generados del mock. El mock sigue el orden de `backend/plan.md` §7.3 y simula GitHub/GitLab con `MOCK_CODE_HOST_USERNAMES`.
 
-- [ ] **T-FE-20.06 · Seguimiento: tipos, cliente y MSW** ⛔ Backend fase 3
+- [x] **T-FE-20.06 · Seguimiento: tipos, cliente y MSW** · *mock, D-FE-33*
   - RF: RF-B-08 (CA-B-08-01).
   - Depende de: T-FE-20.05.
-  - Hecho cuando: se regenera `types.gen.ts`, existe `fromWireTracking`, y `getTrackingRequest(token)` envía `X-Tracking-Token`. Un test con MSW comprueba que la URL de la petición **no** contiene el token, y que el handler responde `404 application_not_found` con un token desconocido.
+  - Hecho cuando: existe `fromWireTracking`, y `getTrackingRequest(token)` envía `X-Tracking-Token`. Un test con MSW comprueba que la URL de la petición **no** contiene el token, y que el handler responde `404 application_not_found` con un token desconocido.
 
-- [ ] **T-FE-20.07 · Panel: listado y detalle en el cliente** ⛔ Backend fase 4
+- [x] **T-FE-20.07 · Panel: listado y detalle en el cliente** · *mock, D-FE-33*
   - RF: RF-B-09 (CA-B-09-01, CA-B-09-02).
   - Depende de: T-FE-20.05.
-  - Hecho cuando: se regenera `types.gen.ts`; existen `fromWireApplicationSummary`, `fromWireApplicationDetail` y `fromWireApplicationPage`; y los tests de `listApplicationsRequest(token, jobOpeningId, {stage, page})` y `getApplicationRequest` con MSW pasan, con `?stage=` solo cuando hay filtro.
+  - Hecho cuando: existen `fromWireApplicationSummary`, `fromWireApplicationDetail` y `fromWireApplicationPage`; y los tests de `listApplicationsRequest(token, jobOpeningId, {stage, page})` y `getApplicationRequest` con MSW pasan, con `?stage=` solo cuando hay filtro.
 
-- [ ] **T-FE-20.08 · Panel: etapa y descarte en el cliente** ⛔ Backend fase 5
+- [x] **T-FE-20.08 · Panel: etapa y descarte en el cliente** · *mock, D-FE-33*
   - RF: RF-B-09 (CA-B-09-03); RF-F6-01 (CA-F6-01-01).
   - Depende de: T-FE-20.07.
   - Hecho cuando: los tests con MSW comprueban que `changeStageRequest` envía `{stage}` y que `rejectRequest` envía `{reasons, internal_note}` (nota vacía → `null`). Los dos devuelven el detalle y el handler responde `409 invalid_stage_transition` al retroceder o con una postulación `rejected`.
@@ -265,6 +267,40 @@ Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprob
   - Depende de: T-FE-25.03, T-FE-25.07.
   - Hecho cuando: un test con `job_opening.status = closed` comprueba que se puede avanzar de etapa y descartar igual que con `published`.
 
+## Fase 27 · Reconciliación con el contrato real
+
+Se hace **antes** de la fase 26, en cuanto el backend publique su `/openapi.json` con los endpoints de 002 (lo ideal: al terminar su fase 5; como mínimo, la fase 2 para la parte del candidato). Sustituye el contrato simulado de D-FE-33 por el real y deja el repositorio sin rastro del mock.
+
+- [ ] **T-FE-27.01 · Copiar el contrato real y regenerar los tipos** ⛔ Backend fase 2 (crear), 3–5 (resto)
+  - RF: RNF-BE-21; constitución XI.
+  - Depende de: T-FE-20.01 a T-FE-20.08.
+  - Hecho cuando: `openapi/openapi.json` es una copia del `/openapi.json` del backend, `npm run generate:api` deja los esquemas de 002 en `types.gen.ts`, y `contract.test.ts` incluye las seis rutas nuevas y su seguridad (Bearer solo en `/v1/recruiter/`).
+
+- [ ] **T-FE-27.02 · Diferencias entre el mock y el contrato real**
+  - RF: RNF-BE-21; RNF-BE-22.
+  - Depende de: T-FE-27.01.
+  - Hecho cuando: `applicationsContract.test.ts` lee `openapi/openapi.json` en vez del mock y pasa, y el MR lista cada diferencia encontrada (nombres de esquema como `JobOpeningRef` o `ApplicationJobOpening`, campos, nulabilidad, enums, códigos de respuesta y motivos de `fields`) con la decisión tomada para cada una.
+
+- [ ] **T-FE-27.03 · Clientes y `wire.ts` sobre `types.gen.ts`**
+  - RF: RF-B-07; RF-B-08; RF-B-09; RF-F6-01.
+  - Depende de: T-FE-27.02.
+  - Hecho cuando: `wire.ts`, `applicationApi.ts` y `recruiterApplicationsApi.ts` importan de `types.gen.ts`; los mapeos absorben las diferencias de T-FE-27.02 sin cambiar los tipos de dominio (o, si cambian, se ajustan las pantallas en la misma tarea); y `applicationWire.test.ts`, `applicationApi.test.ts` y `recruiterApplicationsApi.test.ts` pasan.
+
+- [ ] **T-FE-27.04 · MSW alineado con el backend real**
+  - RF: RF-B-07; RF-B-08; RF-B-09.
+  - Depende de: T-FE-27.03.
+  - Hecho cuando: los handlers de 002 en `handlers.ts` usan los tipos de `types.gen.ts` y reproducen el orden de comprobaciones, los códigos y los motivos de `fields` del backend real (se contrasta con sus tests de la fase 2–5); `applicationHandlers.test.ts` pasa.
+
+- [ ] **T-FE-27.05 · Retirar el contrato simulado**
+  - RF: constitución XI; D-FE-30.
+  - Depende de: T-FE-27.04.
+  - Hecho cuando: no existen `openapi/applications.mock.json`, `src/lib/api/applications.mock.gen.ts` ni el script `generate:api:mock`; un test comprueba que ningún archivo de `src/` importa `applications.mock`; y `npm run test`, `npm run lint` y `npm run build` están en verde.
+
+- [ ] **T-FE-27.06 · Prueba contra el backend real**
+  - RF: RF-B-07; RF-B-08; RF-B-09; RF-F6-01.
+  - Depende de: T-FE-27.05.
+  - Hecho cuando: con `docker compose up` (sin MSW), se crea una postulación, se consulta su seguimiento con el token, se lista y filtra en el panel, se avanza de etapa y se descarta; y una petición repetida da `409 application_already_exists`. Se anota el resultado en el MR.
+
 ## Fase 26 · Cierre
 
 - [ ] **T-FE-26.01 · Repaso de textos y errores**
@@ -274,7 +310,7 @@ Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprob
 
 - [ ] **T-FE-26.02 · Contrato sin deriva**
   - RF: RNF-BE-21; constitución XI.
-  - Depende de: T-FE-26.01 y el backend en su fase 7.
+  - Depende de: T-FE-26.01, la fase 27 y el backend en su fase 7.
   - Hecho cuando: `npm run generate:api` sobre el `/openapi.json` final no produce diferencias y el job `frontend-contract` está en verde en el MR.
 
 - [ ] **T-FE-26.03 · Responsive y teclado**
@@ -294,7 +330,7 @@ Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprob
 
 - [ ] **T-FE-26.06 · Recorrido de la demo**
   - RF: RF-B-07; RF-B-08; RF-B-09; RF-F1-07; RF-F6-01.
-  - Depende de: T-FE-26.01 a T-FE-26.05.
+  - Depende de: T-FE-26.01 a T-FE-26.05 y T-FE-27.06.
   - Hecho cuando: con el backend real (`docker compose up` o la vista previa), en `es` y en `en`, se completa el recorrido de los pasos 3, 5 y 6 de la demo:
     - Postularse con una cuenta del equipo y abrir el enlace copiado en otra pestaña.
     - Pasar la postulación a entrevista y filtrar por etapa.
@@ -325,3 +361,4 @@ Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprob
 | RF-F6-01 · CA-F6-01-01 | T-FE-25.07 |
 | RF-F6-01 · CA-F6-01-02, 03 | T-FE-25.06 |
 | RNF-FE-01 a 11 | T-FE-19.06–19.09, 26.01–26.05 |
+| RNF-BE-21 (contrato real) | T-FE-27.01–27.06, 26.02 |

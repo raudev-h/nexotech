@@ -187,6 +187,7 @@ Se mantienen D-FE-01 a D-FE-17 de 001. Nuevas:
 | D-FE-29 | Etiquetas separadas para la etapa del candidato (`tracking.stage.*`) y la del reclutador (`recruiterApplications.stage.*`) | La etapa visible es otro concepto (§8.1): `in_review` agrupa tres etapas reales y se redacta para el candidato | Reutilizar las claves del panel descartado: el candidato leería "En revisión" con el tono del panel y cualquier cambio de texto afectaría a los dos |
 | D-FE-30 | Los tipos se generan del `/openapi.json` real cuando el backend publique cada fase. Hasta entonces solo se hacen las piezas puras, los textos y `_headers` | Constitución XI. Evita repetir la reconciliación de la Fase 13 de 001 | Un `openapi.mock.json` como en 001 descartado: dos contratos que reconciliar después. Tipos a mano descartados por la constitución |
 | D-FE-31 | `public/_headers` con un bloque `/tracking` | Es el mecanismo de Cloudflare Pages que cita RNF-FE-10/11. El token ya va en el fragmento; esto es la segunda barrera | `<meta name="referrer">` y `<meta name="robots">` inyectados por JS descartados: llegan tarde, porque los rastreadores y la primera petición ven el HTML antes del JS |
+| D-FE-33 | **Sustituye a D-FE-30 mientras no haya backend (20 nov, autorizado por el equipo).** Contrato simulado aparte, `openapi/applications.mock.json`, escrito a partir de `backend/plan.md` §6, con sus tipos en `src/lib/api/applications.mock.gen.ts` (`npm run generate:api:mock`). Solo `wire.ts`, los dos clientes y MSW lo importan. La fase 27 de `tasks.md` lo sustituye por el `/openapi.json` real y lo borra | El backend de 002 aún no tiene endpoints y el frontend tenía que avanzar. Separarlo de `openapi.json` mantiene en verde el job `frontend-contract` y hace que la reconciliación sea cambiar un import y comparar dos archivos | Mezclar las rutas en `openapi/openapi.json` descartado: rompería el job de CI y escondería qué es real y qué inventado. Tipos a mano descartados por la constitución |
 | D-FE-32 | La nota interna del descarte no se guarda si caduca la sesión | Es corta, y guardarla en `sessionStorage` dejaría un texto interno sobre un candidato en el navegador | Extender `editorDraftStorage` (D-FE-13) descartado: la spec no lo pide y amplía los datos personales guardados |
 
 **Dependencias nuevas: ninguna.** Todo se cubre con React, `fetch`, `Intl`, `navigator.clipboard` y lo que ya está instalado.
@@ -273,12 +274,13 @@ Se sigue la numeración de 001 (T-FE-18 fue la última). El desglose irá en `ta
 | Tarea | Contenido | CA | Depende de |
 |---|---|---|---|
 | T-FE-19 | Piezas sin contrato: `applicationValidation`, `stageTransitions`, `trackingLink`, `stageFilterParams`, claves de texto, `_headers` (+ `nginx.conf` si A-FE-01) | CA-B-08-07; base de CA-B-07-02, CA-B-09-07 | — |
-| T-FE-20 | Contrato: regenerar tipos, `wire.ts`, `errors.ts`, `applicationApi`, `recruiterApplicationsApi`, MSW | — | Backend fase 2 (crear); se amplía con las fases 3–5 |
+| T-FE-20 | Contrato: tipos (del mock, D-FE-33), `wire.ts`, `errors.ts`, `applicationApi`, `recruiterApplicationsApi`, MSW | — | — (contrato simulado) |
 | T-FE-21 | Formulario de postulación en el detalle público | CA-B-07-02, 03, 05–09, 14; CA-F1-07-02 | T-FE-20 |
 | T-FE-22 | Confirmación y copiar el enlace | CA-B-07-13 | T-FE-21 |
 | T-FE-23 | Página de seguimiento | CA-B-08-01, 06 | T-FE-20 (backend fase 3) |
 | T-FE-24 | Listado del panel con filtro y enlace desde la vacante | CA-B-09-01, 02, 06 | T-FE-20 (backend fase 4) |
 | T-FE-25 | Detalle, avance de etapa y descarte (`ConfirmDialog` ampliado, `RejectDialog`) | CA-B-09-03–07; CA-F6-01-01–03 | T-FE-24 (backend fase 5) |
+| T-FE-27 | Reconciliación: contrato real en `openapi.json`, diferencias con el mock, clientes y MSW sobre `types.gen.ts`, retirar el mock, prueba contra el backend | — | T-FE-20 y backend fases 2–5. Va antes de T-FE-26 |
 | T-FE-26 | Cierre: recorrido de la demo (pasos 3, 5 y 6) en los dos idiomas, a11y, responsive, Lighthouse, cabeceras en la vista previa | RNF-FE-01–11 | Todas |
 
 ## 11. Trazabilidad RF → frontend

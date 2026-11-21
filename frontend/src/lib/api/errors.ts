@@ -1,8 +1,9 @@
 import { fromWireFieldKey } from './wire'
 
 /**
- * Códigos del contrato real que la interfaz traduce (plan backend §6.4 y §10).
- * Cualquier otro (`not_found`, `internal_error`…) se trata como `unknown`.
+ * Códigos del contrato real que la interfaz traduce (plan backend §6.4 y §10
+ * de 001; plan frontend §8 de 002). Cualquier otro (`not_found`,
+ * `internal_error`…) se trata como `unknown`.
  */
 export const API_ERROR_CODES = [
   'invalid_credentials',
@@ -16,6 +17,17 @@ export const API_ERROR_CODES = [
   'invalid_status_transition',
   'invalid_job_requirements',
   'service_unavailable',
+  // 002 · Postulaciones
+  'application_requires_evidence_source',
+  'repo_analysis_consent_required',
+  'invalid_declared_skills',
+  'invalid_code_host_accounts',
+  'code_host_unavailable',
+  'application_already_exists',
+  'job_opening_not_accepting_applications',
+  'application_not_found',
+  'invalid_stage_transition',
+  'rejection_reason_required',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
@@ -26,7 +38,14 @@ export interface ApiFailure {
   code: ApiFailureCode
   status: number | null
   fieldErrors: Record<string, string[]> | null
+  /**
+   * `fields.unknown_skill_ids` del backend: UUIDs, no códigos. Van aparte
+   * para marcar esas habilidades y nunca pasan por la traducción.
+   */
+  unknownSkillIds?: string[]
 }
+
+const UNKNOWN_SKILL_IDS_FIELD = 'unknown_skill_ids'
 
 export class ApiHttpError extends Error {
   readonly status: number
@@ -65,6 +84,10 @@ function normalizeFieldErrors(value: unknown): Record<string, string[]> | null {
   const result: Record<string, string[]> = {}
 
   for (const [rawField, rawValue] of Object.entries(value)) {
+    if (rawField === UNKNOWN_SKILL_IDS_FIELD) {
+      continue
+    }
+
     const field = fromWireFieldKey(rawField)
     const codes =
       typeof rawValue === 'string'
@@ -81,6 +104,21 @@ function normalizeFieldErrors(value: unknown): Record<string, string[]> | null {
   return Object.keys(result).length > 0 ? result : null
 }
 
+function readUnknownSkillIds(value: unknown): string[] | null {
+  if (typeof value !== 'object' || value === null) {
+    return null
+  }
+
+  const raw = (value as Record<string, unknown>)[UNKNOWN_SKILL_IDS_FIELD]
+  const ids = Array.isArray(raw)
+    ? raw.filter((item): item is string => typeof item === 'string')
+    : typeof raw === 'string'
+      ? [raw]
+      : []
+
+  return ids.length > 0 ? [...new Set(ids)] : null
+}
+
 export function failureFromResponse(status: number, body: unknown): ApiFailure {
   if (
     typeof body === 'object' &&
@@ -88,11 +126,19 @@ export function failureFromResponse(status: number, body: unknown): ApiFailure {
     'code' in body &&
     isApiErrorCode((body as { code: unknown }).code)
   ) {
-    return {
+    const fields = (body as { fields?: unknown }).fields
+    const failure: ApiFailure = {
       code: (body as { code: ApiErrorCode }).code,
       status,
-      fieldErrors: normalizeFieldErrors((body as { fields?: unknown }).fields),
+      fieldErrors: normalizeFieldErrors(fields),
     }
+    const unknownSkillIds = readUnknownSkillIds(fields)
+
+    if (unknownSkillIds) {
+      failure.unknownSkillIds = unknownSkillIds
+    }
+
+    return failure
   }
 
   return { code: 'unknown', status, fieldErrors: null }
