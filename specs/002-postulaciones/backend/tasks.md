@@ -91,7 +91,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-01.02.
   - Hecho cuando: `gitlab.verify_user` con `MockTransport`: lista vacía → `user_not_found`; un usuario `active` → `valid` con `username` canónico; otro `state` → `user_not_found`; `429`, `5xx`, timeout o red → `unavailable` + WARNING; cualquier otra → `unavailable` + ERROR con el código HTTP; el usuario va en `params` y no aparece en ningún log.
 
-- [ ] **T-BE-01.06 · `HttpCodeHostVerifier` y dependencia**
+- [x] **T-BE-01.06 · `HttpCodeHostVerifier` y dependencia**
   - RF: spec §6.1.
   - Depende de: T-BE-01.04, T-BE-01.05.
   - Hecho cuando: `HttpCodeHostVerifier` reparte por proveedor; `get_code_host_verifier` y `CodeHostVerifierDep` están en `api/dependencies.py`; un test comprueba que `app.dependency_overrides` la sustituye por el doble.

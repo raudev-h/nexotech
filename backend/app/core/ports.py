@@ -39,10 +39,14 @@ class CodeHostVerifier(Protocol):
     """Checks that a user exists on GitHub or GitLab.
 
     Never raises for provider errors: they are converted to ``UNAVAILABLE``.
+    ``timeout_seconds`` is read-only: implementations may expose a plain
+    attribute or compute it on access.
     """
 
-    # Common deadline the service applies to every check (spec §6.5).
-    timeout_seconds: float
+    @property
+    def timeout_seconds(self) -> float:
+        """Common deadline the service applies to every check (spec §6.5)."""
+        ...
 
     async def verify(
         self, provider: CodeHostingProvider, username: str

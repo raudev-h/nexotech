@@ -1,4 +1,7 @@
-"""Shared HTTP client and settings for the code-host account check.
+"""Shared HTTP client, settings and verifier for the code-host account check.
+
+``HttpCodeHostVerifier`` is the real ``CodeHostVerifier``: it dispatches each
+check to ``github.verify_user`` or ``gitlab.verify_user`` by provider.
 
 One ``httpx.AsyncClient`` per process serves every GitHub/GitLab check: it
 reuses the TLS connection with the host, since a new handshake costs about
@@ -15,6 +18,9 @@ import os
 from functools import lru_cache
 
 import httpx
+
+from app.core.ports import AccountCheck
+from app.models.enums import CodeHostingProvider
 
 DEFAULT_VERIFY_TIMEOUT_SECONDS = 1.5
 DEFAULT_GITLAB_BASE_URL = "https://gitlab.com"
@@ -68,3 +74,30 @@ async def close_http_client() -> None:
     if get_http_client.cache_info().currsize:
         await get_http_client().aclose()
         get_http_client.cache_clear()
+
+
+class HttpCodeHostVerifier:
+    """Real ``CodeHostVerifier`` backed by the GitHub and GitLab HTTP APIs."""
+
+    def __init__(self, client: httpx.AsyncClient | None = None) -> None:
+        # Resolved lazily in verify() so building the verifier never touches
+        # the environment or creates the shared client.
+        self._client = client
+
+    @property
+    def timeout_seconds(self) -> float:
+        return get_verify_timeout_seconds()
+
+    async def verify(
+        self, provider: CodeHostingProvider, username: str
+    ) -> AccountCheck:
+        # Imported here: gitlab.py imports get_gitlab_base_url from this module.
+        from app.integrations import github, gitlab
+
+        client = self._client if self._client is not None else get_http_client()
+        match provider:
+            case CodeHostingProvider.GITHUB:
+                return await github.verify_user(client, username)
+            case CodeHostingProvider.GITLAB:
+                return await gitlab.verify_user(client, username)
+        raise ValueError(f"Unsupported code hosting provider: {provider!r}")
