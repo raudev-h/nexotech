@@ -4,8 +4,8 @@ import asyncio
 import time
 
 import pytest
-from app.core.ports import AccountCheck, AccountCheckOutcome, CodeHostVerifier
 
+from app.core.ports import AccountCheck, AccountCheckOutcome, CodeHostVerifier
 from app.models.enums import CodeHostingProvider
 from tests.fakes import FakeCodeHostVerifier
 
