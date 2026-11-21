@@ -86,7 +86,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-01.03.
   - Hecho cuando: con `MockTransport` y `caplog`: `401` → `unavailable` + ERROR "GITHUB_TOKEN rechazado"; `403`/`429` con `x-ratelimit-remaining: 0` o `Retry-After` → `unavailable` + WARNING; `5xx`, timeout y error de red → `unavailable` + WARNING; `3xx`, otro `4xx` o JSON inesperado → `unavailable` + ERROR con el código HTTP; `GITHUB_TOKEN` ausente o vacío → `unavailable` + ERROR "GITHUB_TOKEN no configurado", sin petición. Ningún log contiene el usuario.
 
-- [ ] **T-BE-01.05 · GitLab**
+- [x] **T-BE-01.05 · GitLab**
   - RF: CA-API-27; spec §6.2, §6.3.
   - Depende de: T-BE-01.02.
   - Hecho cuando: `gitlab.verify_user` con `MockTransport`: lista vacía → `user_not_found`; un usuario `active` → `valid` con `username` canónico; otro `state` → `user_not_found`; `429`, `5xx`, timeout o red → `unavailable` + WARNING; cualquier otra → `unavailable` + ERROR con el código HTTP; el usuario va en `params` y no aparece en ningún log.

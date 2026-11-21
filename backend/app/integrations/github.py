@@ -82,7 +82,7 @@ async def verify_user(client: httpx.AsyncClient, username: str) -> AccountCheck:
         # username) or, for header errors, the token itself.
         logger.warning("GitHub request failed: %s", type(exc).__name__)
         return AccountCheck(AccountCheckOutcome.UNAVAILABLE)
-    except httpx.HTTPError as exc:  # Decoding errors, invalid URL, etc.
+    except httpx.HTTPError as exc:  # Decoding errors, etc.
         logger.error("Unexpected GitHub response: %s", type(exc).__name__)
         return AccountCheck(AccountCheckOutcome.UNAVAILABLE)
 

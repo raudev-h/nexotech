@@ -44,7 +44,7 @@ def get_verify_timeout_seconds() -> float:
 
 def get_gitlab_base_url() -> str:
     """GitLab base URL without trailing slash, from the environment."""
-    raw = os.environ.get("GITLAB_BASE_URL")
+    raw = os.environ.get("GITLAB_BASE_URL", "").strip()
     if not raw:
         return DEFAULT_GITLAB_BASE_URL
     return raw.rstrip("/")

@@ -75,6 +75,16 @@ async def test_gitlab_base_url_strips_trailing_slash(monkeypatch):
     assert get_gitlab_base_url() == "https://gitlab.example.com"
 
 
+async def test_gitlab_base_url_strips_surrounding_whitespace(monkeypatch):
+    monkeypatch.setenv(GITLAB_ENV, "https://gitlab.example.com/\n")
+    assert get_gitlab_base_url() == "https://gitlab.example.com"
+
+
+async def test_gitlab_base_url_defaults_when_only_whitespace(monkeypatch):
+    monkeypatch.setenv(GITLAB_ENV, " \n\t ")
+    assert get_gitlab_base_url() == "https://gitlab.com"
+
+
 async def test_http_client_is_a_process_singleton():
     # plan P-03
     assert get_http_client() is get_http_client()
