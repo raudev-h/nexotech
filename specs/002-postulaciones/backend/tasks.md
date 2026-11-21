@@ -108,7 +108,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-00.09, T-BE-02.01, T-BE-01.01.
   - Hecho cuando: `services/applications.create` responde, en este orden, `404 job_opening_not_found` (inexistente, `draft` o id no UUID), `409 job_opening_not_accepting_applications` (`closed`), `422 application_requires_evidence_source` y `422 repo_analysis_consent_required`; tests de servicio de cada caso.
 
-- [ ] **T-BE-02.03 · Email duplicado y habilidades declaradas**
+- [x] **T-BE-02.03 · Email duplicado y habilidades declaradas**
   - RF: RF-B-07 (CA-B-07-09, en secuencia); RF-F1-07 (CA-F1-07-02); CA-API-22; spec §10.2, pasos 5–6; §10.3.
   - Depende de: T-BE-02.02.
   - Hecho cuando: `repositories/applications.email_exists` existe; mismo email (sin distinguir mayúsculas) en la misma vacante → `409 application_already_exists`, en otra vacante no; más de 15, repetidas o inexistentes → `422 invalid_declared_skills` con todos los motivos y `unknown_skill_ids`; con más de 15 no se consulta el catálogo.
