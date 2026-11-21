@@ -143,14 +143,21 @@ def _violated_constraint(error: IntegrityError) -> str | None:
     return getattr(getattr(error.orig, "orig", None), "constraint_name", None)
 
 
+async def on_application_created(application_id: uuid.UUID) -> None:
+    """Extension point for F1: launch the analysis in the background. Does nothing
+    yet. It must not raise with candidate data in the message, nor let a DB error
+    carrying it bubble up: ``create`` logs the traceback (spec §12)."""
+
+
 async def create(
     session: AsyncSession,
     raw_job_opening_id: str,
     data: ApplicationCreate,
     verifier: CodeHostVerifier,
 ) -> CreatedApplication:
-    """Steps 2 to 10 of §10.2: checks, then the application and its declared
-    skills in one transaction. The tracking token is returned in plain only here."""
+    """Steps 2 to 11 of §10.2: checks, then the application and its declared
+    skills in one transaction, then the post-commit hook when there are accounts.
+    The tracking token is returned in plain only here."""
     # Step 2: a malformed id, a missing opening and a draft are all a 404.
     job_opening = await job_openings_service.get_public(session, raw_job_opening_id)
     # Step 3.
@@ -206,5 +213,13 @@ async def create(
         if _violated_constraint(error) == UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT:
             raise ApplicationAlreadyExistsException() from None
         raise
-    # Next (T-BE-02.06): on_application_created.
+    # Step 11. The application is already saved: a failure here must not become
+    # a 500, or the candidate would lose the tracking token (spec §4).
+    if checks:
+        try:
+            await on_application_created(application.id)
+        except Exception:
+            logger.exception(
+                "on_application_created failed for application %s", application.id
+            )
     return CreatedApplication(application=application, tracking_token=tracking_token)

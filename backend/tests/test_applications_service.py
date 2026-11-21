@@ -1657,3 +1657,224 @@ async def test_a_successful_application_logs_no_personal_data_or_token(
         "ZQ-Canonical-GH",
     ):
         assert private not in app_text
+
+
+# --- on_application_created hook (T-BE-02.06, spec 002 §4) ---
+
+
+@pytest.fixture
+def created_hook(monkeypatch, db_session):
+    """Spy on ``on_application_created``; records ``(id, in_transaction)`` per call.
+
+    ``in_transaction`` is read inside the call. After ``session.commit()`` the
+    session has no transaction (the test session's savepoint is released), while
+    after a flush without commit it still has one: that tells "committed" apart
+    from "flushed", which a read through the same connection could not (the
+    fixture's outer transaction shares the connection, so uncommitted rows are
+    visible to it).
+    """
+    calls: list[tuple[uuid.UUID, bool]] = []
+
+    async def spy(application_id):
+        calls.append((application_id, db_session.in_transaction()))
+
+    monkeypatch.setattr(applications_service, "on_application_created", spy)
+    return calls
+
+
+GH_OK = {"github_username": "gh", "repo_analysis_consent": True}
+GL_OK = {"gitlab_username": "gl", "repo_analysis_consent": True}
+BOTH_OK = BOTH | {"repo_analysis_consent": True}
+
+
+@pytest.mark.parametrize("accounts", [GH_OK, GL_OK, BOTH_OK], ids=["gh", "gl", "both"])
+async def test_on_application_created_is_called_once_with_the_id_when_there_is_an_account(
+    db_session, recruiter, skills, created_hook, accounts
+):
+    # spec 002 §4 · CA-B-07-11
+    calls = created_hook
+    _, application, _ = await apply_ok(db_session, recruiter, skills, **accounts)
+    assert [call[0] for call in calls] == [application.id]
+
+
+async def test_on_application_created_is_not_called_without_accounts(
+    db_session, recruiter, skills, created_hook
+):
+    # spec 002 §4 "si hay alguna cuenta" · CA-B-07-11
+    calls = created_hook
+    await apply_ok(db_session, recruiter, skills, declared_skill_ids=[skills["git"]])
+    assert calls == []
+
+
+async def test_on_application_created_is_called_after_the_commit(
+    db_session, recruiter, skills, created_hook
+):
+    # spec 002 §4 "se llama después del commit": no open transaction in the call
+    # (it would be open if the call went before the final commit).
+    calls = created_hook
+    await apply_ok(db_session, recruiter, skills, **GH_OK)
+    [(_, in_transaction)] = calls
+    assert in_transaction is False
+
+
+@pytest.mark.parametrize(
+    "outcome", [NOT_FOUND, UNAVAILABLE], ids=["invalid_account_422", "unavailable_503"]
+)
+async def test_on_application_created_is_not_called_when_the_account_check_fails(
+    db_session, recruiter, skills, created_hook, outcome
+):
+    # spec 002 §4: only for saved applications
+    calls = created_hook
+    verifier = FakeCodeHostVerifier(results={(GITHUB, "gh"): outcome})
+    with pytest.raises(
+        (InvalidCodeHostAccountsException, CodeHostUnavailableException)
+    ):
+        await apply_with_accounts(
+            db_session, recruiter, skills, verifier, github_username="gh"
+        )
+    assert calls == []
+
+
+async def test_on_application_created_is_not_called_on_duplicate_email(
+    db_session, recruiter, skills, created_hook
+):
+    # spec 002 §4 · CA-B-07-09
+    calls = created_hook
+    opening = await published_opening(db_session, recruiter, skills)
+    await add_application(db_session, opening.id, "lucia@example.com")
+    with pytest.raises(ApplicationAlreadyExistsException):
+        await apply(db_session, str(opening.id), form(**GH_OK), FakeCodeHostVerifier())
+    assert calls == []
+
+
+async def test_on_application_created_is_not_called_on_the_duplicate_email_race(
+    db_session, recruiter, skills, created_hook
+):
+    # spec 002 §4, §10.2 step 10: the 409 from the unique constraint
+    calls = created_hook
+    opening = await published_opening(db_session, recruiter, skills)
+    verifier = RacingVerifier(db_session, opening.id, "lucia@example.com")
+    with pytest.raises(ApplicationAlreadyExistsException):
+        await apply(db_session, str(opening.id), form(**GH_OK), verifier)
+    assert calls == []
+
+
+async def test_on_application_created_is_not_called_when_saving_fails(
+    db_session, recruiter, skills, created_hook
+):
+    # spec 002 §4: the evidence insert fails (FK), nothing is saved
+    calls = created_hook
+    opening = await published_opening(db_session, recruiter, skills)
+    verifier = DeletesSkillVerifier(db_session, skills["redis"])
+    with pytest.raises(IntegrityError):
+        await apply(
+            db_session,
+            str(opening.id),
+            form(**GH_OK, declared_skill_ids=[skills["redis"]]),
+            verifier,
+        )
+    assert calls == []
+
+
+async def test_on_application_created_is_not_called_on_early_checks_failures(
+    db_session, recruiter, skills, created_hook
+):
+    # spec 002 §4: 404 / 422 before saving
+    calls = created_hook
+    with pytest.raises(JobOpeningNotFoundException):
+        await apply(db_session, MISSING_ID, form(**GH_OK), FakeCodeHostVerifier())
+    opening = await published_opening(db_session, recruiter, skills)
+    with pytest.raises(ApplicationRequiresEvidenceSourceException):
+        await apply(db_session, str(opening.id), form(), FakeCodeHostVerifier())
+    assert calls == []
+
+
+async def test_a_failing_on_application_created_does_not_fail_the_application(
+    db_session, recruiter, skills, monkeypatch
+):
+    # spec 002 §4 "si falla, la operación sigue siendo exitosa" · CA-B-07-12
+    async def failing(application_id):
+        raise RuntimeError("zq-hook-failure")
+
+    monkeypatch.setattr(applications_service, "on_application_created", failing)
+    _, application, token = await apply_ok(db_session, recruiter, skills, **GH_OK)
+    assert token
+    [row] = await saved_applications(db_session)
+    assert row.id == application.id
+    assert row.tracking_token_hash == hashlib.sha256(token.encode()).hexdigest()
+
+
+async def test_a_failing_on_application_created_logs_the_id_and_traceback_without_personal_data(
+    db_session, recruiter, skills, monkeypatch, caplog
+):
+    # spec 002 §4 "el error se registra sin datos del candidato", §12 · CA-B-07-12
+    async def failing(application_id):
+        raise RuntimeError("zq-hook-failure")
+
+    monkeypatch.setattr(applications_service, "on_application_created", failing)
+    opening = await published_opening(db_session, recruiter, skills)
+    verifier = FakeCodeHostVerifier(
+        results={
+            (GITHUB, "zq-priv-gh"): AccountCheck(
+                AccountCheckOutcome.VALID, canonical_username="ZQ-Canonical-GH"
+            ),
+            (GITLAB, "zq-priv-gl"): AccountCheck(
+                AccountCheckOutcome.VALID, canonical_username="ZQ-Canonical-GL"
+            ),
+        }
+    )
+    caplog.set_level(logging.DEBUG)
+    result = await apply(
+        db_session,
+        str(opening.id),
+        form(
+            candidate_name="Zq Privada Nombre",
+            candidate_email="zq.privado@example.com",
+            github_username="zq-priv-gh",
+            gitlab_username="zq-priv-gl",
+            repo_analysis_consent=True,
+        ),
+        verifier,
+    )
+    application, token = unpack(result)
+    records = [
+        record
+        for record in caplog.records
+        if record.name == "app.services.applications"
+        and record.levelno >= logging.ERROR
+    ]
+    assert len(records) == 1
+    [record] = records
+    assert record.exc_info is not None
+    assert record.exc_info[0] is RuntimeError
+    assert str(application.id) in record.getMessage() + " " + str(record.args)
+    formatted = logging.Formatter().format(record)
+    assert "Traceback" in formatted
+    all_text = "\n".join(
+        r.getMessage() + " " + str(r.args) + " " + logging.Formatter().format(r)
+        for r in caplog.records
+        if r.name.startswith("app")
+    )
+    for private in (
+        token,
+        hashlib.sha256(token.encode()).hexdigest(),
+        "zq.privado@example.com",
+        "Zq Privada Nombre",
+        "zq-priv-gh",
+        "zq-priv-gl",
+        "ZQ-Canonical-GH",
+        "ZQ-Canonical-GL",
+    ):
+        assert private not in all_text
+
+
+async def test_a_cancelled_on_application_created_is_not_swallowed(
+    db_session, recruiter, skills, monkeypatch
+):
+    # plan §7.3 step 11: ``except Exception`` only; cancellation must propagate
+    async def cancelled(application_id):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(applications_service, "on_application_created", cancelled)
+    with pytest.raises(asyncio.CancelledError):
+        await apply_ok(db_session, recruiter, skills, **GH_OK)

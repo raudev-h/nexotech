@@ -123,7 +123,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-02.04.
   - Hecho cuando: en una transacción se guarda la postulación (`stage = received`, usuarios canónicos, `analysis_status` `pending` o `not_applicable`, `repo_analysis_consent = false` sin cuentas, solo el SHA-256 del token) y una fila `skill_evidence` `declared` por habilidad; un `IntegrityError` de `uq_applications_job_opening_id_candidate_email` → `409 application_already_exists` y cualquier otro se relanza; el servicio devuelve el token en claro una sola vez. Añadido en la revisión (21 nov): `build_engine` quita el `DETAIL` de los errores del driver, para que un `IntegrityError` inesperado (p. ej. un `CHECK`) no deje datos del candidato en la traza (spec §12, RNF-BE-29).
 
-- [ ] **T-BE-02.06 · `on_application_created`**
+- [x] **T-BE-02.06 · `on_application_created`**
   - RF: RF-B-07 (CA-B-07-11, CA-B-07-12); spec §4.
   - Depende de: T-BE-02.05.
   - Hecho cuando: se llama después del commit solo si hay alguna cuenta; si lanza una excepción, `create` termina con éxito y el log registra el error con el id de la postulación, sin nombre, email ni usuarios.
