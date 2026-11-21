@@ -58,7 +58,7 @@ El mini-reto técnico (**F2**) queda fuera hasta que F1, F3 y F6 estén terminad
 
 2. La vacante aparece en la landing.
 
-3. Una candidata se postula con su usuario de GitHub.
+3. Una candidata se postula con su usuario de GitHub, añade a su bio el código que le muestra la confirmación y verifica que la cuenta es suya.
 
 4. El sistema analiza sus repos públicos y construye su perfil verificado: cada habilidad enlaza a su prueba.
 

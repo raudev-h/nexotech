@@ -40,7 +40,7 @@ El mini-reto técnico (**F2**) queda fuera hasta que F1, F3 y F6 estén terminad
 
 1. La reclutadora inicia sesión y publica la vacante "Backend Python semi-senior": FastAPI y PostgreSQL obligatorios, Docker deseable.
 2. La vacante aparece en la landing.
-3. Una candidata se postula con su usuario de GitHub.
+3. Una candidata se postula con su usuario de GitHub, añade a su bio el código que le muestra la confirmación y verifica que la cuenta es suya.
 4. El sistema analiza sus repos públicos y construye su perfil verificado: cada habilidad enlaza a su prueba.
 5. La reclutadora ve las postulaciones ordenadas por encaje y, en cada una, qué requisitos cumple, con qué evidencia y qué falta. Pasa a la candidata a entrevista (la puntuación ordena, pero decide ella) y filtra la lista para ver solo las postulaciones en entrevista.
 6. Descarta a otro candidato. El sistema propone una retroalimentación con ruta de aprendizaje; ella la revisa y la publica.
@@ -139,14 +139,14 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 - Muestra las habilidades agrupadas por categoría, cada una con su nivel de evidencia y los enlaces a sus pruebas.
 - Las habilidades declaradas aparecen en un bloque aparte, con la etiqueta "declarada, sin verificar".
 - Si el análisis está pendiente o falló, muestra ese estado en lugar de un perfil vacío.
-- La ven el reclutador, en la postulación, y el candidato, en su seguimiento.
+- La ve el reclutador, en la postulación. El candidato la ve en su seguimiento con cada habilidad, su nivel, su número de repos y su actividad más reciente, pero sin repos ni enlaces, para que un enlace de seguimiento filtrado no revele quién se postuló (D4, 21 nov).
 
 #### RF-F1-05 · Resumen del perfil en lenguaje natural · D
 - El LLM redacta un resumen de 3 a 5 frases **a partir de las habilidades y evidencias ya detectadas**, no leyendo el código libremente.
 - Si el LLM no responde, se usa un resumen de plantilla.
 
 #### RF-F1-06 · Verificación de propiedad de la cuenta · I *(decisión D1, 19 nov)*
-> **Prioritario para la spec de F1.** Sin esta verificación, cualquiera puede postularse con el usuario de otra persona y presentar su código como propio, y la tesis "contratar por evidencia" deja de sostenerse. Pendiente para esa spec: añadir la verificación al recorrido de la demo (§3) y a la trazabilidad (§7), como exige la constitución II.
+> Sin esta verificación, cualquiera puede postularse con el usuario de otra persona y presentar su código como propio, y la tesis "contratar por evidencia" deja de sostenerse. Desde la spec 003 forma parte del paso 3 de la demo (§3) y de la trazabilidad (§7), como exige la constitución II. Detalle en `specs/003-perfil-verificado/spec.md` §8.
 
 - El sistema muestra al candidato un código único para que lo añada a la bio de su cuenta.
 - El sistema lo comprueba con la API y marca la cuenta como "propiedad verificada".
@@ -218,12 +218,12 @@ Esto **no** se construye, aunque un agente lo sugiera:
 | # | Decisión | Opciones | Propuesta |
 |---|---|---|---|
 | D2 | ¿El candidato tiene cuenta? | (a) Enlace privado de seguimiento · (b) Registro con login | (a): menos trabajo, y la demo no lo necesita |
-| D4 | ¿El candidato ve su perfil verificado? | (a) Sí · (b) No | (a): le aporta valor y es transparente |
 
 **Decididas**
 - 13 nov · Se puede postular sin GitHub ni GitLab, con habilidades declaradas que pesan menos en el matching (antes D3).
 - 13 nov · No se guarda historial de cambios de etapa; la postulación solo tiene su etapa actual.
 - 19 nov · D1: la propiedad de la cuenta se comprueba con un código en la bio (opción b), y RF-F1-06 pasa a imprescindible. Sin comprobarla, cualquiera puede postularse con el usuario de otra persona. OAuth sigue fuera del alcance.
+- 21 nov · D4: el candidato ve su perfil verificado en el seguimiento, con las habilidades y su nivel, pero sin repos ni enlaces. Los enlaces a la evidencia (`github.com/<usuario>/…`) revelarían quién se postuló si el enlace se filtra (H-16 de la spec 002). Spec 003, Q1.
 
 ## 7. Trazabilidad: demo → requisitos
 
@@ -231,7 +231,7 @@ Esto **no** se construye, aunque un agente lo sugiera:
 |---|---|
 | 1. Publicar la vacante | RF-B-01, RF-B-02, RF-B-03, RF-B-04, RF-B-11 |
 | 2. La vacante aparece en la landing | RF-B-05, RF-B-06 |
-| 3. La candidata se postula | RF-B-07, RF-F1-07 |
+| 3. La candidata se postula y verifica su cuenta | RF-B-07, RF-F1-06, RF-F1-07 |
 | 4. Perfil verificado | RF-F1-01 a RF-F1-04 |
 | 5. Postulaciones ordenadas y explicadas; paso a entrevista y filtro por etapa | RF-B-09, RF-F3-01 a RF-F3-04 |
 | 6. Descarte con retroalimentación | RF-F6-01 a RF-F6-04 |
@@ -267,13 +267,11 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 
 | Requisito | Cubierto en | Queda para | Qué falta | Origen |
 |---|---|---|---|---|
-| RF-B-08 | 002 | F1, F6 | El perfil verificado en el seguimiento (F1; depende de D4) y la retroalimentación publicada, campo `feedback` (F6). Se añaden a la respuesta como cambio aditivo. **Para D4:** la spec 002 no devuelve nombre, email ni usuarios en el seguimiento, para que un enlace filtrado no revele quién se postuló; los enlaces a la evidencia (`github.com/<usuario>/…`) volverían a revelarlo, así que D4 tiene que decidir si es aceptable | spec 002 §6.1; H-08; H-16 |
-| RF-B-09 | 002 | F1, F3 | `analysis_status` (y `analysis_error`) en el listado y el detalle del reclutador (F1); `fit_score` y `covers_all_required_skills` en el listado, y el orden por puntuación (F3). Cambios aditivos | H-08; H-18 |
+| RF-B-08 | 002, 003 | F6 | La retroalimentación publicada en el seguimiento, campo `feedback`. Se añade a la respuesta como cambio aditivo | spec 002 §6.1; H-08 |
+| RF-B-09 | 002, 003 | F3 | `fit_score` y `covers_all_required_skills` en el listado, y el orden por puntuación. Cambios aditivos | H-08; H-18 |
+| RF-F3-01 | 003 | F3 | Rellenar `on_analysis_completed` (recalcular la puntuación cuando termina o se relanza el análisis) | spec 003 §4 |
+| RF-F3-01 | 003 | F3 | Decidir si una cuenta con la propiedad sin verificar pesa menos en la puntuación | spec 003 §8.3 |
 | RF-F3-03 | — | F3 | El filtro "cubre todos los obligatorios" | spec 002 §2 |
-| RF-F1-01 | — | F1 | Rellenar `on_application_created` (lanzar el análisis) y ampliar el cliente de GitHub/GitLab de la spec 002 para leer repos. Al desplegar F1, analizar las postulaciones que estén en `pending`: las creadas antes de F1 y las que dejó así un fallo del punto de extensión (H-01). Añadir `analysis_status` al seguimiento | spec 002 §3; H-08; H-18 |
-| RF-F1-06 | — | F1 | Implementarla (imprescindible desde el 19 nov) y añadirla al recorrido de la demo (§3) y a la trazabilidad (§7), como exige la constitución II | H-04; D1 |
-| RNF-BE-11, RNF-BE-15 | — | F1 | Proteger la cuota de GitHub ante abuso: el formulario es público y cada análisis gasta hasta 150 peticiones, así que unas 33 postulaciones agotan la cuota de una hora. En la spec 002 se aceptó el riesgo | H-03 |
-| — | — | F1 | Postulaciones de demo en el seed, con cuentas del equipo o creadas para la demo (RNF-BE-31) | spec 002 §2 |
 | RF-F6-02 | — | F6 | Rellenar `on_application_rejected` (generar el borrador de retroalimentación) | spec 002 §3 |
 | RF-F6-04 | — | F6 | Si el reclutador nunca aprueba la retroalimentación, el candidato ve "en revisión" para siempre. Mitigarlo sin publicarla sola (constitución IV), p. ej. con un aviso en el panel de los descartes sin publicar desde hace más de N días | H-05 |
 | RF-B-08 | 002 | Después del MVP | Recuperar un enlace de seguimiento perdido por correo (endpoint de reenvío que genera un token nuevo y lo envía solo al email registrado). Solo si hay dominio propio y un proveedor viable desde Cuba | H-01; `docs/decisions.md`, 19 nov |
@@ -281,3 +279,5 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 | RF-B-11 | 001 | Rama del backend de 002 | Corregir tres docstrings que citan RF-B-08 con el significado antiguo de 001 (ahora RF-B-11): `app/services/job_openings.py`, `app/schemas/job_openings.py` y `app/api/routers/recruiter_job_openings.py`. Van con código, no en un MR de docs. El docstring del router sale en el contrato: en el mismo MR hay que regenerar `frontend/openapi/openapi.json` y ejecutar `npm run generate:api` (`types.gen.ts`), o fallará el job `frontend-contract`. | H-30 |
 
 Los códigos H-NN remiten a `specs/002-postulaciones/archive/findings-r1.md`.
+
+Las filas de RF-F1-01, RF-F1-06, la cuota de GitHub (RNF-BE-11, RNF-BE-15), el seed de demo y la parte de F1 de RF-B-08 y RF-B-09 se incorporaron a la spec 003 (§19) y se borraron de esta tabla.

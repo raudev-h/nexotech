@@ -108,6 +108,8 @@ Por la regla de `rf.md` §8, el análisis, la caché del matching y la retroalim
 | `analysis_error` | varchar | `no_public_repos`, `rate_limited`, `network_error`, `unexpected_error`. `CHECK`: presente si y solo si `failed` |
 | `analysis_started_at`, `analysis_finished_at` | timestamptz | opcionales. Sirven para medir RNF-BE-11 |
 | `profile_summary` | text | opcional. Resumen del LLM o de plantilla (RF-F1-05, deseable) |
+| `ownership_challenge_code` | varchar(32) | `CHECK`: presente si y solo si hay alguna cuenta. Código que el candidato pega en su bio (RF-F1-06). No es secreto. Llega con la spec 003 |
+| `github_ownership_verified_at`, `gitlab_ownership_verified_at` | timestamptz | opcionales. `CHECK`: cada una solo si existe su usuario. Fecha en que se verificó la propiedad de esa cuenta; no caduca (RF-F1-06). Llegan con la spec 003 |
 | `fit_score` | numeric(5,2) | 0–100 (`CHECK`). `NULL` hasta el primer cálculo |
 | `covers_all_required_skills` | bool | caché para el filtro de RF-F3-03 |
 | `fit_computed_at` | timestamptz | cuándo se calculó la caché |
@@ -183,5 +185,5 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 
 ## 6. Fuera de esta versión
 
-- RF-F1-06 (verificación de propiedad, imprescindible desde el 19 nov): añadirá a `applications` `ownership_challenge_code` y `ownership_verified_at` en su propia migración.
+- RF-F1-06 (verificación de propiedad): las columnas de §3.5 que llegan con la spec 003 van en su propia migración, que se añadirá a §5 al implementarla. Son dos fechas de verificación, una por cuenta, en lugar de la única `ownership_verified_at` que se anunciaba aquí, porque con dos cuentas cada una se verifica por separado.
 - F2 (mini-reto): sus tablas tendrán su propio documento.
