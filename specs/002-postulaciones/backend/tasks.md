@@ -76,12 +76,12 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-01.01.
   - Hecho cuando: `app/integrations/code_hosts.py` crea un `httpx.AsyncClient` por proceso al primer uso (`follow_redirects=False`, timeout = `CODE_HOST_VERIFY_TIMEOUT_SECONDS`, 1,5 por defecto), el `lifespan` lo cierra, un valor no numérico o ≤ 0 lanza `RuntimeError`, `GITLAB_BASE_URL` vale `https://gitlab.com` por defecto y los loggers `httpx` y `httpcore` quedan en WARNING con comentario del porqué; tests de cada punto.
 
-- [ ] **T-BE-01.03 · GitHub: respuestas válidas**
+- [x] **T-BE-01.03 · GitHub: respuestas válidas**
   - RF: RF-B-07 (CA-B-07-04, CA-B-07-05); spec §6.2, §6.3.
   - Depende de: T-BE-01.02.
   - Hecho cuando: `github.verify_user` con `MockTransport` devuelve `valid` con el `login` canónico para `200 User`, `account_is_organization` para `200 Organization` y `user_not_found` para `404`; la petición lleva `Authorization: Bearer`, `Accept`, `X-GitHub-Api-Version` y `User-Agent`.
 
-- [ ] **T-BE-01.04 · GitHub: errores y token ausente**
+- [x] **T-BE-01.04 · GitHub: errores y token ausente**
   - RF: CA-API-26; RNF-BE-15; spec §6.3, §6.6 (Q-02).
   - Depende de: T-BE-01.03.
   - Hecho cuando: con `MockTransport` y `caplog`: `401` → `unavailable` + ERROR "GITHUB_TOKEN rechazado"; `403`/`429` con `x-ratelimit-remaining: 0` o `Retry-After` → `unavailable` + WARNING; `5xx`, timeout y error de red → `unavailable` + WARNING; `3xx`, otro `4xx` o JSON inesperado → `unavailable` + ERROR con el código HTTP; `GITHUB_TOKEN` ausente o vacío → `unavailable` + ERROR "GITHUB_TOKEN no configurado", sin petición. Ningún log contiene el usuario.
