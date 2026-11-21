@@ -10,6 +10,9 @@ describe('matchRoute', () => {
     ['/panel/jobs/new', 'panelJobNew', {}],
     ['/panel/jobs/7', 'panelJobDetail', { id: '7' }],
     ['/panel/jobs/7/edit', 'panelJobEdit', { id: '7' }],
+    ['/tracking', 'tracking', {}],
+    ['/panel/jobs/7/applications', 'panelJobApplications', { id: '7' }],
+    ['/panel/applications/9', 'panelApplicationDetail', { id: '9' }],
     ['/no-existe', 'notFound', {}],
   ] as const
 
@@ -24,6 +27,15 @@ describe('matchRoute', () => {
 
   it('no confunde /panel/jobs/new con el detalle de una vacante', () => {
     expect(matchRoute('/panel/jobs/new').route.id).toBe('panelJobNew')
+  })
+
+  it('no confunde el listado de postulaciones con el detalle de una vacante (T-FE-19.01)', () => {
+    expect(matchRoute('/panel/jobs/7/applications').route.id).toBe('panelJobApplications')
+    expect(matchRoute('/panel/jobs/7').route.id).toBe('panelJobDetail')
+  })
+
+  it('/tracking ignora el fragmento: el token nunca forma parte de la ruta (T-FE-19.01)', () => {
+    expect(matchRoute('/tracking/abc').route.id).toBe('notFound')
   })
 
   it('acepta una barra final en las rutas conocidas', () => {

@@ -1,0 +1,8 @@
+# Cabeceras de Cloudflare Pages.
+# Seguimiento de la postulación (spec 002 §13.3): el token va en el fragmento
+# (#), que el navegador nunca envía. Esto es una segunda barrera:
+# - sin Referer al seguir un enlace externo (RNF-FE-10);
+# - sin indexar si alguien comparte el enlace (RNF-FE-11).
+/tracking
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex

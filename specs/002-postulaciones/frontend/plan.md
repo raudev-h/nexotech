@@ -195,7 +195,7 @@ Se mantienen D-FE-01 a D-FE-17 de 001. Nuevas:
 
 | ID | Qué | Recomendación |
 |---|---|---|
-| A-FE-01 | **`frontend/nginx.conf`** (plan B, `docker compose up`): añadir `location = /tracking` con `Referrer-Policy: no-referrer` y `X-Robots-Tag: noindex`. `_headers` solo lo lee Cloudflare. Es configuración de despliegue, así que `docs/AGENTS.md` pide preguntar antes | **Incluirlo**: son 4 líneas, y sin ellas la segunda barrera de RNF-FE-10/11 desaparece en el plan B |
+| A-FE-01 | **`frontend/nginx.conf`** (plan B, `docker compose up`): añadir `location = /tracking` con `Referrer-Policy: no-referrer` y `X-Robots-Tag: noindex`. `_headers` solo lo lee Cloudflare. Es configuración de despliegue, así que `docs/AGENTS.md` pide preguntar antes | **Aprobada y hecha (20 nov)** en T-FE-19.09: son 4 líneas, y sin ellas la segunda barrera de RNF-FE-10/11 desaparece en el plan B |
 
 ## 8. Textos y errores
 

@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **propuesta**. El código no empieza hasta que se aprueben este archivo y el `plan.md` (constitución I).
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada).
 
 ## Convenciones
 
@@ -19,47 +19,47 @@ Estado: **propuesta**. El código no empieza hasta que se aprueben este archivo 
 
 ## Fase 19 · Piezas sin contrato
 
-- [ ] **T-FE-19.01 · Rutas nuevas**
+- [x] **T-FE-19.01 · Rutas nuevas**
   - RF: RF-B-08; RF-B-09.
   - Depende de: —.
   - Hecho cuando: `routes.test.ts` resuelve `/tracking` → `tracking`, `/panel/jobs/:id/applications` → `panelJobApplications` (no `panelJobDetail`) y `/panel/applications/:id` → `panelApplicationDetail`, y las rutas de 001 siguen pasando.
 
-- [ ] **T-FE-19.02 · Transiciones de etapa (puro)**
+- [x] **T-FE-19.02 · Transiciones de etapa (puro)**
   - RF: RF-B-09 (CA-B-09-04, CA-B-09-07).
   - Depende de: —.
   - Hecho cuando: `stageTransitions.test.ts` comprueba `reachableStages` para las cinco etapas (`offer` y `rejected` → `[]`) y `skipsStages` (`received → in_review` = no; `received → offer` = sí).
 
-- [ ] **T-FE-19.03 · Enlace de seguimiento (puro)**
+- [x] **T-FE-19.03 · Enlace de seguimiento (puro)**
   - RF: RF-B-07 (CA-B-07-13); RF-B-08.
   - Depende de: —.
   - Hecho cuando: `trackingLink.test.ts` comprueba que `buildTrackingLink(origin, token)` devuelve `<origin>/tracking#<token>`, y que `readTrackingToken` devuelve `null` con `''` y con `'#'`, y el token cuando lo hay.
 
-- [ ] **T-FE-19.04 · Filtro de etapa en la URL (puro)**
+- [x] **T-FE-19.04 · Filtro de etapa en la URL (puro)**
   - RF: RF-B-09 (CA-B-09-02).
   - Depende de: —.
   - Hecho cuando: `stageFilterParams.test.ts` comprueba la ida y vuelta `?stage=interview` ↔ `{stage: 'interview'}`, sin filtro → `''`, y que un `?stage=foo` desconocido se ignora.
 
-- [ ] **T-FE-19.05 · Validación previa del formulario (puro)**
+- [x] **T-FE-19.05 · Validación previa del formulario (puro)**
   - RF: RF-B-07 (CA-B-07-02, CA-B-07-03); RF-F1-07 (CA-F1-07-02).
   - Depende de: —.
   - Hecho cuando: `applicationValidation.test.ts` cubre cada fila de plan §6.4 para el candidato: sin evidencia → `application_requires_evidence_source`; cuenta sin consentimiento → `repo_analysis_consent_required`; un usuario `"  "` cuenta como ausente; nombre vacío o de 101 caracteres → `validation_error`; email inválido → `validation_error`; 16 habilidades → `too_many_declared_skills`.
 
-- [ ] **T-FE-19.06 · Textos del candidato**
+- [x] **T-FE-19.06 · Textos del candidato**
   - RF: RF-B-07; RF-B-08; RNF-FE-01.
   - Depende de: —.
   - Hecho cuando: `applications.*` (campos, ayudas, consentimiento, confirmación y aviso de que el enlace no se recupera) y `tracking.*` (título genérico, etapas visibles, enlace no válido) existen en los dos idiomas, y `dictionaryParity.test.ts` pasa.
 
-- [ ] **T-FE-19.07 · Textos del reclutador**
+- [x] **T-FE-19.07 · Textos del reclutador**
   - RF: RF-B-09; RF-F6-01; RNF-FE-01.
   - Depende de: —.
   - Hecho cuando: `recruiterApplications.*` (cinco etapas, cuatro motivos, acciones, confirmación de salto, diálogo de descarte con el aviso de que no se puede deshacer) existe en los dos idiomas, y la paridad pasa.
 
-- [ ] **T-FE-19.08 · Cabeceras de `/tracking` en Cloudflare**
+- [x] **T-FE-19.08 · Cabeceras de `/tracking` en Cloudflare**
   - RF: RF-B-08 (CA-B-08-07); RNF-FE-10; RNF-FE-11.
   - Depende de: —.
   - Hecho cuando: existe `frontend/public/_headers` con el bloque `/tracking` (`Referrer-Policy: no-referrer` y `X-Robots-Tag: noindex`), un test lo lee y comprueba las dos cabeceras, y `npm run build` copia el archivo a `dist/`.
 
-- [ ] **T-FE-19.09 · Cabeceras de `/tracking` en nginx (plan B)** · *solo si se aprueba A-FE-01*
+- [x] **T-FE-19.09 · Cabeceras de `/tracking` en nginx (plan B)** · *A-FE-01 aprobada (20 nov)*
   - RF: RF-B-08 (CA-B-08-07); RNF-FE-10; RNF-FE-11.
   - Depende de: T-FE-19.08 y la aprobación de A-FE-01.
   - Hecho cuando: `nginx.conf` tiene `location = /tracking` con las dos cabeceras y el `try_files` de la SPA, el test de T-FE-19.08 también lee `nginx.conf`, y `curl -I http://localhost:<puerto>/tracking` con `docker compose up` las muestra.
