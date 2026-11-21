@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
 
 ## Convenciones
 
@@ -155,17 +155,17 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
 
 ## Fase 22 · Confirmación
 
-- [ ] **T-FE-22.01 · Confirmación en lugar del formulario**
+- [x] **T-FE-22.01 · Confirmación en lugar del formulario**
   - RF: RF-B-07 (CA-B-07-13).
   - Depende de: T-FE-19.03, T-FE-21.08.
   - Hecho cuando: un test comprueba que, tras `201`, el formulario desaparece y se ve el enlace `<origin>/tracking#<token>` en un campo de solo lectura, con el aviso de que no se recupera, y que el foco va al título de la confirmación. La URL de la página no cambia.
 
-- [ ] **T-FE-22.02 · Botón de copiar**
+- [x] **T-FE-22.02 · Botón de copiar**
   - RF: RF-B-07 (CA-B-07-13).
   - Depende de: T-FE-22.01.
   - Hecho cuando: un test con `navigator.clipboard.writeText` simulado comprueba que se copia el enlace exacto y que "copiado" se anuncia en `aria-live`. Si `clipboard` no existe o falla, el enlace queda seleccionado y se pide copiarlo a mano.
 
-- [ ] **T-FE-22.03 · El token no se guarda en ningún sitio**
+- [x] **T-FE-22.03 · El token no se guarda en ningún sitio**
   - RF: RF-B-07; RF-B-08; RNF-FE-09.
   - Depende de: T-FE-22.02.
   - Hecho cuando: un test comprueba que, tras `201`, el token no aparece en `localStorage`, `sessionStorage`, `window.location.href` ni `document.title`, y que `console` no recibe ninguna llamada que lo contenga.
