@@ -361,7 +361,8 @@
     "skipConfirm": {
       "title": "Skip stages?",
       "description": "You're moving this application forward more than one stage. There's no going back.",
-      "confirm": "Yes, move forward"
+      "confirm": "Yes, move forward",
+      "target": "New stage:"
     },
     "rejectDialog": {
       "title": "Reject application",

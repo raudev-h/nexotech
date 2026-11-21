@@ -361,7 +361,8 @@
     "skipConfirm": {
       "title": "¿Saltar etapas?",
       "description": "Vas a mover la postulación más de una etapa hacia delante. No se puede volver atrás.",
-      "confirm": "Sí, avanzar"
+      "confirm": "Sí, avanzar",
+      "target": "Nueva etapa:"
     },
     "rejectDialog": {
       "title": "Descartar postulación",

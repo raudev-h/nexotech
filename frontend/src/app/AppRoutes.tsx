@@ -1,6 +1,7 @@
 import { TrackingPage } from '../features/applications/TrackingPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { ApplicationListPage } from '../features/recruiter-applications/ApplicationListPage'
+import { ApplicationDetailPage } from '../features/recruiter-applications/ApplicationDetailPage'
 import { JobPostingDetailPage } from '../features/job-postings/JobPostingDetailPage'
 import { JobPostingEditPage } from '../features/job-postings/JobPostingEditPage'
 import { JobPostingFormPage } from '../features/job-postings/JobPostingFormPage'
@@ -60,10 +61,9 @@ export function AppRoutes() {
         </ProtectedRoute>
       )
     case 'panelApplicationDetail':
-      // Protegida ya (T-FE-24.06); la página de detalle llega en la fase 25.
       return (
         <ProtectedRoute>
-          <NotFoundPage />
+          <ApplicationDetailPage key={match.params.id} />
         </ProtectedRoute>
       )
     default:

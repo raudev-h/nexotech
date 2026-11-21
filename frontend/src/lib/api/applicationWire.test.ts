@@ -200,4 +200,10 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       toWireReject({ reasons: ['position_filled'], internalNote: 'Puesto cubierto' }),
     ).toEqual({ reasons: ['position_filled'], internal_note: 'Puesto cubierto' })
   })
+
+  it('T-FE-25.07 el descarte envía la nota recortada', () => {
+    expect(
+      toWireReject({ reasons: ['other'], internalNote: '  Sin experiencia en Python \n' }),
+    ).toEqual({ reasons: ['other'], internal_note: 'Sin experiencia en Python' })
+  })
 })

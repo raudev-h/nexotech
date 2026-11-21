@@ -384,10 +384,11 @@ export function toWireStageChange(stage: AdvanceStage): AppSchemas['StageChangeR
   return { stage }
 }
 
-/** Motivos sin repetir (P-07) y nota vacía como `null` (InternalNote). */
+/** Motivos sin repetir (P-07) y nota recortada; vacía viaja como `null` (InternalNote). */
 export function toWireReject(body: RejectApplicationRequest): AppSchemas['RejectRequest'] {
+  const note = body.internalNote.trim()
   return {
     reasons: [...new Set(body.reasons)],
-    internal_note: body.internalNote.trim() === '' ? null : body.internalNote,
+    internal_note: note === '' ? null : note,
   }
 }

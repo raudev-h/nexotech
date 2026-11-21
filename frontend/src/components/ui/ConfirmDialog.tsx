@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef } from 'react'
-import type { SyntheticEvent } from 'react'
+import type { ReactNode, SyntheticEvent } from 'react'
 import { Button } from './Button'
 
 interface ConfirmDialogProps {
@@ -11,6 +11,10 @@ interface ConfirmDialogProps {
   busy: boolean
   onConfirm: () => void
   onCancel: () => void
+  /** Contenido extra entre la descripción y los botones (p. ej. los campos del descarte). */
+  children?: ReactNode
+  /** `danger` para lo destructivo; `primary` cuando confirmar no destruye nada. */
+  confirmVariant?: 'danger' | 'primary'
 }
 
 /**
@@ -27,6 +31,8 @@ export function ConfirmDialog({
   busy,
   onConfirm,
   onCancel,
+  children,
+  confirmVariant = 'danger',
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -76,6 +82,7 @@ export function ConfirmDialog({
       <p id={descriptionId} className="mt-2 text-fg-muted">
         {description}
       </p>
+      {children}
       <div className="mt-6 flex flex-wrap justify-end gap-3">
         <Button
           ref={cancelRef}
@@ -85,7 +92,7 @@ export function ConfirmDialog({
         >
           {cancelLabel}
         </Button>
-        <Button variant="danger" disabled={busy} onClick={onConfirm}>
+        <Button variant={confirmVariant} disabled={busy} onClick={onConfirm}>
           {busy ? busyLabel : confirmLabel}
         </Button>
       </div>

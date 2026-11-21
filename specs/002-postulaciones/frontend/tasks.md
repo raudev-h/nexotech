@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. Fase 24 hecha (20 nov): listado de postulaciones del panel con filtro y "Cargar más"; `npm run test` (90 archivos, 979 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. Fase 24 hecha (20 nov): listado de postulaciones del panel con filtro y "Cargar más"; `npm run test` (90 archivos, 979 tests), `npm run lint` y `npm run build` en verde. Fase 25 hecha (21 nov): detalle de la postulación, avance de etapa con confirmación al saltar y diálogo de descarte; `npm run test` (93 archivos, 1000 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
 
 ## Convenciones
 
@@ -221,17 +221,17 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
 
 ## Fase 25 · Panel: detalle, etapa y descarte
 
-- [ ] **T-FE-25.01 · Detalle de la postulación** ⛔ Backend fase 4
+- [x] **T-FE-25.01 · Detalle de la postulación** ⛔ Backend fase 4
   - RF: RF-B-09; CA-API-30 (reflejo).
   - Depende de: T-FE-20.07, T-FE-24.01.
   - Hecho cuando: un test comprueba que `/panel/applications/:id` muestra todos los campos de spec §9.2 (email, usuarios, idioma, consentimiento, habilidades, etapa real, fechas con `Intl`), que hay un enlace de vuelta al listado de su vacante, y que `404 application_not_found` muestra no encontrada con reintento.
 
-- [ ] **T-FE-25.02 · `ConfirmDialog` con contenido y variante**
+- [x] **T-FE-25.02 · `ConfirmDialog` con contenido y variante**
   - RF: RF-B-09 (CA-B-09-07); RF-F6-01 (CA-F6-01-03).
   - Depende de: —.
   - Hecho cuando: `ConfirmDialog` acepta `children` y `confirmVariant` (`danger` por defecto); `ConfirmDialog.test.tsx` sigue pasando sin cambios; y un test nuevo comprueba que se renderizan los `children` y que se usa la variante primaria.
 
-- [ ] **T-FE-25.03 · Avanzar de etapa** ⛔ Backend fase 5
+- [x] **T-FE-25.03 · Avanzar de etapa** ⛔ Backend fase 5
   - RF: RF-B-09 (CA-B-09-03, CA-B-09-04).
   - Depende de: T-FE-19.02, T-FE-20.08, T-FE-25.01.
   - Hecho cuando: un test comprueba lo siguiente:
@@ -239,17 +239,17 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
     - Avanzar una etapa no abre ningún diálogo y la etapa y `updated_at` salen de la respuesta, sin cambio previo.
     - Los botones quedan deshabilitados mientras se procesa.
 
-- [ ] **T-FE-25.04 · Confirmar el salto de etapas**
+- [x] **T-FE-25.04 · Confirmar el salto de etapas**
   - RF: RF-B-09 (CA-B-09-07).
   - Depende de: T-FE-25.02, T-FE-25.03.
   - Hecho cuando: un test comprueba que `received → offer` abre la confirmación nombrando la etapa destino, que "Cancelar" no envía nada y que "Confirmar" envía `{stage: 'offer'}`.
 
-- [ ] **T-FE-25.05 · `409` al cambiar de etapa**
+- [x] **T-FE-25.05 · `409` al cambiar de etapa**
   - RF: RF-B-09 (CA-B-09-05).
   - Depende de: T-FE-25.03.
   - Hecho cuando: un test comprueba que, con `409 invalid_stage_transition`, el detalle se recarga en su sitio (sin pasar por la carga) y muestra la etapa nueva del servidor y el aviso traducido.
 
-- [ ] **T-FE-25.06 · Diálogo de descarte**
+- [x] **T-FE-25.06 · Diálogo de descarte**
   - RF: RF-F6-01 (CA-F6-01-02, CA-F6-01-03).
   - Depende de: T-FE-25.02, T-FE-19.07.
   - Hecho cuando: un test comprueba lo siguiente:
@@ -257,12 +257,12 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
     - Confirmar sin motivos muestra `rejection_reason_required` sin hacer ninguna petición.
     - Una nota de más de 2000 caracteres se marca como inválida sin hacer ninguna petición.
 
-- [ ] **T-FE-25.07 · Descartar** ⛔ Backend fase 5
+- [x] **T-FE-25.07 · Descartar** ⛔ Backend fase 5
   - RF: RF-F6-01 (CA-F6-01-01); RF-B-09 (CA-B-09-04).
   - Depende de: T-FE-25.06, T-FE-20.08.
   - Hecho cuando: un test comprueba que se envían los motivos y la nota recortada; que el detalle pasa a `rejected` con los motivos y la nota, y sin acciones; y que un `409` al descartar recarga y avisa.
 
-- [ ] **T-FE-25.08 · Gestionar las postulaciones de una vacante cerrada**
+- [x] **T-FE-25.08 · Gestionar las postulaciones de una vacante cerrada**
   - RF: RF-B-09 (CA-B-09-06).
   - Depende de: T-FE-25.03, T-FE-25.07.
   - Hecho cuando: un test con `job_opening.status = closed` comprueba que se puede avanzar de etapa y descartar igual que con `published`.
