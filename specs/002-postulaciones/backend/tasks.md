@@ -128,7 +128,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-02.05.
   - Hecho cuando: se llama después del commit solo si hay alguna cuenta; si lanza una excepción, `create` termina con éxito y el log registra el error con el id de la postulación, sin nombre, email ni usuarios.
 
-- [ ] **T-BE-02.07 · `POST /v1/job-openings/{id}/applications`** (contrato)
+- [x] **T-BE-02.07 · `POST /v1/job-openings/{id}/applications`** (contrato)
   - RF: RF-B-07; CA-API-23 (sin llamar al proveedor), CA-API-28.
   - Depende de: T-BE-02.06, T-BE-01.06.
   - Hecho cuando: router en `api/routers/applications.py` con `ApplicationCreated` y `error_responses`; `201` con `Cache-Control: no-store`; un `422` de formato no llama al doble; contrato regenerado.
@@ -216,7 +216,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 - [ ] **T-BE-07.01 · Contrato y aviso al frontend**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: todas las anteriores.
-  - Hecho cuando: las rutas nuevas declaran modelo de respuesta y `ErrorResponse` en sus errores; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de rutas, esquemas y códigos (plan §6 y §10) para su plan del frontend.
+  - Hecho cuando: las rutas nuevas declaran modelo de respuesta y `ErrorResponse` en sus errores; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de rutas, esquemas y códigos (plan §6 y §10) para su plan del frontend; el aviso incluye que el esquema de `ApplicationCreate` publica `minLength` en `github_username`/`gitlab_username` aunque la API acepta `""` como `null` (CA-API-24), por si el formulario valida contra el esquema (revisión de T-BE-02.07).
 
 - [ ] **T-BE-07.02 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25.

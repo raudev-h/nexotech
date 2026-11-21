@@ -7,7 +7,7 @@ exist, accounts that exist, job opening status) live in
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Self
 
 from pydantic import (
     AfterValidator,
@@ -19,6 +19,7 @@ from pydantic import (
     StringConstraints,
 )
 
+from app.models import Application
 from app.models.enums import PreferredLanguage
 from app.schemas.common import NoNullCharacter, reject_html
 
@@ -95,3 +96,28 @@ class ApplicationCreate(BaseModel):
     declared_skill_ids: list[uuid.UUID] = []
     preferred_language: PreferredLanguage
     repo_analysis_consent: bool = False
+
+
+class JobOpeningRef(BaseModel):
+    """The opening an application was sent to."""
+
+    id: uuid.UUID
+    title: str
+
+
+class ApplicationCreated(BaseModel):
+    """Confirmation shown once: the plain tracking token is never stored."""
+
+    application_id: uuid.UUID
+    tracking_token: str
+    job_opening: JobOpeningRef
+
+    @classmethod
+    def from_model(cls, application: Application, tracking_token: str) -> Self:
+        return cls(
+            application_id=application.id,
+            tracking_token=tracking_token,
+            job_opening=JobOpeningRef(
+                id=application.job_opening.id, title=application.job_opening.title
+            ),
+        )

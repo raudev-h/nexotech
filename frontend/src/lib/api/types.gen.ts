@@ -158,6 +158,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/job-openings/{job_opening_id}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Application
+         * @description Apply to a published opening (RF-B-07). The tracking token is shown once.
+         */
+        post: operations["create_application_v1_job_openings__job_opening_id__applications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recruiter/job-openings": {
         parameters: {
             query?: never;
@@ -255,6 +275,48 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ApplicationCreate
+         * @description Candidate application form. Unknown fields are rejected.
+         */
+        ApplicationCreate: {
+            /** Candidate Name */
+            candidate_name: string;
+            /**
+             * Candidate Email
+             * Format: email
+             */
+            candidate_email: string;
+            /** Github Username */
+            github_username?: string | null;
+            /** Gitlab Username */
+            gitlab_username?: string | null;
+            /**
+             * Declared Skill Ids
+             * @default []
+             */
+            declared_skill_ids: string[];
+            preferred_language: components["schemas"]["PreferredLanguage"];
+            /**
+             * Repo Analysis Consent
+             * @default false
+             */
+            repo_analysis_consent: boolean;
+        };
+        /**
+         * ApplicationCreated
+         * @description Confirmation shown once: the plain tracking token is never stored.
+         */
+        ApplicationCreated: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /** Tracking Token */
+            tracking_token: string;
+            job_opening: components["schemas"]["JobOpeningRef"];
+        };
+        /**
          * ErrorResponse
          * @description Body of every error response (RNF-BE-22).
          *
@@ -322,6 +384,19 @@ export interface components {
             created_at: string;
             /** Closed At */
             closed_at: string | null;
+        };
+        /**
+         * JobOpeningRef
+         * @description The opening an application was sent to.
+         */
+        JobOpeningRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * JobOpeningStatus
@@ -392,6 +467,11 @@ export interface components {
             /** Page Size */
             page_size: number;
         };
+        /**
+         * PreferredLanguage
+         * @enum {string}
+         */
+        PreferredLanguage: "es" | "en";
         /** RecruiterOut */
         RecruiterOut: {
             /**
@@ -777,6 +857,69 @@ export interface operations {
                 };
             };
             /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_application_v1_job_openings__job_opening_id__applications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Job opening id (UUID) */
+                job_opening_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationCreated"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

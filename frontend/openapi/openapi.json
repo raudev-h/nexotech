@@ -407,6 +407,91 @@
         }
       }
     },
+    "/v1/job-openings/{job_opening_id}/applications": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Create Application",
+        "description": "Apply to a published opening (RF-B-07). The tracking token is shown once.",
+        "operationId": "create_application_v1_job_openings__job_opening_id__applications_post",
+        "parameters": [
+          {
+            "name": "job_opening_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Job opening id (UUID)",
+              "title": "Job Opening Id"
+            },
+            "description": "Job opening id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationCreated"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/v1/recruiter/job-openings": {
       "get": {
         "tags": [
@@ -1013,6 +1098,100 @@
   },
   "components": {
     "schemas": {
+      "ApplicationCreate": {
+        "properties": {
+          "candidate_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Candidate Name"
+          },
+          "candidate_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Candidate Email"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 39,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          },
+          "gitlab_username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 2,
+                "pattern": "^[A-Za-z0-9_.-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gitlab Username"
+          },
+          "declared_skill_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Declared Skill Ids",
+            "default": []
+          },
+          "preferred_language": {
+            "$ref": "#/components/schemas/PreferredLanguage"
+          },
+          "repo_analysis_consent": {
+            "type": "boolean",
+            "title": "Repo Analysis Consent",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "candidate_name",
+          "candidate_email",
+          "preferred_language"
+        ],
+        "title": "ApplicationCreate",
+        "description": "Candidate application form. Unknown fields are rejected."
+      },
+      "ApplicationCreated": {
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Application Id"
+          },
+          "tracking_token": {
+            "type": "string",
+            "title": "Tracking Token"
+          },
+          "job_opening": {
+            "$ref": "#/components/schemas/JobOpeningRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "tracking_token",
+          "job_opening"
+        ],
+        "title": "ApplicationCreated",
+        "description": "Confirmation shown once: the plain tracking token is never stored."
+      },
       "ErrorResponse": {
         "properties": {
           "code": {
@@ -1205,6 +1384,26 @@
         ],
         "title": "JobOpeningDetail"
       },
+      "JobOpeningRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "JobOpeningRef",
+        "description": "The opening an application was sent to."
+      },
       "JobOpeningStatus": {
         "type": "string",
         "enum": [
@@ -1381,6 +1580,14 @@
           "page_size"
         ],
         "title": "Page[JobOpeningSummary]"
+      },
+      "PreferredLanguage": {
+        "type": "string",
+        "enum": [
+          "es",
+          "en"
+        ],
+        "title": "PreferredLanguage"
       },
       "RecruiterOut": {
         "properties": {
