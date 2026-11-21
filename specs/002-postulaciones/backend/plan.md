@@ -171,7 +171,7 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 ### 7.3 Crear la postulación (orden de §10.2)
 
 1. Pydantic valida el cuerpo (`422`).
-2. `_parse_id` + `job_openings_repository.get` → `404` si no existe o es `draft` (mismo `_parse_id` que 001).
+2. `job_openings_service.get_public` → `404` si no existe, es `draft` o el id no es UUID (reutiliza `_parse_id` y la regla de visibilidad pública de 001).
 3. `closed` → `409 job_opening_not_accepting_applications`.
 4. Sin cuentas ni habilidades → `422 application_requires_evidence_source`; con cuenta y sin consentimiento → `422 repo_analysis_consent_required`.
 5. `email_exists` → `409 application_already_exists`.

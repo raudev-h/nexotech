@@ -103,7 +103,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-00.07.
   - Hecho cuando: `schemas/applications.py` define `CandidateName`, `CandidateEmail`, `GitHubUsername`, `GitLabUsername` y `ApplicationCreate` (`extra="forbid"`); tests del esquema: nombre vacío, de 101 caracteres o con HTML; email con espacios y mayúsculas → recortado y en minúsculas; usuario con `/` o espacios; `""` → `None`; `declared_skill_ids: null` y elemento no UUID rechazados; campo desconocido rechazado.
 
-- [ ] **T-BE-02.02 · Comprobaciones de vacante y de fuente de evidencia**
+- [x] **T-BE-02.02 · Comprobaciones de vacante y de fuente de evidencia**
   - RF: RF-B-07 (CA-B-07-02, CA-B-07-03); CA-API-21, CA-API-25 (consentimiento omitido); spec §10.2, pasos 2–4.
   - Depende de: T-BE-00.09, T-BE-02.01, T-BE-01.01.
   - Hecho cuando: `services/applications.create` responde, en este orden, `404 job_opening_not_found` (inexistente, `draft` o id no UUID), `409 job_opening_not_accepting_applications` (`closed`), `422 application_requires_evidence_source` y `422 repo_analysis_consent_required`; tests de servicio de cada caso.
