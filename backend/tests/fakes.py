@@ -18,11 +18,14 @@ class FakeCodeHostVerifier:
         *,
         results: dict[tuple[CodeHostingProvider, str], AccountCheck] | None = None,
         delay_seconds: float = 0,
+        delays: dict[tuple[CodeHostingProvider, str], float] | None = None,
         barrier: asyncio.Barrier | None = None,
         timeout_seconds: float = 1.5,
     ) -> None:
         self.results = results or {}
         self.delay_seconds = delay_seconds
+        # Per-account delay; takes precedence over ``delay_seconds``.
+        self.delays = delays or {}
         self.barrier = barrier
         self.timeout_seconds = timeout_seconds
         self.calls: list[tuple[CodeHostingProvider, str]] = []
@@ -33,8 +36,9 @@ class FakeCodeHostVerifier:
         self.calls.append((provider, username))
         if self.barrier is not None:
             await self.barrier.wait()
-        if self.delay_seconds:
-            await asyncio.sleep(self.delay_seconds)
+        delay = self.delays.get((provider, username), self.delay_seconds)
+        if delay:
+            await asyncio.sleep(delay)
         return self.results.get(
             (provider, username),
             AccountCheck(AccountCheckOutcome.VALID, canonical_username=username),

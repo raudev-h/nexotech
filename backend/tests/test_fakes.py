@@ -104,3 +104,21 @@ async def test_fake_with_barrier_of_two_does_not_finish_with_a_single_call():
     verifier = FakeCodeHostVerifier(barrier=asyncio.Barrier(2))
     with pytest.raises(TimeoutError):
         await asyncio.wait_for(verifier.verify(GITHUB, "a"), timeout=0.1)
+
+
+async def test_fake_delays_only_the_configured_account():
+    # spec 002 §6.5 (Q-01: one slow account, the other answers at once)
+    verifier = FakeCodeHostVerifier(delays={(GITLAB, "slow"): 5})
+    start = time.monotonic()
+    result = await verifier.verify(GITHUB, "slow")
+    assert result.outcome == AccountCheckOutcome.VALID
+    assert time.monotonic() - start < 0.5
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(verifier.verify(GITLAB, "slow"), timeout=0.05)
+
+
+async def test_fake_per_account_delay_takes_precedence_over_delay_seconds():
+    # spec 002 §6.5
+    verifier = FakeCodeHostVerifier(delay_seconds=5, delays={(GITHUB, "fast"): 0.01})
+    result = await asyncio.wait_for(verifier.verify(GITHUB, "fast"), timeout=1)
+    assert result.outcome == AccountCheckOutcome.VALID

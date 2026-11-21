@@ -177,7 +177,7 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 5. `email_exists` → `409 application_already_exists`.
 6. Habilidades declaradas: más de 15, repetidas o inexistentes → `422 invalid_declared_skills` con todos los motivos. Igual que `_build_requirements` de 001: solo se consulta el catálogo si hay 15 o menos.
 7. `await session.commit()` sin escrituras, para soltar la conexión (P-05).
-8. Comprobación externa en paralelo con plazo común (Q-01) y resultado combinado (§6.4): `422 invalid_code_host_accounts` o `503 code_host_unavailable`.
+8. Si hay alguna cuenta, comprobación externa en paralelo con plazo común (Q-01) y resultado combinado (§6.4): `422 invalid_code_host_accounts` o `503 code_host_unavailable`. Sin cuentas no se lee `verifier.timeout_seconds`. Un timeout del plazo → WARNING con el proveedor.
 9. Token: `new_session_token()` y `hash_session_token()` de `core/security.py`, los mismos de la sesión de 001 (256 bits y SHA-256 en hex). Se guardan los usuarios canónicos, `stage = received`, `analysis_status` (`pending` / `not_applicable`) y `repo_analysis_consent = False` si no hay cuentas.
 10. Postulación y filas `skill_evidence` (`source = declared`) en una transacción. Un `IntegrityError` de `uq_applications_job_opening_id_candidate_email` → `409 application_already_exists`; cualquier otro se relanza.
 11. Si hay alguna cuenta, `on_application_created(application_id)` dentro de `try/except Exception`: el error va al log con el id de la postulación y la traza, sin datos del candidato, y la respuesta sigue siendo `201` (§4).
@@ -194,7 +194,7 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 - **GitHub:** `GET https://api.github.com/users/{username}` con `Authorization: Bearer`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28` y `User-Agent: nexotech-backend`. Devuelve `login` como nombre canónico.
 - **GitLab:** `GET {GITLAB_BASE_URL}/api/v4/users` con `params={"username": …}`, sin token. Devuelve `username`.
 - Cada función implementa su tabla de §6.3 con un `match` sobre el código y las cabeceras; lo no previsto → `unavailable` con log ERROR y el código HTTP. Un JSON que no tiene la forma esperada cuenta como "respuesta inesperada".
-- `httpx.TimeoutException` y `httpx.TransportError` → `unavailable` con WARNING. El `asyncio.timeout_at` del servicio es la primera barrera; el timeout de `httpx` es la segunda (§6.5).
+- `httpx.TimeoutException` y `httpx.TransportError` → `unavailable` con WARNING. El `asyncio.timeout_at` del servicio es la primera barrera; el timeout de `httpx` es la segunda (§6.5). Como el plazo del servicio vence siempre antes, el WARNING del timeout lo registra el servicio, solo con el proveedor (fila "timeout" de spec §6.3).
 - Configuración leída de variables de entorno al crear el cliente, como `get_database_url`. `CODE_HOST_VERIFY_TIMEOUT_SECONDS` que no sea un número positivo → `RuntimeError` al arrancar el cliente.
 - `GITHUB_TOKEN` se lee solo cuando se comprueba una cuenta de GitHub, para que su falta no afecte a las postulaciones sin GitHub (§6.6). Si falta o está vacío → `unavailable` con log ERROR "GITHUB_TOKEN no configurado" (Q-02).
 
@@ -272,7 +272,7 @@ Frontend: CA-B-07-13, CA-B-07-14, CA-B-08-06, CA-B-08-07, CA-B-09-07 y CA-F6-01-
 
 ## 14. Riesgos
 
-1. **Presupuesto de 2 s (RNF-BE-10).** El de §6.5 supone ~180 ms de base antes y después. Con P-05 hay una ida y vuelta más (el `commit` de la lectura, ~60 ms). Si la medición de la fase 7 se acerca a 2 s, se baja el plazo (§6.5), no se sube.
+1. **Presupuesto de 2 s (RNF-BE-10).** El de §6.5 supone ~180 ms de base antes y después. Con P-05 hay unas tres idas y vueltas más (el `commit` de la lectura, el *pre-ping* al volver a tomar la conexión y el `BEGIN` aparte de asyncpg; ~180 ms en Supabase), lo que deja la estimación cerca de 1,98 s. Si la medición de la fase 7 se acerca a 2 s, se baja el plazo (§6.5), no se sube.
 2. **Abuso del formulario público (H-03).** Aceptado en esta spec; F1 lo resuelve. Cada postulación con GitHub gasta una petición de las 5000/h del token.
 3. **Conexiones del *session pooler* de Supabase.** P-05 reduce el tiempo que cada postulación ocupa una conexión, pero no limita las postulaciones simultáneas.
 4. **Test de concurrencia de etapas no determinista** (sección 11). Si da falsos verdes, se añade un punto de espera en el servicio solo para tests; no lo propongo de entrada.

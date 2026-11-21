@@ -113,10 +113,10 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-02.02.
   - Hecho cuando: `repositories/applications.email_exists` existe; mismo email (sin distinguir mayúsculas) en la misma vacante → `409 application_already_exists`, en otra vacante no; más de 15, repetidas o inexistentes → `422 invalid_declared_skills` con todos los motivos y `unknown_skill_ids`; con más de 15 no se consulta el catálogo.
 
-- [ ] **T-BE-02.04 · Comprobación externa con plazo común**
+- [x] **T-BE-02.04 · Comprobación externa con plazo común**
   - RF: RF-B-07 (CA-B-07-06, CA-B-07-07, CA-B-07-08, CA-B-07-10); CA-API-35; spec §6.4, §6.5 (Q-01, P-05).
   - Depende de: T-BE-02.03, T-BE-01.01.
-  - Hecho cuando: el servicio cierra la transacción de lectura antes de llamar al verificador; las cuentas se comprueban en paralelo, cada una con `asyncio.timeout_at` sobre un plazo común (`verifier.timeout_seconds`); alguna inválida → `422 invalid_code_host_accounts` con todos los motivos, `unavailable` incluido; solo `unavailable` → `503 code_host_unavailable` sin guardar nada; con el doble lento y `timeout_seconds = 0.1` responde en < 0,4 s; si falla cualquier paso anterior, el doble no registra llamadas.
+  - Hecho cuando: el servicio cierra la transacción de lectura antes de llamar al verificador; las cuentas se comprueban en paralelo, cada una con `asyncio.timeout_at` sobre un plazo común (`verifier.timeout_seconds`); alguna inválida → `422 invalid_code_host_accounts` con todos los motivos, `unavailable` incluido; solo `unavailable` → `503 code_host_unavailable` sin guardar nada; un timeout del plazo deja un WARNING solo con el proveedor; sin cuentas no se lee `timeout_seconds`; con el doble lento y `timeout_seconds = 0.1` responde en < 0,4 s; si falla cualquier paso anterior, el doble no registra llamadas.
 
 - [ ] **T-BE-02.05 · Guardar la postulación**
   - RF: RF-B-07 (CA-B-07-01, CA-B-07-04); RF-F1-07 (CA-F1-07-01); CA-API-25 (sin cuentas); spec §7, §9.1.

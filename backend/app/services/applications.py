@@ -1,5 +1,7 @@
 """Application rules (spec 002-postulaciones §10.2)."""
 
+import asyncio
+import logging
 import uuid
 from collections.abc import Sequence
 
@@ -8,19 +10,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import (
     ApplicationAlreadyExistsException,
     ApplicationRequiresEvidenceSourceException,
+    CodeHostUnavailableException,
+    InvalidCodeHostAccountsException,
     InvalidDeclaredSkillsException,
     JobOpeningNotAcceptingApplicationsException,
     RepoAnalysisConsentRequiredException,
 )
-from app.core.ports import CodeHostVerifier
+from app.core.ports import AccountCheck, AccountCheckOutcome, CodeHostVerifier
 from app.models import Skill
-from app.models.enums import JobOpeningStatus
+from app.models.enums import CodeHostingProvider, JobOpeningStatus
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.schemas.applications import ApplicationCreate
 from app.services import job_openings as job_openings_service
 
 MAX_DECLARED_SKILLS = 15
+INVALID_ACCOUNT_OUTCOMES = frozenset(
+    {AccountCheckOutcome.USER_NOT_FOUND, AccountCheckOutcome.ACCOUNT_IS_ORGANIZATION}
+)
+
+logger = logging.getLogger(__name__)
 
 
 async def _load_declared_skills(
@@ -54,14 +63,71 @@ async def _load_declared_skills(
     return [skills[skill_id] for skill_id in skill_ids]
 
 
+async def _verify_before_deadline(
+    verifier: CodeHostVerifier,
+    provider: CodeHostingProvider,
+    username: str,
+    deadline: float,
+) -> AccountCheck:
+    """One check bounded by the common deadline; hitting it means unavailable."""
+    try:
+        async with asyncio.timeout_at(deadline):
+            return await verifier.verify(provider, username)
+    except TimeoutError:
+        # Provider only: the username is personal data (RNF-BE-29).
+        logger.warning("%s check timed out", provider.value)
+        return AccountCheck(AccountCheckOutcome.UNAVAILABLE)
+
+
+async def _check_accounts(
+    verifier: CodeHostVerifier, data: ApplicationCreate
+) -> dict[str, AccountCheck]:
+    """Checks the accounts present in parallel, keyed by their ``fields`` name.
+
+    Each check has its own timeout against one shared deadline (a single
+    timeout around ``gather`` would discard the results that did arrive, §6.5).
+    Raises per §6.4: 422 wins over 503; nothing is saved.
+    """
+    accounts = {
+        "github_username": (CodeHostingProvider.GITHUB, data.github_username),
+        "gitlab_username": (CodeHostingProvider.GITLAB, data.gitlab_username),
+    }
+    requested = {
+        field: (provider, username)
+        for field, (provider, username) in accounts.items()
+        if username
+    }
+    if not requested:
+        return {}
+    deadline = asyncio.get_running_loop().time() + verifier.timeout_seconds
+    results = await asyncio.gather(
+        *(
+            _verify_before_deadline(verifier, provider, username, deadline)
+            for provider, username in requested.values()
+        )
+    )
+    checks = dict(zip(requested, results, strict=True))
+
+    not_valid = {
+        field: [check.outcome.value]
+        for field, check in checks.items()
+        if check.outcome != AccountCheckOutcome.VALID
+    }
+    if any(check.outcome in INVALID_ACCOUNT_OUTCOMES for check in checks.values()):
+        raise InvalidCodeHostAccountsException(fields=not_valid)
+    if not_valid:
+        raise CodeHostUnavailableException(fields=not_valid)
+    return checks
+
+
 async def create(
     session: AsyncSession,
     raw_job_opening_id: str,
     data: ApplicationCreate,
     verifier: CodeHostVerifier,
 ) -> None:
-    """Steps 2 to 6 of §10.2: job opening, evidence source, duplicate email and
-    declared skills checks."""
+    """Steps 2 to 8 of §10.2: job opening, evidence source, duplicate email,
+    declared skills and external account checks."""
     # Step 2: a malformed id, a missing opening and a draft are all a 404.
     job_opening = await job_openings_service.get_public(session, raw_job_opening_id)
     # Step 3.
@@ -80,5 +146,10 @@ async def create(
         raise ApplicationAlreadyExistsException()
     # Step 6.
     await _load_declared_skills(session, data.declared_skill_ids)
-    # Next (T-BE-02.04 onwards): external check with ``verifier`` and
-    # persistence.
+    # Step 7: end the read transaction so the pooled connection is not held
+    # while waiting on GitHub/GitLab (P-05).
+    await session.commit()
+    # Step 8.
+    await _check_accounts(verifier, data)
+    # Next (T-BE-02.05 onwards): persistence, using the canonical usernames
+    # returned by ``_check_accounts``.
