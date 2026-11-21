@@ -24,6 +24,12 @@ export interface SkillPickerProps {
   selectedSkillIds: string[]
   onSelectionChange: (selectedSkillIds: string[]) => void
   disabled?: boolean
+  /** Máximo de habilidades elegibles. Al llegar, las no elegidas se deshabilitan. */
+  maxSelected?: number
+  /** Texto que se anuncia (región viva) al llegar a `maxSelected`. */
+  limitReachedMessage?: string
+  /** Habilidades que el servidor rechazó: se marcan con `aria-invalid`. */
+  invalidSkillIds?: readonly string[]
 }
 
 const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
@@ -36,6 +42,9 @@ export function SkillPicker({
   selectedSkillIds,
   onSelectionChange,
   disabled = false,
+  maxSelected,
+  limitReachedMessage,
+  invalidSkillIds = [],
 }: SkillPickerProps) {
   const { t } = useTranslation()
   const [catalog, setCatalog] = useState<{
@@ -75,7 +84,10 @@ export function SkillPicker({
 
   const retry = useCallback(() => setReloadCount((count) => count + 1), [])
 
+  const limitReached = maxSelected !== undefined && selectedSkillIds.length >= maxSelected
+
   const toggleSkill = (skillId: string, isSelected: boolean) => {
+    if (!isSelected && limitReached) return
     onSelectionChange(
       isSelected
         ? removeSkill(selectedSkillIds, skillId)
@@ -131,6 +143,13 @@ export function SkillPicker({
 
       {visible.length === 0 ? <p className="text-fg-muted">{t('skills.searchEmpty')}</p> : null}
 
+      {maxSelected !== undefined ? (
+        // La región existe desde el principio para que el lector anuncie el cambio.
+        <p aria-live="polite" className="text-sm font-medium text-fg-muted empty:hidden">
+          {limitReached ? limitReachedMessage : null}
+        </p>
+      ) : null}
+
       {CATEGORY_ORDER.map((category) => {
         const items = visible.filter((skill) => skill.category === category)
         if (items.length === 0) return null
@@ -154,7 +173,10 @@ export function SkillPicker({
                     onChange={() =>
                       toggleSkill(skill.id, selectedSkillIds.includes(skill.id))
                     }
-                    disabled={disabled}
+                    disabled={
+                      disabled || (limitReached && !selectedSkillIds.includes(skill.id))
+                    }
+                    aria-invalid={invalidSkillIds.includes(skill.id) || undefined}
                   />
                   <span>{skill.name}</span>
                 </label>

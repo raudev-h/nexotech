@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '../../app/Link'
 import { matchRoute } from '../../app/routes'
 import { useRouter } from '../../app/useRouter'
+import { withSwapTransition } from '../../app/viewTransition'
+import { CTA_PILL_CLASS } from '../../components/ui/cta'
+import { ArrowRightIcon } from '../../components/ui/icons'
+import { ApplicationSection } from '../applications/ApplicationSection'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { levelKeys, modalityKeys } from '../../components/ui/jobPostingLabelKeys'
 import {
@@ -58,6 +62,12 @@ export function PublicJobDetailPage() {
   const [attempt, setAttempt] = useState(0)
   const requestKey = `${jobPostingId}#${attempt}`
   const [state, setState] = useState<LoadState | null>(null)
+  // Vacante cuyo formulario se ve, y vacante cuyo formulario ya se abrió: tras
+  // abrirlo una vez sigue montado (oculto) para no perder lo escrito.
+  const [applyingTo, setApplyingTo] = useState<string | null>(null)
+  const [formOpenedFor, setFormOpenedFor] = useState<string | null>(null)
+  const applyButtonRef = useRef<HTMLButtonElement>(null)
+  const formHeadingRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
     let active = true
@@ -89,6 +99,27 @@ export function PublicJobDetailPage() {
         : undefined,
   )
 
+  const showingForm = detail !== null && applyingTo === detail.id
+
+  // Descripción → formulario: la descripción se oculta y el foco va al título
+  // del formulario al terminar la transición (sin foco perdido en lo oculto).
+  function openForm() {
+    if (!detail) return
+    const id = detail.id
+    withSwapTransition(
+      'forward',
+      () => {
+        setFormOpenedFor(id)
+        setApplyingTo(id)
+      },
+      () => formHeadingRef.current?.focus(),
+    )
+  }
+
+  function closeForm() {
+    withSwapTransition('backward', () => setApplyingTo(null), () => applyButtonRef.current?.focus())
+  }
+
   let body
   if (current?.errorCode === 'job_opening_not_found') {
     // Un borrador o un id inexistente: nunca un estado vacío ni reintento (CA-06-03).
@@ -113,16 +144,19 @@ export function PublicJobDetailPage() {
     body = (
       <article className="flex flex-col gap-8">
         {/* Cabecera estilo banner (T-FE-17b.06), como la vacante de la landing. */}
-        <div className="flex flex-col gap-6">
-          <CategoryPill label={t('publicJobs.level')}>{t(levelKeys[detail.level])}</CategoryPill>
-          <BannerTitle
-            as="h1"
-            title={detail.title}
-            skills={detail.requirements
-              .filter((item) => item.kind === 'required')
-              .map((item) => item.skill)}
-          />
-          <MetaRow modality={detail.modality} location={detail.location} publishedAt={detail.publishedAt} />
+        {/* En la pantalla del formulario solo quedan su título y el formulario. */}
+        <div hidden={showingForm}>
+          <div className="flex flex-col gap-6">
+            <CategoryPill label={t('publicJobs.level')}>{t(levelKeys[detail.level])}</CategoryPill>
+            <BannerTitle
+              as="h1"
+              title={detail.title}
+              skills={detail.requirements
+                .filter((item) => item.kind === 'required')
+                .map((item) => item.skill)}
+            />
+            <MetaRow modality={detail.modality} location={detail.location} publishedAt={detail.publishedAt} />
+          </div>
         </div>
 
         {detail.status === 'closed' ? (
@@ -145,49 +179,81 @@ export function PublicJobDetailPage() {
           </p>
         ) : null}
 
-        <div>
-          <h2 className="mb-3 text-lg font-semibold text-fg">
-            {t('jobPosting.form.description')}
-          </h2>
-          <p className="max-w-[65ch] text-lg leading-relaxed break-words whitespace-pre-line text-fg-soft">
-            {detail.description}
-          </p>
+        {/* El atributo `hidden` va en un contenedor sin clases de `display`:
+            una utilidad como `flex` lo anularía. */}
+        <div hidden={showingForm}>
+          <div className="flex flex-col gap-8">
+            <div>
+              <h2 className="mb-3 text-lg font-semibold text-fg">
+                {t('jobPosting.form.description')}
+              </h2>
+              <p className="max-w-[65ch] text-lg leading-relaxed break-words whitespace-pre-line text-fg-soft">
+                {detail.description}
+              </p>
+            </div>
+
+            <div>
+              <h2 className="mb-3 text-lg font-semibold text-fg">
+                {t('jobPosting.form.requirements')}
+              </h2>
+              <RequirementGroups requirements={detail.requirements} />
+            </div>
+
+            <div>
+              <h2 className="mb-3 text-lg font-semibold text-fg">
+                {t('jobPosting.detail.summary')}
+              </h2>
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <DetailField term="jobPosting.form.level">{t(levelKeys[detail.level])}</DetailField>
+                <DetailField term="jobPosting.form.modality">
+                  {t(modalityKeys[detail.modality])}
+                </DetailField>
+                <DetailField term="jobPosting.form.location">
+                  {detail.location ?? t('jobPosting.detail.noLocation')}
+                </DetailField>
+                {detail.publishedAt ? (
+                  <DetailField term="jobPosting.detail.publishedAt">
+                    <DateValue value={detail.publishedAt} />
+                  </DetailField>
+                ) : null}
+                <DetailField term="jobPosting.detail.updatedAt">
+                  <DateValue value={detail.updatedAt} />
+                </DetailField>
+                {detail.closedAt ? (
+                  <DetailField term="jobPosting.detail.closedAt">
+                    <DateValue value={detail.closedAt} />
+                  </DetailField>
+                ) : null}
+              </dl>
+            </div>
+
+            {/* Solo una vacante publicada admite postulaciones (RF-B-07); la cerrada
+                ya muestra su aviso arriba. */}
+            {detail.status === 'published' ? (
+              <button ref={applyButtonRef} type="button" onClick={openForm} className={CTA_PILL_CLASS}>
+                {t('applications.apply')}
+                <span className="sr-only"> {detail.title}</span>
+                <ArrowRightIcon className="h-5 w-5" />
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        <div>
-          <h2 className="mb-3 text-lg font-semibold text-fg">
-            {t('jobPosting.form.requirements')}
-          </h2>
-          <RequirementGroups requirements={detail.requirements} />
-        </div>
-
-        <div>
-          <h2 className="mb-3 text-lg font-semibold text-fg">
-            {t('jobPosting.detail.summary')}
-          </h2>
-          <dl className="grid gap-4 sm:grid-cols-2">
-            <DetailField term="jobPosting.form.level">{t(levelKeys[detail.level])}</DetailField>
-            <DetailField term="jobPosting.form.modality">
-              {t(modalityKeys[detail.modality])}
-            </DetailField>
-            <DetailField term="jobPosting.form.location">
-              {detail.location ?? t('jobPosting.detail.noLocation')}
-            </DetailField>
-            {detail.publishedAt ? (
-              <DetailField term="jobPosting.detail.publishedAt">
-                <DateValue value={detail.publishedAt} />
-              </DetailField>
-            ) : null}
-            <DetailField term="jobPosting.detail.updatedAt">
-              <DateValue value={detail.updatedAt} />
-            </DetailField>
-            {detail.closedAt ? (
-              <DetailField term="jobPosting.detail.closedAt">
-                <DateValue value={detail.closedAt} />
-              </DetailField>
-            ) : null}
-          </dl>
-        </div>
+        {detail.status === 'published' && formOpenedFor === detail.id ? (
+          <div hidden={!showingForm}>
+            <div className="flex flex-col gap-6">
+              <button
+                type="button"
+                onClick={closeForm}
+                className="self-start text-fg-soft underline underline-offset-4 hover:text-fg"
+              >
+                <span aria-hidden="true">← </span>
+                {t('applications.backToDescription')}
+              </button>
+              <ApplicationSection jobOpeningId={detail.id} headingRef={formHeadingRef} />
+            </div>
+          </div>
+        ) : null}
       </article>
     )
   }
@@ -200,7 +266,9 @@ export function PublicJobDetailPage() {
         {/* Sin caja, sobre el velo y a la izquierda: la derecha de la foto queda
             a la vista en escritorio (T-FE-17b.06). */}
         <div className="flex max-w-[46rem] flex-col gap-8">
-          <BackToListLink />
+          <div hidden={showingForm}>
+            <BackToListLink />
+          </div>
           {body}
         </div>
       </section>

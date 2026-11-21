@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
 
 ## Convenciones
 
@@ -113,42 +113,42 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
 
 ## Fase 21 · Formulario de postulación
 
-- [ ] **T-FE-21.01 · Campos básicos**
+- [x] **T-FE-21.01 · Campos básicos**
   - RF: RF-B-07.
   - Depende de: T-FE-19.06, T-FE-20.04.
   - Hecho cuando: un test de `ApplicationForm` encuentra por su etiqueta el nombre, el email, el usuario de GitHub, el de GitLab y el idioma preferido. El idioma sale marcado con el idioma activo, tanto con `es` como con `en`, y se puede cambiar.
 
-- [ ] **T-FE-21.02 · Consentimiento condicional**
+- [x] **T-FE-21.02 · Consentimiento condicional**
   - RF: RF-B-07 (CA-B-07-03).
   - Depende de: T-FE-21.01.
   - Hecho cuando: un test comprueba que la casilla no existe sin usuarios, que aparece al escribir uno, y que desaparece y deja de enviarse (`false`) al borrarlo.
 
-- [ ] **T-FE-21.03 · Habilidades declaradas (máx. 15)**
+- [x] **T-FE-21.03 · Habilidades declaradas (máx. 15)**
   - RF: RF-F1-07 (CA-F1-07-02).
   - Depende de: T-FE-21.01.
   - Hecho cuando: el formulario usa `SkillPicker` con el catálogo de `GET /v1/skills`, y un test comprueba que con 15 elegidas no se puede añadir la 16.ª y que se anuncia el límite. Si hace falta una prop `maxSelected` en `SkillPicker`, los tests de `SkillPicker` siguen pasando.
 
-- [ ] **T-FE-21.04 · Comprobación previa sin envío**
+- [x] **T-FE-21.04 · Comprobación previa sin envío**
   - RF: RF-B-07 (CA-B-07-02, CA-B-07-03).
   - Depende de: T-FE-19.05, T-FE-21.02, T-FE-21.03.
   - Hecho cuando: un test comprueba que, sin cuenta ni habilidad, enviar muestra `application_requires_evidence_source`, y con usuario y sin consentimiento muestra el error en la casilla. En los dos casos MSW no recibe ninguna petición y el foco va al primer campo inválido (`focusFirstInvalid`).
 
-- [ ] **T-FE-21.05 · Envío y estado de envío**
+- [x] **T-FE-21.05 · Envío y estado de envío**
   - RF: RF-B-07 (CA-B-07-01).
   - Depende de: T-FE-21.04.
   - Hecho cuando: un test comprueba que enviar un formulario válido hace **una sola** petición aunque se pulse dos veces, que el botón queda deshabilitado con su texto de "enviando" y que, con `201`, se llama a `onCreated` con el resultado.
 
-- [ ] **T-FE-21.06 · Errores por campo del `422`**
+- [x] **T-FE-21.06 · Errores por campo del `422`**
   - RF: RF-B-07 (CA-B-07-05, CA-B-07-06); RF-F1-07 (CA-F1-07-02).
   - Depende de: T-FE-21.05, T-FE-20.02.
   - Hecho cuando: un test comprueba que, con `invalid_code_host_accounts`, `account_is_organization` aparece en GitHub y `unavailable` en GitLab a la vez; que con `invalid_declared_skills` aparecen sus motivos y se marcan las habilidades de `unknownSkillIds`; y que el `message` del servidor no aparece nunca.
 
-- [ ] **T-FE-21.07 · Errores generales y conservar lo escrito**
+- [x] **T-FE-21.07 · Errores generales y conservar lo escrito**
   - RF: RF-B-07 (CA-B-07-07, CA-B-07-09, CA-B-07-14).
   - Depende de: T-FE-21.06.
   - Hecho cuando: un test comprueba que, con `503 code_host_unavailable` y con un error de red, se ve el mensaje y los siete valores siguen en el formulario; que `409 application_already_exists` explica que el enlace no se recupera; y que `409 job_opening_not_accepting_applications` y `404 job_opening_not_found` muestran su texto.
 
-- [ ] **T-FE-21.08 · Sección de postulación en el detalle público**
+- [x] **T-FE-21.08 · Sección de postulación en el detalle público**
   - RF: RF-B-07.
   - Depende de: T-FE-21.07.
   - Hecho cuando: `PublicJobDetailPage` monta `ApplicationSection` solo con `status = published`; los tests comprueban que con `closed` no hay formulario y sí el aviso de cerrada; y `PublicJobDetailPage.test.tsx` y `detailPhoto.test.tsx` siguen pasando.

@@ -222,7 +222,6 @@
   },
   "applications": {
     "title": "Apply for this job",
-    "intro": "No CV needed. Give us your GitHub or GitLab username, the skills you master, or both.",
     "fields": {
       "candidateName": "Full name",
       "candidateEmail": "Email",
@@ -232,7 +231,9 @@
       "declaredSkills": "Skills you master",
       "declaredSkillsHelp": "Optional if you give us an account. Pick up to 15.",
       "preferredLanguage": "Language we should write to you in",
-      "preferredLanguageHelp": "We'll use it if we send you an answer about your application."
+      "preferredLanguageHelp": "We'll use it if we send you an answer about your application.",
+      "evidence": "Your experience",
+      "declaredSkillsLimit": "You have chosen the maximum of 15 skills. Remove one to choose another."
     },
     "languages": {
       "es": "Spanish",
@@ -255,7 +256,9 @@
       "unknownSkill": "One of the skills is no longer in the catalog. Remove it and try again.",
       "userNotFound": "We couldn't find that user. Check the spelling.",
       "accountIsOrganization": "That's an organization account. Please use your personal account.",
-      "accountUnavailable": "We couldn't check this account right now."
+      "accountUnavailable": "We couldn't check this account right now.",
+      "usernameInvalid": "That username is not in a valid format. Check how it is spelled.",
+      "summary": "Review the marked fields before submitting."
     },
     "errors": {
       "codeHostUnavailable": "We couldn't check your account right now. Your details are still here, so try again in a few minutes.",
@@ -270,7 +273,9 @@
       "copied": "Link copied.",
       "copyFailed": "We couldn't copy it automatically. Select the link and copy it yourself.",
       "notRecoverable": "Save it now: you won't see it again, and if you lose it we can't get it back."
-    }
+    },
+    "apply": "Apply",
+    "backToDescription": "Back to the description"
   },
   "tracking": {
     "title": "Your application status",

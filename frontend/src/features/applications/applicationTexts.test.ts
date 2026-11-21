@@ -9,7 +9,6 @@ import { translate, type Locale, type TranslationKey } from '../i18n/i18n'
  */
 const REQUIRED_KEYS: TranslationKey[] = [
   'applications.title',
-  'applications.intro',
   'applications.fields.candidateName',
   'applications.fields.candidateEmail',
   'applications.fields.githubUsername',

@@ -222,7 +222,6 @@
   },
   "applications": {
     "title": "Postúlate a esta vacante",
-    "intro": "Aquí no pedimos CV. Indica tu usuario de GitHub o GitLab, las habilidades que dominas o las dos cosas.",
     "fields": {
       "candidateName": "Nombre completo",
       "candidateEmail": "Email",
@@ -232,7 +231,9 @@
       "declaredSkills": "Habilidades que dominas",
       "declaredSkillsHelp": "Opcional si indicas una cuenta. Puedes elegir hasta 15.",
       "preferredLanguage": "Idioma para escribirte",
-      "preferredLanguageHelp": "Lo usaremos si te enviamos una respuesta sobre tu postulación."
+      "preferredLanguageHelp": "Lo usaremos si te enviamos una respuesta sobre tu postulación.",
+      "evidence": "Tu experiencia",
+      "declaredSkillsLimit": "Has elegido el máximo de 15 habilidades. Quita alguna para elegir otra."
     },
     "languages": {
       "es": "Español",
@@ -255,7 +256,9 @@
       "unknownSkill": "Alguna habilidad ya no está en el catálogo. Quítala y vuelve a intentarlo.",
       "userNotFound": "No encontramos ese usuario. Revisa cómo está escrito.",
       "accountIsOrganization": "Es la cuenta de una organización. Indica tu cuenta personal.",
-      "accountUnavailable": "No pudimos comprobar esta cuenta ahora mismo."
+      "accountUnavailable": "No pudimos comprobar esta cuenta ahora mismo.",
+      "usernameInvalid": "Ese usuario no tiene un formato válido. Revisa cómo está escrito.",
+      "summary": "Revisa los campos marcados antes de enviar."
     },
     "errors": {
       "codeHostUnavailable": "No pudimos comprobar tu cuenta en este momento. Tus datos siguen aquí: inténtalo de nuevo en unos minutos.",
@@ -270,7 +273,9 @@
       "copied": "Enlace copiado.",
       "copyFailed": "No se pudo copiar automáticamente. Selecciona el enlace y cópialo a mano.",
       "notRecoverable": "Guárdalo ahora: es la única vez que lo verás y, si lo pierdes, no podremos recuperarlo."
-    }
+    },
+    "apply": "Postularme",
+    "backToDescription": "Volver a la descripción"
   },
   "tracking": {
     "title": "Seguimiento de tu postulación",
