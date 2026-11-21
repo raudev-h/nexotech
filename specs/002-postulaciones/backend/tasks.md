@@ -118,10 +118,10 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-02.03, T-BE-01.01.
   - Hecho cuando: el servicio cierra la transacción de lectura antes de llamar al verificador; las cuentas se comprueban en paralelo, cada una con `asyncio.timeout_at` sobre un plazo común (`verifier.timeout_seconds`); alguna inválida → `422 invalid_code_host_accounts` con todos los motivos, `unavailable` incluido; solo `unavailable` → `503 code_host_unavailable` sin guardar nada; un timeout del plazo deja un WARNING solo con el proveedor; sin cuentas no se lee `timeout_seconds`; con el doble lento y `timeout_seconds = 0.1` responde en < 0,4 s; si falla cualquier paso anterior, el doble no registra llamadas.
 
-- [ ] **T-BE-02.05 · Guardar la postulación**
+- [x] **T-BE-02.05 · Guardar la postulación**
   - RF: RF-B-07 (CA-B-07-01, CA-B-07-04); RF-F1-07 (CA-F1-07-01); CA-API-25 (sin cuentas); spec §7, §9.1.
   - Depende de: T-BE-02.04.
-  - Hecho cuando: en una transacción se guarda la postulación (`stage = received`, usuarios canónicos, `analysis_status` `pending` o `not_applicable`, `repo_analysis_consent = false` sin cuentas, solo el SHA-256 del token) y una fila `skill_evidence` `declared` por habilidad; un `IntegrityError` de `uq_applications_job_opening_id_candidate_email` → `409 application_already_exists` y cualquier otro se relanza; el servicio devuelve el token en claro una sola vez.
+  - Hecho cuando: en una transacción se guarda la postulación (`stage = received`, usuarios canónicos, `analysis_status` `pending` o `not_applicable`, `repo_analysis_consent = false` sin cuentas, solo el SHA-256 del token) y una fila `skill_evidence` `declared` por habilidad; un `IntegrityError` de `uq_applications_job_opening_id_candidate_email` → `409 application_already_exists` y cualquier otro se relanza; el servicio devuelve el token en claro una sola vez. Añadido en la revisión (21 nov): `build_engine` quita el `DETAIL` de los errores del driver, para que un `IntegrityError` inesperado (p. ej. un `CHECK`) no deje datos del candidato en la traza (spec §12, RNF-BE-29).
 
 - [ ] **T-BE-02.06 · `on_application_created`**
   - RF: RF-B-07 (CA-B-07-11, CA-B-07-12); spec §4.
@@ -209,7 +209,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 - [ ] **T-BE-06.04 · Logs sin datos del candidato**
   - RF: RNF-BE-29; CA-API-34; spec §12.
   - Depende de: T-BE-05.04.
-  - Hecho cuando: con `caplog` en DEBUG, crear con éxito, `422`, `503` del proveedor, email duplicado, seguimiento y descarte con nota no dejan el token, el email, el nombre, los usuarios ni la nota; un caso más con el cliente real sobre `MockTransport` cubre los logs de `httpx` (P-04); las respuestas `422` no devuelven el valor enviado.
+  - Hecho cuando: con `caplog` en DEBUG, crear con éxito, `422`, `503` del proveedor, email duplicado, seguimiento y descarte con nota no dejan el token, el email, el nombre, los usuarios ni la nota; un caso más con el cliente real sobre `MockTransport` cubre los logs de `httpx` (P-04); las respuestas `422` no devuelven el valor enviado; un `IntegrityError` inesperado (`CHECK`) no deja el `DETAIL` en el log de `uvicorn.error` ni en el de la app.
 
 ## Fase 7 · Cierre
 

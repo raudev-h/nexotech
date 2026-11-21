@@ -204,7 +204,7 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 |---|---|---|
 | Token de seguimiento | Solo el hash en la base; se devuelve una vez; cabecera, no ruta; sin validar formato: sin cabecera o vacía → `404` sin consultar la base; cualquier otro valor → hash y búsqueda | RNF-BE-05, §7 |
 | CORS | `X-Tracking-Token` en `allow_headers` | RNF-BE-02, CA-B-08-05 |
-| Logs | `hide_parameters=True` en `build_engine`; `httpx` a WARNING (P-04); los clientes registran proveedor y código HTTP; los puntos de extensión, solo el id | RNF-BE-29, §12 |
+| Logs | `hide_parameters=True` en `build_engine`, que no basta: Postgres pone en el `DETAIL` de un `CHECK`/`NOT NULL` violado la fila completa ("Failing row contains (…)"), asyncpg lo añade al texto de su excepción y la traza que registra uvicorn lo incluye. `build_engine` quita también el `DETAIL` de los errores del driver (revisión de T-BE-02.05; errata del punto 3 de spec §12, a proponer en la fase 7); `httpx` a WARNING (P-04); los clientes registran proveedor y código HTTP; los puntos de extensión, solo el id | RNF-BE-29, §12 |
 | Respuestas `422` | `validation_fields` de 001: solo códigos, nunca el valor | §12 |
 | Nota interna | Solo en `ApplicationDetail` | §12 |
 | Organizaciones de GitHub | `account_is_organization` | H-06 |

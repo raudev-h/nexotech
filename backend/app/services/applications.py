@@ -4,7 +4,9 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import (
@@ -17,8 +19,16 @@ from app.core.exceptions import (
     RepoAnalysisConsentRequiredException,
 )
 from app.core.ports import AccountCheck, AccountCheckOutcome, CodeHostVerifier
-from app.models import Skill
-from app.models.enums import CodeHostingProvider, JobOpeningStatus
+from app.core.security import hash_session_token, new_session_token
+from app.models import Application, Skill, SkillEvidence
+from app.models.application import UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT
+from app.models.enums import (
+    AnalysisStatus,
+    ApplicationStage,
+    CodeHostingProvider,
+    EvidenceSource,
+    JobOpeningStatus,
+)
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.schemas.applications import ApplicationCreate
@@ -30,6 +40,13 @@ INVALID_ACCOUNT_OUTCOMES = frozenset(
 )
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class CreatedApplication:
+    application: Application
+    # Plain token: shown once to the candidate, only its hash is stored (§7).
+    tracking_token: str
 
 
 async def _load_declared_skills(
@@ -120,14 +137,20 @@ async def _check_accounts(
     return checks
 
 
+def _violated_constraint(error: IntegrityError) -> str | None:
+    """Constraint name from the asyncpg exception that SQLAlchemy's adapter
+    keeps in ``orig.orig`` (the adapter itself has no ``constraint_name``)."""
+    return getattr(getattr(error.orig, "orig", None), "constraint_name", None)
+
+
 async def create(
     session: AsyncSession,
     raw_job_opening_id: str,
     data: ApplicationCreate,
     verifier: CodeHostVerifier,
-) -> None:
-    """Steps 2 to 8 of §10.2: job opening, evidence source, duplicate email,
-    declared skills and external account checks."""
+) -> CreatedApplication:
+    """Steps 2 to 10 of §10.2: checks, then the application and its declared
+    skills in one transaction. The tracking token is returned in plain only here."""
     # Step 2: a malformed id, a missing opening and a draft are all a 404.
     job_opening = await job_openings_service.get_public(session, raw_job_opening_id)
     # Step 3.
@@ -145,11 +168,43 @@ async def create(
     ):
         raise ApplicationAlreadyExistsException()
     # Step 6.
-    await _load_declared_skills(session, data.declared_skill_ids)
+    skills = await _load_declared_skills(session, data.declared_skill_ids)
     # Step 7: end the read transaction so the pooled connection is not held
     # while waiting on GitHub/GitLab (P-05).
     await session.commit()
     # Step 8.
-    await _check_accounts(verifier, data)
-    # Next (T-BE-02.05 onwards): persistence, using the canonical usernames
-    # returned by ``_check_accounts``.
+    checks = await _check_accounts(verifier, data)
+    # Step 9: canonical usernames, not what the form sent.
+    github = checks.get("github_username")
+    gitlab = checks.get("gitlab_username")
+    tracking_token = new_session_token()
+    application = Application(
+        job_opening=job_opening,
+        candidate_name=data.candidate_name,
+        candidate_email=data.candidate_email,
+        github_username=github.canonical_username if github else None,
+        gitlab_username=gitlab.canonical_username if gitlab else None,
+        repo_analysis_consent=data.repo_analysis_consent if checks else False,
+        preferred_language=data.preferred_language,
+        stage=ApplicationStage.RECEIVED,
+        tracking_token_hash=hash_session_token(tracking_token),
+        analysis_status=(
+            AnalysisStatus.PENDING if checks else AnalysisStatus.NOT_APPLICABLE
+        ),
+        skill_evidence=[
+            SkillEvidence(skill_id=skill.id, source=EvidenceSource.DECLARED)
+            for skill in skills
+        ],
+    )
+    # Step 10: one transaction for the application and its evidence.
+    try:
+        await applications_repository.add(session, application)
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        # Not logged: the Postgres DETAIL contains the candidate's email.
+        if _violated_constraint(error) == UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT:
+            raise ApplicationAlreadyExistsException() from None
+        raise
+    # Next (T-BE-02.06): on_application_created.
+    return CreatedApplication(application=application, tracking_token=tracking_token)

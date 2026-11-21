@@ -21,3 +21,8 @@ async def email_exists(
         .limit(1)
     )
     return row is not None
+
+
+async def add(session: AsyncSession, application: Application) -> None:
+    session.add(application)
+    await session.flush()

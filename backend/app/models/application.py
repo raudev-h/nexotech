@@ -28,6 +28,7 @@ from app.models.enums import (
 )
 from app.models.job_opening import JobOpening
 
+UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT = "uq_applications_job_opening_id_candidate_email"
 _REJECTION_REASON_VALUES = ", ".join(f"'{reason.value}'" for reason in RejectionReason)
 
 
@@ -45,7 +46,7 @@ class Application(TimestampMixin, Base):
         UniqueConstraint(
             "job_opening_id",
             "candidate_email",
-            name="uq_applications_job_opening_id_candidate_email",
+            name=UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT,
         ),
         CheckConstraint(
             "candidate_email = lower(candidate_email)", name="email_is_lowercase"

@@ -1,12 +1,13 @@
 import asyncio
 import logging
+import traceback
 from pathlib import Path
 
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app import models
 from app.db.base import Base
@@ -123,3 +124,109 @@ async def test_database_error_does_not_expose_parameter_values(migrated_database
     message = str(error.value)
     assert "no_such_column" in message  # the SQL is still reported
     assert marker not in message
+
+
+# --- driver error DETAIL (spec 002 §12, RNF-BE-29, T-BE-02.05) --------------------------
+#
+# asyncpg puts the whole failing row in the DETAIL of a CHECK / NOT NULL violation
+# ("Failing row contains (...)"). ``hide_parameters`` does not cover it: it lives in
+# the chained driver exception, so any logged traceback would leak it.
+
+PRIVATE_NAME = "Zq Secret Name"
+PRIVATE_EMAIL = "ZQ.SECRET@EXAMPLE.COM"  # uppercase: violates email_is_lowercase
+PRIVATE_GITHUB = "Zq-Secret-Gh"
+PRIVATE_GITLAB = "zq-secret-gl"
+PRIVATE_VALUES = (PRIVATE_NAME, PRIVATE_EMAIL, PRIVATE_GITHUB, PRIVATE_GITLAB)
+
+INSERT_APPLICATION = text(
+    "INSERT INTO applications (job_opening_id, candidate_name, candidate_email,"
+    " github_username, gitlab_username, repo_analysis_consent, preferred_language,"
+    " tracking_token_hash, analysis_status)"
+    " VALUES (gen_random_uuid(), :name, :email, :github, :gitlab, true, 'es',"
+    " repeat('a', 64), 'pending')"
+)
+
+
+async def provoke_check_violation(name: str = PRIVATE_NAME) -> DBAPIError:
+    engine = build_engine()
+    try:
+        async with engine.connect() as connection:
+            with pytest.raises(IntegrityError) as error:
+                await connection.execute(
+                    INSERT_APPLICATION,
+                    {
+                        "name": name,
+                        "email": PRIVATE_EMAIL,
+                        "github": PRIVATE_GITHUB,
+                        "gitlab": PRIVATE_GITLAB,
+                    },
+                )
+    finally:
+        await engine.dispose()
+    return error.value
+
+
+def full_traceback(error: BaseException) -> str:
+    return "".join(traceback.format_exception(error))
+
+
+def assert_no_candidate_data(text_: str, values=PRIVATE_VALUES) -> None:
+    for value in values:
+        assert value.lower() not in text_.lower(), value
+
+
+async def test_check_violation_traceback_has_no_candidate_data(migrated_database):
+    # spec 002 §12: the whole exception chain, not only str(IntegrityError)
+    error = await provoke_check_violation()
+    trace = full_traceback(error)
+    assert error.orig.detail is None  # SQLAlchemy's adapter copies it on translation
+    assert "email_is_lowercase" in trace  # the "what" is still reported
+    assert "applications" in trace
+    assert_no_candidate_data(trace)
+
+
+async def test_check_violation_with_multiline_value_leaks_no_continuation_line(
+    migrated_database,
+):
+    # spec 002 §12: a DETAIL that spans several lines must be stripped entirely
+    error = await provoke_check_violation(name="Zq Line One\nZq-Line-Two-Secret")
+    trace = full_traceback(error)
+    assert error.orig.detail is None
+    assert "email_is_lowercase" in trace
+    assert_no_candidate_data(trace, (*PRIVATE_VALUES, "Zq Line One", "Line-Two-Secret"))
+
+
+@pytest.mark.parametrize("logger_name", ["uvicorn.error", "app.core.exceptions"])
+async def test_logged_check_violation_leaves_no_candidate_data(
+    migrated_database, caplog, logger_name
+):
+    # spec 002 §12: uvicorn logs the traceback of an unhandled error, and
+    # app.core.exceptions logs with exc_info
+    error = await provoke_check_violation()
+    caplog.set_level(logging.DEBUG)
+    logging.getLogger(logger_name).error("request failed", exc_info=error)
+    assert "email_is_lowercase" in caplog.text
+    assert_no_candidate_data(caplog.text)
+
+
+async def test_unique_violation_keeps_its_constraint_name_for_the_409_path(
+    migrated_database,
+):
+    # plan §7.3 step 10: services.applications._violated_constraint reads
+    # ``error.orig.orig.constraint_name``; stripping DETAIL must not remove it.
+    statement = text(
+        "INSERT INTO skills (slug, name, category, learning_resources)"
+        " VALUES ('zq-dup', 'Zq Dup', 'tool',"
+        ' \'[{"title": "t", "url": "https://example.com"}]\'::jsonb)'
+    )
+    engine = build_engine()
+    try:
+        async with engine.connect() as connection:
+            await connection.begin()
+            await connection.execute(statement)
+            with pytest.raises(IntegrityError) as error:
+                await connection.execute(statement)
+            await connection.rollback()
+    finally:
+        await engine.dispose()
+    assert error.value.orig.orig.constraint_name == "uq_skills_name"

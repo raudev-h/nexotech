@@ -1,18 +1,21 @@
-"""Applications service: checks before persistence (T-BE-02.02 to T-BE-02.04).
+"""Applications service: checks and persistence (T-BE-02.02 to T-BE-02.05).
 
 Spec 002-postulaciones §10.2 steps 2 to 8: job opening, evidence source,
 duplicate email, declared skills and the external account check with a common
-deadline (§6.4, §6.5). Service-level tests, without HTTP. Persistence (later
-steps) is out of scope: no test here depends on it.
+deadline (§6.4, §6.5); then saving the application (§7, §9.1 "Al crear").
+Service-level tests, without HTTP.
 """
 
 import asyncio
+import hashlib
 import logging
+import re
 import time
 import uuid
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import (
     ApplicationAlreadyExistsException,
@@ -25,8 +28,14 @@ from app.core.exceptions import (
     RepoAnalysisConsentRequiredException,
 )
 from app.core.ports import AccountCheck, AccountCheckOutcome
-from app.models import Application
-from app.models.enums import CodeHostingProvider
+from app.models import Application, Skill, SkillEvidence
+from app.models.enums import (
+    AnalysisStatus,
+    ApplicationStage,
+    CodeHostingProvider,
+    EvidenceSource,
+    PreferredLanguage,
+)
 from app.repositories import skills as skills_repository
 from app.schemas.applications import ApplicationCreate
 from app.services import applications as applications_service
@@ -1050,3 +1059,601 @@ async def test_unavailable_result_without_timeout_adds_no_service_warning(
         github_username="zq-gh",
     )
     assert warnings_of(caplog) == []
+
+
+# --- steps 9 and 10: saving the application (T-BE-02.05) ------------------------------
+#
+# ``create`` returns ``CreatedApplication``: the saved ``Application`` as
+# ``.application`` and the plain token as ``.tracking_token``; ``unpack`` reads both.
+#
+# About the test session: ``commit()`` in the service only releases a savepoint
+# inside the test's outer transaction, and ``rollback()`` rolls back to the savepoint
+# opened by the last autobegin. So a commit makes data survive a later service
+# rollback (as in production), and anything the service did in ONE transaction is
+# undone by ONE rollback: that is what the atomicity tests rely on.
+
+URLSAFE_TOKEN = re.compile(r"^[A-Za-z0-9_-]{43}$")  # token_urlsafe(32), spec 002 §7
+
+
+def unpack(result) -> tuple[Application, str]:
+    return result.application, result.tracking_token
+
+
+async def saved_applications(db_session):
+    """Plain rows straight from the table: what Postgres stored, with no ORM
+    instance involved (so the objects ``create`` returned are never refreshed)."""
+    result = await db_session.execute(select(*Application.__table__.columns))
+    return list(result.all())
+
+
+async def evidence_of(db_session, application_id):
+    result = await db_session.execute(
+        select(*SkillEvidence.__table__.columns).where(
+            SkillEvidence.application_id == application_id
+        )
+    )
+    return list(result.all())
+
+
+async def count_evidence(db_session) -> int:
+    return await db_session.scalar(select(func.count()).select_from(SkillEvidence))
+
+
+async def apply_ok(db_session, recruiter, skills, verifier=None, **overrides):
+    """Applies to a fresh published opening; returns ``(opening, application, token)``."""
+    opening = await published_opening(db_session, recruiter, skills)
+    result = await apply(
+        db_session,
+        str(opening.id),
+        form(**overrides),
+        verifier or FakeCodeHostVerifier(),
+    )
+    application, token = unpack(result)
+    return opening, application, token
+
+
+async def test_saved_application_has_stage_received_and_the_form_data(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear" · CA-B-07-01
+    opening, application, _ = await apply_ok(
+        db_session,
+        recruiter,
+        skills,
+        candidate_name="  Lucía Gómez ",
+        candidate_email="  LUCIA@Example.com ",
+        preferred_language="en",
+        declared_skill_ids=[skills["fastapi"]],
+    )
+    [row] = await saved_applications(db_session)
+    assert row.id == application.id
+    assert row.job_opening_id == opening.id
+    assert row.stage == ApplicationStage.RECEIVED
+    assert row.candidate_name == "Lucía Gómez"
+    assert row.candidate_email == "lucia@example.com"
+    assert row.preferred_language == PreferredLanguage.EN
+    # The router (T-BE-02.07) builds ``job_opening: {id, title}`` from the result;
+    # the relationship is lazy="raise", so it must already be loaded.
+    assert application.job_opening.id == opening.id
+    assert application.job_opening.title == opening.title
+
+
+async def test_application_with_accounts_is_saved_with_analysis_pending_and_consent(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear" (pending with any account)
+    _, application, _ = await apply_ok(
+        db_session,
+        recruiter,
+        skills,
+        gitlab_username="gl.user",
+        repo_analysis_consent=True,
+    )
+    [row] = await saved_applications(db_session)
+    assert row.id == application.id
+    assert row.analysis_status == AnalysisStatus.PENDING
+    assert row.repo_analysis_consent is True
+    assert row.github_username is None
+    assert row.gitlab_username == "gl.user"
+
+
+async def test_application_without_accounts_is_saved_with_analysis_not_applicable(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear" · CA-F1-07-01
+    await apply_ok(db_session, recruiter, skills, declared_skill_ids=[skills["git"]])
+    [row] = await saved_applications(db_session)
+    assert row.analysis_status == AnalysisStatus.NOT_APPLICABLE
+    assert row.repo_analysis_consent is False
+    assert row.github_username is None
+    assert row.gitlab_username is None
+
+
+async def test_consent_true_without_accounts_is_saved_as_false(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear" · CA-API-25: reachable, the form has a declared skill
+    await apply_ok(
+        db_session,
+        recruiter,
+        skills,
+        declared_skill_ids=[skills["git"]],
+        repo_analysis_consent=True,
+    )
+    [row] = await saved_applications(db_session)
+    assert row.repo_analysis_consent is False
+
+
+async def test_canonical_github_username_is_saved_not_the_one_typed(
+    db_session, recruiter, skills
+):
+    # spec 002 CA-B-07-04: the case returned by the API
+    verifier = FakeCodeHostVerifier(
+        results={
+            (GITHUB, "octo-cat"): AccountCheck(
+                AccountCheckOutcome.VALID, canonical_username="Octo-Cat"
+            )
+        }
+    )
+    await apply_ok(
+        db_session,
+        recruiter,
+        skills,
+        verifier,
+        github_username="octo-cat",
+        repo_analysis_consent=True,
+    )
+    [row] = await saved_applications(db_session)
+    assert row.github_username == "Octo-Cat"
+    assert row.gitlab_username is None
+
+
+async def test_canonical_gitlab_username_is_saved_not_the_one_typed(
+    db_session, recruiter, skills
+):
+    # spec 002 CA-B-07-04
+    verifier = FakeCodeHostVerifier(
+        results={
+            (GITLAB, "gl.user"): AccountCheck(
+                AccountCheckOutcome.VALID, canonical_username="GL.User"
+            )
+        }
+    )
+    await apply_ok(
+        db_session,
+        recruiter,
+        skills,
+        verifier,
+        gitlab_username="gl.user",
+        repo_analysis_consent=True,
+    )
+    [row] = await saved_applications(db_session)
+    assert row.gitlab_username == "GL.User"
+    assert row.github_username is None
+
+
+async def test_both_canonical_usernames_are_saved_each_in_its_own_column(
+    db_session, recruiter, skills
+):
+    # spec 002 CA-B-07-04: no mix-up between providers
+    verifier = FakeCodeHostVerifier(
+        results={
+            (GITHUB, "gh"): AccountCheck(
+                AccountCheckOutcome.VALID, canonical_username="GH-Canonical"
+            ),
+            (GITLAB, "gl"): AccountCheck(
+                AccountCheckOutcome.VALID, canonical_username="GL-Canonical"
+            ),
+        }
+    )
+    await apply_ok(
+        db_session, recruiter, skills, verifier, repo_analysis_consent=True, **BOTH
+    )
+    [row] = await saved_applications(db_session)
+    assert row.github_username == "GH-Canonical"
+    assert row.gitlab_username == "GL-Canonical"
+
+
+# --- token (§7) ---
+
+
+async def test_create_returns_a_plain_urlsafe_256_bit_token(
+    db_session, recruiter, skills
+):
+    # spec 002 §7: secrets.token_urlsafe(32) (43 characters)
+    _, _, token = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["git"]]
+    )
+    assert URLSAFE_TOKEN.match(token)
+
+
+async def test_only_the_sha256_hex_of_the_token_is_saved(db_session, recruiter, skills):
+    # spec 002 §7 · CA-B-07-01
+    _, _, token = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["git"]]
+    )
+    [row] = await saved_applications(db_session)
+    assert row.tracking_token_hash == hashlib.sha256(token.encode()).hexdigest()
+
+
+async def test_the_plain_token_is_not_saved_in_any_column(
+    db_session, recruiter, skills
+):
+    # spec 002 §7 "solo sha256(token)", RNF-BE-05
+    _, _, token = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["git"]]
+    )
+    [row] = await saved_applications(db_session)
+    for column in Application.__table__.columns:
+        assert token not in str(getattr(row, column.key)), column.key
+
+
+async def test_two_applications_get_different_tokens_and_hashes(
+    db_session, recruiter, skills
+):
+    # spec 002 §7: 256 random bits per application
+    opening = await published_opening(db_session, recruiter, skills)
+    tokens = []
+    for email in ("uno@example.com", "dos@example.com"):
+        result = await apply(
+            db_session,
+            str(opening.id),
+            form(candidate_email=email, declared_skill_ids=[skills["git"]]),
+            FakeCodeHostVerifier(),
+        )
+        tokens.append(unpack(result)[1])
+    assert tokens[0] != tokens[1]
+    rows = await saved_applications(db_session)
+    assert len({row.tracking_token_hash for row in rows}) == 2
+
+
+# --- skill_evidence ---
+
+
+async def test_one_declared_evidence_row_is_saved_per_declared_skill(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear" · CA-F1-07-01
+    declared = [skills["fastapi"], skills["redis"], skills["linux"]]
+    _, application, _ = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=declared
+    )
+    rows = await evidence_of(db_session, application.id)
+    assert len(rows) == 3
+    assert {row.skill_id for row in rows} == set(declared)
+    assert {row.source for row in rows} == {EvidenceSource.DECLARED}
+
+
+async def test_declared_evidence_rows_have_no_repository_data(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear": "sin datos de repo"
+    _, application, _ = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["fastapi"]]
+    )
+    [row] = await evidence_of(db_session, application.id)
+    assert row.provider is None
+    assert row.repository_full_name is None
+    assert row.repository_url is None
+    assert row.file_path is None
+    assert row.evidence_url is None
+    assert row.last_activity_at is None
+
+
+async def test_application_with_account_and_declared_skills_saves_only_declared_rows(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear": accounts add no evidence until F1 runs
+    _, application, _ = await apply_ok(
+        db_session,
+        recruiter,
+        skills,
+        github_username="gh",
+        repo_analysis_consent=True,
+        declared_skill_ids=[skills["fastapi"], skills["redis"]],
+    )
+    rows = await evidence_of(db_session, application.id)
+    assert {row.skill_id for row in rows} == {skills["fastapi"], skills["redis"]}
+    assert {row.source for row in rows} == {EvidenceSource.DECLARED}
+
+
+async def test_application_with_account_and_no_skills_saves_no_evidence(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "Al crear"
+    _, application, _ = await apply_ok(
+        db_session, recruiter, skills, github_username="gh", repo_analysis_consent=True
+    )
+    assert await evidence_of(db_session, application.id) == []
+
+
+async def test_evidence_rows_are_only_saved_for_the_new_application(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1: each application owns its declared rows
+    opening = await published_opening(db_session, recruiter, skills)
+    first = unpack(
+        await apply(
+            db_session,
+            str(opening.id),
+            form(candidate_email="uno@example.com", declared_skill_ids=[skills["git"]]),
+            FakeCodeHostVerifier(),
+        )
+    )[0]
+    second = unpack(
+        await apply(
+            db_session,
+            str(opening.id),
+            form(
+                candidate_email="dos@example.com",
+                declared_skill_ids=[skills["redis"], skills["linux"]],
+            ),
+            FakeCodeHostVerifier(),
+        )
+    )[0]
+    assert {r.skill_id for r in await evidence_of(db_session, first.id)} == {
+        skills["git"]
+    }
+    assert {r.skill_id for r in await evidence_of(db_session, second.id)} == {
+        skills["redis"],
+        skills["linux"],
+    }
+
+
+# --- one transaction and the unique email race (§10.2 step 10) ---
+
+
+class DeletesSkillVerifier(FakeCodeHostVerifier):
+    """Deletes a catalog skill while the external call is in flight.
+
+    The declared skill passed step 6 (it existed); by step 10 it is gone, so the
+    ``skill_evidence`` insert fails on its foreign key. Committed, like another
+    request would: in the test session that is a released savepoint, so it
+    survives the service's rollback.
+    """
+
+    def __init__(self, session, skill_id) -> None:
+        super().__init__()
+        self.session = session
+        self.skill_id = skill_id
+
+    async def verify(self, provider, username):
+        await self.session.execute(delete(Skill).where(Skill.id == self.skill_id))
+        await self.session.commit()
+        return await super().verify(provider, username)
+
+
+async def test_failing_skill_evidence_insert_does_not_save_the_application(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.1 "una sola transacción", plan §7.3 step 10. If the service
+    # committed the application before the evidence, it would stay (a released
+    # savepoint); one transaction means one rollback undoes both.
+    # spec 002 §10.2 "cualquier otro se relanza": the FK violation is an
+    # IntegrityError of another constraint, so it is not turned into a 409.
+    opening = await published_opening(db_session, recruiter, skills)
+    verifier = DeletesSkillVerifier(db_session, skills["redis"])
+    with pytest.raises(IntegrityError) as excinfo:
+        await apply(
+            db_session,
+            str(opening.id),
+            form(
+                github_username="gh",
+                repo_analysis_consent=True,
+                declared_skill_ids=[skills["fastapi"], skills["redis"]],
+            ),
+            verifier,
+        )
+    # The failure comes from step 10 (the evidence insert), not from elsewhere.
+    constraint = excinfo.value.orig.orig.constraint_name
+    assert constraint == "fk_skill_evidence_skill_id_skills"
+    await db_session.rollback()  # like get_session on a failed request
+    assert await count_applications(db_session) == 0
+    assert await count_evidence(db_session) == 0
+
+
+async def test_duplicate_tracking_token_hash_is_reraised_not_a_conflict(
+    db_session, recruiter, skills, monkeypatch
+):
+    # spec 002 §10.2 "cualquier otro se relanza": a unique violation of
+    # ``tracking_token_hash`` is also an IntegrityError but not the email one. The
+    # generator is forced to repeat a token already in use.
+    opening = await published_opening(db_session, recruiter, skills)
+    existing = await add_application(db_session, opening.id, "otra@example.com")
+    existing.tracking_token_hash = hashlib.sha256(b"repeated").hexdigest()
+    await db_session.flush()
+    monkeypatch.setattr("secrets.token_urlsafe", lambda nbytes=None: "repeated")
+    with pytest.raises(IntegrityError):
+        await apply(
+            db_session,
+            str(opening.id),
+            form(declared_skill_ids=[skills["git"]]),
+            FakeCodeHostVerifier(),
+        )
+    await db_session.rollback()
+    assert await count_applications(db_session) == 1
+
+
+class RacingVerifier(FakeCodeHostVerifier):
+    """Another request saves the same email while this one calls the code host."""
+
+    def __init__(self, session, job_opening_id, email) -> None:
+        super().__init__()
+        self.session = session
+        self.job_opening_id = job_opening_id
+        self.email = email
+
+    async def verify(self, provider, username):
+        await add_application(self.session, self.job_opening_id, self.email)
+        await self.session.commit()
+        return await super().verify(provider, username)
+
+
+async def test_duplicate_email_appearing_after_the_check_raises_already_exists(
+    db_session, recruiter, skills
+):
+    # spec 002 §10.2 step 5 vs step 10 · CA-B-07-09 (concurrent part): the step 5
+    # check passes, the other request commits during the external call, and the
+    # unique constraint catches ours -> 409, never an IntegrityError / 500.
+    opening = await published_opening(db_session, recruiter, skills)
+    verifier = RacingVerifier(db_session, opening.id, "lucia@example.com")
+    with pytest.raises(ApplicationAlreadyExistsException):
+        await apply(
+            db_session,
+            str(opening.id),
+            form(
+                github_username="gh",
+                repo_analysis_consent=True,
+                declared_skill_ids=[skills["fastapi"]],
+            ),
+            verifier,
+        )
+    await db_session.rollback()  # like get_session on a failed request
+    [survivor] = await saved_applications(db_session)  # only the other request's
+    assert survivor.candidate_email == "lucia@example.com"
+    assert survivor.github_username is None
+    assert await count_evidence(db_session) == 0
+
+
+# --- nothing saved on an earlier failure (steps 2 to 8) ---
+
+
+async def assert_nothing_saved(db_session, applications=0):
+    assert await count_applications(db_session) == applications
+    assert await count_evidence(db_session) == 0
+
+
+async def test_unknown_or_draft_job_opening_saves_nothing(
+    db_session, recruiter, skills
+):
+    # spec 002 §10.2 step 2 (404)
+    draft = await draft_opening(db_session, recruiter, skills)
+    for raw_id in (MISSING_ID, str(draft.id)):
+        with pytest.raises(JobOpeningNotFoundException):
+            await apply(
+                db_session,
+                raw_id,
+                form(declared_skill_ids=[skills["git"]]),
+                FakeCodeHostVerifier(),
+            )
+    await assert_nothing_saved(db_session)
+
+
+async def test_closed_job_opening_saves_nothing(db_session, recruiter, skills):
+    # spec 002 §10.2 step 3 (409)
+    opening = await closed_opening(db_session, recruiter, skills)
+    with pytest.raises(JobOpeningNotAcceptingApplicationsException):
+        await apply(
+            db_session,
+            str(opening.id),
+            form(declared_skill_ids=[skills["git"]]),
+            FakeCodeHostVerifier(),
+        )
+    await assert_nothing_saved(db_session)
+
+
+async def test_duplicate_email_saves_no_second_application_or_evidence(
+    db_session, recruiter, skills
+):
+    # spec 002 §10.2 step 5 (409): "no se guarda nada"
+    opening = await published_opening(db_session, recruiter, skills)
+    await add_application(db_session, opening.id)
+    with pytest.raises(ApplicationAlreadyExistsException):
+        await apply(
+            db_session,
+            str(opening.id),
+            form(declared_skill_ids=[skills["git"]]),
+            FakeCodeHostVerifier(),
+        )
+    await assert_nothing_saved(db_session, applications=1)
+
+
+async def test_missing_evidence_or_consent_or_invalid_skills_save_nothing(
+    db_session, recruiter, skills
+):
+    # spec 002 §10.2 steps 4 and 6 (422)
+    opening = await published_opening(db_session, recruiter, skills)
+    cases = [
+        (ApplicationRequiresEvidenceSourceException, {}),
+        (RepoAnalysisConsentRequiredException, {"github_username": "gh"}),
+        (InvalidDeclaredSkillsException, {"declared_skill_ids": [uuid.uuid4()]}),
+    ]
+    for exception_type, overrides in cases:
+        with pytest.raises(exception_type):
+            await apply(
+                db_session, str(opening.id), form(**overrides), FakeCodeHostVerifier()
+            )
+    await assert_nothing_saved(db_session)
+
+
+async def test_account_checks_failing_save_nothing_even_with_declared_skills(
+    db_session, recruiter, skills
+):
+    # spec 002 §10.2 step 8 (422 and 503): declared skills are not saved either
+    opening = await published_opening(db_session, recruiter, skills)
+    cases = [
+        (InvalidCodeHostAccountsException, NOT_FOUND),
+        (CodeHostUnavailableException, UNAVAILABLE),
+    ]
+    for exception_type, outcome in cases:
+        verifier = FakeCodeHostVerifier(results={(GITHUB, "gh"): outcome})
+        with pytest.raises(exception_type):
+            await apply(
+                db_session,
+                str(opening.id),
+                form(
+                    github_username="gh",
+                    repo_analysis_consent=True,
+                    declared_skill_ids=[skills["fastapi"]],
+                ),
+                verifier,
+            )
+    await assert_nothing_saved(db_session)
+
+
+# --- privacy (§12) ---
+
+
+async def test_a_successful_application_logs_no_personal_data_or_token(
+    db_session, recruiter, skills, caplog
+):
+    # spec 002 §12, RNF-BE-29: nothing personal and no token, at any level. Only
+    # the application's own loggers are inspected: ``caplog.set_level(DEBUG)`` on
+    # root also enables ``sqlalchemy.engine`` INFO logging, and the fixture engine
+    # is not built with ``hide_parameters`` (production logs neither).
+    opening = await published_opening(db_session, recruiter, skills)
+    verifier = FakeCodeHostVerifier(
+        results={
+            (GITHUB, "zq-priv-gh"): AccountCheck(
+                AccountCheckOutcome.VALID, canonical_username="ZQ-Canonical-GH"
+            )
+        }
+    )
+    caplog.set_level(logging.DEBUG)
+    result = await apply(
+        db_session,
+        str(opening.id),
+        form(
+            candidate_name="Zq Privada Nombre",
+            candidate_email="zq.privado@example.com",
+            github_username="zq-priv-gh",
+            repo_analysis_consent=True,
+            declared_skill_ids=[skills["fastapi"]],
+        ),
+        verifier,
+    )
+    _, token = unpack(result)
+    app_text = "\n".join(
+        record.getMessage() + " " + str(record.args)
+        for record in caplog.records
+        if record.name.startswith("app")
+    )
+    for private in (
+        token,
+        hashlib.sha256(token.encode()).hexdigest(),
+        "zq.privado@example.com",
+        "Zq Privada Nombre",
+        "zq-priv-gh",
+        "ZQ-Canonical-GH",
+    ):
+        assert private not in app_text

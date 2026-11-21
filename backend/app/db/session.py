@@ -14,7 +14,8 @@ from collections.abc import AsyncIterator
 from functools import lru_cache
 from typing import Any
 
-from sqlalchemy.engine import make_url
+from sqlalchemy import event
+from sqlalchemy.engine import ExceptionContext, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -58,8 +59,25 @@ def build_engine(**engine_options: Any) -> AsyncEngine:
     engine = create_async_engine(database_url, **options)
     if make_url(database_url).port != TRANSACTION_POOLER_PORT:
         _use_single_round_trip_ping(engine)
+    event.listen(engine.sync_engine, "handle_error", _strip_error_detail)
     instrument(engine)
     return engine
+
+
+def _strip_error_detail(context: ExceptionContext) -> None:
+    """Clear the Postgres DETAIL of the driver error (RNF-BE-29).
+
+    ``hide_parameters`` is not enough: for CHECK / NOT NULL violations
+    Postgres puts the whole failing row (name, email, usernames) in DETAIL,
+    and asyncpg's ``str()`` appends it, so any logged traceback would leak it.
+    The primary message and ``constraint_name`` are kept.
+    """
+    # Two copies: the adapter copies ``detail`` when it translates the error.
+    adapter_error = context.original_exception
+    driver_error = getattr(adapter_error, "orig", None)
+    for error in (adapter_error, driver_error):
+        if getattr(error, "detail", None) is not None:
+            error.detail = None
 
 
 def _use_single_round_trip_ping(engine: AsyncEngine) -> None:
