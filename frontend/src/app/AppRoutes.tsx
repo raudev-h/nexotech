@@ -1,3 +1,4 @@
+import { TrackingPage } from '../features/applications/TrackingPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { JobPostingDetailPage } from '../features/job-postings/JobPostingDetailPage'
 import { JobPostingEditPage } from '../features/job-postings/JobPostingEditPage'
@@ -19,6 +20,8 @@ export function AppRoutes() {
       return <PublicJobListPage />
     case 'publicJobDetail':
       return <PublicJobDetailPage key={match.params.id} />
+    case 'tracking':
+      return <TrackingPage />
     case 'login':
       return (
         <div data-route="login">

@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
 
 ## Convenciones
 
@@ -172,17 +172,17 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
 
 ## Fase 23 · Seguimiento
 
-- [ ] **T-FE-23.01 · Página de seguimiento: enlace no válido**
+- [x] **T-FE-23.01 · Página de seguimiento: enlace no válido**
   - RF: RF-B-08 (CA-B-08-06).
   - Depende de: T-FE-19.01, T-FE-19.03, T-FE-19.06.
   - Hecho cuando: `/tracking` sin fragmento (o con `#` solo) muestra "enlace no válido" sin botón de reintento, MSW no recibe ninguna petición, y el título del documento es el genérico `tracking.title`.
 
-- [ ] **T-FE-23.02 · Seguimiento cargado** ⛔ Backend fase 3
+- [x] **T-FE-23.02 · Seguimiento cargado** ⛔ Backend fase 3
   - RF: RF-B-08 (CA-B-08-01).
   - Depende de: T-FE-23.01, T-FE-20.06.
   - Hecho cuando: un test con `/tracking#<token>` comprueba que se ven el título de la vacante, la fecha con `Intl` en el idioma activo, la etapa visible traducida (`received`, `in_review` y `rejected`) y las habilidades declaradas; y que, al cambiar de idioma, cambian la etapa y la fecha pero no el título.
 
-- [ ] **T-FE-23.03 · `404`, errores y cambio de fragmento**
+- [x] **T-FE-23.03 · `404`, errores y cambio de fragmento**
   - RF: RF-B-08 (CA-B-08-06).
   - Depende de: T-FE-23.02.
   - Hecho cuando: un test comprueba que `404` muestra "enlace no válido" sin reintento; que `500` y un error de red muestran un error con reintento que vuelve a pedir; y que, al cambiar el fragmento (`hashchange`), se pide con el token nuevo.
