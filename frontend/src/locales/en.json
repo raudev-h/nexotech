@@ -379,6 +379,8 @@
       "stageChanged": "Stage updated.",
       "rejected": "Application rejected.",
       "conflict": "Someone else just changed this application. Here's its current state."
-    }
+    },
+    "backToJob": "Back to the job posting",
+    "loadingMore": "Loading more…"
   }
 }

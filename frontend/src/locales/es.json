@@ -379,6 +379,8 @@
       "stageChanged": "Etapa actualizada.",
       "rejected": "Postulación descartada.",
       "conflict": "Otra persona cambió esta postulación hace un momento. Te mostramos su estado actual."
-    }
+    },
+    "backToJob": "Volver a la vacante",
+    "loadingMore": "Cargando más…"
   }
 }

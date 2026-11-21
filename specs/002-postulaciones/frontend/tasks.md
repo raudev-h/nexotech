@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. Fase 24 hecha (20 nov): listado de postulaciones del panel con filtro y "Cargar más"; `npm run test` (90 archivos, 979 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
 
 ## Convenciones
 
@@ -189,32 +189,32 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
 
 ## Fase 24 · Panel: listado
 
-- [ ] **T-FE-24.01 · Etiquetas y badge de etapa**
+- [x] **T-FE-24.01 · Etiquetas y badge de etapa**
   - RF: RF-B-09.
   - Depende de: T-FE-19.07.
   - Hecho cuando: un test de `StageBadge` comprueba que las cinco etapas muestran su texto en los dos idiomas, que el color no es la única pista (texto visible) y que `stageLabels` cubre las cinco etapas y los cuatro motivos.
 
-- [ ] **T-FE-24.02 · Página de listado** ⛔ Backend fase 4
+- [x] **T-FE-24.02 · Página de listado** ⛔ Backend fase 4
   - RF: RF-B-09 (CA-B-09-01).
   - Depende de: T-FE-19.01, T-FE-20.07, T-FE-24.01.
   - Hecho cuando: un test comprueba que `/panel/jobs/:id/applications` (dentro de `ProtectedRoute`) muestra el título de la vacante y una fila por postulación en el orden de la API, con nombre, fecha `Intl`, etapa y usuarios, y sin email; que cada fila enlaza a `/panel/applications/:id`; que hay un estado vacío; y que `404 job_opening_not_found` muestra no encontrada.
 
-- [ ] **T-FE-24.03 · "Cargar más"**
+- [x] **T-FE-24.03 · "Cargar más"**
   - RF: RF-B-09 (CA-B-09-01).
   - Depende de: T-FE-24.02.
   - Hecho cuando: un test con 25 postulaciones y `page_size` 20 comprueba que se ven 20, que "Cargar más" añade las 5 restantes sin repetir ninguna y que el botón desaparece al llegar a `total`.
 
-- [ ] **T-FE-24.04 · Filtro por etapa**
+- [x] **T-FE-24.04 · Filtro por etapa**
   - RF: RF-B-09 (CA-B-09-02).
   - Depende de: T-FE-19.04, T-FE-24.03.
   - Hecho cuando: un test comprueba que elegir `interview` pone `?stage=interview` en la URL, que la petición lleva ese filtro, que la lista vuelve a la página 1 y que, al recargar con `?stage=interview`, el filtro se mantiene. "Todas" quita el parámetro.
 
-- [ ] **T-FE-24.05 · Enlace desde la vacante y vacante cerrada**
+- [x] **T-FE-24.05 · Enlace desde la vacante y vacante cerrada**
   - RF: RF-B-09 (CA-B-09-06).
   - Depende de: T-FE-24.02.
   - Hecho cuando: un test comprueba que `JobPostingDetailPage` muestra "Ver postulaciones" con `published` y con `closed`, pero no con `draft`, y que el listado de una vacante `closed` se carga. Los tests de 001 siguen pasando.
 
-- [ ] **T-FE-24.06 · Rutas nuevas protegidas**
+- [x] **T-FE-24.06 · Rutas nuevas protegidas**
   - RF: RF-B-09; CA-API-32 (reflejo).
   - Depende de: T-FE-24.02.
   - Hecho cuando: `ProtectedRoute.test.tsx` (o `global401.test.tsx`) comprueba que `/panel/jobs/:id/applications` y `/panel/applications/:id` sin sesión redirigen a `/login?returnTo=…`, y que un `401` durante la carga limpia la sesión.
