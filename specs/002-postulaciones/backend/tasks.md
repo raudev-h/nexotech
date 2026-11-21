@@ -98,7 +98,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 ## Fase 2 · Crear la postulación
 
-- [ ] **T-BE-02.01 · Esquema de entrada**
+- [x] **T-BE-02.01 · Esquema de entrada**
   - RF: RF-B-07; CA-API-23, CA-API-24 (formato); spec §10.1.
   - Depende de: T-BE-00.07.
   - Hecho cuando: `schemas/applications.py` define `CandidateName`, `CandidateEmail`, `GitHubUsername`, `GitLabUsername` y `ApplicationCreate` (`extra="forbid"`); tests del esquema: nombre vacío, de 101 caracteres o con HTML; email con espacios y mayúsculas → recortado y en minúsculas; usuario con `/` o espacios; `""` → `None`; `declared_skill_ids: null` y elemento no UUID rechazados; campo desconocido rechazado.

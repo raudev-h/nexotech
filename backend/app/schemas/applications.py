@@ -1,0 +1,97 @@
+"""Applications: input validation of the candidate form (spec 002 §10.1).
+
+Text rules reuse the pieces of the job opening schemas (``Title``,
+``Location``). Rules that need the database or an external call (skills that
+exist, accounts that exist, job opening status) live in
+``services/applications.py``.
+"""
+
+import uuid
+from typing import Annotated
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+)
+
+from app.models.enums import PreferredLanguage
+from app.schemas.common import NoNullCharacter, reject_html
+
+CANDIDATE_NAME_MAX_LENGTH = 100
+CANDIDATE_EMAIL_MAX_LENGTH = 254
+GITHUB_USERNAME_MAX_LENGTH = 39
+GITLAB_USERNAME_MIN_LENGTH = 2
+GITLAB_USERNAME_MAX_LENGTH = 255
+
+
+def _empty_string_to_none(value: object) -> object:
+    # Unlike ``common.blank_to_none`` (``value or None``), this runs before the
+    # type check, so False, 0 or [] must not be turned into None: only "" is.
+    return None if value == "" else value
+
+
+def _normalize_email(value: object) -> object:
+    # Lowercasing before EmailStr gives the same result as trim -> EmailStr -> lower.
+    return value.strip().lower() if isinstance(value, str) else value
+
+
+# Same pieces as ``Title`` in job_openings.py, with the 1-100 length of the form.
+CandidateName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=CANDIDATE_NAME_MAX_LENGTH
+    ),
+    NoNullCharacter,
+    AfterValidator(reject_html),
+]
+CandidateEmail = Annotated[
+    EmailStr,
+    BeforeValidator(_normalize_email),
+    Field(max_length=CANDIDATE_EMAIL_MAX_LENGTH),
+]
+# Like ``Location``, an empty username is None; the BeforeValidator makes that
+# happen before the pattern and length checks. Usernames are not trimmed: a
+# space is rejected by the pattern.
+GitHubUsername = Annotated[
+    Annotated[
+        str,
+        StringConstraints(
+            min_length=1,
+            max_length=GITHUB_USERNAME_MAX_LENGTH,
+            pattern=r"^[A-Za-z0-9-]+$",
+        ),
+    ]
+    | None,
+    BeforeValidator(_empty_string_to_none),
+]
+GitLabUsername = Annotated[
+    Annotated[
+        str,
+        StringConstraints(
+            min_length=GITLAB_USERNAME_MIN_LENGTH,
+            max_length=GITLAB_USERNAME_MAX_LENGTH,
+            pattern=r"^[A-Za-z0-9_.-]+$",
+        ),
+    ]
+    | None,
+    BeforeValidator(_empty_string_to_none),
+]
+
+
+class ApplicationCreate(BaseModel):
+    """Candidate application form. Unknown fields are rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_name: CandidateName
+    candidate_email: CandidateEmail
+    github_username: GitHubUsername = None
+    gitlab_username: GitLabUsername = None
+    declared_skill_ids: list[uuid.UUID] = []
+    preferred_language: PreferredLanguage
+    repo_analysis_consent: bool = False
