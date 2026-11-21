@@ -216,7 +216,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 - [ ] **T-BE-07.01 · Contrato y aviso al frontend**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: todas las anteriores.
-  - Hecho cuando: las rutas nuevas declaran modelo de respuesta y `ErrorResponse` en sus errores; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de rutas, esquemas y códigos (plan §6 y §10) para su plan del frontend; el aviso incluye que el esquema de `ApplicationCreate` publica `minLength` en `github_username`/`gitlab_username` aunque la API acepta `""` como `null` (CA-API-24), por si el formulario valida contra el esquema (revisión de T-BE-02.07).
+  - Hecho cuando: las rutas nuevas declaran modelo de respuesta y `ErrorResponse` en sus errores; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de rutas, esquemas y códigos (plan §6 y §10) para su plan del frontend; el aviso incluye que el esquema de `ApplicationCreate` publica `minLength` en `github_username`/`gitlab_username` aunque la API acepta `""` como `null` (CA-API-24), por si el formulario valida contra el esquema (revisión de T-BE-02.07), y que el tipo generado marca `declared_skill_ids` y `repo_analysis_consent` como obligatorios (tienen valor por defecto), así que el formulario debe enviarlos siempre (revisión de la fase 2).
 
 - [ ] **T-BE-07.02 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25.
@@ -237,7 +237,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 | RF | Criterios | Tareas |
 |---|---|---|
-| RF-B-07 | CA-B-07-01 a 12 | 01.03, 02.02 a 02.06, 06.02 |
+| RF-B-07 | CA-B-07-01 a 12 | 01.03, 02.02 a 02.07, 06.02 |
 | RF-B-08 | CA-B-08-01 a 05 | 00.05, 03.01 a 03.03 |
 | RF-B-09 | CA-B-09-01 a 06 | 04.01, 05.01, 05.02, 06.03 |
 | RF-F1-07 | CA-F1-07-01, 02 | 02.03, 02.05 |

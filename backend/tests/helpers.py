@@ -1,4 +1,4 @@
-"""Builders shared by the job opening tests."""
+"""Builders shared by the job opening and application tests."""
 
 import uuid
 
@@ -39,6 +39,22 @@ async def create(
     )
 
 
+async def published_opening(
+    db_session, recruiter: Recruiter, skills: dict[str, uuid.UUID]
+) -> JobOpening:
+    opening = await create(db_session, recruiter, skills)
+    await job_openings_service.publish(db_session, str(opening.id))
+    return opening
+
+
+async def closed_opening(
+    db_session, recruiter: Recruiter, skills: dict[str, uuid.UUID]
+) -> JobOpening:
+    opening = await published_opening(db_session, recruiter, skills)
+    await job_openings_service.close(db_session, str(opening.id))
+    return opening
+
+
 def asgi_client(app: FastAPI) -> AsyncClient:
     """In-process HTTP client (replaces Starlette's deprecated TestClient)."""
     return AsyncClient(
@@ -50,7 +66,7 @@ def asgi_client(app: FastAPI) -> AsyncClient:
 async def add_application(
     db_session, job_opening_id: uuid.UUID, email: str = "lucia@example.com"
 ) -> Application:
-    """Insert an application straight with the model (no service yet).
+    """Insert an application straight with the model (bypasses the service).
 
     The database stores emails in lowercase (``email_is_lowercase``), so ``email``
     must already be lowercase.

@@ -26,7 +26,7 @@ from app.models.enums import (
 from app.services import applications as applications_service
 from app.services import job_openings as job_openings_service
 from tests.fakes import FakeCodeHostVerifier
-from tests.helpers import add_application, create
+from tests.helpers import add_application, create, published_opening
 
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
 EMAIL = "Lucia@Example.com"
@@ -54,8 +54,7 @@ class OpeningRef:
 
 @pytest.fixture
 async def opening(db_session, recruiter, skills):
-    job_opening = await create(db_session, recruiter, skills)
-    await job_openings_service.publish(db_session, str(job_opening.id))
+    job_opening = await published_opening(db_session, recruiter, skills)
     # Plain values: the client fixture rolls the session back when a request
     # fails, which expires ORM objects, so tests must not touch them afterwards.
     return OpeningRef(id=job_opening.id, title=job_opening.title)
@@ -243,8 +242,7 @@ async def test_format_errors_return_422_with_their_code_and_do_not_call_the_prov
     data = response.json()
     assert data["code"] == code
     assert field in data["fields"]
-    if field_code is not None:
-        assert data["fields"][field] == [field_code]
+    assert data["fields"][field] == [field_code]
     assert verifier.calls == []
     assert await stored(db_session) == []
 
@@ -426,7 +424,7 @@ async def test_unavailable_provider_returns_503_with_the_affected_field(
     assert await stored(db_session) == []
 
 
-# --- end to end: CA-API-24, CA-API-25, CA-B-04, CA-B-07-12 -------------------------
+# --- end to end: CA-API-24, CA-API-25, CA-B-07-04, CA-B-07-12 -------------------------
 
 
 async def test_empty_usernames_are_null_and_email_is_stored_lowercase(

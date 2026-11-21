@@ -142,9 +142,9 @@ Tipos de entrada (§10.1):
 | Tipo | Definición |
 |---|---|
 | `CandidateName` | Como `Title`: `strip_whitespace`, 1–100, `NoNullCharacter`, `reject_html` |
-| `CandidateEmail` | Recorte de espacios (`BeforeValidator`) → `EmailStr` (≤ 254) → minúsculas (`AfterValidator`) |
-| `GitHubUsername` | `^[A-Za-z0-9-]{1,39}$`, con `""` → `None` (`blank_to_none`, como `Location`) |
-| `GitLabUsername` | `^[A-Za-z0-9_.-]{2,255}$`, con `""` → `None` |
+| `CandidateEmail` | Recorte de espacios y minúsculas (`BeforeValidator`) → `EmailStr` (≤ 254) |
+| `GitHubUsername` | `^[A-Za-z0-9-]{1,39}$`, con `""` → `None` en un `BeforeValidator` (antes que `min_length` y `pattern`, que rechazarían `""`) |
+| `GitLabUsername` | `^[A-Za-z0-9_.-]{2,255}$`, con `""` → `None` (mismo `BeforeValidator`) |
 | `InternalNote` | Como `Location`: recorte, vacía → `None`, ≤ 2000, `NoNullCharacter`, `reject_html` |
 
 Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no puede alterar la ruta de la petición a GitHub. En GitLab va en `params=` de `httpx`, que lo codifica.

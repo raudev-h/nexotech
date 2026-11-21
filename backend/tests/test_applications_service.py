@@ -1,9 +1,9 @@
-"""Applications service: checks and persistence (T-BE-02.02 to T-BE-02.05).
+"""Applications service (T-BE-02.02 to T-BE-02.06).
 
-Spec 002-postulaciones §10.2 steps 2 to 8: job opening, evidence source,
-duplicate email, declared skills and the external account check with a common
-deadline (§6.4, §6.5); then saving the application (§7, §9.1 "Al crear").
-Service-level tests, without HTTP.
+Steps 2 to 11 of plan §7.3 (spec 002-postulaciones §10.2, §9.1 "Al crear"):
+job opening, evidence source, duplicate email, declared skills, the external
+account check with a common deadline (§6.4, §6.5), saving the application and
+the ``on_application_created`` hook. Service-level tests, without HTTP.
 """
 
 import asyncio
@@ -39,9 +39,8 @@ from app.models.enums import (
 from app.repositories import skills as skills_repository
 from app.schemas.applications import ApplicationCreate
 from app.services import applications as applications_service
-from app.services import job_openings as job_openings_service
 from tests.fakes import FakeCodeHostVerifier
-from tests.helpers import add_application, create
+from tests.helpers import add_application, closed_opening, create, published_opening
 
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
 
@@ -59,18 +58,6 @@ async def draft_opening(db_session, recruiter, skills):
     return await create(db_session, recruiter, skills)
 
 
-async def published_opening(db_session, recruiter, skills):
-    opening = await draft_opening(db_session, recruiter, skills)
-    await job_openings_service.publish(db_session, str(opening.id))
-    return opening
-
-
-async def closed_opening(db_session, recruiter, skills):
-    opening = await published_opening(db_session, recruiter, skills)
-    await job_openings_service.close(db_session, str(opening.id))
-    return opening
-
-
 async def apply(db_session, raw_id: str, data: ApplicationCreate, verifier):
     return await applications_service.create(db_session, raw_id, data, verifier)
 
@@ -81,7 +68,7 @@ async def apply(db_session, raw_id: str, data: ApplicationCreate, verifier):
 async def test_apply_to_nonexistent_job_opening_raises_job_opening_not_found(
     db_session,
 ):
-    # spec 002 §10.2 step 2 · CA-B-07-02
+    # spec 002 §10.2 step 2 · CA-API-21
     verifier = FakeCodeHostVerifier()
     with pytest.raises(JobOpeningNotFoundException):
         await apply(db_session, MISSING_ID, form(github_username="octocat"), verifier)
@@ -91,7 +78,7 @@ async def test_apply_to_nonexistent_job_opening_raises_job_opening_not_found(
 async def test_apply_to_draft_job_opening_raises_job_opening_not_found(
     db_session, recruiter, skills
 ):
-    # spec 002 §10.2 step 2 · CA-B-07-02
+    # spec 002 §10.2 step 2 · CA-API-21
     opening = await draft_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier()
     with pytest.raises(JobOpeningNotFoundException):
@@ -142,7 +129,7 @@ async def test_draft_job_opening_takes_precedence_over_missing_evidence(
 async def test_apply_to_closed_job_opening_raises_not_accepting_applications(
     db_session, recruiter, skills
 ):
-    # spec 002 §10.2 step 3 · CA-B-07-03
+    # spec 002 §10.2 step 3 · CA-API-21
     opening = await closed_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier()
     with pytest.raises(JobOpeningNotAcceptingApplicationsException):
@@ -185,7 +172,7 @@ async def test_closed_job_opening_takes_precedence_over_missing_consent(
 async def test_apply_without_accounts_or_skills_raises_requires_evidence_source(
     db_session, recruiter, skills
 ):
-    # spec 002 §10.2 step 4 · CA-API-21
+    # spec 002 §10.2 step 4 · CA-B-07-02
     opening = await published_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier()
     with pytest.raises(ApplicationRequiresEvidenceSourceException):
@@ -295,7 +282,7 @@ async def test_declared_skill_without_accounts_passes_steps_2_to_4(
 
 async def test_account_with_consent_passes_steps_2_to_4(db_session, recruiter, skills):
     # spec 002 §10.2 step 4: an account with consent is a valid evidence source.
-    # The double returns valid for it so this holds once the external check exists.
+    # The double returns valid for it so this holds with the external check.
     opening = await published_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier(
         results={
@@ -944,7 +931,7 @@ class TransactionRecordingVerifier(FakeCodeHostVerifier):
 async def test_read_transaction_is_closed_before_calling_the_verifier(
     db_session, recruiter, skills
 ):
-    # spec 002 §10.2 step 7 / plan §7.3 (P-05): no DB transaction held open during
+    # spec 002 §10.2 step 7 / plan §7.3 step 7 (P-05): no DB transaction held open during
     # the external call. In the test session ``commit()`` releases a savepoint and
     # the session autobegins again only on the next query, so
     # ``in_transaction()`` is False exactly when the service committed (or rolled
@@ -1400,13 +1387,13 @@ async def test_evidence_rows_are_only_saved_for_the_new_application(
     }
 
 
-# --- one transaction and the unique email race (§10.2 step 10) ---
+# --- one transaction and the unique email race (plan §7.3 step 10) ---
 
 
 class DeletesSkillVerifier(FakeCodeHostVerifier):
     """Deletes a catalog skill while the external call is in flight.
 
-    The declared skill passed step 6 (it existed); by step 10 it is gone, so the
+    The declared skill passed step 6 (it existed); by plan §7.3 step 10 it is gone, so the
     ``skill_evidence`` insert fails on its foreign key. Committed, like another
     request would: in the test session that is a released savepoint, so it
     survives the service's rollback.
@@ -1492,7 +1479,7 @@ class RacingVerifier(FakeCodeHostVerifier):
 async def test_duplicate_email_appearing_after_the_check_raises_already_exists(
     db_session, recruiter, skills
 ):
-    # spec 002 §10.2 step 5 vs step 10 · CA-B-07-09 (concurrent part): the step 5
+    # spec 002 §10.2 step 5 vs plan §7.3 step 10 · CA-B-07-09 (concurrent part): the step 5
     # check passes, the other request commits during the external call, and the
     # unique constraint catches ours -> 409, never an IntegrityError / 500.
     opening = await published_opening(db_session, recruiter, skills)
@@ -1589,7 +1576,7 @@ async def test_missing_evidence_or_consent_or_invalid_skills_save_nothing(
 async def test_account_checks_failing_save_nothing_even_with_declared_skills(
     db_session, recruiter, skills
 ):
-    # spec 002 §10.2 step 8 (422 and 503): declared skills are not saved either
+    # spec 002 §10.2 step 7 (422 and 503): declared skills are not saved either
     opening = await published_opening(db_session, recruiter, skills)
     cases = [
         (InvalidCodeHostAccountsException, NOT_FOUND),
@@ -1750,7 +1737,7 @@ async def test_on_application_created_is_not_called_on_duplicate_email(
 async def test_on_application_created_is_not_called_on_the_duplicate_email_race(
     db_session, recruiter, skills, created_hook
 ):
-    # spec 002 §4, §10.2 step 10: the 409 from the unique constraint
+    # spec 002 §4, plan §7.3 step 10: the 409 from the unique constraint
     calls = created_hook
     opening = await published_opening(db_session, recruiter, skills)
     verifier = RacingVerifier(db_session, opening.id, "lucia@example.com")

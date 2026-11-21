@@ -1,4 +1,4 @@
-"""Application rules (spec 002-postulaciones §10.2)."""
+"""Application rules (spec 002-postulaciones §10.2, plan §7.3)."""
 
 import asyncio
 import logging
@@ -155,7 +155,7 @@ async def create(
     data: ApplicationCreate,
     verifier: CodeHostVerifier,
 ) -> CreatedApplication:
-    """Steps 2 to 11 of §10.2: checks, then the application and its declared
+    """Steps 2 to 11 of plan §7.3 (order of spec §10.2): checks, then the application and its declared
     skills in one transaction, then the post-commit hook when there are accounts.
     The tracking token is returned in plain only here."""
     # Step 2: a malformed id, a missing opening and a draft are all a 404.

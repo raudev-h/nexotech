@@ -1,4 +1,5 @@
-"""Applications: input validation of the candidate form (spec 002 §10.1).
+"""Applications: input validation of the candidate form (spec 002 §10.1) and
+the output shapes of the create response (§9.1).
 
 Text rules reuse the pieces of the job opening schemas (``Title``,
 ``Location``). Rules that need the database or an external call (skills that
