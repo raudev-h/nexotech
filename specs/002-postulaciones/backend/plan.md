@@ -282,3 +282,40 @@ Frontend: CA-B-07-13, CA-B-07-14, CA-B-08-06, CA-B-08-07, CA-B-09-07 y CA-F6-01-
 ## 15. Al cerrar la rama
 
 - Borrar de `specs/000-mvp/rf.md` §10 la fila de RF-B-11 (docstrings de H-30), que esta rama resuelve. La propia fila dice que va con el código. Recomiendo hacerlo en este MR, en un commit `docs:` aparte, porque es una línea y depende del código.
+
+## 16. Refactor: quitar GitLab (spec v0.5, 23 nov)
+
+GitLab sale del MVP (spec v0.5; `docs/decisions.md`, 23 nov). Se hace en la rama `refactor/quitar-gitlab`, sacada de esta rama en `9c81bdf` (T-BE-05.01) y con `main` integrado, y vuelve a ella. Lo de las secciones anteriores sobre GitLab (§2 P-01, §5, §6, §8 y la tabla de GitLab) queda sustituido por lo que sigue; no se reescribe para no perder el motivo de lo decidido.
+
+### 16.1 Código
+
+| Qué | Cambio | Motivo |
+|---|---|---|
+| `CodeHostVerifier` | `verify(username)`, sin `provider`. Se mantienen el nombre, `get_code_host_verifier` y `CODE_HOST_VERIFY_TIMEOUT_SECONDS` | Con un solo proveedor, el argumento no decide nada. Renombrar el puerto o la variable obligaría a tocar la configuración de producción y todas las dependencias sin ganar nada; el plan de 003 ya cuenta con este nombre |
+| `HttpCodeHostVerifier` | Llama directamente a `github.verify_user`; sin `match` por proveedor ni `ValueError` | El repartidor solo existía por tener dos proveedores (plan de 003 §16) |
+| `integrations/gitlab.py`, `get_gitlab_base_url`, `GITLAB_BASE_URL` | Se borran (también de `.env.example`) | — |
+| Servicio | `_check_accounts` + `_verify_before_deadline` pasan a `_check_github_account`: una comprobación dentro de `asyncio.timeout(verifier.timeout_seconds)`, sin `gather` ni plazo común (spec §6.5). El WARNING del timeout sigue sin el usuario | Spec v0.5 §6.4 y §6.5 |
+| `ApplicationCreate`, `ApplicationSummary`, `ApplicationDetail` | Sin `gitlab_username` ni `GitLabUsername`. Con `extra="forbid"`, enviar `gitlab_username` da `422 validation_error` | Contrato (spec §9 y §10.1). Cambio incompatible aceptado: el formulario del frontend aún no existe |
+| `CodeHostingProvider` | Solo `GITHUB` | La columna `skill_evidence.provider` se queda (spec 003 §7.4) |
+| `FakeCodeHostVerifier` | `results` y `calls` por usuario; sin `delays` ni `barrier`, que solo servían para las dos comprobaciones en paralelo | — |
+| Tests | Se borran `test_gitlab.py`, los de `GITLAB_BASE_URL`, los del resultado combinado y los del paralelo (CA-B-07-06 y CA-API-27, eliminados en la spec). Los demás pasan a una sola cuenta | — |
+| Contrato | `frontend/openapi/openapi.json` y `types.gen.ts` regenerados | `frontend-contract` |
+
+### 16.2 Migración
+
+`drop gitlab username`, sobre `1fac88b50e12`:
+1. Las filas que solo tengan `gitlab_username` pasan a `not_applicable`, sin consentimiento ni datos de análisis, y se borran las evidencias con `provider = 'gitlab'`. En producción no hay ninguna (`main` no tiene endpoints que creen postulaciones, y el seed no las crea), pero así la migración también sirve en las bases locales.
+2. Se reescriben `ck_applications_accounts_require_consent` y `ck_applications_analysis_not_applicable_without_accounts` para que solo miren `github_username`.
+3. Se borra `gitlab_username`.
+4. `ck_skill_evidence_provider` pasa a admitir solo `github`.
+
+`downgrade` vuelve a crear la columna (vacía) y los tres `CHECK` anteriores. Lo borrado en el paso 1 no se recupera.
+
+**Un solo paso, no dos.** La regla de `data-model.md` §5 pide que el código de la versión anterior siga funcionando con el esquema nuevo durante el despliegue y en una vuelta atrás. La versión anterior en producción es `main`, que mapea `gitlab_username` en el modelo pero nunca consulta ni inserta en `applications`: no tiene endpoints de 002 ni el seed crea postulaciones. Así que borrar la columna no rompe nada en esa versión. Dos pasos (dejar de usarla y borrarla en un despliegue posterior) solo harían falta si 002 llegara a producción con GitLab, y no va a llegar: este refactor se integra en `feat/002-postulaciones-backend` antes de su MR. **Condición:** si 002 se integrara en `main` sin este refactor, habría que pasar a dos pasos.
+
+### 16.3 Integración en `feat/002-postulaciones-backend`
+
+La fase 5 de 002 sigue en curso en paralelo (sin GitLab). Al integrar:
+1. `git merge refactor/quitar-gitlab` en `feat/002-postulaciones-backend`.
+2. Conflictos previsibles en `schemas/applications.py` (`ApplicationDetail`), el router del reclutador, los tests de etapas y el contrato. El contrato no se resuelve a mano: se regenera `frontend/openapi/openapi.json` (como el job `contract-export`) y se ejecuta `npm run generate:api`.
+3. Suite completa, `ruff --no-cache` y `npm run test` en verde.
