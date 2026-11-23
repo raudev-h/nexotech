@@ -206,7 +206,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-06.01.
   - Hecho cuando: dos `/stage` a la vez sobre la misma postulación dan un `200` y un `409 invalid_stage_transition`, nunca `500`. Las dos piden la misma etapa (p. ej. `interview`): con destinos crecientes las dos dan `200` legítimamente (revisión de la fase 5).
 
-- [ ] **T-BE-06.04 · Logs sin datos del candidato**
+- [x] **T-BE-06.04 · Logs sin datos del candidato**
   - RF: RNF-BE-29; CA-API-34; spec §12.
   - Depende de: T-BE-05.04.
   - Hecho cuando: con `caplog` en DEBUG, crear con éxito, `422`, `503` del proveedor, email duplicado, seguimiento y descarte con nota no dejan el token, el email, el nombre, los usuarios ni la nota; un caso más con el cliente real sobre `MockTransport` cubre los logs de `httpx` (P-04); las respuestas `422` no devuelven el valor enviado; un `IntegrityError` inesperado (`CHECK`) no deja el `DETAIL` en el log de `uvicorn.error` ni en el de la app. El email duplicado simultáneo ya tiene su test de logs en `test_applications_concurrency.py` (T-BE-06.02); aquí, el secuencial (revisión de T-BE-06.02).
