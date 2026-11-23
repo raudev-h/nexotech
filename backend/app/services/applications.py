@@ -18,6 +18,7 @@ from app.core.exceptions import (
     InvalidDeclaredSkillsException,
     InvalidStageTransitionException,
     JobOpeningNotAcceptingApplicationsException,
+    RejectionReasonRequiredException,
     RepoAnalysisConsentRequiredException,
 )
 from app.core.ports import AccountCheck, AccountCheckOutcome, CodeHostVerifier
@@ -32,7 +33,11 @@ from app.models.enums import (
 )
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
-from app.schemas.applications import ApplicationCreate, CandidateVisibleStage
+from app.schemas.applications import (
+    ApplicationCreate,
+    CandidateVisibleStage,
+    RejectRequest,
+)
 from app.services import job_openings as job_openings_service
 
 MAX_DECLARED_SKILLS = 15
@@ -191,6 +196,24 @@ async def change_stage(
     ):
         raise InvalidStageTransitionException()
     application.stage = new_stage
+    await session.commit()
+    return await _get_or_404(session, raw_id)
+
+
+async def reject(
+    session: AsyncSession, raw_id: str, body: RejectRequest
+) -> Application:
+    """Spec §8, §10.5: from any active stage; ``rejected`` is final. Order: body
+    (no query), application with ``FOR UPDATE``, transition. Neither the note nor
+    candidate data is logged."""
+    if not body.reasons:
+        raise RejectionReasonRequiredException()
+    application = await _get_or_404(session, raw_id, for_update=True)
+    if application.stage == ApplicationStage.REJECTED:
+        raise InvalidStageTransitionException()
+    application.stage = ApplicationStage.REJECTED
+    application.rejection_reasons = [reason.value for reason in body.reasons]
+    application.rejection_internal_note = body.internal_note
     await session.commit()
     return await _get_or_404(session, raw_id)
 
