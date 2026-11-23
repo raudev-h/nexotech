@@ -16,6 +16,7 @@ from app.core.exceptions import (
     CodeHostUnavailableException,
     InvalidCodeHostAccountsException,
     InvalidDeclaredSkillsException,
+    InvalidStageTransitionException,
     JobOpeningNotAcceptingApplicationsException,
     RepoAnalysisConsentRequiredException,
 )
@@ -38,6 +39,14 @@ from app.services import job_openings as job_openings_service
 MAX_DECLARED_SKILLS = 15
 INVALID_ACCOUNT_OUTCOMES = frozenset(
     {AccountCheckOutcome.USER_NOT_FOUND, AccountCheckOutcome.ACCOUNT_IS_ORGANIZATION}
+)
+
+# Forward-only pipeline (spec 002 §8); ``rejected`` is outside it and final.
+STAGE_ORDER = (
+    ApplicationStage.RECEIVED,
+    ApplicationStage.IN_REVIEW,
+    ApplicationStage.INTERVIEW,
+    ApplicationStage.OFFER,
 )
 
 logger = logging.getLogger(__name__)
@@ -197,6 +206,24 @@ async def get_for_recruiter(
 ) -> Application:
     """Spec §9.2, §10.5: any opening status; a missing or malformed id is a 404."""
     return await _get_or_404(session, raw_application_id)
+
+
+async def change_stage(
+    session: AsyncSession, raw_id: str, new_stage: ApplicationStage
+) -> Application:
+    """Spec §8, §10.5: moves forward in ``STAGE_ORDER``, skipping allowed. The row
+    is locked before deciding, so two concurrent requests queue. ``rejected`` is
+    final and is not a valid target (it has its own rejection flow)."""
+    application = await _get_or_404(session, raw_id, for_update=True)
+    if (
+        application.stage not in STAGE_ORDER
+        or new_stage not in STAGE_ORDER
+        or STAGE_ORDER.index(new_stage) <= STAGE_ORDER.index(application.stage)
+    ):
+        raise InvalidStageTransitionException()
+    application.stage = new_stage
+    await session.commit()
+    return await _get_or_404(session, raw_id)
 
 
 async def list_for_job_opening(

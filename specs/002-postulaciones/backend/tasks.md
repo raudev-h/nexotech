@@ -169,7 +169,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 ## Fase 5 · Etapas y descarte
 
-- [ ] **T-BE-05.01 · Cambio de etapa en el servicio**
+- [x] **T-BE-05.01 · Cambio de etapa en el servicio**
   - RF: RF-B-09 (CA-B-09-03, CA-B-09-04, CA-B-09-06); RF-F3-04; CA-API-33; spec §8.
   - Depende de: T-BE-04.03.
   - Hecho cuando: `change_stage` lee con `FOR UPDATE` y solo avanza (se pueden saltar etapas); retroceder, repetir o mover una `rejected` → `409 invalid_stage_transition`; funciona con la vacante `closed`; `updated_at` posterior a `created_at` (el test retrasa antes `created_at`, plan §11).
