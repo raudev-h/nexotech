@@ -307,7 +307,21 @@
     "evidenceLevel": {
       "strong": "Strong",
       "weak": "Weak"
-    }
+    },
+    "accountsTitle": "Accounts",
+    "provider": {
+      "github": "GitHub",
+      "gitlab": "GitLab"
+    },
+    "ownershipVerifiedAtLabel": "Verified on",
+    "detectedSkillsTitle": "Detected skills",
+    "declaredOnlyTitle": "Declared without detection",
+    "declaredOnlyLabel": "Declared, unverified",
+    "evidenceLevelLabel": "Evidence level",
+    "verifiedEvidenceLevelLabel": "With verified accounts",
+    "repositoryCountLabel": "Repositories",
+    "lastActivityLabel": "Last activity",
+    "evidenceTitle": "Evidence"
   },
   "ownershipVerification": {
     "status": {
@@ -348,7 +362,9 @@
     "polling": {
       "timedOut": "The analysis is still running. Reload to see the result.",
       "reload": "Reload"
-    }
+    },
+    "relaunch": "Relaunch analysis",
+    "relaunching": "Relaunching…"
   },
   "recruiterApplications": {
     "title": "Applications",

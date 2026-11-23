@@ -307,7 +307,21 @@
     "evidenceLevel": {
       "strong": "Fuerte",
       "weak": "Débil"
-    }
+    },
+    "accountsTitle": "Cuentas",
+    "provider": {
+      "github": "GitHub",
+      "gitlab": "GitLab"
+    },
+    "ownershipVerifiedAtLabel": "Verificada el",
+    "detectedSkillsTitle": "Habilidades detectadas",
+    "declaredOnlyTitle": "Declaradas sin detectar",
+    "declaredOnlyLabel": "Declarada, sin verificar",
+    "evidenceLevelLabel": "Nivel de evidencia",
+    "verifiedEvidenceLevelLabel": "Con cuentas verificadas",
+    "repositoryCountLabel": "Repositorios",
+    "lastActivityLabel": "Última actividad",
+    "evidenceTitle": "Pruebas"
   },
   "ownershipVerification": {
     "status": {
@@ -348,7 +362,9 @@
     "polling": {
       "timedOut": "El análisis sigue en curso. Vuelve a cargar para ver el resultado.",
       "reload": "Volver a cargar"
-    }
+    },
+    "relaunch": "Relanzar análisis",
+    "relaunching": "Relanzando…"
   },
   "recruiterApplications": {
     "title": "Postulaciones",
