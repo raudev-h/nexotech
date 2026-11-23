@@ -40,7 +40,7 @@ El plan pide rebasar sobre el refactor **antes de la fase 0**. Mientras el refac
   - Depende de: —.
   - Hecho cuando: `models/enums.py` define `EvidenceLevel` (`strong`, `weak`), `OwnershipStatus` (`verified`, `not_verified`) y `OwnershipCheckResult` (`verified`, `code_not_found`, `user_not_found`, `unavailable`); test de sus valores.
 
-- [ ] **T-BE-00.03 · Excepciones nuevas**
+- [x] **T-BE-00.03 · Excepciones nuevas**
   - RF: spec §12; plan §9.
   - Depende de: —.
   - Hecho cuando: `core/exceptions.py` define `AnalysisNotRelaunchableException` (409 `analysis_not_relaunchable`), `ApplicationHasNoAccountsException` (409 `application_has_no_accounts`) y `TooManyOwnershipChecksException` (429 `too_many_ownership_checks`); entran en el test parametrizado de excepciones.
@@ -234,7 +234,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-07.01 · Límite de comprobaciones**
   - RF: CA-F1-06-06; spec §8.2; plan P-10.
   - Depende de: T-BE-00.03.
-  - Hecho cuando: segunda instancia de `LoginRateLimiter` (5 en 10 min, bloqueo 10 min, clave `(str(id), "ownership")`) con su getter y un fixture `autouse` que la limpia; la sexta comprobación → `TooManyOwnershipChecksException`.
+  - Hecho cuando: segunda instancia de `LoginRateLimiter` (5 en 10 min, bloqueo 10 min, clave `(str(id), "ownership")`) con su getter y un fixture `autouse` que la limpia; la sexta comprobación → `TooManyOwnershipChecksException`; el bloqueo de 10 min sale de una constante y un test comprueba que el mensaje de la excepción la cita (revisión de T-BE-00.03).
 
 - [ ] **T-BE-07.02 · `ownership.verify` en el servicio** (espera al refactor)
   - RF: CA-F1-06-02, 03, 04, 05, 07, 10; spec §8.2, §8.3.

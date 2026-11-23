@@ -124,6 +124,12 @@ class TooManyAttemptsException(AppException):
     message = "Too many failed login attempts"
 
 
+class TooManyOwnershipChecksException(AppException):
+    status_code = 429
+    code = "too_many_ownership_checks"
+    message = "Too many ownership checks, wait 10 minutes before trying again"
+
+
 class NotFoundException(AppException):
     status_code = 404
     code = "not_found"
@@ -174,6 +180,18 @@ class InvalidStageTransitionException(AppException):
     status_code = 409
     code = "invalid_stage_transition"
     message = "Stage transition not allowed"
+
+
+class AnalysisNotRelaunchableException(AppException):
+    status_code = 409
+    code = "analysis_not_relaunchable"
+    message = "The analysis cannot be relaunched in its current status"
+
+
+class ApplicationHasNoAccountsException(AppException):
+    status_code = 409
+    code = "application_has_no_accounts"
+    message = "The application has no GitHub account to verify"
 
 
 class MethodNotAllowedException(AppException):
