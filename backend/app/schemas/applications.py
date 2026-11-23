@@ -23,7 +23,7 @@ from pydantic import (
 )
 
 from app.models import Application
-from app.models.enums import JobOpeningStatus, PreferredLanguage
+from app.models.enums import ApplicationStage, JobOpeningStatus, PreferredLanguage
 from app.schemas.common import NoNullCharacter, name_sort_key, reject_html
 
 CANDIDATE_NAME_MAX_LENGTH = 100
@@ -172,4 +172,26 @@ class ApplicationTracking(BaseModel):
             declared_skills=[
                 DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills
             ],
+        )
+
+
+class ApplicationSummary(BaseModel):
+    """Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."""
+
+    id: uuid.UUID
+    candidate_name: str
+    created_at: datetime
+    stage: ApplicationStage
+    github_username: str | None
+    gitlab_username: str | None
+
+    @classmethod
+    def from_model(cls, application: Application) -> Self:
+        return cls(
+            id=application.id,
+            candidate_name=application.candidate_name,
+            created_at=application.created_at,
+            stage=application.stage,
+            github_username=application.github_username,
+            gitlab_username=application.gitlab_username,
         )

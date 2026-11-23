@@ -29,6 +29,7 @@ describe('contrato real de /openapi.json (T-FE-13.01)', () => {
       '/v1/job-openings/{job_opening_id}/applications',
       '/v1/recruiter/job-openings',
       '/v1/recruiter/job-openings/{job_opening_id}',
+      '/v1/recruiter/job-openings/{job_opening_id}/applications',
       '/v1/recruiter/job-openings/{job_opening_id}/close',
       '/v1/recruiter/job-openings/{job_opening_id}/publish',
       '/v1/skills',

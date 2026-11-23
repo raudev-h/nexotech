@@ -157,7 +157,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-02.05.
   - Hecho cuando: `list_for_job_opening` ordena por `created_at DESC, id DESC`, pagina y filtra por `stage`; el servicio responde `404 job_opening_not_found` para una vacante inexistente y `items: []` para una `draft`; solo salen postulaciones de la vacante pedida.
 
-- [ ] **T-BE-04.02 · `GET /v1/recruiter/job-openings/{id}/applications`** (contrato)
+- [x] **T-BE-04.02 · `GET /v1/recruiter/job-openings/{id}/applications`** (contrato)
   - RF: RF-B-09; CA-API-29 (filtro), CA-API-32 (parte).
   - Depende de: T-BE-04.01.
   - Hecho cuando: router en `api/routers/recruiter_applications.py` con sesión obligatoria; filtro `stage` como `Annotated[ApplicationStage | None, Query()]` (desconocido → `422`); `ApplicationSummary` sin email; la ruta entra en el test de `401`; contrato regenerado.
