@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import (
     ApplicationAlreadyExistsException,
+    ApplicationNotFoundException,
     ApplicationRequiresEvidenceSourceException,
     CodeHostUnavailableException,
     InvalidCodeHostAccountsException,
@@ -157,6 +158,19 @@ def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
     ):
         return CandidateVisibleStage.REJECTED
     return CandidateVisibleStage.IN_REVIEW
+
+
+async def get_for_tracking(session: AsyncSession, token: str | None) -> Application:
+    """Spec §7: the token is not validated by format. Without it there is no
+    query; an unknown one gives the same 404. Neither token nor hash is logged."""
+    if not token:
+        raise ApplicationNotFoundException()
+    application = await applications_repository.get_by_tracking_token_hash(
+        session, hash_session_token(token)
+    )
+    if application is None:
+        raise ApplicationNotFoundException()
+    return application
 
 
 async def on_application_created(application_id: uuid.UUID) -> None:

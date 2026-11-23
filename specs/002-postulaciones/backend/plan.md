@@ -159,8 +159,8 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 
 | Función | Consulta | Idas y vueltas |
 |---|---|---|
-| `get(id, for_update=False)` | `joinedload(job_opening)`, `selectinload(skill_evidence.and_(source == declared)).selectinload(skill)`, `populate_existing`. Con `for_update`: `with_for_update(of=Application)` | 2 |
-| `get_by_tracking_token_hash(hash)` | Igual, por el índice único de `tracking_token_hash` | 2 |
+| `get(id, for_update=False)` | `joinedload(job_opening)`, `selectinload(skill_evidence.and_(source == declared)).selectinload(skill)`, `populate_existing`. Con `for_update`: `with_for_update(of=Application)` | 3 |
+| `get_by_tracking_token_hash(hash)` | Igual, por el índice único de `tracking_token_hash` | 3 |
 | `email_exists(job_opening_id, email)` | `SELECT 1 … LIMIT 1` sobre la restricción única | 1 |
 | `list_for_job_opening(job_opening_id, stage, offset, limit)` | `COUNT` + página, `created_at DESC, id DESC`, sin cargar relaciones | 2 |
 | `add(application)` | `session.add` + `flush` | — |

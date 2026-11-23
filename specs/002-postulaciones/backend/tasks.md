@@ -140,7 +140,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: —.
   - Hecho cuando: función pura en `services/applications.py`; test parametrizado sin base con las cinco filas de la tabla de §8.1.
 
-- [ ] **T-BE-03.02 · Buscar por token**
+- [x] **T-BE-03.02 · Buscar por token**
   - RF: RF-B-08 (CA-B-08-03); RNF-BE-05; spec §7, §10.4.
   - Depende de: T-BE-02.05, T-BE-00.08.
   - Hecho cuando: `repositories/applications.get_by_tracking_token_hash` carga la vacante (`joinedload`) y solo las habilidades `declared` (`selectinload`); el servicio responde `404 application_not_found` sin cabecera o vacía (sin consultar la base), con una cadena corta, de 500 caracteres o con caracteres no válidos.

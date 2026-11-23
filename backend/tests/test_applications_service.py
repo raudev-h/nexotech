@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import (
     ApplicationAlreadyExistsException,
+    ApplicationNotFoundException,
     ApplicationRequiresEvidenceSourceException,
     CodeHostUnavailableException,
     InvalidCodeHostAccountsException,
@@ -29,6 +30,7 @@ from app.core.exceptions import (
     RepoAnalysisConsentRequiredException,
 )
 from app.core.ports import AccountCheck, AccountCheckOutcome
+from app.core.security import hash_session_token
 from app.models import Application, Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
@@ -37,6 +39,7 @@ from app.models.enums import (
     EvidenceSource,
     PreferredLanguage,
 )
+from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.schemas.applications import ApplicationCreate, CandidateVisibleStage
 from app.services import applications as applications_service
@@ -1920,3 +1923,112 @@ def test_candidate_visible_stage_follows_the_section_8_1_table(
 
     assert result == CandidateVisibleStage(expected)
     assert isinstance(result, CandidateVisibleStage)
+
+
+async def apply_with_declared_skill(db_session, recruiter, skills):
+    opening = await published_opening(db_session, recruiter, skills)
+    data = ApplicationCreate.model_validate(
+        {
+            "candidate_name": "Lucía Gómez",
+            "candidate_email": "lucia@example.com",
+            "preferred_language": "es",
+            "declared_skill_ids": [skills["fastapi"]],
+        }
+    )
+    return await applications_service.create(
+        db_session, str(opening.id), data, FakeCodeHostVerifier()
+    )
+
+
+# --- get_for_tracking (T-BE-03.02, plan §7.2) -------------------------------------------
+
+
+async def test_get_for_tracking_returns_the_application_of_a_valid_token(
+    db_session, recruiter, skills
+):
+    # spec 002 §7, CA-B-08-03
+    created = await apply_with_declared_skill(db_session, recruiter, skills)
+
+    found = await applications_service.get_for_tracking(
+        db_session, created.tracking_token
+    )
+
+    assert found.id == created.application.id
+    assert found.job_opening.id == created.application.job_opening_id
+    assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
+
+
+@pytest.mark.parametrize("token", [None, ""])
+async def test_get_for_tracking_without_token_raises_not_found_without_querying(
+    db_session, monkeypatch, token
+):
+    # spec 002 §7: no header or empty -> 404 without hitting the database
+    async def must_not_query(session, token_hash):
+        raise AssertionError("the database must not be queried")
+
+    monkeypatch.setattr(
+        applications_repository, "get_by_tracking_token_hash", must_not_query
+    )
+    with pytest.raises(ApplicationNotFoundException) as error:
+        await applications_service.get_for_tracking(db_session, token)
+    assert error.value.status_code == 404
+    assert error.value.code == "application_not_found"
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        "abc",
+        "a" * 500,
+        "with spaces in it",
+        "100%25-not-url-safe",
+        "ñandú-€-日本語",
+        "nul\x00byte",
+    ],
+    ids=["short", "500-chars", "spaces", "percent", "non-ascii", "nul"],
+)
+async def test_get_for_tracking_with_any_unknown_value_raises_application_not_found(
+    db_session, recruiter, skills, token
+):
+    # spec 002 §7: not validated by format; hashed, looked up, same 404 (H-21 of 001)
+    await apply_with_declared_skill(db_session, recruiter, skills)
+    with pytest.raises(ApplicationNotFoundException) as error:
+        await applications_service.get_for_tracking(db_session, token)
+    assert error.value.status_code == 404
+    assert error.value.code == "application_not_found"
+
+
+async def test_get_for_tracking_looks_up_by_the_session_token_hash(
+    db_session, recruiter, skills, monkeypatch
+):
+    # spec 002 §7, RNF-BE-05: the hash is core.security.hash_session_token(token)
+    seen = []
+    real = applications_repository.get_by_tracking_token_hash
+
+    async def spy(session, token_hash):
+        seen.append(token_hash)
+        return await real(session, token_hash)
+
+    monkeypatch.setattr(applications_repository, "get_by_tracking_token_hash", spy)
+    created = await apply_with_declared_skill(db_session, recruiter, skills)
+    await applications_service.get_for_tracking(db_session, created.tracking_token)
+    assert seen == [hash_session_token(created.tracking_token)]
+
+
+# --- logs (spec §12) -----------------------------------------------------------------
+
+
+async def test_get_for_tracking_never_logs_the_token_or_its_hash(
+    db_session, recruiter, skills, caplog
+):
+    # spec 002 §12, RNF-BE-05
+    created = await apply_with_declared_skill(db_session, recruiter, skills)
+    unknown = "unknown-" + uuid.uuid4().hex
+    with caplog.at_level(logging.DEBUG, logger="app"):
+        await applications_service.get_for_tracking(db_session, created.tracking_token)
+        for token in (unknown, "", None):
+            with pytest.raises(ApplicationNotFoundException):
+                await applications_service.get_for_tracking(db_session, token)
+    for secret in (created.tracking_token, unknown):
+        assert secret not in caplog.text
+        assert hash_session_token(secret) not in caplog.text
