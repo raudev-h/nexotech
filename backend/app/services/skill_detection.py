@@ -2,7 +2,24 @@
 
 from collections.abc import Sequence
 
-from app.core.ports import RepositoryInfo
+from app.core.ports import RepositoryInfo, TreeEntry
+
+# Spec 003 §7.2: closed set of file names, compared case-insensitively (§7.3).
+FILES_TO_READ = frozenset(
+    {
+        "requirements.txt",
+        "pyproject.toml",
+        "package.json",
+        "docker-compose.yml",
+        "docker-compose.yaml",
+        "compose.yml",
+        "compose.yaml",
+    }
+)
+# Spec 003 §7.2: files over 100 KB are skipped; 100 KB = 100 * 1024 bytes.
+MAX_FILE_BYTES = 100 * 1024
+# Spec 003 §7.2: at most 5 files per repository.
+MAX_FILES_PER_REPOSITORY = 5
 
 
 def select_repositories(
@@ -43,3 +60,24 @@ def select_repositories(
         if len(selected) >= maximum:
             break
     return selected
+
+
+def select_files_to_read(tree: Sequence[TreeEntry]) -> list[str]:
+    """Pick the files to read from a repository tree (spec 003 §7.2).
+
+    Only files whose name is in the closed set (case-insensitive), at the root
+    or in a first-level folder, with a known size of at most ``MAX_FILE_BYTES``.
+    Root files come first, then the rest, each group sorted by path. At most
+    ``MAX_FILES_PER_REPOSITORY`` paths are returned.
+    """
+    candidates = [
+        entry.path
+        for entry in tree
+        if entry.is_file
+        and entry.path.count("/") <= 1
+        and entry.path.rsplit("/", 1)[-1].casefold() in FILES_TO_READ
+        and entry.size_bytes is not None
+        and entry.size_bytes <= MAX_FILE_BYTES
+    ]
+    candidates.sort(key=lambda path: ("/" in path, path.casefold(), path))
+    return candidates[:MAX_FILES_PER_REPOSITORY]

@@ -69,7 +69,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-01.01.
   - Hecho cuando: recibe listado, fijados, usuario y máximo; descarta forks, archivados y ajenos (`owner` distinto del usuario, sin distinguir mayúsculas); primero los fijados en su orden, luego por `last_activity_at` desc con desempate por `full_name`, sin repetir, hasta el máximo; tabla de casos y un test de determinismo (misma entrada en otro orden → misma salida).
 
-- [ ] **T-BE-01.03 · `select_files_to_read`**
+- [x] **T-BE-01.03 · `select_files_to_read`**
   - RF: CA-F1-02-06 (5 archivos), CA-F1-02-07 (100 KB); spec §7.2.
   - Depende de: T-BE-01.01.
   - Hecho cuando: del árbol elige solo `requirements.txt`, `pyproject.toml`, `package.json` y los cuatro nombres de compose, en la raíz o en una carpeta de primer nivel; descarta los de más de 100 KB o sin tamaño; como mucho 5, primero los de la raíz y después por ruta; tabla de casos.
@@ -82,7 +82,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-01.05 · Coincidencia de rutas con alias**
   - RF: CA-F1-02-03, CA-F1-02-05 (primer nivel); spec §7.3.
   - Depende de: T-BE-01.01.
-  - Hecho cuando: `nombre` coincide con el nombre del archivo en minúsculas, `*.ext` con la extensión, `carpeta/` con cualquier archivo bajo esa carpeta desde la raíz; solo rutas de la raíz o de primer nivel, más `.github/workflows/`; tabla de casos.
+  - Hecho cuando: `nombre` coincide con el nombre del archivo en minúsculas, `*.ext` con la extensión, `carpeta/` con cualquier archivo bajo esa carpeta desde la raíz; solo rutas de la raíz o de primer nivel, más `.github/workflows/`; tabla de casos; compara el nombre de archivo y la carpeta sin distinguir mayúsculas, con la misma comparación que `select_files_to_read` (revisión de T-BE-01.03).
 
 - [ ] **T-BE-01.06 · `detect_skills` y la evidencia**
   - RF: RF-F1-02 (CA-F1-02-01 a 05, 08, 09, 10); spec §7.2 a §7.4.

@@ -197,7 +197,7 @@ Forma según V-04 (sección 4). `EvidenceLevel` y `OwnershipStatus` se publican 
 1. `rate_limit_remaining` → por debajo de la reserva, `rate_limited`.
 2. `list_repositories` (primera página) y `list_pinned_repositories` (si falla, sin fijados y WARNING).
 3. `select_repositories(listado, fijados, usuario, máximo)` → como mucho 10.
-4. Por repo: `get_languages`, `get_tree`, `select_files_to_read(árbol)` → como mucho 5; `get_file` de cada uno (se descarta si pasa de 100 KB).
+4. Por repo: `get_languages`, `get_tree`, `select_files_to_read(árbol)` → como mucho 5; `get_file` de cada uno (se descarta si pasa de 100 KB). 100 KB = 102400 bytes y los nombres se comparan sin distinguir mayúsculas (T-BE-01.03).
 5. Cada llamada pasa por `_call_with_retry`: `transient` → un reintento → `network_error`. `repository` salta el repo o el archivo. `rate_limited`, `token_rejected` y `unexpected` cortan la cuenta.
 6. Usuario `404` al listar → la cuenta cuenta como sin repos (spec §6.3, H-10).
 7. `detect_skills` con lo leído y el catálogo (cargado una vez por análisis).

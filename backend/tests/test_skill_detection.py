@@ -4,8 +4,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.core.ports import RepositoryInfo
-from app.services.skill_detection import select_repositories
+from app.core.ports import RepositoryInfo, TreeEntry
+from app.services.skill_detection import select_files_to_read, select_repositories
 
 BASE = datetime(2025, 6, 1, 12, 0, tzinfo=UTC)
 
@@ -333,3 +333,273 @@ def test_select_repositories_same_input_in_other_listed_order_gives_same_output(
         sorted(listed, key=lambda r: r.url),
     ):
         assert select_repositories(variant, pinned, "ana", 6) == expected
+
+
+# --- select_files_to_read: spec 003 §7.2 ---
+
+MAX_FILE_BYTES = 100 * 1024  # spec 003 §7.2 says "100 KB"; read as 100 * 1024.
+
+
+def blob(path, size=10):
+    return TreeEntry(path=path, is_file=True, size_bytes=size)
+
+
+def folder(path):
+    return TreeEntry(path=path, is_file=False, size_bytes=None)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "requirements.txt",
+        "pyproject.toml",
+        "package.json",
+        "docker-compose.yml",
+        "docker-compose.yaml",
+        "compose.yml",
+        "compose.yaml",
+        "backend/requirements.txt",
+        "backend/pyproject.toml",
+        "web/package.json",
+        "infra/docker-compose.yml",
+        "infra/docker-compose.yaml",
+        "infra/compose.yml",
+        "infra/compose.yaml",
+    ],
+)
+def test_select_files_to_read_accepts_known_names_in_root_and_first_level(path):
+    # spec 003 §7.2 (closed list, root or first-level folder)
+    assert select_files_to_read([blob(path)]) == [path]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "README.md",
+        "setup.py",
+        "Pipfile",
+        "requirements-dev.txt",
+        "package-lock.json",
+        "my-package.json",
+        "pyproject.toml.bak",
+        "Dockerfile",
+        "docker-compose.override.yml",
+        "compose.json",
+        "backend/setup.cfg",
+    ],
+)
+def test_select_files_to_read_ignores_other_names(path):
+    # spec 003 §7.2 (closed list)
+    assert select_files_to_read([blob(path)]) == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "a/b/package.json",
+        "a/b/pyproject.toml",
+        "a/b/c/requirements.txt",
+        "backend/app/compose.yaml",
+        ".github/workflows/docker-compose.yml",
+    ],
+)
+def test_select_files_to_read_ignores_files_beyond_first_level(path):
+    # CA-F1-02-05, spec 003 §7.2
+    assert select_files_to_read([blob(path)]) == []
+
+
+def test_select_files_to_read_ignores_folders_with_a_matching_name():
+    # spec 003 §7.2 (only files)
+    tree = [
+        folder("package.json"),
+        folder("backend/pyproject.toml"),
+        folder("compose.yml"),
+    ]
+    assert select_files_to_read(tree) == []
+
+
+def test_select_files_to_read_ignores_matching_name_that_is_a_folder_but_keeps_files():
+    # spec 003 §7.2
+    tree = [folder("backend"), folder("backend/package.json"), blob("package.json")]
+    assert select_files_to_read(tree) == ["package.json"]
+
+
+def test_select_files_to_read_keeps_file_of_exactly_100_kb():
+    # CA-F1-02-07, spec 003 §7.2 (100 KB = 102400 bytes; only "more than" is dropped)
+    assert select_files_to_read([blob("package.json", MAX_FILE_BYTES)]) == [
+        "package.json"
+    ]
+
+
+def test_select_files_to_read_drops_file_one_byte_over_100_kb():
+    # CA-F1-02-07, spec 003 §7.2
+    assert select_files_to_read([blob("package.json", MAX_FILE_BYTES + 1)]) == []
+
+
+def test_select_files_to_read_drops_much_larger_file():
+    # CA-F1-02-07
+    assert select_files_to_read([blob("package.json", 50 * 1024 * 1024)]) == []
+
+
+def test_select_files_to_read_keeps_empty_file_of_size_zero():
+    # spec 003 §7.2 (0 is a known size, not "no size"; falsy-value check)
+    assert select_files_to_read([blob("package.json", 0)]) == ["package.json"]
+
+
+def test_select_files_to_read_drops_file_without_size():
+    # tasks T-BE-01.03 (size_bytes None is discarded)
+    assert select_files_to_read([blob("package.json", None)]) == []
+
+
+def test_select_files_to_read_oversized_files_do_not_use_up_the_five_slots():
+    # CA-F1-02-06, CA-F1-02-07: the cap applies to files that survive the filters
+    tree = [
+        blob("package.json", MAX_FILE_BYTES + 1),
+        blob("pyproject.toml", None),
+        blob("requirements.txt"),
+        blob("a/package.json"),
+        blob("b/package.json"),
+        blob("c/package.json"),
+        blob("d/package.json"),
+    ]
+    assert select_files_to_read(tree) == [
+        "requirements.txt",
+        "a/package.json",
+        "b/package.json",
+        "c/package.json",
+        "d/package.json",
+    ]
+
+
+def test_select_files_to_read_returns_at_most_five_root_first_then_alphabetical():
+    # CA-F1-02-06, spec 003 §7.2
+    tree = [
+        blob("a/package.json"),
+        blob("b/package.json"),
+        blob("compose.yml"),
+        blob("c/package.json"),
+        blob("package.json"),
+        blob("d/package.json"),
+        blob("requirements.txt"),
+    ]
+    assert select_files_to_read(tree) == [
+        "compose.yml",
+        "package.json",
+        "requirements.txt",
+        "a/package.json",
+        "b/package.json",
+    ]
+
+
+def test_select_files_to_read_root_files_beat_alphabetically_earlier_folder_files():
+    # CA-F1-02-06 ("a/package.json" < "pyproject.toml" alphabetically, but root goes first)
+    tree = [blob("a/package.json"), blob("pyproject.toml")]
+    assert select_files_to_read(tree) == ["pyproject.toml", "a/package.json"]
+
+
+def test_select_files_to_read_more_than_five_root_files_keeps_first_five_alphabetically():
+    # CA-F1-02-06
+    tree = [
+        blob("requirements.txt"),
+        blob("pyproject.toml"),
+        blob("package.json"),
+        blob("docker-compose.yml"),
+        blob("docker-compose.yaml"),
+        blob("compose.yml"),
+        blob("compose.yaml"),
+        blob("backend/package.json"),
+    ]
+    assert select_files_to_read(tree) == [
+        "compose.yaml",
+        "compose.yml",
+        "docker-compose.yaml",
+        "docker-compose.yml",
+        "package.json",
+    ]
+
+
+def test_select_files_to_read_exactly_five_candidates_are_all_returned():
+    # CA-F1-02-06 (boundary: 5 is allowed)
+    tree = [blob(f"{d}/package.json") for d in "edcba"]
+    assert select_files_to_read(tree) == [f"{d}/package.json" for d in "abcde"]
+
+
+def test_select_files_to_read_orders_root_files_alphabetically():
+    # spec 003 §7.2
+    tree = [blob("requirements.txt"), blob("package.json"), blob("compose.yaml")]
+    assert select_files_to_read(tree) == [
+        "compose.yaml",
+        "package.json",
+        "requirements.txt",
+    ]
+
+
+def test_select_files_to_read_orders_folder_files_alphabetically_by_full_path():
+    # spec 003 §7.2
+    tree = [
+        blob("web/package.json"),
+        blob("backend/requirements.txt"),
+        blob("backend/package.json"),
+    ]
+    assert select_files_to_read(tree) == [
+        "backend/package.json",
+        "backend/requirements.txt",
+        "web/package.json",
+    ]
+
+
+def test_select_files_to_read_empty_tree_gives_empty_list():
+    # spec 003 §7.2
+    assert select_files_to_read([]) == []
+
+
+def test_select_files_to_read_same_tree_in_other_order_gives_same_output():
+    # RNF-BE-20, spec 003 §7.5
+    tree = [
+        blob("web/package.json"),
+        blob("package.json"),
+        blob("backend/pyproject.toml"),
+        blob("backend/requirements.txt"),
+        blob("compose.yml"),
+        blob("a/compose.yaml"),
+        blob("README.md"),
+        folder("backend"),
+        blob("x/y/package.json"),
+        blob("big/package.json", MAX_FILE_BYTES + 1),
+    ]
+    expected = select_files_to_read(tree)
+    assert len(expected) == 5
+    for variant in (
+        list(reversed(tree)),
+        tree[3:] + tree[:3],
+        sorted(tree, key=lambda e: e.path),
+    ):
+        assert select_files_to_read(variant) == expected
+
+
+def test_select_files_to_read_does_not_mutate_the_tree():
+    # spec 003 §7.5
+    tree = [blob("b/package.json"), blob("package.json"), folder("a")]
+    before = list(tree)
+    select_files_to_read(tree)
+    assert tree == before
+
+
+@pytest.mark.parametrize(
+    "path", ["Package.json", "REQUIREMENTS.TXT", "backend/PyProject.toml"]
+)
+def test_select_files_to_read_ignores_case_of_the_file_name(path):
+    # spec 003 §7.3 (decision: case-insensitive)
+    assert select_files_to_read([blob(path)]) == [path]
+
+
+def test_select_files_to_read_orders_root_files_ignoring_case():
+    # spec 003 §7.3 (decision: case-insensitive)
+    tree = [blob("Package.json"), blob("compose.yml")]
+    assert select_files_to_read(tree) == ["compose.yml", "Package.json"]
+
+
+def test_select_files_to_read_orders_folder_files_ignoring_case():
+    # spec 003 §7.3 (decision: case-insensitive)
+    tree = [blob("Web/package.json"), blob("backend/package.json")]
+    assert select_files_to_read(tree) == ["backend/package.json", "Web/package.json"]
