@@ -60,7 +60,7 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | RNF-BE-27 | Ejecución local (plan B) | `docker compose up` levanta la API y Postgres, y un único comando carga los datos de demo | Prueba en una máquina limpia antes de la entrega |
 | RNF-BE-28 | Configuración | Toda la configuración se lee de variables de entorno; el mismo código corre en local, en el CI y en producción | `.env.example` y revisión de código |
 | RNF-BE-29 | Logs | Cada petición deja una línea con método, ruta, estado y duración. Nunca se registran contraseñas, tokens, claves ni el email del candidato | Revisión de los logs de FastAPI Cloud tras una prueba de punta a punta |
-| RNF-BE-30 | Base de datos activa | El proyecto de Supabase no se pausa durante el evento: hay un ping periódico a `/health/db`, y el estado se revisa antes de la entrega y de la defensa | Checklist de entrega |
+| RNF-BE-30 | Base de datos activa | El proyecto de Supabase no se pausa durante el evento: hay un ping periódico a `/health/db`, y el estado se revisa antes de la entrega y de la defensa | `docs/checklist-entrega.md` |
 
 ## Datos
 

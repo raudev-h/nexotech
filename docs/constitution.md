@@ -1,6 +1,6 @@
 # Constitución de NEXOTECH
 
-Versión 0.5 (borrador para revisar) · 19 de noviembre de 2026 · Raúl y Aniel
+Versión 0.6 (borrador para revisar) · 22 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `docs/constitution.md`
 
 Este documento recoge los principios que no se negocian en ninguna feature. Si una spec, un plan o una tarea contradice la constitución, manda la constitución. Lo que no está aquí lo decide la spec de cada feature.
@@ -114,6 +114,7 @@ Este documento recoge los principios que no se negocian en ninguna feature. Si u
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 0.6 | 22 nov 2026 | Glosario: términos nuevos de la spec 003 (F1): nivel de evidencia con cuentas verificadas (`verified_evidence_level`), propiedad de la cuenta (`OwnershipStatus`: `verified` / `not_verified`), código de verificación (`ownership_challenge_code`) y repo fijado (`pinned_repository`) (hallazgo H-35 de la spec 003). |
 | 0.5 | 19 nov 2026 | Glosario alineado con el código y la migración ya existentes: `match_score` → `fit_score` y `in_progress` → `running` (hallazgo H-10 de la spec 002). El ejemplo del principio VIII pasa a `calculate_fit_score`. |
 | 0.4 | 19 nov 2026 | Principio X: se acepta MPL-2.0 para componentes sin modificar (lo necesita `httpx`, que depende de `certifi`; hallazgo H-07 de la spec 002). Gobernanza: los cambios acotados y acordados pueden ir en un commit propio dentro del MR de docs de una feature. |
 | 0.3 | 17 nov 2026 | Versión anterior a este historial; las versiones hasta la 0.3 no tienen el cambio detallado (ver `git log -- docs/constitution.md`). |
@@ -136,6 +137,10 @@ Este documento recoge los principios que no se negocian en ninguna feature. Si u
 | Perfil verificado | `VerifiedProfile` |
 | Evidencia de habilidad (detectada / declarada) | `SkillEvidence` (`detected` / `declared`) |
 | Nivel de evidencia (fuerte / débil) | `EvidenceLevel`: `strong` / `weak` |
+| Nivel de evidencia con cuentas verificadas | `verified_evidence_level` |
+| Propiedad de la cuenta (verificada / no verificada) | `OwnershipStatus`: `verified` / `not_verified` |
+| Código de verificación de la propiedad | `ownership_challenge_code` |
+| Repo fijado (en el perfil de GitHub) | `pinned_repository` |
 | Estado del análisis (pendiente / en curso / completado / fallido / no aplica) | `AnalysisStatus`: `pending` / `running` / `completed` / `failed` / `not_applicable` |
 | Puntuación de encaje | `fit_score` |
 | Explicación del encaje (cumple / parcial / declarada / sin evidencia) | `MatchExplanation`: `met` / `partial` / `declared` / `no_evidence` |
