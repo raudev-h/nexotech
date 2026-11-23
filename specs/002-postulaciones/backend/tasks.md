@@ -201,7 +201,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-06.01.
   - Hecho cuando: dos postulaciones con el mismo email se lanzan con `asyncio.gather` y un `asyncio.Barrier(2)` en el doble; una recibe `201` y la otra `409 application_already_exists`, nunca `500`.
 
-- [ ] **T-BE-06.03 · Cambio de etapa a la vez**
+- [x] **T-BE-06.03 · Cambio de etapa a la vez**
   - RF: RF-B-09 (CA-B-09-05).
   - Depende de: T-BE-06.01.
   - Hecho cuando: dos `/stage` a la vez sobre la misma postulación dan un `200` y un `409 invalid_stage_transition`, nunca `500`. Las dos piden la misma etapa (p. ej. `interview`): con destinos crecientes las dos dan `200` legítimamente (revisión de la fase 5).
