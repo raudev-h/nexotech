@@ -35,7 +35,7 @@ El plan pide rebasar sobre el refactor **antes de la fase 0**. Mientras el refac
   - Depende de: —.
   - Hecho cuando: la migración `add verified profile columns` añade `ownership_challenge_code` (varchar(16) NN, valor por defecto de P-09), `github_ownership_verified_at` con `ck_applications_github_ownership_requires_username` y `analysis_attempts` (NN, 0); `downgrade` lo deshace; el modelo `Application` las declara con `server_default` y `eager_defaults`; `alembic check` limpio; tests: las filas creadas antes del `upgrade` reciben códigos distintos con el formato `xxxx-xxxx-xx` (hex, sin "nexotech"), un `INSERT` en SQL que no nombra las columnas recibe código, y `upgrade → downgrade → upgrade` funciona; la migración entra en la tabla de `data-model.md` §5 en el mismo MR.
 
-- [ ] **T-BE-00.02 · Enums nuevos**
+- [x] **T-BE-00.02 · Enums nuevos**
   - RF: spec §5; constitución v0.6 (glosario).
   - Depende de: —.
   - Hecho cuando: `models/enums.py` define `EvidenceLevel` (`strong`, `weak`), `OwnershipStatus` (`verified`, `not_verified`) y `OwnershipCheckResult` (`verified`, `code_not_found`, `user_not_found`, `unavailable`); test de sus valores.
