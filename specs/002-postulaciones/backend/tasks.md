@@ -196,7 +196,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-05.04.
   - Hecho cuando: el fixture usa un engine propio sobre la base `_test`, una sesión por petición con commits reales y `TRUNCATE` de las tablas de datos al terminar; un test comprueba que una fila escrita por una petición la ve otra y que el siguiente test empieza vacío.
 
-- [ ] **T-BE-06.02 · Email duplicado a la vez**
+- [x] **T-BE-06.02 · Email duplicado a la vez**
   - RF: RF-B-07 (CA-B-07-09).
   - Depende de: T-BE-06.01.
   - Hecho cuando: dos postulaciones con el mismo email se lanzan con `asyncio.gather` y un `asyncio.Barrier(2)` en el doble; una recibe `201` y la otra `409 application_already_exists`, nunca `500`.
@@ -209,7 +209,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 - [ ] **T-BE-06.04 · Logs sin datos del candidato**
   - RF: RNF-BE-29; CA-API-34; spec §12.
   - Depende de: T-BE-05.04.
-  - Hecho cuando: con `caplog` en DEBUG, crear con éxito, `422`, `503` del proveedor, email duplicado, seguimiento y descarte con nota no dejan el token, el email, el nombre, los usuarios ni la nota; un caso más con el cliente real sobre `MockTransport` cubre los logs de `httpx` (P-04); las respuestas `422` no devuelven el valor enviado; un `IntegrityError` inesperado (`CHECK`) no deja el `DETAIL` en el log de `uvicorn.error` ni en el de la app.
+  - Hecho cuando: con `caplog` en DEBUG, crear con éxito, `422`, `503` del proveedor, email duplicado, seguimiento y descarte con nota no dejan el token, el email, el nombre, los usuarios ni la nota; un caso más con el cliente real sobre `MockTransport` cubre los logs de `httpx` (P-04); las respuestas `422` no devuelven el valor enviado; un `IntegrityError` inesperado (`CHECK`) no deja el `DETAIL` en el log de `uvicorn.error` ni en el de la app. El email duplicado simultáneo ya tiene su test de logs en `test_applications_concurrency.py` (T-BE-06.02); aquí, el secuencial (revisión de T-BE-06.02).
 
 ## Fase 7 · Cierre
 
