@@ -214,7 +214,16 @@ async def reject(
     application.stage = ApplicationStage.REJECTED
     application.rejection_reasons = [reason.value for reason in body.reasons]
     application.rejection_internal_note = body.internal_note
+    application_id = application.id
     await session.commit()
+    # The rejection is already saved: a failure in the hook must not become a
+    # 500 (spec §12). Same protection as ``on_application_created``.
+    try:
+        await on_application_rejected(application_id)
+    except Exception:
+        logger.exception(
+            "on_application_rejected failed for application %s", application_id
+        )
     return await _get_or_404(session, raw_id)
 
 
@@ -240,6 +249,13 @@ async def on_application_created(application_id: uuid.UUID) -> None:
     """Extension point for F1: launch the analysis in the background. Does nothing
     yet. It must not raise with candidate data in the message, nor let a DB error
     carrying it bubble up: ``create`` logs the traceback (spec §12)."""
+
+
+async def on_application_rejected(application_id: uuid.UUID) -> None:
+    """Extension point for F6: generate the feedback draft for the rejection. Does
+    nothing yet. It must not raise with candidate data or the internal note in the
+    message, nor let a DB error carrying them bubble up: ``reject`` logs the
+    traceback (spec §12)."""
 
 
 async def create(

@@ -1,5 +1,5 @@
 """Recruiter panel: applications of a job opening, the detail of one and its
-stage change. Every route needs a session."""
+stage change and rejection. Every route needs a session."""
 
 from typing import Annotated
 
@@ -10,6 +10,7 @@ from app.models.enums import ApplicationStage
 from app.schemas.applications import (
     ApplicationDetail,
     ApplicationSummary,
+    RejectRequest,
     StageChangeRequest,
 )
 from app.schemas.common import Page, error_responses
@@ -77,4 +78,18 @@ async def change_application_stage(
     application = await applications_service.change_stage(
         session, application_id, ApplicationStage(body.stage)
     )
+    return ApplicationDetail.from_model(application)
+
+
+@router.post(
+    "/applications/{application_id}/reject",
+    responses=error_responses(401, 404, 409, 422, 503),
+)
+async def reject_application(
+    application_id: ApplicationId,
+    body: RejectRequest,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Rejects the application from any active stage with at least one reason and an optional internal note; rejected is final (RF-F6-01)."""
+    application = await applications_service.reject(session, application_id, body)
     return ApplicationDetail.from_model(application)

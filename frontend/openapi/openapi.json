@@ -1466,6 +1466,106 @@
           }
         }
       }
+    },
+    "/v1/recruiter/applications/{application_id}/reject": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Reject Application",
+        "description": "Rejects the application from any active stage with at least one reason and an optional internal note; rejected is final (RF-F6-01).",
+        "operationId": "reject_application_v1_recruiter_applications__application_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2207,6 +2307,36 @@
           "full_name"
         ],
         "title": "RecruiterOut"
+      },
+      "RejectRequest": {
+        "properties": {
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/RejectionReason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "internal_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reasons"
+        ],
+        "title": "RejectRequest",
+        "description": "Recruiter rejects an application (spec 002 §10.1). An empty ``reasons``\nlist is valid here: the service answers ``rejection_reason_required``."
       },
       "RejectionReason": {
         "type": "string",

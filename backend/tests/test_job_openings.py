@@ -399,8 +399,8 @@ def recruiter_operations() -> list[tuple[str, str]]:
         if path.startswith("/v1/recruiter/")
         for method in methods
     ]
-    # + spec 002 §9.2 applications list, detail and stage change (CA-API-32)
-    assert len(operations) == 10
+    # + spec 002 §9.2 applications list, detail, stage change and reject (CA-API-32)
+    assert len(operations) == 11
     return operations
 
 

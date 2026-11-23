@@ -5,7 +5,9 @@ Spec 002 §8 (reject from any active stage, rejected is final, H-02), §10.5
 Service-level tests, without HTTP.
 """
 
+import asyncio
 import logging
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -336,3 +338,193 @@ async def test_reject_logs_no_candidate_data_nor_the_note(
 
     for secret in ("lucia@example.com", "Lucía", "Gómez", "lucia-gh", SECRET_NOTE):
         assert secret not in caplog.text
+
+
+# --- on_application_rejected hook (T-BE-05.04, spec 002 §4, CA-F6-01-01) ---
+
+
+@pytest.fixture
+def rejected_hook(monkeypatch, db_session):
+    """Spy on ``on_application_rejected``; records ``(id, in_transaction)``.
+
+    ``in_transaction`` is read inside the call: after ``commit()`` the session has
+    no transaction, after a flush without commit it still has one.
+    """
+    calls: list[tuple] = []
+
+    async def spy(application_id):
+        in_transaction = db_session.in_transaction()
+        calls.append((application_id, in_transaction))
+
+    monkeypatch.setattr(applications_service, "on_application_rejected", spy)
+    return calls
+
+
+async def test_on_application_rejected_is_called_once_with_the_id(
+    db_session, opening, rejected_hook
+):
+    # spec 002 §4 · plan §7.4
+    application = await add_application(db_session, opening.id)
+    application_id = application.id
+    await applications_service.reject(db_session, str(application_id), reject_body())
+    assert [call[0] for call in rejected_hook] == [application_id]
+
+
+async def test_on_application_rejected_is_called_after_the_commit(
+    db_session, opening, rejected_hook
+):
+    # spec 002 §4 "se llama después del commit": no open transaction in the call
+    application = await add_application(db_session, opening.id)
+    await applications_service.reject(db_session, str(application.id), reject_body())
+    [(_, in_transaction)] = rejected_hook
+    assert in_transaction is False
+
+
+async def test_on_application_rejected_sees_the_rejection_already_saved(
+    db_session, opening, monkeypatch
+):
+    # spec 002 §4: when the hook runs, the row is already rejected and committed
+    application = await add_application(db_session, opening.id)
+    application_id = application.id
+    seen = []
+
+    async def spy(received_id):
+        await db_session.rollback()
+        seen.append(await stored(db_session, received_id))
+
+    monkeypatch.setattr(applications_service, "on_application_rejected", spy)
+    await applications_service.reject(
+        db_session, str(application_id), reject_body(["position_filled"], "nota")
+    )
+    [row] = seen
+    assert row.stage == Stage.REJECTED
+    assert row.rejection_reasons == ["position_filled"]
+
+
+@pytest.mark.parametrize("outcome", ["409", "422", "404", "malformed-id"])
+async def test_on_application_rejected_is_not_called_when_reject_fails(
+    db_session, opening, rejected_hook, outcome
+):
+    # spec 002 §4: only a rejection that was saved calls the hook
+    stage = Stage.REJECTED if outcome == "409" else Stage.RECEIVED
+    application = await add_application(db_session, opening.id, stage=stage)
+    raw_id = {
+        "404": MISSING_ID,
+        "malformed-id": "not-a-uuid",
+    }.get(outcome, str(application.id))
+    reasons = [] if outcome == "422" else ["other"]
+    with pytest.raises(
+        (
+            InvalidStageTransitionException,
+            RejectionReasonRequiredException,
+            ApplicationNotFoundException,
+        )
+    ):
+        await applications_service.reject(db_session, raw_id, reject_body(reasons))
+    assert rejected_hook == []
+
+
+async def test_on_application_rejected_is_not_called_when_the_commit_fails(
+    db_session, opening, rejected_hook, monkeypatch
+):
+    # spec 002 §4: nothing saved, nothing announced
+    application = await add_application(db_session, opening.id)
+
+    async def failing_commit():
+        raise RuntimeError("commit failed")
+
+    monkeypatch.setattr(db_session, "commit", failing_commit)
+    with pytest.raises(RuntimeError, match="commit failed"):
+        await applications_service.reject(
+            db_session, str(application.id), reject_body()
+        )
+    assert rejected_hook == []
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("zq-hook-failure"), ValueError("x"), OSError("x"), KeyError("x")],
+    ids=lambda e: type(e).__name__,
+)
+async def test_a_failing_on_application_rejected_still_returns_the_detail(
+    db_session, opening, monkeypatch, error
+):
+    # spec 002 §4 "si falla, la operación sigue siendo exitosa" · plan §7.4
+    application = await add_application(db_session, opening.id)
+    application_id = application.id
+
+    async def failing(received_id):
+        raise error
+
+    monkeypatch.setattr(applications_service, "on_application_rejected", failing)
+    result = await applications_service.reject(
+        db_session, str(application_id), reject_body(["other"], "nota")
+    )
+
+    assert result.id == application_id
+    assert result.stage == Stage.REJECTED
+    await db_session.rollback()
+    row = await stored(db_session, application_id)
+    assert row.stage == Stage.REJECTED
+    assert row.rejection_internal_note == "nota"
+
+
+async def test_a_failing_on_application_rejected_logs_the_id_and_traceback_without_data(
+    db_session, opening, monkeypatch, caplog
+):
+    # spec 002 §4 "el error se registra sin datos del candidato", §12
+    application = await add_application(
+        db_session, opening.id, github_username="lucia-gh"
+    )
+    application_id = application.id
+
+    async def failing(received_id):
+        raise RuntimeError("zq-hook-failure")
+
+    monkeypatch.setattr(applications_service, "on_application_rejected", failing)
+    caplog.set_level(logging.DEBUG)
+    await applications_service.reject(
+        db_session, str(application_id), reject_body(["other"], SECRET_NOTE)
+    )
+
+    records = [
+        r
+        for r in caplog.records
+        if r.name == "app.services.applications" and r.levelno >= logging.ERROR
+    ]
+    assert len(records) == 1
+    [record] = records
+    assert record.exc_info is not None
+    assert record.exc_info[0] is RuntimeError
+    assert str(application_id) in record.getMessage() + " " + str(record.args)
+    assert "Traceback" in logging.Formatter().format(record)
+    all_text = "\n".join(
+        r.getMessage() + " " + str(r.args) + " " + logging.Formatter().format(r)
+        for r in caplog.records
+    )
+    for secret in ("lucia@example.com", "Lucía", "Gómez", "lucia-gh", SECRET_NOTE):
+        assert secret not in all_text
+
+
+async def test_a_cancelled_on_application_rejected_is_not_swallowed(
+    db_session, opening, monkeypatch
+):
+    # plan §7.4: same protection as on_application_created (``except Exception``)
+    application = await add_application(db_session, opening.id)
+
+    async def cancelled(received_id):
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(applications_service, "on_application_rejected", cancelled)
+    with pytest.raises(asyncio.CancelledError):
+        await applications_service.reject(
+            db_session, str(application.id), reject_body()
+        )
+
+
+async def test_the_default_on_application_rejected_does_nothing():
+    # spec 002 §4: the extension point is a no-op for now and takes only the id
+    assert (
+        await applications_service.on_application_rejected(uuid.UUID(MISSING_ID))
+        is None
+    )
