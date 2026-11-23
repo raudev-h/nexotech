@@ -37,7 +37,7 @@ Se instalan en la imagen de la API (`uv sync --locked --no-dev`) y son las que u
 | h11 | 0.16.0 | Nathaniel J. Smith | MIT | Transitiva de `uvicorn[standard]` |
 | httptools | 0.9.0 | Yury Selivanov | MIT | Transitiva de `uvicorn[standard]` |
 | httpcore | 1.0.9 | Tom Christie | BSD-3-Clause | Transitiva de `httpx` |
-| httpx | 0.28.1 | Tom Christie | BSD-3-Clause | **Directa.** Cliente HTTP para comprobar usuarios en GitHub y GitLab (spec 002); también lo usan los tests (`TestClient` de FastAPI) y `fastapi-cloud-cli` |
+| httpx | 0.28.1 | Tom Christie | BSD-3-Clause | **Directa.** Cliente HTTP para comprobar usuarios en GitHub (spec 002); también lo usan los tests (`TestClient` de FastAPI) y `fastapi-cloud-cli` |
 | idna | 3.20 | Kim Davies | BSD-3-Clause | Transitiva de `fastapi` (vía anyio) y de `pydantic[email]` (vía email-validator) |
 | Mako | 1.4.3 | Mike Bayer | MIT | Transitiva de `alembic` (plantillas de los scripts de migración) |
 | markdown-it-py | 4.2.0 | Chris Sewell | MIT | Transitiva de `fastapi-cli` (vía rich) |
