@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { components as MockComponents } from '../../lib/api/applications.mock.gen'
 import { API_URL } from '../../lib/api'
 import {
+  addMockApplication,
   getMockApplication,
   getMockApplicationsOf,
   MOCK_APPLICATIONS,
@@ -9,6 +10,7 @@ import {
   MOCK_JOB_POSTING_DETAILS,
   MOCK_PUBLISHED_JOB_OPENING_ID,
   MOCK_TOKEN,
+  type MockApplication,
 } from './state'
 
 /**
@@ -53,6 +55,20 @@ function track(token?: string) {
   })
 }
 
+function verifyOwnership(token?: string) {
+  return fetch(`${API_URL}/v1/applications/tracking/ownership-verification`, {
+    method: 'POST',
+    headers: token === undefined ? {} : { 'X-Tracking-Token': token },
+  })
+}
+
+function relaunch(applicationId: string, token: string | null = MOCK_TOKEN) {
+  return fetch(`${API_URL}/v1/recruiter/applications/${applicationId}/analysis`, {
+    method: 'POST',
+    headers: token === null ? {} : { Authorization: `Bearer ${token}` },
+  })
+}
+
 function recruiterPost(path: string, body: unknown) {
   return fetch(`${API_URL}/v1/recruiter/applications/${path}`, {
     method: 'POST',
@@ -81,13 +97,30 @@ describe('handlers MSW: crear postulación (T-FE-20.05)', () => {
     const created = (await response.json()) as Schemas['ApplicationCreated']
     expect(created.tracking_token.length).toBeGreaterThanOrEqual(32)
     expect(created.job_opening).toEqual({ id: PUBLISHED, title: 'Data analyst' })
+    expect(created.ownership_challenge_code).toBeNull()
     expect(getMockApplicationsOf(PUBLISHED)).toHaveLength(before + 1)
     expect(getMockApplication(created.application_id)).toMatchObject({
       stage: 'received',
       candidateEmail: 'nora@example.com',
+      analysisStatus: 'not_applicable',
     })
 
     expect((await track(created.tracking_token)).status).toBe(200)
+  })
+
+  it('con cuenta genera un código de propiedad y deja el análisis pending', async () => {
+    const response = await apply(
+      applicationBody({ github_username: 'nora-dev', repo_analysis_consent: true }),
+    )
+    const created = (await response.json()) as Schemas['ApplicationCreated']
+
+    expect(created.ownership_challenge_code).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{2}$/)
+    expect(getMockApplication(created.application_id)).toMatchObject({
+      analysisStatus: 'pending',
+      verifiedProfile: {
+        accounts: [{ provider: 'github', username: 'nora-dev', ownershipStatus: 'not_verified' }],
+      },
+    })
   })
 
   it('responde 409 application_already_exists con un email repetido, sin distinguir mayúsculas', async () => {
@@ -237,12 +270,151 @@ describe('handlers MSW: seguimiento (T-FE-20.06)', () => {
       expect(response.headers.get('Cache-Control')).toBe('no-store')
       expect(body.stage, stage).toBe(visible)
       expect(Object.keys(body).sort()).toEqual([
+        'analysis_error',
+        'analysis_status',
         'applied_at',
         'declared_skills',
         'job_opening',
+        'ownership_challenge_code',
         'stage',
+        'verified_profile',
       ])
     }
+  })
+})
+
+describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
+  it('sin cabecera o con un token desconocido responde 404 application_not_found', async () => {
+    for (const token of [undefined, '', 'no-existe']) {
+      const response = await verifyOwnership(token)
+      expect(response.status).toBe(404)
+      expect((await errorOf(response)).code).toBe('application_not_found')
+    }
+  })
+
+  it('sin cuentas responde 409 application_has_no_accounts', async () => {
+    const withoutAccounts = MOCK_APPLICATIONS.find(
+      (item) => item.verifiedProfile.accounts.length === 0,
+    )
+    const response = await verifyOwnership(withoutAccounts?.trackingToken)
+
+    expect(response.status).toBe(409)
+    expect((await errorOf(response)).code).toBe('application_has_no_accounts')
+  })
+
+  it('guarda la cuenta verificada y devuelve ownership_check por proveedor', async () => {
+    const created = (await (
+      await apply(
+        applicationBody({
+          github_username: MOCK_CODE_HOST_USERNAMES.verified,
+          repo_analysis_consent: true,
+        }),
+      )
+    ).json()) as Schemas['ApplicationCreated']
+
+    const response = await verifyOwnership(created.tracking_token)
+    const body = (await response.json()) as Schemas['OwnershipVerificationResponse']
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(body.ownership_check).toEqual([{ provider: 'github', result: 'verified' }])
+    expect(body.verified_profile.accounts).toEqual([
+      { provider: 'github', ownership_status: 'verified' },
+    ])
+    expect(
+      getMockApplication(created.application_id)?.verifiedProfile.accounts[0].ownershipStatus,
+    ).toBe('verified')
+  })
+
+  it('si todas las comprobaciones fallan por disponibilidad responde 503', async () => {
+    const now = new Date().toISOString()
+    const unavailable: MockApplication = {
+      id: crypto.randomUUID(),
+      jobOpeningId: PUBLISHED,
+      candidateName: 'Host Down',
+      candidateEmail: 'host-down@example.com',
+      githubUsername: MOCK_CODE_HOST_USERNAMES.unavailable,
+      gitlabUsername: null,
+      repoAnalysisConsent: true,
+      preferredLanguage: 'es',
+      stage: 'received',
+      declaredSkillIds: [],
+      rejectionReasons: [],
+      rejectionInternalNote: null,
+      createdAt: now,
+      updatedAt: now,
+      trackingToken: 'mock-tracking-host-down',
+      ownershipChallengeCode: 'd00d-0000-00',
+      analysisStatus: 'pending',
+      analysisError: null,
+      analysisFinishedAt: null,
+      verifiedProfile: {
+        accounts: [
+          {
+            provider: 'github',
+            username: MOCK_CODE_HOST_USERNAMES.unavailable,
+            ownershipStatus: 'not_verified',
+            ownershipVerifiedAt: null,
+          },
+        ],
+        detectedSkills: [],
+        declaredOnlySkills: [],
+      },
+    }
+    addMockApplication(unavailable)
+
+    const response = await verifyOwnership(unavailable.trackingToken)
+
+    expect(response.status).toBe(503)
+    expect((await errorOf(response)).code).toBe('code_host_unavailable')
+  })
+
+  it('tras cinco comprobaciones responde 429 too_many_ownership_checks', async () => {
+    const token = MOCK_APPLICATIONS[0]?.trackingToken
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await verifyOwnership(token)).status).toBe(200)
+    }
+
+    const response = await verifyOwnership(token)
+    expect(response.status).toBe(429)
+    expect((await errorOf(response)).code).toBe('too_many_ownership_checks')
+  })
+})
+
+describe('handlers MSW: relanzar análisis (T-FE-36, CA-F1-01-12)', () => {
+  it('sin Bearer responde 401', async () => {
+    const response = await relaunch(seeded('offer').id, null)
+    expect(response.status).toBe(401)
+  })
+
+  it('un análisis failed pasa a running con 202', async () => {
+    const failed = MOCK_APPLICATIONS.find((item) => item.analysisStatus === 'failed')
+    if (!failed) throw new Error('Falta una postulación failed en el mock')
+
+    const response = await relaunch(failed.id)
+    const body = (await response.json()) as Schemas['ApplicationDetail']
+
+    expect(response.status).toBe(202)
+    expect(body.analysis_status).toBe('running')
+    expect(body.analysis_error).toBeNull()
+    expect(body.analysis_finished_at).toBeNull()
+    expect(getMockApplication(failed.id)?.analysisStatus).toBe('running')
+  })
+
+  it('si el análisis no está failed responde 409 analysis_not_relaunchable', async () => {
+    const completed = MOCK_APPLICATIONS.find((item) => item.analysisStatus === 'completed')
+    const response = await relaunch(completed?.id ?? '')
+
+    expect(response.status).toBe(409)
+    expect((await errorOf(response)).code).toBe('analysis_not_relaunchable')
+  })
+
+  it('un id desconocido responde 404', async () => {
+    const response = await relaunch(UNKNOWN_ID)
+
+    expect(response.status).toBe(404)
+    expect((await errorOf(response)).code).toBe('application_not_found')
   })
 })
 
@@ -255,9 +427,10 @@ describe('handlers MSW: panel de postulaciones (T-FE-20.07, T-FE-20.08)', () => 
       fetch(base),
       fetch(`${base}/stage`, { method: 'POST' }),
       fetch(`${base}/reject`, { method: 'POST' }),
+      fetch(`${base}/analysis`, { method: 'POST' }),
     ])
 
-    expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401])
+    expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401, 401])
   })
 
   it('el listado de una vacante inexistente da 404 y un ?stage= desconocido 422', async () => {

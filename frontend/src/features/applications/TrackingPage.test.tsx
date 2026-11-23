@@ -35,6 +35,10 @@ function tracking(stage: string, declaredSkills: { slug: string; name: string }[
     applied_at: '2026-11-18T10:00:00.000Z',
     stage,
     declared_skills: declaredSkills,
+    analysis_status: 'pending',
+    analysis_error: null,
+    ownership_challenge_code: null,
+    verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
   }
 }
 

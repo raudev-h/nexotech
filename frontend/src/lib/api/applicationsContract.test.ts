@@ -33,7 +33,7 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
     expect(contract.info.version).toContain('mock')
   })
 
-  it('expone las seis operaciones de plan backend §6', () => {
+  it('expone las operaciones de plan backend §6 y las de 003', () => {
     const operations = Object.entries(paths).flatMap(([path, item]) =>
       Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
     )
@@ -42,10 +42,12 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
       [
         'POST /v1/job-openings/{job_opening_id}/applications',
         'GET /v1/applications/tracking',
+        'POST /v1/applications/tracking/ownership-verification',
         'GET /v1/recruiter/job-openings/{job_opening_id}/applications',
         'GET /v1/recruiter/applications/{application_id}',
         'POST /v1/recruiter/applications/{application_id}/stage',
         'POST /v1/recruiter/applications/{application_id}/reject',
+        'POST /v1/recruiter/applications/{application_id}/analysis',
       ].sort(),
     )
   })
@@ -70,7 +72,12 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
   it('postularse devuelve 201 ApplicationCreated y declara 404, 409, 422 y 503', () => {
     const create = paths['/v1/job-openings/{job_opening_id}/applications']?.post
     expect(Object.keys(create?.responses ?? {}).sort()).toEqual(['201', '404', '409', '422', '503'])
-    expect(properties('ApplicationCreated')).toEqual(['application_id', 'job_opening', 'tracking_token'])
+    expect(properties('ApplicationCreated')).toEqual([
+      'application_id',
+      'job_opening',
+      'ownership_challenge_code',
+      'tracking_token',
+    ])
   })
 
   it('ApplicationCreate tiene los campos del formulario y nada más', () => {
@@ -87,12 +94,76 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
 
   it('el seguimiento no expone nombre, email, usuarios, idioma ni motivos (H-16)', () => {
     expect(properties('ApplicationTracking')).toEqual([
+      'analysis_error',
+      'analysis_status',
       'applied_at',
       'declared_skills',
       'job_opening',
+      'ownership_challenge_code',
       'stage',
+      'verified_profile',
     ])
     expect(properties('DeclaredSkill')).toEqual(['name', 'slug'])
+  })
+
+  it('el perfil del candidato no incluye usuarios, fechas ni evidencia (H-16)', () => {
+    expect(properties('VerifiedProfileCandidate')).toEqual([
+      'accounts',
+      'declared_only_skills',
+      'detected_skills',
+    ])
+    expect(properties('VerifiedProfileAccountCandidate')).toEqual([
+      'ownership_status',
+      'provider',
+    ])
+    expect(properties('DetectedSkillCandidate')).not.toContain('evidence')
+    expect(properties('VerifiedProfileAccountRecruiter')).toContain('username')
+  })
+
+  it('la verificación de propiedad es pública y lleva el token en la cabecera', () => {
+    const verify = paths['/v1/applications/tracking/ownership-verification']?.post
+    expect(verify?.security).toBeUndefined()
+    expect(verify?.parameters).toEqual([
+      expect.objectContaining({ name: 'X-Tracking-Token', in: 'header' }),
+    ])
+    expect(Object.keys(verify?.responses ?? {}).sort()).toEqual(['200', '404', '409', '429', '503'])
+    expect(JSON.stringify(schemas['OwnershipVerificationResponse'])).toContain('ownership_check')
+  })
+
+  it('el relanzamiento exige Bearer y solo acepta failed (202/401/404/409/503)', () => {
+    const relaunch = paths['/v1/recruiter/applications/{application_id}/analysis']?.post
+    expect(relaunch?.security).toEqual([{ HTTPBearer: [] }])
+    expect(Object.keys(relaunch?.responses ?? {}).sort()).toEqual([
+      '202',
+      '401',
+      '404',
+      '409',
+      '503',
+    ])
+  })
+
+  it('los enums de 003 coinciden con la spec', () => {
+    expect(schemas.AnalysisStatus?.enum).toEqual([
+      'pending',
+      'running',
+      'completed',
+      'failed',
+      'not_applicable',
+    ])
+    expect(schemas.AnalysisError?.enum).toEqual([
+      'no_public_repos',
+      'rate_limited',
+      'network_error',
+      'unexpected_error',
+    ])
+    expect(schemas.OwnershipStatus?.enum).toEqual(['verified', 'not_verified'])
+    expect(schemas.OwnershipCheckResult?.enum).toEqual([
+      'verified',
+      'code_not_found',
+      'user_not_found',
+      'unavailable',
+    ])
+    expect(schemas.EvidenceLevel?.enum).toEqual(['strong', 'weak'])
   })
 
   it('el listado no lleva el email; el detalle sí', () => {

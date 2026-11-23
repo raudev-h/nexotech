@@ -6,6 +6,7 @@ import {
   fromWireApplicationPage,
   fromWireApplicationSummary,
   fromWireFieldKey,
+  fromWireOwnershipVerification,
   fromWireTracking,
   toWireApplicationCreate,
   toWireReject,
@@ -24,6 +25,36 @@ const baseRequest: ApplicationCreateRequest = {
   repoAnalysisConsent: false,
 }
 
+const wireProfile: Schemas['VerifiedProfileRecruiter'] = {
+  accounts: [
+    {
+      provider: 'github',
+      username: 'laura-dev',
+      ownership_status: 'verified',
+      ownership_verified_at: '2026-11-18T10:02:00Z',
+    },
+  ],
+  detected_skills: [
+    {
+      skill: { slug: 'python', name: 'Python', category: 'language' },
+      evidence_level: 'strong',
+      verified_evidence_level: 'weak',
+      repository_count: 2,
+      last_activity_at: '2026-10-02T12:00:00Z',
+      evidence: [
+        {
+          provider: 'github',
+          repository_full_name: 'laura-dev/api',
+          repository_url: 'https://github.com/laura-dev/api',
+          file_path: 'pyproject.toml',
+          evidence_url: 'https://github.com/laura-dev/api/blob/main/pyproject.toml',
+        },
+      ],
+    },
+  ],
+  declared_only_skills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
+}
+
 const wireSummary: Schemas['ApplicationSummary'] = {
   id: 'a-1',
   candidate_name: 'Laura Pérez',
@@ -31,6 +62,7 @@ const wireSummary: Schemas['ApplicationSummary'] = {
   stage: 'interview',
   github_username: 'laura-dev',
   gitlab_username: null,
+  analysis_status: 'completed',
 }
 
 const wireDetail: Schemas['ApplicationDetail'] = {
@@ -48,6 +80,10 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   rejection_internal_note: 'Buscamos más experiencia',
   created_at: '2026-11-18T09:00:00Z',
   updated_at: '2026-11-19T09:00:00Z',
+  analysis_status: 'completed',
+  analysis_error: null,
+  analysis_finished_at: '2026-11-18T10:01:00Z',
+  verified_profile: wireProfile,
 }
 
 describe('mapeo de la postulación (T-FE-20.03)', () => {
@@ -102,12 +138,25 @@ describe('mapeo de la postulación (T-FE-20.03)', () => {
         application_id: 'a-1',
         tracking_token: 'tok',
         job_opening: { id: 'j-1', title: 'Data analyst' },
+        ownership_challenge_code: '7f3a-9c0d-a2',
       }),
     ).toEqual({
       applicationId: 'a-1',
       trackingToken: 'tok',
       jobOpening: { id: 'j-1', title: 'Data analyst' },
+      ownershipChallengeCode: '7f3a-9c0d-a2',
     })
+  })
+
+  it('sin cuentas el código de propiedad llega como null', () => {
+    expect(
+      fromWireApplicationCreated({
+        application_id: 'a-1',
+        tracking_token: 'tok',
+        job_opening: { id: 'j-1', title: 'Data analyst' },
+        ownership_challenge_code: null,
+      }).ownershipChallengeCode,
+    ).toBeNull()
   })
 
   it.each([
@@ -138,6 +187,22 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       applied_at: '2026-11-18T09:00:00Z',
       stage: 'in_review',
       declared_skills: [{ slug: 'python', name: 'Python' }],
+      analysis_status: 'completed',
+      analysis_error: null,
+      ownership_challenge_code: '7f3a-9c0d-a2',
+      verified_profile: {
+        accounts: [{ provider: 'github', ownership_status: 'verified' }],
+        detected_skills: [
+          {
+            skill: { slug: 'python', name: 'Python', category: 'language' },
+            evidence_level: 'strong',
+            verified_evidence_level: 'weak',
+            repository_count: 2,
+            last_activity_at: null,
+          },
+        ],
+        declared_only_skills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
+      },
     })
 
     expect(tracking).toEqual({
@@ -145,7 +210,59 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       appliedAt: '2026-11-18T09:00:00Z',
       stage: 'in_review',
       declaredSkills: [{ slug: 'python', name: 'Python' }],
+      analysisStatus: 'completed',
+      analysisError: null,
+      ownershipChallengeCode: '7f3a-9c0d-a2',
+      verifiedProfile: {
+        accounts: [{ provider: 'github', ownershipStatus: 'verified' }],
+        detectedSkills: [
+          {
+            skill: { slug: 'python', name: 'Python', category: 'language' },
+            evidenceLevel: 'strong',
+            verifiedEvidenceLevel: 'weak',
+            repositoryCount: 2,
+            lastActivityAt: null,
+          },
+        ],
+        declaredOnlySkills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
+      },
     })
+    expect(JSON.stringify(tracking)).not.toContain('laura-dev')
+  })
+
+  it('el error de análisis se conserva y puede ser null', () => {
+    const tracking = fromWireTracking({
+      job_opening: { id: 'j-1', title: 'Data analyst', status: 'closed' },
+      applied_at: '2026-11-18T09:00:00Z',
+      stage: 'in_review',
+      declared_skills: [],
+      analysis_status: 'failed',
+      analysis_error: 'rate_limited',
+      ownership_challenge_code: null,
+      verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
+    })
+    expect(tracking.analysisStatus).toBe('failed')
+    expect(tracking.analysisError).toBe('rate_limited')
+  })
+
+  it('la verificación de propiedad añade los resultados por proveedor', () => {
+    const response = fromWireOwnershipVerification({
+      job_opening: { id: 'j-1', title: 'Data analyst', status: 'closed' },
+      applied_at: '2026-11-18T09:00:00Z',
+      stage: 'in_review',
+      declared_skills: [],
+      analysis_status: 'pending',
+      analysis_error: null,
+      ownership_challenge_code: '7f3a-9c0d-a2',
+      verified_profile: {
+        accounts: [{ provider: 'github', ownership_status: 'verified' }],
+        detected_skills: [],
+        declared_only_skills: [],
+      },
+      ownership_check: [{ provider: 'github', result: 'verified' }],
+    })
+    expect(response.ownershipCheck).toEqual([{ provider: 'github', result: 'verified' }])
+    expect(response.verifiedProfile.accounts[0].ownershipStatus).toBe('verified')
   })
 })
 
@@ -158,6 +275,7 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       stage: 'interview',
       githubUsername: 'laura-dev',
       gitlabUsername: null,
+      analysisStatus: 'completed',
     })
   })
 
@@ -177,6 +295,38 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       rejectionInternalNote: 'Buscamos más experiencia',
       createdAt: '2026-11-18T09:00:00Z',
       updatedAt: '2026-11-19T09:00:00Z',
+      analysisStatus: 'completed',
+      analysisError: null,
+      analysisFinishedAt: '2026-11-18T10:01:00Z',
+      verifiedProfile: {
+        accounts: [
+          {
+            provider: 'github',
+            username: 'laura-dev',
+            ownershipStatus: 'verified',
+            ownershipVerifiedAt: '2026-11-18T10:02:00Z',
+          },
+        ],
+        detectedSkills: [
+          {
+            skill: { slug: 'python', name: 'Python', category: 'language' },
+            evidenceLevel: 'strong',
+            verifiedEvidenceLevel: 'weak',
+            repositoryCount: 2,
+            lastActivityAt: '2026-10-02T12:00:00Z',
+            evidence: [
+              {
+                provider: 'github',
+                repositoryFullName: 'laura-dev/api',
+                repositoryUrl: 'https://github.com/laura-dev/api',
+                filePath: 'pyproject.toml',
+                evidenceUrl: 'https://github.com/laura-dev/api/blob/main/pyproject.toml',
+              },
+            ],
+          },
+        ],
+        declaredOnlySkills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
+      },
     })
   })
 

@@ -4,6 +4,7 @@ import { API_URL } from '../../lib/api'
 import { server } from '../../test/msw/server'
 import {
   MOCK_APPLICATIONS,
+  MOCK_CODE_HOST_USERNAMES,
   MOCK_PUBLISHED_JOB_OPENING_ID,
   MOCK_SKILLS,
 } from '../../test/msw/state'
@@ -11,6 +12,7 @@ import {
   createApplicationRequest,
   getTrackingRequest,
   TRACKING_TOKEN_HEADER,
+  verifyOwnershipRequest,
   type ApplicationCreateRequest,
 } from './applicationApi'
 
@@ -112,6 +114,10 @@ describe('getTrackingRequest (T-FE-20.06, CA-B-08-01)', () => {
           applied_at: '2026-11-18T09:00:00Z',
           stage: 'received',
           declared_skills: [],
+          analysis_status: 'pending',
+          analysis_error: null,
+          ownership_challenge_code: null,
+          verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
         })
       }),
     )
@@ -136,6 +142,96 @@ describe('getTrackingRequest (T-FE-20.06, CA-B-08-01)', () => {
 
   it('con un token desconocido devuelve application_not_found', async () => {
     await expect(getTrackingRequest('no-existe')).rejects.toMatchObject({
+      failure: { code: 'application_not_found', status: 404 },
+    })
+  })
+})
+
+describe('verifyOwnershipRequest (T-FE-37, RF-F1-06)', () => {
+  const seeded = MOCK_APPLICATIONS[0]
+
+  it('envía POST con X-Tracking-Token, sin Authorization y sin el token en la URL', async () => {
+    let url = ''
+    let method = ''
+    let header: string | null = null
+    let authorization: string | null = 'sin leer'
+    server.use(
+      http.post(
+        `${API_URL}/v1/applications/tracking/ownership-verification`,
+        ({ request: incoming }) => {
+          url = incoming.url
+          method = incoming.method
+          header = incoming.headers.get(TRACKING_TOKEN_HEADER)
+          authorization = incoming.headers.get('Authorization')
+          return HttpResponse.json({
+            job_opening: { id: 'j-1', title: 'Data analyst', status: 'published' },
+            applied_at: '2026-11-18T09:00:00Z',
+            stage: 'received',
+            declared_skills: [],
+            analysis_status: 'pending',
+            analysis_error: null,
+            ownership_challenge_code: '7f3a-9c0d-a2',
+            verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
+            ownership_check: [],
+          })
+        },
+      ),
+    )
+
+    await verifyOwnershipRequest('secret-token-123')
+
+    expect(method).toBe('POST')
+    expect(header).toBe('secret-token-123')
+    expect(url).not.toContain('secret-token-123')
+    expect(new URL(url).search).toBe('')
+    expect(authorization).toBeNull()
+  })
+
+  it('devuelve el resultado por proveedor y el perfil actualizado', async () => {
+    const response = await verifyOwnershipRequest(seeded?.trackingToken ?? '')
+
+    expect(response.ownershipCheck).toEqual([{ provider: 'github', result: 'code_not_found' }])
+    expect(response.ownershipChallengeCode).toBe('7f3a-9c0d-a2')
+    expect(response.verifiedProfile.accounts[0].ownershipStatus).toBe('not_verified')
+  })
+
+  it('marca la cuenta como verificada si la bio contiene el código', async () => {
+    const created = await createApplicationRequest(MOCK_PUBLISHED_JOB_OPENING_ID, {
+      ...request,
+      githubUsername: MOCK_CODE_HOST_USERNAMES.verified,
+      repoAnalysisConsent: true,
+    })
+
+    const response = await verifyOwnershipRequest(created.trackingToken)
+
+    expect(response.ownershipCheck).toEqual([{ provider: 'github', result: 'verified' }])
+    expect(response.verifiedProfile.accounts).toEqual([
+      { provider: 'github', ownershipStatus: 'verified' },
+    ])
+  })
+
+  it('sin cuentas responde 409 application_has_no_accounts', async () => {
+    const noAccounts = MOCK_APPLICATIONS.find((item) => item.verifiedProfile.accounts.length === 0)
+
+    await expect(verifyOwnershipRequest(noAccounts?.trackingToken ?? '')).rejects.toMatchObject({
+      failure: { code: 'application_has_no_accounts', status: 409 },
+    })
+  })
+
+  it('tras cinco comprobaciones responde 429 too_many_ownership_checks', async () => {
+    const token = seeded?.trackingToken ?? ''
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(verifyOwnershipRequest(token)).resolves.toBeDefined()
+    }
+
+    await expect(verifyOwnershipRequest(token)).rejects.toMatchObject({
+      failure: { code: 'too_many_ownership_checks', status: 429 },
+    })
+  })
+
+  it('con un token desconocido responde 404', async () => {
+    await expect(verifyOwnershipRequest('no-existe')).rejects.toMatchObject({
       failure: { code: 'application_not_found', status: 404 },
     })
   })

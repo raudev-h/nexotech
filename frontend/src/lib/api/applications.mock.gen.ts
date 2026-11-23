@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/v1/applications/tracking/ownership-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Ownership */
+        post: operations["verify_ownership_v1_applications_tracking_ownership_verification_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recruiter/applications/{application_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Relaunch Analysis */
+        post: operations["relaunch_analysis_v1_recruiter_applications__application_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/job-openings/{job_opening_id}/applications": {
         parameters: {
             query?: never;
@@ -110,6 +144,132 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * SkillCategory
+         * @enum {string}
+         */
+        SkillCategory: "language" | "framework" | "database" | "tool" | "cloud";
+        /**
+         * CodeHostProvider
+         * @enum {string}
+         */
+        CodeHostProvider: "github" | "gitlab";
+        /**
+         * AnalysisStatus
+         * @enum {string}
+         */
+        AnalysisStatus: "pending" | "running" | "completed" | "failed" | "not_applicable";
+        /**
+         * AnalysisError
+         * @enum {string}
+         */
+        AnalysisError: "no_public_repos" | "rate_limited" | "network_error" | "unexpected_error";
+        /**
+         * OwnershipStatus
+         * @enum {string}
+         */
+        OwnershipStatus: "verified" | "not_verified";
+        /**
+         * OwnershipCheckResult
+         * @enum {string}
+         */
+        OwnershipCheckResult: "verified" | "code_not_found" | "user_not_found" | "unavailable";
+        /**
+         * EvidenceLevel
+         * @enum {string}
+         */
+        EvidenceLevel: "strong" | "weak";
+        /** VerifiedProfileSkillRef */
+        VerifiedProfileSkillRef: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["SkillCategory"];
+        };
+        /** DeclaredOnlySkill */
+        DeclaredOnlySkill: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["SkillCategory"];
+        };
+        /** VerifiedProfileAccountRecruiter */
+        VerifiedProfileAccountRecruiter: {
+            provider: components["schemas"]["CodeHostProvider"];
+            /** Username */
+            username: string;
+            ownership_status: components["schemas"]["OwnershipStatus"];
+            /** Ownership Verified At */
+            ownership_verified_at: string | null;
+        };
+        /** VerifiedProfileAccountCandidate */
+        VerifiedProfileAccountCandidate: {
+            provider: components["schemas"]["CodeHostProvider"];
+            ownership_status: components["schemas"]["OwnershipStatus"];
+        };
+        /** SkillEvidence */
+        SkillEvidence: {
+            provider: components["schemas"]["CodeHostProvider"];
+            /** Repository Full Name */
+            repository_full_name: string;
+            /** Repository Url */
+            repository_url: string;
+            /** File Path */
+            file_path: string;
+            /** Evidence Url */
+            evidence_url: string;
+        };
+        /** DetectedSkillRecruiter */
+        DetectedSkillRecruiter: {
+            skill: components["schemas"]["VerifiedProfileSkillRef"];
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            verified_evidence_level: components["schemas"]["EvidenceLevel"];
+            /** Repository Count */
+            repository_count: number;
+            /** Last Activity At */
+            last_activity_at: string | null;
+            /** Evidence */
+            evidence: components["schemas"]["SkillEvidence"][];
+        };
+        /** DetectedSkillCandidate */
+        DetectedSkillCandidate: {
+            skill: components["schemas"]["VerifiedProfileSkillRef"];
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            verified_evidence_level: components["schemas"]["EvidenceLevel"];
+            /** Repository Count */
+            repository_count: number;
+            /** Last Activity At */
+            last_activity_at: string | null;
+        };
+        /** VerifiedProfileRecruiter */
+        VerifiedProfileRecruiter: {
+            /** Accounts */
+            accounts: components["schemas"]["VerifiedProfileAccountRecruiter"][];
+            /** Detected Skills */
+            detected_skills: components["schemas"]["DetectedSkillRecruiter"][];
+            /** Declared Only Skills */
+            declared_only_skills: components["schemas"]["DeclaredOnlySkill"][];
+        };
+        /** VerifiedProfileCandidate */
+        VerifiedProfileCandidate: {
+            /** Accounts */
+            accounts: components["schemas"]["VerifiedProfileAccountCandidate"][];
+            /** Detected Skills */
+            detected_skills: components["schemas"]["DetectedSkillCandidate"][];
+            /** Declared Only Skills */
+            declared_only_skills: components["schemas"]["DeclaredOnlySkill"][];
+        };
+        /** OwnershipCheck */
+        OwnershipCheck: {
+            provider: components["schemas"]["CodeHostProvider"];
+            result: components["schemas"]["OwnershipCheckResult"];
+        };
+        OwnershipVerificationResponse: components["schemas"]["ApplicationTracking"] & {
+            /** Ownership Check */
+            ownership_check: components["schemas"]["OwnershipCheck"][];
+        };
         /** ApplicationCreate */
         ApplicationCreate: {
             /** Candidate Name */
@@ -145,6 +305,8 @@ export interface components {
             /** Tracking Token */
             tracking_token: string;
             job_opening: components["schemas"]["JobOpeningRef"];
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
         };
         /** ApplicationTracking */
         ApplicationTracking: {
@@ -157,6 +319,12 @@ export interface components {
             stage: components["schemas"]["CandidateVisibleStage"];
             /** Declared Skills */
             declared_skills: components["schemas"]["DeclaredSkill"][];
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            /** Analysis Error */
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
+            verified_profile: components["schemas"]["VerifiedProfileCandidate"];
         };
         /** ApplicationSummary */
         ApplicationSummary: {
@@ -177,6 +345,7 @@ export interface components {
             github_username: string | null;
             /** Gitlab Username */
             gitlab_username: string | null;
+            analysis_status: components["schemas"]["AnalysisStatus"];
         };
         /** ApplicationDetail */
         ApplicationDetail: {
@@ -217,6 +386,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            /** Analysis Error */
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Analysis Finished At */
+            analysis_finished_at: string | null;
+            verified_profile: components["schemas"]["VerifiedProfileRecruiter"];
         };
         /** Page[ApplicationSummary] */
         Page_ApplicationSummary_: {
@@ -323,6 +498,122 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    verify_ownership_v1_applications_tracking_ownership_verification_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Tracking-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnershipVerificationResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    relaunch_analysis_v1_recruiter_applications__application_id__analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     create_application_v1_job_openings__job_opening_id__applications_post: {
         parameters: {
             query?: never;

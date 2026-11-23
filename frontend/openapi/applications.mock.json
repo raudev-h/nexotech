@@ -6,6 +6,156 @@
     "description": "Contrato SIMULADO de 002 a partir de specs/002-postulaciones/backend/plan.md §6 (D-FE-33). No es el /openapi.json del backend: se sustituye por el real en la fase 27 (T-FE-27.*)."
   },
   "paths": {
+    "/v1/applications/tracking/ownership-verification": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Verify Ownership",
+        "operationId": "verify_ownership_v1_applications_tracking_ownership_verification_post",
+        "parameters": [
+          {
+            "name": "X-Tracking-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Tracking-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnershipVerificationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}/analysis": {
+      "post": {
+        "tags": [
+          "recruiter-applications"
+        ],
+        "summary": "Relaunch Analysis",
+        "operationId": "relaunch_analysis_v1_recruiter_applications__application_id__analysis_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/job-openings/{job_opening_id}/applications": {
       "post": {
         "tags": [
@@ -533,6 +683,384 @@
   },
   "components": {
     "schemas": {
+      "SkillCategory": {
+        "type": "string",
+        "title": "SkillCategory",
+        "enum": [
+          "language",
+          "framework",
+          "database",
+          "tool",
+          "cloud"
+        ]
+      },
+      "CodeHostProvider": {
+        "type": "string",
+        "title": "CodeHostProvider",
+        "enum": [
+          "github",
+          "gitlab"
+        ]
+      },
+      "AnalysisStatus": {
+        "type": "string",
+        "title": "AnalysisStatus",
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "failed",
+          "not_applicable"
+        ]
+      },
+      "AnalysisError": {
+        "type": "string",
+        "title": "AnalysisError",
+        "enum": [
+          "no_public_repos",
+          "rate_limited",
+          "network_error",
+          "unexpected_error"
+        ]
+      },
+      "OwnershipStatus": {
+        "type": "string",
+        "title": "OwnershipStatus",
+        "enum": [
+          "verified",
+          "not_verified"
+        ]
+      },
+      "OwnershipCheckResult": {
+        "type": "string",
+        "title": "OwnershipCheckResult",
+        "enum": [
+          "verified",
+          "code_not_found",
+          "user_not_found",
+          "unavailable"
+        ]
+      },
+      "EvidenceLevel": {
+        "type": "string",
+        "title": "EvidenceLevel",
+        "enum": [
+          "strong",
+          "weak"
+        ]
+      },
+      "VerifiedProfileSkillRef": {
+        "type": "object",
+        "title": "VerifiedProfileSkillRef",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "$ref": "#/components/schemas/SkillCategory"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "category"
+        ]
+      },
+      "DeclaredOnlySkill": {
+        "type": "object",
+        "title": "DeclaredOnlySkill",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "$ref": "#/components/schemas/SkillCategory"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "category"
+        ]
+      },
+      "VerifiedProfileAccountRecruiter": {
+        "type": "object",
+        "title": "VerifiedProfileAccountRecruiter",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/CodeHostProvider"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "ownership_status": {
+            "$ref": "#/components/schemas/OwnershipStatus"
+          },
+          "ownership_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Verified At"
+          }
+        },
+        "required": [
+          "provider",
+          "username",
+          "ownership_status",
+          "ownership_verified_at"
+        ]
+      },
+      "VerifiedProfileAccountCandidate": {
+        "type": "object",
+        "title": "VerifiedProfileAccountCandidate",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/CodeHostProvider"
+          },
+          "ownership_status": {
+            "$ref": "#/components/schemas/OwnershipStatus"
+          }
+        },
+        "required": [
+          "provider",
+          "ownership_status"
+        ]
+      },
+      "SkillEvidence": {
+        "type": "object",
+        "title": "SkillEvidence",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/CodeHostProvider"
+          },
+          "repository_full_name": {
+            "type": "string",
+            "title": "Repository Full Name"
+          },
+          "repository_url": {
+            "type": "string",
+            "title": "Repository Url"
+          },
+          "file_path": {
+            "type": "string",
+            "title": "File Path"
+          },
+          "evidence_url": {
+            "type": "string",
+            "title": "Evidence Url"
+          }
+        },
+        "required": [
+          "provider",
+          "repository_full_name",
+          "repository_url",
+          "file_path",
+          "evidence_url"
+        ]
+      },
+      "DetectedSkillRecruiter": {
+        "type": "object",
+        "title": "DetectedSkillRecruiter",
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/VerifiedProfileSkillRef"
+          },
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "verified_evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidence"
+            },
+            "title": "Evidence"
+          }
+        },
+        "required": [
+          "skill",
+          "evidence_level",
+          "verified_evidence_level",
+          "repository_count",
+          "last_activity_at",
+          "evidence"
+        ]
+      },
+      "DetectedSkillCandidate": {
+        "type": "object",
+        "title": "DetectedSkillCandidate",
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/VerifiedProfileSkillRef"
+          },
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "verified_evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          }
+        },
+        "required": [
+          "skill",
+          "evidence_level",
+          "verified_evidence_level",
+          "repository_count",
+          "last_activity_at"
+        ]
+      },
+      "VerifiedProfileRecruiter": {
+        "type": "object",
+        "title": "VerifiedProfileRecruiter",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifiedProfileAccountRecruiter"
+            },
+            "title": "Accounts"
+          },
+          "detected_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DetectedSkillRecruiter"
+            },
+            "title": "Detected Skills"
+          },
+          "declared_only_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeclaredOnlySkill"
+            },
+            "title": "Declared Only Skills"
+          }
+        },
+        "required": [
+          "accounts",
+          "detected_skills",
+          "declared_only_skills"
+        ]
+      },
+      "VerifiedProfileCandidate": {
+        "type": "object",
+        "title": "VerifiedProfileCandidate",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifiedProfileAccountCandidate"
+            },
+            "title": "Accounts"
+          },
+          "detected_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DetectedSkillCandidate"
+            },
+            "title": "Detected Skills"
+          },
+          "declared_only_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeclaredOnlySkill"
+            },
+            "title": "Declared Only Skills"
+          }
+        },
+        "required": [
+          "accounts",
+          "detected_skills",
+          "declared_only_skills"
+        ]
+      },
+      "OwnershipCheck": {
+        "type": "object",
+        "title": "OwnershipCheck",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/CodeHostProvider"
+          },
+          "result": {
+            "$ref": "#/components/schemas/OwnershipCheckResult"
+          }
+        },
+        "required": [
+          "provider",
+          "result"
+        ]
+      },
+      "OwnershipVerificationResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApplicationTracking"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ownership_check": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OwnershipCheck"
+                },
+                "title": "Ownership Check"
+              }
+            },
+            "required": [
+              "ownership_check"
+            ]
+          }
+        ]
+      },
       "ApplicationCreate": {
         "type": "object",
         "title": "ApplicationCreate",
@@ -613,12 +1141,24 @@
           },
           "job_opening": {
             "$ref": "#/components/schemas/JobOpeningRef"
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
           }
         },
         "required": [
           "application_id",
           "tracking_token",
-          "job_opening"
+          "job_opening",
+          "ownership_challenge_code"
         ]
       },
       "ApplicationTracking": {
@@ -642,13 +1182,45 @@
               "$ref": "#/components/schemas/DeclaredSkill"
             },
             "title": "Declared Skills"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Error"
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/VerifiedProfileCandidate"
           }
         },
         "required": [
           "job_opening",
           "applied_at",
           "stage",
-          "declared_skills"
+          "declared_skills",
+          "analysis_status",
+          "analysis_error",
+          "ownership_challenge_code",
+          "verified_profile"
         ]
       },
       "ApplicationSummary": {
@@ -693,6 +1265,9 @@
               }
             ],
             "title": "Gitlab Username"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
           }
         },
         "required": [
@@ -701,7 +1276,8 @@
           "created_at",
           "stage",
           "github_username",
-          "gitlab_username"
+          "gitlab_username",
+          "analysis_status"
         ]
       },
       "ApplicationDetail": {
@@ -791,6 +1367,35 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Error"
+          },
+          "analysis_finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Finished At"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/VerifiedProfileRecruiter"
           }
         },
         "required": [
@@ -807,7 +1412,11 @@
           "rejection_reasons",
           "rejection_internal_note",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "analysis_status",
+          "analysis_error",
+          "analysis_finished_at",
+          "verified_profile"
         ]
       },
       "Page_ApplicationSummary_": {

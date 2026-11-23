@@ -279,6 +279,7 @@ describe('envío y estado de envío (T-FE-21.05, CA-B-07-01)', () => {
       applicationId: expect.any(String),
       trackingToken: expect.any(String),
       jobOpening: { id: MOCK_PUBLISHED_JOB_OPENING_ID, title: 'Data analyst' },
+      ownershipChallengeCode: null,
     })
   })
 })

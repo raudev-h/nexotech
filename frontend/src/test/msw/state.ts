@@ -1,13 +1,22 @@
 import type {
+  AnalysisError,
+  AnalysisStatus,
   ApplicationStage,
   CandidateVisibleStage,
+  CodeHostProvider,
+  EvidenceLevel,
   JobPostingDetail,
+  OwnershipCheck,
+  OwnershipCheckResult,
+  OwnershipStatus,
   PreferredLanguage,
   RejectionReason,
   JobPostingSummary,
   JobPostingUpdateRequest,
   Skill,
   SkillRef,
+  VerifiedProfileRecruiter,
+  VerifiedProfileSkill,
 } from '../../lib/api/wire'
 
 export type { JobPostingDetail, JobPostingSummary, JobPostingUpdateRequest, Skill, SkillRef }
@@ -427,10 +436,15 @@ export const MOCK_CLOSED_JOB_OPENING_ID = '10000000-0000-4000-8000-000000000003'
  * comprobación externa. Cualquier otro usuario existe y es personal.
  */
 export const MOCK_CODE_HOST_USERNAMES = {
+  /** El mock simula que la bio contiene el código de verificación. */
+  verified: 'verified-dev',
   userNotFound: 'no-such-user',
   organization: 'nexotech-org',
   unavailable: 'host-down',
 } as const
+
+/** Comprobaciones que llaman al proveedor por postulación y ventana (spec §8.2). */
+export const MOCK_OWNERSHIP_CHECK_LIMIT = 5
 
 /** Postulación tal como la guardaría el backend (con el token en claro, solo en el mock). */
 export interface MockApplication {
@@ -449,10 +463,70 @@ export interface MockApplication {
   createdAt: string
   updatedAt: string
   trackingToken: string
+  ownershipChallengeCode: string | null
+  analysisStatus: AnalysisStatus
+  analysisError: AnalysisError | null
+  analysisFinishedAt: string | null
+  verifiedProfile: VerifiedProfileRecruiter
 }
 
 function skillId(slug: string): string {
   return skillRef(slug).id
+}
+
+function profileSkill(slug: string): VerifiedProfileSkill {
+  const skill = MOCK_SKILLS.find((item) => item.slug === slug)
+  if (!skill) throw new Error(`Falta la habilidad ${slug} en el mock`)
+  return { slug: skill.slug, name: skill.name, category: skill.category }
+}
+
+function profileEvidence(
+  provider: CodeHostProvider,
+  repositoryFullName: string,
+  filePath: string,
+) {
+  const host = provider === 'github' ? 'https://github.com' : 'https://gitlab.com'
+  const repositoryUrl = `${host}/${repositoryFullName}`
+  return {
+    provider,
+    repositoryFullName,
+    repositoryUrl,
+    filePath,
+    evidenceUrl: `${repositoryUrl}/blob/main/${filePath}`,
+  }
+}
+
+function profileAccount(
+  provider: CodeHostProvider,
+  username: string,
+  ownershipStatus: OwnershipStatus = 'not_verified',
+  ownershipVerifiedAt: string | null = null,
+) {
+  return { provider, username, ownershipStatus, ownershipVerifiedAt }
+}
+
+function emptyProfile(
+  accounts: VerifiedProfileRecruiter['accounts'] = [],
+): VerifiedProfileRecruiter {
+  return { accounts, detectedSkills: [], declaredOnlySkills: [] }
+}
+
+function detectedSkill(
+  slug: string,
+  evidenceLevel: EvidenceLevel,
+  verifiedEvidenceLevel: EvidenceLevel,
+  repositoryCount: number,
+  lastActivityAt: string | null,
+  evidence: VerifiedProfileRecruiter['detectedSkills'][number]['evidence'],
+): VerifiedProfileRecruiter['detectedSkills'][number] {
+  return {
+    skill: profileSkill(slug),
+    evidenceLevel,
+    verifiedEvidenceLevel,
+    repositoryCount,
+    lastActivityAt,
+    evidence,
+  }
 }
 
 export const MOCK_APPLICATIONS: readonly MockApplication[] = [
@@ -472,6 +546,23 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-18T10:00:00.000Z',
     updatedAt: '2026-11-18T10:00:00.000Z',
     trackingToken: 'mock-tracking-received-0000000000000000000000000001',
+    ownershipChallengeCode: '7f3a-9c0d-a2',
+    analysisStatus: 'completed',
+    analysisError: null,
+    analysisFinishedAt: '2026-11-18T10:01:00.000Z',
+    verifiedProfile: {
+      accounts: [profileAccount('github', 'laura-dev')],
+      detectedSkills: [
+        detectedSkill('python', 'strong', 'weak', 3, '2026-10-02T12:00:00.000Z', [
+          profileEvidence('github', 'laura-dev/api', 'pyproject.toml'),
+          profileEvidence('github', 'laura-dev/worker', 'requirements.txt'),
+        ]),
+        detectedSkill('postgresql', 'weak', 'weak', 1, '2026-09-12T12:00:00.000Z', [
+          profileEvidence('github', 'laura-dev/api', 'migrations/0001.sql'),
+        ]),
+      ],
+      declaredOnlySkills: [profileSkill('docker')],
+    },
   },
   {
     id: '20000000-0000-4000-8000-000000000002',
@@ -489,6 +580,11 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-17T10:00:00.000Z',
     updatedAt: '2026-11-18T12:00:00.000Z',
     trackingToken: 'mock-tracking-in-review-000000000000000000000000002',
+    ownershipChallengeCode: '1b2c-3d4e-5f',
+    analysisStatus: 'running',
+    analysisError: null,
+    analysisFinishedAt: null,
+    verifiedProfile: emptyProfile([profileAccount('gitlab', 'marco.gl')]),
   },
   {
     id: '20000000-0000-4000-8000-000000000003',
@@ -506,6 +602,23 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-16T10:00:00.000Z',
     updatedAt: '2026-11-19T09:00:00.000Z',
     trackingToken: 'mock-tracking-interview-000000000000000000000000003',
+    ownershipChallengeCode: 'a1b2-c3d4-e5',
+    analysisStatus: 'completed',
+    analysisError: null,
+    analysisFinishedAt: '2026-11-16T10:01:30.000Z',
+    verifiedProfile: {
+      accounts: [profileAccount('github', 'sofia-g')],
+      detectedSkills: [
+        detectedSkill('react', 'strong', 'strong', 4, '2026-11-01T12:00:00.000Z', [
+          profileEvidence('github', 'sofia-g/dashboard', 'package.json'),
+          profileEvidence('github', 'sofia-g/landing', 'src/App.tsx'),
+        ]),
+        detectedSkill('javascript', 'weak', 'weak', 1, '2026-08-20T12:00:00.000Z', [
+          profileEvidence('github', 'sofia-g/landing', 'src/main.tsx'),
+        ]),
+      ],
+      declaredOnlySkills: [profileSkill('docker')],
+    },
   },
   {
     id: '20000000-0000-4000-8000-000000000004',
@@ -523,6 +636,15 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-15T10:00:00.000Z',
     updatedAt: '2026-11-17T10:00:00.000Z',
     trackingToken: 'mock-tracking-rejected-0000000000000000000000000004',
+    ownershipChallengeCode: null,
+    analysisStatus: 'not_applicable',
+    analysisError: null,
+    analysisFinishedAt: null,
+    verifiedProfile: {
+      accounts: [],
+      detectedSkills: [],
+      declaredOnlySkills: [profileSkill('javascript')],
+    },
   },
   {
     id: '20000000-0000-4000-8000-000000000005',
@@ -540,13 +662,28 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-09-20T10:00:00.000Z',
     updatedAt: '2026-10-05T10:00:00.000Z',
     trackingToken: 'mock-tracking-offer-0000000000000000000000000000005',
+    ownershipChallengeCode: 'ffee-0011-22',
+    analysisStatus: 'failed',
+    analysisError: 'rate_limited',
+    analysisFinishedAt: '2026-09-20T10:02:00.000Z',
+    verifiedProfile: emptyProfile([
+      profileAccount('github', 'elena-m'),
+      profileAccount('gitlab', 'elena.m'),
+    ]),
   },
 ]
 
 let applications: MockApplication[] = structuredClone([...MOCK_APPLICATIONS])
 
+/**
+ * Comprobaciones que han llamado al proveedor en la ventana simulada. En el
+ * mock no corre el reloj de 10 minutos: se vacía con `resetMockApplications`.
+ */
+let ownershipChecksUsed = new Map<string, number>()
+
 export function resetMockApplications(): void {
   applications = structuredClone([...MOCK_APPLICATIONS])
+  ownershipChecksUsed = new Map<string, number>()
 }
 
 /** Postulaciones de una vacante con el orden del backend: `created_at` DESC, `id` DESC (P-08). */
@@ -620,6 +757,101 @@ export function rejectMockApplication(
     stage: 'rejected',
     rejectionReasons: reasons,
     rejectionInternalNote: internalNote,
+    updatedAt: new Date().toISOString(),
+  })
+}
+
+/** Código de 10 caracteres hex en grupos, como el que genera la base (spec §8.1). */
+export function syntheticChallengeCode(): string {
+  const hex = crypto.randomUUID().replaceAll('-', '').slice(0, 10)
+  return `${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 10)}`
+}
+
+function ownershipResult(username: string): OwnershipCheckResult {
+  switch (username) {
+    case MOCK_CODE_HOST_USERNAMES.verified:
+      return 'verified'
+    case MOCK_CODE_HOST_USERNAMES.userNotFound:
+      return 'user_not_found'
+    case MOCK_CODE_HOST_USERNAMES.unavailable:
+      return 'unavailable'
+    default:
+      return 'code_not_found'
+  }
+}
+
+export type MockOwnershipOutcome =
+  | { status: 'ok'; checks: OwnershipCheck[] }
+  | { status: 'no_accounts' }
+  | { status: 'rate_limited' }
+  | { status: 'unavailable' }
+
+/**
+ * Simula `POST /tracking/ownership-verification` (spec §8.2): primero el
+ * límite, después una llamada por cuenta sin verificar y se guardan las
+ * verificadas aunque otra falle. El resultado se decide por el usuario.
+ */
+export function verifyMockOwnership(application: MockApplication): MockOwnershipOutcome {
+  if (application.verifiedProfile.accounts.length === 0) {
+    return { status: 'no_accounts' }
+  }
+
+  const pending = application.verifiedProfile.accounts.filter(
+    (account) => account.ownershipStatus === 'not_verified',
+  )
+  if (pending.length === 0) {
+    return { status: 'ok', checks: [] }
+  }
+
+  const used = ownershipChecksUsed.get(application.id) ?? 0
+  if (used + pending.length > MOCK_OWNERSHIP_CHECK_LIMIT) {
+    return { status: 'rate_limited' }
+  }
+  ownershipChecksUsed.set(application.id, used + pending.length)
+
+  const checks: OwnershipCheck[] = pending.map((account) => ({
+    provider: account.provider,
+    result: ownershipResult(account.username),
+  }))
+
+  if (checks.every((check) => check.result === 'unavailable')) {
+    return { status: 'unavailable' }
+  }
+
+  const verifiedProviders = new Set(
+    checks.filter((check) => check.result === 'verified').map((check) => check.provider),
+  )
+  const now = new Date().toISOString()
+
+  replaceMockApplication({
+    ...application,
+    updatedAt: now,
+    verifiedProfile: {
+      ...application.verifiedProfile,
+      accounts: application.verifiedProfile.accounts.map((account) =>
+        account.ownershipStatus === 'not_verified' && verifiedProviders.has(account.provider)
+          ? { ...account, ownershipStatus: 'verified', ownershipVerifiedAt: now }
+          : account,
+      ),
+    },
+  })
+
+  return { status: 'ok', checks }
+}
+
+/** Solo un análisis `failed` se relanza (spec §6.4); el resto da `409`. */
+export function relaunchMockAnalysis(
+  applicationId: string,
+): MockApplication | 'not_found' | 'conflict' {
+  const current = getMockApplication(applicationId)
+  if (!current) return 'not_found'
+  if (current.analysisStatus !== 'failed') return 'conflict'
+
+  return replaceMockApplication({
+    ...current,
+    analysisStatus: 'running',
+    analysisError: null,
+    analysisFinishedAt: null,
     updatedAt: new Date().toISOString(),
   })
 }

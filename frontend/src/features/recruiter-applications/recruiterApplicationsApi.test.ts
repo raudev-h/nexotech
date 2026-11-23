@@ -14,6 +14,7 @@ import {
   getApplicationRequest,
   listApplicationsRequest,
   rejectRequest,
+  relaunchAnalysisRequest,
 } from './recruiterApplicationsApi'
 
 const LIST_URL = `${API_URL}/v1/recruiter/job-openings/:id/applications`
@@ -185,5 +186,52 @@ describe('rejectRequest (T-FE-20.08, CA-F6-01-01)', () => {
     await expect(
       rejectRequest(MOCK_TOKEN, seeded('received').id, { reasons: [], internalNote: '' }),
     ).rejects.toMatchObject({ failure: { code: 'rejection_reason_required', status: 422 } })
+  })
+})
+
+describe('relaunchAnalysisRequest (T-FE-38, CA-F1-01-12)', () => {
+  const failed = () => MOCK_APPLICATIONS.find((item) => item.analysisStatus === 'failed')
+
+  it('envía POST con Bearer y devuelve el detalle en running', async () => {
+    const application = failed()
+    if (!application) throw new Error('Falta una postulación failed en el mock')
+    let method = ''
+    let authorization: string | null = null
+    server.use(
+      http.post(`${API_URL}/v1/recruiter/applications/:id/analysis`, ({ request }) => {
+        method = request.method
+        authorization = request.headers.get('Authorization')
+        // Sin respuesta: la petición sigue al handler del mock.
+      }),
+    )
+
+    const detail = await relaunchAnalysisRequest(MOCK_TOKEN, application.id)
+
+    expect(method).toBe('POST')
+    expect(authorization).toBe(`Bearer ${MOCK_TOKEN}`)
+    expect(detail.id).toBe(application.id)
+    expect(detail.analysisStatus).toBe('running')
+    expect(detail.analysisError).toBeNull()
+    expect(detail.analysisFinishedAt).toBeNull()
+  })
+
+  it('un análisis que no está failed responde 409 analysis_not_relaunchable', async () => {
+    const completed = MOCK_APPLICATIONS.find((item) => item.analysisStatus === 'completed')
+
+    await expect(
+      relaunchAnalysisRequest(MOCK_TOKEN, completed?.id ?? ''),
+    ).rejects.toMatchObject({ failure: { code: 'analysis_not_relaunchable', status: 409 } })
+  })
+
+  it('un id desconocido responde 404', async () => {
+    await expect(
+      relaunchAnalysisRequest(MOCK_TOKEN, '99999999-0000-4000-8000-000000000000'),
+    ).rejects.toMatchObject({ failure: { code: 'application_not_found', status: 404 } })
+  })
+
+  it('sin Bearer responde 401', async () => {
+    await expect(relaunchAnalysisRequest('', failed()?.id ?? '')).rejects.toMatchObject({
+      failure: { code: 'authentication_required', status: 401 },
+    })
   })
 })

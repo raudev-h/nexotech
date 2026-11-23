@@ -6,7 +6,10 @@ import type {
   ApplicationStage,
   JobPostingDetail,
   JobRequirement,
+  SkillEvidence,
   SkillRef,
+  VerifiedProfileRecruiter,
+  VerifiedProfileSkill,
 } from '../../lib/api/wire'
 import {
   addMockApplication,
@@ -19,6 +22,9 @@ import {
   mockCandidateVisibleStage,
   mockEmailExists,
   rejectMockApplication,
+  relaunchMockAnalysis,
+  syntheticChallengeCode,
+  verifyMockOwnership,
   type MockApplication,
   addMockPanelJobPosting,
   deleteMockJobPosting,
@@ -285,6 +291,15 @@ function syntheticTrackingToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
 }
 
+function profileAccount(provider: 'github' | 'gitlab', username: string) {
+  return {
+    provider,
+    username,
+    ownershipStatus: 'not_verified' as const,
+    ownershipVerifiedAt: null,
+  }
+}
+
 function declaredSkillsOf(application: MockApplication): AppSchemas['DeclaredSkill'][] {
   return application.declaredSkillIds.flatMap((id) => {
     const skill = MOCK_SKILLS.find((item) => item.id === id)
@@ -297,6 +312,64 @@ function applicationJobOpening(jobOpeningId: string): AppSchemas['ApplicationJob
   return { id: jobOpeningId, title: detail?.title ?? '', status: detail?.status ?? 'closed' }
 }
 
+function toWireProfileSkill(
+  skill: VerifiedProfileSkill,
+): AppSchemas['VerifiedProfileSkillRef'] {
+  return { slug: skill.slug, name: skill.name, category: skill.category }
+}
+
+function toWireEvidence(evidence: SkillEvidence): AppSchemas['SkillEvidence'] {
+  return {
+    provider: evidence.provider,
+    repository_full_name: evidence.repositoryFullName,
+    repository_url: evidence.repositoryUrl,
+    file_path: evidence.filePath,
+    evidence_url: evidence.evidenceUrl,
+  }
+}
+
+/** Variante del candidato (spec §11.2): sin usuario, fecha ni evidencia. */
+function toWireVerifiedProfileCandidate(
+  profile: VerifiedProfileRecruiter,
+): AppSchemas['VerifiedProfileCandidate'] {
+  return {
+    accounts: profile.accounts.map((account) => ({
+      provider: account.provider,
+      ownership_status: account.ownershipStatus,
+    })),
+    detected_skills: profile.detectedSkills.map((detected) => ({
+      skill: toWireProfileSkill(detected.skill),
+      evidence_level: detected.evidenceLevel,
+      verified_evidence_level: detected.verifiedEvidenceLevel,
+      repository_count: detected.repositoryCount,
+      last_activity_at: detected.lastActivityAt,
+    })),
+    declared_only_skills: profile.declaredOnlySkills.map(toWireProfileSkill),
+  }
+}
+
+function toWireVerifiedProfileRecruiter(
+  profile: VerifiedProfileRecruiter,
+): AppSchemas['VerifiedProfileRecruiter'] {
+  return {
+    accounts: profile.accounts.map((account) => ({
+      provider: account.provider,
+      username: account.username,
+      ownership_status: account.ownershipStatus,
+      ownership_verified_at: account.ownershipVerifiedAt,
+    })),
+    detected_skills: profile.detectedSkills.map((detected) => ({
+      skill: toWireProfileSkill(detected.skill),
+      evidence_level: detected.evidenceLevel,
+      verified_evidence_level: detected.verifiedEvidenceLevel,
+      repository_count: detected.repositoryCount,
+      last_activity_at: detected.lastActivityAt,
+      evidence: detected.evidence.map(toWireEvidence),
+    })),
+    declared_only_skills: profile.declaredOnlySkills.map(toWireProfileSkill),
+  }
+}
+
 function toWireApplicationSummary(
   application: MockApplication,
 ): AppSchemas['ApplicationSummary'] {
@@ -307,6 +380,22 @@ function toWireApplicationSummary(
     stage: application.stage,
     github_username: application.githubUsername,
     gitlab_username: application.gitlabUsername,
+    analysis_status: application.analysisStatus,
+  }
+}
+
+function toWireApplicationTracking(
+  application: MockApplication,
+): AppSchemas['ApplicationTracking'] {
+  return {
+    job_opening: applicationJobOpening(application.jobOpeningId),
+    applied_at: application.createdAt,
+    stage: mockCandidateVisibleStage(application.stage),
+    declared_skills: declaredSkillsOf(application),
+    analysis_status: application.analysisStatus,
+    analysis_error: application.analysisError,
+    ownership_challenge_code: application.ownershipChallengeCode,
+    verified_profile: toWireVerifiedProfileCandidate(application.verifiedProfile),
   }
 }
 
@@ -321,6 +410,9 @@ function toWireApplicationDetail(application: MockApplication): AppSchemas['Appl
     rejection_reasons: application.rejectionReasons,
     rejection_internal_note: application.rejectionInternalNote,
     updated_at: application.updatedAt,
+    analysis_error: application.analysisError,
+    analysis_finished_at: application.analysisFinishedAt,
+    verified_profile: toWireVerifiedProfileRecruiter(application.verifiedProfile),
   }
 }
 
@@ -392,6 +484,18 @@ const applicationHandlers = [
       createdAt: now,
       updatedAt: now,
       trackingToken: syntheticTrackingToken(),
+      ownershipChallengeCode: hasAccount ? syntheticChallengeCode() : null,
+      analysisStatus: hasAccount ? 'pending' : 'not_applicable',
+      analysisError: null,
+      analysisFinishedAt: null,
+      verifiedProfile: {
+        accounts: [
+          ...(github ? [profileAccount('github', github)] : []),
+          ...(gitlab ? [profileAccount('gitlab', gitlab)] : []),
+        ],
+        detectedSkills: [],
+        declaredOnlySkills: [],
+      },
     }
     addMockApplication(application)
 
@@ -399,6 +503,7 @@ const applicationHandlers = [
       application_id: application.id,
       tracking_token: application.trackingToken,
       job_opening: { id: jobOpening.id, title: jobOpening.title },
+      ownership_challenge_code: application.ownershipChallengeCode,
     }
     return noStore(created, 201)
   }),
@@ -410,13 +515,33 @@ const applicationHandlers = [
     )
     if (!application) return errorResponse('application_not_found', 404)
 
-    const tracking: AppSchemas['ApplicationTracking'] = {
-      job_opening: applicationJobOpening(application.jobOpeningId),
-      applied_at: application.createdAt,
-      stage: mockCandidateVisibleStage(application.stage),
-      declared_skills: declaredSkillsOf(application),
+    return noStore(toWireApplicationTracking(application), 200)
+  }),
+
+  // Público: token de seguimiento, sin `Bearer` (spec §8.2).
+  http.post(`${V1}/applications/tracking/ownership-verification`, ({ request }) => {
+    const application = findMockApplicationByToken(
+      request.headers.get('X-Tracking-Token')?.trim() ?? '',
+    )
+    if (!application) return errorResponse('application_not_found', 404)
+
+    const outcome = verifyMockOwnership(application)
+    if (outcome.status === 'no_accounts') {
+      return errorResponse('application_has_no_accounts', 409)
     }
-    return noStore(tracking, 200)
+    if (outcome.status === 'rate_limited') {
+      return errorResponse('too_many_ownership_checks', 429)
+    }
+    if (outcome.status === 'unavailable') {
+      return errorResponse('code_host_unavailable', 503)
+    }
+
+    const updated = getMockApplication(application.id) ?? application
+    const response: AppSchemas['OwnershipVerificationResponse'] = {
+      ...toWireApplicationTracking(updated),
+      ownership_check: outcome.checks,
+    }
+    return noStore(response, 200)
   }),
 
   http.get(`${OPENINGS}/:id/applications`, ({ request, params }) => {
@@ -495,6 +620,17 @@ const applicationHandlers = [
         note === '' ? null : note,
       ),
     )
+  }),
+
+  // Solo `failed` se relanza; responde `202` con el detalle en `running` (spec §6.4).
+  http.post(`${RECRUITER_APPLICATIONS}/:id/analysis`, ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const result = relaunchMockAnalysis(String(params.id))
+    if (result === 'not_found') return errorResponse('application_not_found', 404)
+    if (result === 'conflict') return errorResponse('analysis_not_relaunchable', 409)
+    return jsonResponse(toWireApplicationDetail(result), 202)
   }),
 ]
 

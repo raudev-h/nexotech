@@ -100,3 +100,19 @@ export async function rejectRequest(
     }),
   )
 }
+
+/**
+ * Relanza un análisis `failed` (CA-F1-01-12). El `202` trae el detalle en
+ * `running`; el backend responde `409 analysis_not_relaunchable` en el resto.
+ */
+export async function relaunchAnalysisRequest(
+  token: string,
+  applicationId: string,
+): Promise<ApplicationDetail> {
+  return fromWireApplicationDetail(
+    await request<Schemas['ApplicationDetail']>(`${applicationPath(applicationId)}/analysis`, {
+      method: 'POST',
+      token,
+    }),
+  )
+}
