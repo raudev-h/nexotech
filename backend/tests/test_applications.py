@@ -1,4 +1,5 @@
-"""API tests of ``POST /v1/job-openings/{id}/applications`` (T-BE-02.07).
+"""API tests of ``POST /v1/job-openings/{id}/applications`` (T-BE-02.07) and
+``GET /v1/applications/tracking`` (T-BE-03.03).
 
 Spec 002-postulaciones §9.1, §10, §11, §12. HTTP layer only: the rules of the
 service are tested in ``test_applications_service.py``, so here there is one
@@ -10,6 +11,7 @@ import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
@@ -559,7 +561,9 @@ async def apply(client, opening, **overrides) -> dict:
 
 
 async def track(client, token):
-    return await client.get(TRACKING_URL, headers={TRACKING_HEADER: token})
+    """GET the tracking route; ``None`` omits the header."""
+    headers = {} if token is None else {TRACKING_HEADER: token}
+    return await client.get(TRACKING_URL, headers=headers)
 
 
 async def test_tracking_returns_200_with_the_exact_shape_and_values(
@@ -630,16 +634,8 @@ async def test_tracking_declared_skills_are_sorted_by_name_ignoring_case(
     ]
 
 
-async def test_tracking_response_has_cache_control_no_store(client, verifier, opening):
-    # spec 002 §7, §9.1
-    created = await apply(client, opening)
-    response = await track(client, created["tracking_token"])
-    assert response.status_code == 200
-    assert response.headers["Cache-Control"] == "no-store"
-
-
 async def test_tracking_response_exposes_no_candidate_or_recruiter_data(
-    client, verifier, opening, skills
+    client, verifier, opening, db_session, skills
 ):
     # spec 002 §9.1, §12 · CA-B-08-02
     created = await apply(
@@ -648,12 +644,50 @@ async def test_tracking_response_exposes_no_candidate_or_recruiter_data(
         gitlab_username="gitlab-lucia",
         declared_skill_ids=[str(skills["docker"])],
     )
+    note = "NOTA-INTERNA-7f3a"
+    reason = RejectionReason.MISSING_REQUIRED_SKILLS.value
+    [saved] = await stored(db_session, opening.id)
+    saved.stage = ApplicationStage.REJECTED
+    saved.rejection_reasons = [reason]
+    saved.rejection_internal_note = note
+    saved.fit_score = Decimal("73.25")
+    await db_session.commit()
+
     response = await track(client, created["tracking_token"])
     assert response.status_code == 200, response.text
+
+    def keys(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                yield key
+                yield from keys(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from keys(item)
+
+    forbidden_keys = {
+        "candidate_name",
+        "candidate_email",
+        "github_username",
+        "gitlab_username",
+        "preferred_language",
+        "rejection_reasons",
+        "rejection_internal_note",
+        "fit_score",
+    }
+    assert set(keys(response.json())) & forbidden_keys == set()
     text = response.text.lower()
-    for leaked in ("lucia@example.com", NAME.lower(), "octocat", "gitlab-lucia"):
+    for leaked in (
+        "lucia@example.com",
+        NAME.lower(),
+        "octocat",
+        "gitlab-lucia",
+        note.lower(),
+        reason,
+        "73.25",
+        created["tracking_token"].lower(),
+    ):
         assert leaked not in text
-    assert created["tracking_token"] not in response.text
 
 
 @pytest.mark.parametrize(
@@ -662,7 +696,7 @@ async def test_tracking_response_exposes_no_candidate_or_recruiter_data(
 async def test_tracking_shows_in_review_for_interview_and_rejected(
     client, verifier, opening, db_session, stage
 ):
-    # spec 002 §8.1 · CA-B-08-01
+    # spec 002 §8.1 · CA-B-08-04
     created = await apply(client, opening)
     [saved] = await stored(db_session, opening.id)
     saved.stage = stage
@@ -673,7 +707,6 @@ async def test_tracking_shows_in_review_for_interview_and_rejected(
     response = await track(client, created["tracking_token"])
     assert response.status_code == 200, response.text
     assert response.json()["stage"] == "in_review"
-    assert "rejection" not in response.text
 
 
 INVALID_TOKENS = {
@@ -685,18 +718,13 @@ INVALID_TOKENS = {
 }
 
 
-async def _tracking_404(client, token):
-    headers = {} if token is None else {TRACKING_HEADER: token}
-    return await client.get(TRACKING_URL, headers=headers)
-
-
 @pytest.mark.parametrize("case", list(INVALID_TOKENS))
 async def test_tracking_with_a_missing_or_unknown_token_returns_404(
     client, verifier, opening, case
 ):
     # spec 002 §7, §10.4 · CA-B-08-03
     await apply(client, opening)
-    response = await _tracking_404(client, INVALID_TOKENS[case])
+    response = await track(client, INVALID_TOKENS[case])
     assert response.status_code == 404, response.text
     assert response.json()["code"] == "application_not_found"
 
@@ -708,7 +736,7 @@ async def test_tracking_404_bodies_are_identical_for_every_invalid_token(
     await apply(client, opening)
     bodies = []
     for token in INVALID_TOKENS.values():
-        response = await _tracking_404(client, token)
+        response = await track(client, token)
         assert response.status_code == 404
         bodies.append(response.json())
     assert all(item == bodies[0] for item in bodies)
@@ -769,7 +797,7 @@ async def test_tracking_404_has_no_store_for_every_invalid_token_case(
 ):
     # decision: no-store on every /v1 response without its own Cache-Control
     await apply(client, opening)
-    response = await _tracking_404(client, INVALID_TOKENS[case])
+    response = await track(client, INVALID_TOKENS[case])
     assert response.status_code == 404
     assert response.headers.get_list("Cache-Control") == ["no-store"]
 
@@ -777,7 +805,7 @@ async def test_tracking_404_has_no_store_for_every_invalid_token_case(
 async def test_create_and_tracking_200_carry_a_single_no_store(
     client, verifier, opening
 ):
-    # the router already sets it: the middleware must not duplicate it
+    # spec 002 §7, §9.1 · CA-B-08-01: the router sets it, the middleware must not duplicate it
     response = await client.post(url(opening.id), json=body())
     assert response.status_code == 201
     assert response.headers.get_list("Cache-Control") == ["no-store"]

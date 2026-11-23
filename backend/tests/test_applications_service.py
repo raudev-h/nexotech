@@ -1,9 +1,10 @@
-"""Applications service (T-BE-02.02 to T-BE-02.06).
+"""Applications service (T-BE-02.02 to T-BE-02.06, T-BE-03.01 to T-BE-03.02).
 
 Steps 2 to 11 of plan §7.3 (spec 002-postulaciones §10.2, §9.1 "Al crear"):
 job opening, evidence source, duplicate email, declared skills, the external
 account check with a common deadline (§6.4, §6.5), saving the application and
-the ``on_application_created`` hook. Service-level tests, without HTTP.
+the ``on_application_created`` hook; then ``candidate_visible_stage`` (T-BE-03.01)
+and ``get_for_tracking`` (T-BE-03.02). Service-level tests, without HTTP.
 """
 
 import asyncio
@@ -1875,7 +1876,7 @@ async def test_a_cancelled_on_application_created_is_not_swallowed(
 
 
 def test_candidate_visible_stage_has_exactly_three_values():
-    # spec 002-postulaciones §8.1, CA-B-08-04
+    # spec 002 §8.1 · CA-B-08-04
     assert {stage.value for stage in CandidateVisibleStage} == {
         "received",
         "in_review",
@@ -1894,7 +1895,7 @@ VISIBLE_STAGE_CASES = [
 
 
 def test_candidate_visible_stage_table_covers_every_application_stage():
-    # spec 002-postulaciones §8.1: a new stage must get a row
+    # spec 002 §8.1: a new stage must get a row
     assert {case[0] for case in VISIBLE_STAGE_CASES} == set(ApplicationStage)
 
 
@@ -1913,7 +1914,7 @@ def test_candidate_visible_stage_table_covers_every_application_stage():
 def test_candidate_visible_stage_follows_the_section_8_1_table(
     stage, feedback_published, expected
 ):
-    # spec 002-postulaciones §8.1, CA-B-08-04
+    # spec 002 §8.1 · CA-B-08-04
     application = Application(
         stage=stage,
         feedback_published_at=datetime.now(UTC) if feedback_published else None,
@@ -1925,36 +1926,21 @@ def test_candidate_visible_stage_follows_the_section_8_1_table(
     assert isinstance(result, CandidateVisibleStage)
 
 
-async def apply_with_declared_skill(db_session, recruiter, skills):
-    opening = await published_opening(db_session, recruiter, skills)
-    data = ApplicationCreate.model_validate(
-        {
-            "candidate_name": "Lucía Gómez",
-            "candidate_email": "lucia@example.com",
-            "preferred_language": "es",
-            "declared_skill_ids": [skills["fastapi"]],
-        }
-    )
-    return await applications_service.create(
-        db_session, str(opening.id), data, FakeCodeHostVerifier()
-    )
-
-
 # --- get_for_tracking (T-BE-03.02, plan §7.2) -------------------------------------------
 
 
 async def test_get_for_tracking_returns_the_application_of_a_valid_token(
     db_session, recruiter, skills
 ):
-    # spec 002 §7, CA-B-08-03
-    created = await apply_with_declared_skill(db_session, recruiter, skills)
-
-    found = await applications_service.get_for_tracking(
-        db_session, created.tracking_token
+    # spec 002 §7 · CA-B-08-03
+    _, application, token = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["fastapi"]]
     )
 
-    assert found.id == created.application.id
-    assert found.job_opening.id == created.application.job_opening_id
+    found = await applications_service.get_for_tracking(db_session, token)
+
+    assert found.id == application.id
+    assert found.job_opening.id == application.job_opening_id
     assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
 
 
@@ -1991,7 +1977,9 @@ async def test_get_for_tracking_with_any_unknown_value_raises_application_not_fo
     db_session, recruiter, skills, token
 ):
     # spec 002 §7: not validated by format; hashed, looked up, same 404 (H-21 of 001)
-    await apply_with_declared_skill(db_session, recruiter, skills)
+    await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["fastapi"]]
+    )
     with pytest.raises(ApplicationNotFoundException) as error:
         await applications_service.get_for_tracking(db_session, token)
     assert error.value.status_code == 404
@@ -2010,9 +1998,11 @@ async def test_get_for_tracking_looks_up_by_the_session_token_hash(
         return await real(session, token_hash)
 
     monkeypatch.setattr(applications_repository, "get_by_tracking_token_hash", spy)
-    created = await apply_with_declared_skill(db_session, recruiter, skills)
-    await applications_service.get_for_tracking(db_session, created.tracking_token)
-    assert seen == [hash_session_token(created.tracking_token)]
+    _, _, token = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["fastapi"]]
+    )
+    await applications_service.get_for_tracking(db_session, token)
+    assert seen == [hash_session_token(token)]
 
 
 # --- logs (spec §12) -----------------------------------------------------------------
@@ -2022,13 +2012,15 @@ async def test_get_for_tracking_never_logs_the_token_or_its_hash(
     db_session, recruiter, skills, caplog
 ):
     # spec 002 §12, RNF-BE-05
-    created = await apply_with_declared_skill(db_session, recruiter, skills)
+    _, _, token = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["fastapi"]]
+    )
     unknown = "unknown-" + uuid.uuid4().hex
     with caplog.at_level(logging.DEBUG, logger="app"):
-        await applications_service.get_for_tracking(db_session, created.tracking_token)
-        for token in (unknown, "", None):
+        await applications_service.get_for_tracking(db_session, token)
+        for bad in (unknown, "", None):
             with pytest.raises(ApplicationNotFoundException):
-                await applications_service.get_for_tracking(db_session, token)
-    for secret in (created.tracking_token, unknown):
+                await applications_service.get_for_tracking(db_session, bad)
+    for secret in (token, unknown):
         assert secret not in caplog.text
         assert hash_session_token(secret) not in caplog.text

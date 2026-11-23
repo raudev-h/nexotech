@@ -1,4 +1,4 @@
-"""Public application form (RF-B-07)."""
+"""Public application form (RF-B-07) and candidate tracking by token (RF-B-08)."""
 
 from typing import Annotated
 
