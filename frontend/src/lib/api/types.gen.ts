@@ -310,6 +310,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recruiter/applications/{application_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Application
+         * @description Detail of an application, whatever its opening status (RF-B-09).
+         */
+        get: operations["get_application_v1_recruiter_applications__application_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -355,6 +375,47 @@ export interface components {
             /** Tracking Token */
             tracking_token: string;
             job_opening: components["schemas"]["JobOpeningRef"];
+        };
+        /**
+         * ApplicationDetail
+         * @description Recruiter detail (spec 002 §9.2): personal data, real stage and rejection
+         *     reasons, unlike what the candidate sees in tracking.
+         */
+        ApplicationDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            job_opening: components["schemas"]["TrackedJobOpening"];
+            /** Candidate Name */
+            candidate_name: string;
+            /** Candidate Email */
+            candidate_email: string;
+            /** Github Username */
+            github_username: string | null;
+            /** Gitlab Username */
+            gitlab_username: string | null;
+            /** Repo Analysis Consent */
+            repo_analysis_consent: boolean;
+            preferred_language: components["schemas"]["PreferredLanguage"];
+            stage: components["schemas"]["ApplicationStage"];
+            /** Declared Skills */
+            declared_skills: components["schemas"]["DeclaredSkill"][];
+            /** Rejection Reasons */
+            rejection_reasons: components["schemas"]["RejectionReason"][];
+            /** Rejection Internal Note */
+            rejection_internal_note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /**
          * ApplicationStage
@@ -592,6 +653,11 @@ export interface components {
             /** Full Name */
             full_name: string;
         };
+        /**
+         * RejectionReason
+         * @enum {string}
+         */
+        RejectionReason: "missing_required_skills" | "seniority_mismatch" | "position_filled" | "other";
         /** RequirementIn */
         RequirementIn: {
             /**
@@ -675,7 +741,8 @@ export interface components {
         };
         /**
          * TrackedJobOpening
-         * @description The opening as shown on the tracking page (its status can change).
+         * @description The opening as shown on the tracking page and the recruiter detail (its
+         *     status can change).
          */
         TrackedJobOpening: {
             /**
@@ -1590,6 +1657,65 @@ export interface operations {
                 };
             };
             /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_application_v1_recruiter_applications__application_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Application id (UUID) */
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -173,6 +173,26 @@ async def get_for_tracking(session: AsyncSession, token: str | None) -> Applicat
     return application
 
 
+def _parse_application_id(raw_id: str) -> uuid.UUID:
+    """A malformed id is just an application that does not exist (404, not 422)."""
+    try:
+        return uuid.UUID(raw_id)
+    except ValueError:
+        raise ApplicationNotFoundException() from None
+
+
+async def get_for_recruiter(
+    session: AsyncSession, raw_application_id: str
+) -> Application:
+    """Spec §9.2, §10.5: any opening status; a missing or malformed id is a 404."""
+    application = await applications_repository.get(
+        session, _parse_application_id(raw_application_id)
+    )
+    if application is None:
+        raise ApplicationNotFoundException()
+    return application
+
+
 async def list_for_job_opening(
     session: AsyncSession,
     raw_job_opening_id: str,

@@ -13,7 +13,7 @@ from app.models.enums import ApplicationStage, EvidenceSource
 
 def _with_detail_relations() -> list[Any]:
     """Job opening plus declared skills with their skill (plan §7.2); shared
-    with the detail lookup of phase 4."""
+    by the tracking and detail lookups."""
     return [
         joinedload(Application.job_opening),
         selectinload(
@@ -42,6 +42,25 @@ async def email_exists(
 async def add(session: AsyncSession, application: Application) -> None:
     session.add(application)
     await session.flush()
+
+
+async def get(
+    session: AsyncSession, application_id: uuid.UUID, *, for_update: bool = False
+) -> Application | None:
+    """Fresh copy with the job opening and declared skills (plan §7.2).
+
+    ``for_update`` locks only the application row (``of=Application``): the
+    joined opening is not locked.
+    """
+    statement = (
+        select(Application)
+        .where(Application.id == application_id)
+        .options(*_with_detail_relations())
+        .execution_options(populate_existing=True)
+    )
+    if for_update:
+        statement = statement.with_for_update(of=Application)
+    return await session.scalar(statement)
 
 
 async def get_by_tracking_token_hash(

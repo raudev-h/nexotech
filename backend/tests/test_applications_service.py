@@ -2265,3 +2265,51 @@ async def test_list_runs_three_queries(db_session, recruiter, skills):
     finally:
         event.remove(sync_engine, "before_cursor_execute", count)
     assert len(statements) == 3
+
+
+# --- get_for_recruiter (T-BE-04.03, plan §7.2) ----------------------------------------
+
+
+async def test_get_for_recruiter_returns_the_application_by_id(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.2 · RF-B-09
+    _, application, _ = await apply_ok(
+        db_session, recruiter, skills, declared_skill_ids=[skills["fastapi"]]
+    )
+
+    found = await applications_service.get_for_recruiter(
+        db_session, str(application.id)
+    )
+
+    assert found.id == application.id
+    assert found.job_opening.id == application.job_opening_id
+    assert found.candidate_email == "lucia@example.com"
+    assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
+
+
+async def test_get_for_recruiter_with_a_nonexistent_id_raises_not_found(db_session):
+    # spec 002 §10.5
+    with pytest.raises(ApplicationNotFoundException):
+        await applications_service.get_for_recruiter(db_session, MISSING_ID)
+
+
+@pytest.mark.parametrize("raw_id", ["not-a-uuid", "123", "", "' OR 1=1 --"])
+async def test_get_for_recruiter_with_a_non_uuid_id_raises_not_found(
+    db_session, raw_id
+):
+    # spec 002 §10.5
+    with pytest.raises(ApplicationNotFoundException):
+        await applications_service.get_for_recruiter(db_session, raw_id)
+
+
+async def test_get_for_recruiter_with_a_non_uuid_id_does_not_query(
+    db_session, monkeypatch
+):
+    # same as 001's _parse_id: a malformed id never reaches the database
+    async def must_not_query(*args, **kwargs):
+        raise AssertionError("the repository must not be called")
+
+    monkeypatch.setattr(applications_repository, "get", must_not_query)
+    with pytest.raises(ApplicationNotFoundException):
+        await applications_service.get_for_recruiter(db_session, "not-a-uuid")

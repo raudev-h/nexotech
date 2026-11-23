@@ -1286,6 +1286,86 @@
           }
         }
       }
+    },
+    "/v1/recruiter/applications/{application_id}": {
+      "get": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Get Application",
+        "description": "Detail of an application, whatever its opening status (RF-B-09).",
+        "operationId": "get_application_v1_recruiter_applications__application_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1383,6 +1463,112 @@
         ],
         "title": "ApplicationCreated",
         "description": "Confirmation shown once: the plain tracking token is never stored."
+      },
+      "ApplicationDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_opening": {
+            "$ref": "#/components/schemas/TrackedJobOpening"
+          },
+          "candidate_name": {
+            "type": "string",
+            "title": "Candidate Name"
+          },
+          "candidate_email": {
+            "type": "string",
+            "title": "Candidate Email"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          },
+          "gitlab_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gitlab Username"
+          },
+          "repo_analysis_consent": {
+            "type": "boolean",
+            "title": "Repo Analysis Consent"
+          },
+          "preferred_language": {
+            "$ref": "#/components/schemas/PreferredLanguage"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ApplicationStage"
+          },
+          "declared_skills": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "type": "array",
+            "title": "Declared Skills"
+          },
+          "rejection_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/RejectionReason"
+            },
+            "type": "array",
+            "title": "Rejection Reasons"
+          },
+          "rejection_internal_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Internal Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_opening",
+          "candidate_name",
+          "candidate_email",
+          "github_username",
+          "gitlab_username",
+          "repo_analysis_consent",
+          "preferred_language",
+          "stage",
+          "declared_skills",
+          "rejection_reasons",
+          "rejection_internal_note",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ApplicationDetail",
+        "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
       },
       "ApplicationStage": {
         "type": "string",
@@ -1960,6 +2146,16 @@
         ],
         "title": "RecruiterOut"
       },
+      "RejectionReason": {
+        "type": "string",
+        "enum": [
+          "missing_required_skills",
+          "seniority_mismatch",
+          "position_filled",
+          "other"
+        ],
+        "title": "RejectionReason"
+      },
       "RequirementIn": {
         "properties": {
           "skill_id": {
@@ -2126,7 +2322,7 @@
           "status"
         ],
         "title": "TrackedJobOpening",
-        "description": "The opening as shown on the tracking page (its status can change)."
+        "description": "The opening as shown on the tracking page and the recruiter detail (its\nstatus can change)."
       },
       "WorkMode": {
         "type": "string",

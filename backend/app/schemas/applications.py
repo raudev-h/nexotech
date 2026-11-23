@@ -1,5 +1,6 @@
 """Applications: input validation of the candidate form (spec 002 §10.1) and
-the output shapes of the create response (§9.1).
+the output shapes: create response, tracking (§9.1), recruiter list and detail
+(§9.2).
 
 Text rules reuse the pieces of the job opening schemas (``Title``,
 ``Location``). Rules that need the database or an external call (skills that
@@ -23,7 +24,12 @@ from pydantic import (
 )
 
 from app.models import Application
-from app.models.enums import ApplicationStage, JobOpeningStatus, PreferredLanguage
+from app.models.enums import (
+    ApplicationStage,
+    JobOpeningStatus,
+    PreferredLanguage,
+    RejectionReason,
+)
 from app.schemas.common import NoNullCharacter, name_sort_key, reject_html
 
 CANDIDATE_NAME_MAX_LENGTH = 100
@@ -135,7 +141,8 @@ class ApplicationCreated(BaseModel):
 
 
 class TrackedJobOpening(BaseModel):
-    """The opening as shown on the tracking page (its status can change)."""
+    """The opening as shown on the tracking page and the recruiter detail (its
+    status can change)."""
 
     id: uuid.UUID
     title: str
@@ -194,4 +201,52 @@ class ApplicationSummary(BaseModel):
             stage=application.stage,
             github_username=application.github_username,
             gitlab_username=application.gitlab_username,
+        )
+
+
+class ApplicationDetail(BaseModel):
+    """Recruiter detail (spec 002 §9.2): personal data, real stage and rejection
+    reasons, unlike what the candidate sees in tracking."""
+
+    id: uuid.UUID
+    job_opening: TrackedJobOpening
+    candidate_name: str
+    candidate_email: str
+    github_username: str | None
+    gitlab_username: str | None
+    repo_analysis_consent: bool
+    preferred_language: PreferredLanguage
+    stage: ApplicationStage
+    declared_skills: list[DeclaredSkill]
+    rejection_reasons: list[RejectionReason]
+    rejection_internal_note: str | None
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def from_model(cls, application: Application) -> Self:
+        opening = application.job_opening
+        skills = sorted(
+            (evidence.skill for evidence in application.skill_evidence),
+            key=name_sort_key,
+        )
+        return cls(
+            id=application.id,
+            job_opening=TrackedJobOpening(
+                id=opening.id, title=opening.title, status=opening.status
+            ),
+            candidate_name=application.candidate_name,
+            candidate_email=application.candidate_email,
+            github_username=application.github_username,
+            gitlab_username=application.gitlab_username,
+            repo_analysis_consent=application.repo_analysis_consent,
+            preferred_language=application.preferred_language,
+            stage=application.stage,
+            declared_skills=[
+                DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills
+            ],
+            rejection_reasons=application.rejection_reasons,
+            rejection_internal_note=application.rejection_internal_note,
+            created_at=application.created_at,
+            updated_at=application.updated_at,
         )

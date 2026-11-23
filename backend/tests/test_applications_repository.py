@@ -233,3 +233,150 @@ async def test_repository_unknown_opening_id_returns_empty(db_session):
     items, total = await list_repository(db_session, uuid.uuid4())
     assert list(items) == []
     assert total == 0
+
+
+# --- get (T-BE-04.03, plan §7.2) ---------------------------------------------
+
+
+async def test_repository_get_finds_the_application_with_relations_loaded(
+    db_session, recruiter, skills
+):
+    # spec 002 §9.2, plan §7.2: same loaders as get_by_tracking_token_hash
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(db_session, opening.id)
+    db_session.add_all(
+        [
+            declared(application, skills["fastapi"]),
+            detected(application, skills["docker"]),
+        ]
+    )
+    await db_session.flush()
+    db_session.expunge_all()  # nothing preloaded: lazy="raise" must not fire
+
+    found = await applications_repository.get(db_session, application.id)
+
+    assert found is not None
+    assert found.id == application.id
+    assert found.job_opening.id == opening.id
+    assert [e.source for e in found.skill_evidence] == [EvidenceSource.DECLARED]
+    assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
+    assert found.skill_evidence[0].skill.name
+
+
+async def test_repository_get_overwrites_evidence_already_loaded_in_the_session(
+    db_session, recruiter, skills
+):
+    # plan §7.2: populate_existing, like get_by_tracking_token_hash
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(db_session, opening.id)
+    db_session.add_all(
+        [
+            declared(application, skills["fastapi"]),
+            detected(application, skills["docker"]),
+            detected(application, skills["fastapi"]),
+        ]
+    )
+    await db_session.flush()
+    loaded = (
+        await db_session.scalars(
+            select(Application).options(selectinload(Application.skill_evidence))
+        )
+    ).all()
+    assert len(loaded[0].skill_evidence) == 3
+
+    found = await applications_repository.get(db_session, application.id)
+
+    assert found is not None
+    assert [e.source for e in found.skill_evidence] == [EvidenceSource.DECLARED]
+
+
+async def test_repository_get_returns_none_for_an_unknown_id(
+    db_session, recruiter, skills
+):
+    opening = await create(db_session, recruiter, skills)
+    await add_application(db_session, opening.id)
+    assert await applications_repository.get(db_session, uuid.uuid4()) is None
+
+
+async def test_repository_get_for_update_returns_the_same_data(
+    db_session, recruiter, skills
+):
+    # plan §7.2: with_for_update(of=Application); the lock itself is tested in phase 6
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(db_session, opening.id)
+    db_session.add_all(
+        [
+            declared(application, skills["fastapi"]),
+            detected(application, skills["docker"]),
+        ]
+    )
+    await db_session.flush()
+    db_session.expunge_all()
+
+    found = await applications_repository.get(
+        db_session, application.id, for_update=True
+    )
+
+    assert found is not None
+    assert found.id == application.id
+    assert found.job_opening.id == opening.id
+    assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
+    assert found.skill_evidence[0].skill.name
+
+
+async def test_repository_get_locks_the_application_row_only_with_for_update(
+    db_session, recruiter, skills
+):
+    # plan §7.2: with_for_update(of=Application) only when asked
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(db_session, opening.id)
+    db_session.add(declared(application, skills["fastapi"]))
+    await db_session.flush()
+
+    async def statements_of(**kwargs) -> list[str]:
+        db_session.expunge_all()
+        statements: list[str] = []
+
+        def capture(conn, cursor, statement, *args):
+            statements.append(statement)
+
+        sync_engine = db_session.bind.sync_engine
+        event.listen(sync_engine, "before_cursor_execute", capture)
+        try:
+            await applications_repository.get(db_session, application.id, **kwargs)
+        finally:
+            event.remove(sync_engine, "before_cursor_execute", capture)
+        return statements
+
+    plain = await statements_of()
+    locked = await statements_of(for_update=True)
+    assert not any("FOR UPDATE" in s for s in plain)
+    assert any("FOR UPDATE OF applications" in s for s in locked)
+
+
+async def test_repository_get_for_update_returns_none_for_an_unknown_id(db_session):
+    assert (
+        await applications_repository.get(db_session, uuid.uuid4(), for_update=True)
+        is None
+    )
+
+
+async def test_repository_get_runs_three_round_trips(db_session, recruiter, skills):
+    # plan §7.2: application, job opening, declared evidence with skill
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(db_session, opening.id)
+    db_session.add(declared(application, skills["fastapi"]))
+    await db_session.flush()
+    db_session.expunge_all()
+    statements: list[str] = []
+
+    def count(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    sync_engine = db_session.bind.sync_engine
+    event.listen(sync_engine, "before_cursor_execute", count)
+    try:
+        await applications_repository.get(db_session, application.id)
+    finally:
+        event.remove(sync_engine, "before_cursor_execute", count)
+    assert len(statements) == 3

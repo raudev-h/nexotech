@@ -162,7 +162,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-04.01.
   - Hecho cuando: router en `api/routers/recruiter_applications.py` con sesión obligatoria; filtro `stage` como `Annotated[ApplicationStage | None, Query()]` (desconocido → `422`); `ApplicationSummary` sin email; la ruta entra en el test de `401`; contrato regenerado.
 
-- [ ] **T-BE-04.03 · Detalle de la postulación** (contrato)
+- [x] **T-BE-04.03 · Detalle de la postulación** (contrato)
   - RF: RF-B-09; CA-API-30.
   - Depende de: T-BE-04.02, T-BE-00.08.
   - Hecho cuando: `GET /v1/recruiter/applications/{id}` devuelve `ApplicationDetail` con email, habilidades declaradas, motivos y nota interna; inexistente o id no UUID → `404 application_not_found`; contrato regenerado.

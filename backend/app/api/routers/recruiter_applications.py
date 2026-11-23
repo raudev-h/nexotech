@@ -1,4 +1,5 @@
-"""Recruiter panel: applications of a job opening. Every route needs a session."""
+"""Recruiter panel: applications of a job opening and the detail of one.
+Every route needs a session."""
 
 from typing import Annotated
 
@@ -6,7 +7,7 @@ from fastapi import APIRouter, Depends, Path, Query
 
 from app.api.dependencies import PaginationDep, SessionDep, get_current_recruiter
 from app.models.enums import ApplicationStage
-from app.schemas.applications import ApplicationSummary
+from app.schemas.applications import ApplicationDetail, ApplicationSummary
 from app.schemas.common import Page, error_responses
 from app.services import applications as applications_service
 
@@ -43,3 +44,16 @@ async def list_applications(
         page=pagination.page,
         page_size=pagination.page_size,
     )
+
+
+@router.get(
+    "/applications/{application_id}",
+    responses=error_responses(401, 404, 503),
+)
+async def get_application(
+    application_id: Annotated[str, Path(description="Application id (UUID)")],
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Detail of an application, whatever its opening status (RF-B-09)."""
+    application = await applications_service.get_for_recruiter(session, application_id)
+    return ApplicationDetail.from_model(application)
