@@ -150,6 +150,17 @@ async def get_for_recruiter(session: AsyncSession, raw_id: str) -> JobOpening:
     return await _get_or_404(session, raw_id)
 
 
+async def get_existing_id(session: AsyncSession, raw_id: str) -> uuid.UUID:
+    """Id of an existing job opening in any status, without loading it.
+
+    Raises ``JobOpeningNotFoundException`` (404) for a missing or malformed id.
+    """
+    job_opening_id = _parse_id(raw_id)
+    if not await job_openings_repository.exists(session, job_opening_id):
+        raise JobOpeningNotFoundException()
+    return job_opening_id
+
+
 async def list_for_recruiter(
     session: AsyncSession,
     *,

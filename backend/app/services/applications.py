@@ -173,6 +173,24 @@ async def get_for_tracking(session: AsyncSession, token: str | None) -> Applicat
     return application
 
 
+async def list_for_job_opening(
+    session: AsyncSession,
+    raw_job_opening_id: str,
+    *,
+    offset: int,
+    limit: int,
+    stage: ApplicationStage | None = None,
+) -> tuple[list[Application], int]:
+    """Spec §9.2: any opening status (a draft just has none); only a missing or
+    malformed id is a 404."""
+    job_opening_id = await job_openings_service.get_existing_id(
+        session, raw_job_opening_id
+    )
+    return await applications_repository.list_for_job_opening(
+        session, job_opening_id, stage=stage, offset=offset, limit=limit
+    )
+
+
 async def on_application_created(application_id: uuid.UUID) -> None:
     """Extension point for F1: launch the analysis in the background. Does nothing
     yet. It must not raise with candidate data in the message, nor let a DB error

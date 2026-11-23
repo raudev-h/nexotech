@@ -13,10 +13,10 @@ import logging
 import re
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import (
@@ -2024,3 +2024,244 @@ async def test_get_for_tracking_never_logs_the_token_or_its_hash(
     for secret in (token, unknown):
         assert secret not in caplog.text
         assert hash_session_token(secret) not in caplog.text
+
+
+# --- listing (T-BE-04.01) ----------------------------------------------------
+# spec 002 §9.2, §12; plan §7.2.
+
+BASE = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+
+async def list_service(session, raw_id, *, offset=0, limit=20, stage=None):
+    return await applications_service.list_for_job_opening(
+        session, raw_id, offset=offset, limit=limit, stage=stage
+    )
+
+
+async def insert(
+    db_session,
+    job_opening_id,
+    n: int,
+    *,
+    created_at: datetime | None = None,
+    stage: ApplicationStage | None = None,
+):
+    application = await add_application(db_session, job_opening_id, f"c{n}@example.com")
+    if created_at is not None:
+        application.created_at = created_at
+    if stage is not None:
+        application.stage = stage
+        if stage == ApplicationStage.REJECTED:  # ck_applications_rejected_has_reasons
+            application.rejection_reasons = ["other"]
+    await db_session.flush()
+    return application
+
+
+# ordering (CA-B-09-01)
+
+
+async def test_list_returns_newest_first(db_session, recruiter, skills):
+    # spec 002 §9.2 "created_at DESC"; CA-B-09-01
+    opening = await published_opening(db_session, recruiter, skills)
+    for n in range(3):
+        await insert(db_session, opening.id, n, created_at=BASE + timedelta(hours=n))
+    items, total = await list_service(db_session, str(opening.id))
+    assert [a.candidate_email for a in items] == [
+        "c2@example.com",
+        "c1@example.com",
+        "c0@example.com",
+    ]
+    assert total == 3
+
+
+async def test_list_breaks_created_at_ties_by_id_descending(
+    db_session, recruiter, skills
+):
+    # plan §7.2: created_at DESC, id DESC
+    opening = await published_opening(db_session, recruiter, skills)
+    rows = [await insert(db_session, opening.id, n, created_at=BASE) for n in range(6)]
+    items, _ = await list_service(db_session, str(opening.id))
+    assert [a.id for a in items] == sorted((a.id for a in rows), reverse=True)
+
+
+async def test_list_tie_break_is_stable_across_pages(db_session, recruiter, skills):
+    # plan §7.2: without a total order the pages would repeat or skip rows
+    opening = await published_opening(db_session, recruiter, skills)
+    rows = [await insert(db_session, opening.id, n, created_at=BASE) for n in range(5)]
+    expected = sorted((a.id for a in rows), reverse=True)
+    first, _ = await list_service(db_session, str(opening.id), offset=0, limit=2)
+    second, _ = await list_service(db_session, str(opening.id), offset=2, limit=2)
+    third, _ = await list_service(db_session, str(opening.id), offset=4, limit=2)
+    assert [a.id for a in [*first, *second, *third]] == expected
+
+
+# --- pagination (CA-API-29) --------------------------------------------------
+
+
+async def test_list_total_counts_all_matching_and_page_slices(
+    db_session, recruiter, skills
+):
+    # CA-API-29
+    opening = await published_opening(db_session, recruiter, skills)
+    for n in range(5):
+        await insert(db_session, opening.id, n, created_at=BASE + timedelta(hours=n))
+    items, total = await list_service(db_session, str(opening.id), offset=1, limit=2)
+    assert total == 5
+    assert [a.candidate_email for a in items] == ["c3@example.com", "c2@example.com"]
+
+
+async def test_list_offset_past_the_end_returns_no_items_and_same_total(
+    db_session, recruiter, skills
+):
+    opening = await published_opening(db_session, recruiter, skills)
+    for n in range(3):
+        await insert(db_session, opening.id, n)
+    items, total = await list_service(db_session, str(opening.id), offset=10, limit=5)
+    assert list(items) == []
+    assert total == 3
+
+
+# --- stage filter (CA-B-09-02, CA-API-29) ------------------------------------
+
+
+async def test_list_filters_by_stage_and_total_matches_the_filter(
+    db_session, recruiter, skills
+):
+    # CA-B-09-02
+    opening = await published_opening(db_session, recruiter, skills)
+    await insert(db_session, opening.id, 0, stage=ApplicationStage.INTERVIEW)
+    await insert(db_session, opening.id, 1, stage=ApplicationStage.RECEIVED)
+    await insert(db_session, opening.id, 2, stage=ApplicationStage.INTERVIEW)
+    await insert(db_session, opening.id, 3, stage=ApplicationStage.REJECTED)
+    items, total = await list_service(
+        db_session, str(opening.id), stage=ApplicationStage.INTERVIEW
+    )
+    assert {a.candidate_email for a in items} == {"c0@example.com", "c2@example.com"}
+    assert all(a.stage == ApplicationStage.INTERVIEW for a in items)
+    assert total == 2
+
+
+async def test_list_filter_by_stage_paginates_over_the_filtered_set(
+    db_session, recruiter, skills
+):
+    opening = await published_opening(db_session, recruiter, skills)
+    for n in range(4):
+        await insert(
+            db_session,
+            opening.id,
+            n,
+            created_at=BASE + timedelta(hours=n),
+            stage=ApplicationStage.OFFER,
+        )
+    await insert(db_session, opening.id, 9, stage=ApplicationStage.RECEIVED)
+    items, total = await list_service(
+        db_session, str(opening.id), stage=ApplicationStage.OFFER, offset=3, limit=2
+    )
+    assert [a.candidate_email for a in items] == ["c0@example.com"]
+    assert total == 4
+
+
+async def test_list_filter_by_stage_without_matches_is_empty(
+    db_session, recruiter, skills
+):
+    opening = await published_opening(db_session, recruiter, skills)
+    await insert(db_session, opening.id, 0)
+    items, total = await list_service(
+        db_session, str(opening.id), stage=ApplicationStage.OFFER
+    )
+    assert list(items) == []
+    assert total == 0
+
+
+async def test_list_without_stage_includes_every_stage_including_rejected(
+    db_session, recruiter, skills
+):
+    # spec §9.2: the recruiter sees the real stage, rejected included
+    opening = await published_opening(db_session, recruiter, skills)
+    for n, stage in enumerate(ApplicationStage):
+        await insert(db_session, opening.id, n, stage=stage)
+    items, total = await list_service(db_session, str(opening.id))
+    assert {a.stage for a in items} == set(ApplicationStage)
+    assert total == len(ApplicationStage)
+
+
+# --- scope: only the requested opening ---------------------------------------
+
+
+async def test_list_excludes_applications_of_other_job_openings(
+    db_session, recruiter, skills
+):
+    # T-BE-04.01 "solo salen postulaciones de la vacante pedida"
+    mine = await published_opening(db_session, recruiter, skills)
+    other = await published_opening(db_session, recruiter, skills)
+    await insert(db_session, mine.id, 0)
+    await insert(db_session, other.id, 1)
+    await insert(db_session, other.id, 2)
+    items, total = await list_service(db_session, str(mine.id))
+    assert [a.candidate_email for a in items] == ["c0@example.com"]
+    assert total == 1
+
+
+# --- opening status (§9.2 "en cualquier estado") -----------------------------
+
+
+async def test_list_works_for_a_closed_job_opening(db_session, recruiter, skills):
+    opening = await closed_opening(db_session, recruiter, skills)
+    await insert(db_session, opening.id, 0)
+    items, total = await list_service(db_session, str(opening.id))
+    assert len(items) == 1
+    assert total == 1
+
+
+async def test_list_of_a_draft_job_opening_is_empty(db_session, recruiter, skills):
+    # spec §9.2: "Una vacante draft responde 200 con items: []" (no error)
+    opening = await create(db_session, recruiter, skills)
+    items, total = await list_service(db_session, str(opening.id))
+    assert list(items) == []
+    assert total == 0
+
+
+async def test_list_of_a_draft_job_opening_does_not_filter_by_status(
+    db_session, recruiter, skills
+):
+    # plan §7.2: no rule by opening status (decision 22 nov); a draft cannot
+    # receive applications through the API (§6.2).
+    opening = await create(db_session, recruiter, skills)
+    await insert(db_session, opening.id, 0)
+    items, total = await list_service(db_session, str(opening.id))
+    assert [a.candidate_email for a in items] == ["c0@example.com"]
+    assert total == 1
+
+
+# --- 404 ---------------------------------------------------------------------
+
+
+async def test_list_for_a_nonexistent_job_opening_raises_not_found(db_session):
+    # spec §9.2
+    with pytest.raises(JobOpeningNotFoundException):
+        await list_service(db_session, MISSING_ID)
+
+
+@pytest.mark.parametrize("raw_id", ["not-a-uuid", "123", "", "' OR 1=1 --"])
+async def test_list_for_a_non_uuid_job_opening_id_raises_not_found(db_session, raw_id):
+    with pytest.raises(JobOpeningNotFoundException):
+        await list_service(db_session, raw_id)
+
+
+async def test_list_runs_three_queries(db_session, recruiter, skills):
+    # plan §7.2: existence check + COUNT + page
+    opening = await published_opening(db_session, recruiter, skills)
+    for n in range(3):
+        await insert(db_session, opening.id, n)
+    statements: list[str] = []
+
+    def count(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    sync_engine = db_session.bind.sync_engine
+    event.listen(sync_engine, "before_cursor_execute", count)
+    try:
+        await list_service(db_session, str(opening.id))
+    finally:
+        event.remove(sync_engine, "before_cursor_execute", count)
+    assert len(statements) == 3

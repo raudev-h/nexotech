@@ -1,16 +1,17 @@
-"""Applications repository: ``email_exists`` (T-BE-02.03) and
-``get_by_tracking_token_hash`` (T-BE-03.02), plan §7.2."""
+"""Applications repository: ``email_exists`` (T-BE-02.03),
+``get_by_tracking_token_hash`` (T-BE-03.02) and ``list_for_job_opening``
+(T-BE-04.01), plan §7.2."""
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import event, inspect, select
 from sqlalchemy.orm import selectinload
 
 from app.core.security import hash_session_token
 from app.models import Application, SkillEvidence
 from app.models.enums import CodeHostingProvider, EvidenceSource
 from app.repositories import applications as applications_repository
-from tests.helpers import add_application, create
+from tests.helpers import add_application, create, published_opening
 
 
 async def test_email_exists_is_true_for_the_same_email_in_the_same_job_opening(
@@ -181,3 +182,54 @@ async def test_repository_returns_only_declared_evidence_even_if_detected_is_alr
 
     assert found is not None
     assert [e.source for e in found.skill_evidence] == [EvidenceSource.DECLARED]
+
+
+# --- listing (T-BE-04.01) ----------------------------------------------------
+
+
+async def list_repository(session, job_opening_id, *, offset=0, limit=20, stage=None):
+    return await applications_repository.list_for_job_opening(
+        session, job_opening_id, stage=stage, offset=offset, limit=limit
+    )
+
+
+async def insert(db_session, job_opening_id, n: int):
+    return await add_application(db_session, job_opening_id, f"c{n}@example.com")
+
+
+async def test_repository_returns_applications_without_relationships_loaded(
+    db_session, recruiter, skills
+):
+    # plan §7.2: no relationships loaded
+    opening = await published_opening(db_session, recruiter, skills)
+    await insert(db_session, opening.id, 0)
+    db_session.expunge_all()  # drop the identity map so nothing is preloaded
+    items, _ = await list_repository(db_session, opening.id)
+    assert len(items) == 1
+    assert {"job_opening", "skill_evidence"} <= inspect(items[0]).unloaded
+
+
+async def test_repository_lists_with_two_round_trips(db_session, recruiter, skills):
+    # plan §7.2: COUNT + page
+    opening = await published_opening(db_session, recruiter, skills)
+    for n in range(3):
+        await insert(db_session, opening.id, n)
+    statements: list[str] = []
+
+    def count(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    sync_engine = db_session.bind.sync_engine
+    event.listen(sync_engine, "before_cursor_execute", count)
+    try:
+        await list_repository(db_session, opening.id)
+    finally:
+        event.remove(sync_engine, "before_cursor_execute", count)
+    assert len(statements) == 2
+
+
+async def test_repository_unknown_opening_id_returns_empty(db_session):
+    # the 404 is the service's job; the repository just finds nothing
+    items, total = await list_repository(db_session, uuid.uuid4())
+    assert list(items) == []
+    assert total == 0

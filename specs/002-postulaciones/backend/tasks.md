@@ -152,7 +152,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 ## Fase 4 · Panel del reclutador
 
-- [ ] **T-BE-04.01 · Listado por vacante**
+- [x] **T-BE-04.01 · Listado por vacante**
   - RF: RF-B-09 (CA-B-09-01, CA-B-09-02); CA-API-29.
   - Depende de: T-BE-02.05.
   - Hecho cuando: `list_for_job_opening` ordena por `created_at DESC, id DESC`, pagina y filtra por `stage`; el servicio responde `404 job_opening_not_found` para una vacante inexistente y `items: []` para una `draft`; solo salen postulaciones de la vacante pedida.

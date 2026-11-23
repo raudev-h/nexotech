@@ -38,6 +38,13 @@ async def get(
     return await session.scalar(statement)
 
 
+async def exists(session: AsyncSession, job_opening_id: uuid.UUID) -> bool:
+    row = await session.scalar(
+        select(1).where(JobOpening.id == job_opening_id).limit(1)
+    )
+    return row is not None
+
+
 async def get_id_by_title(session: AsyncSession, title: str) -> uuid.UUID | None:
     return await session.scalar(
         select(JobOpening.id).where(JobOpening.title == title).limit(1)

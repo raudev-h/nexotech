@@ -162,7 +162,7 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 | `get(id, for_update=False)` | `joinedload(job_opening)`, `selectinload(skill_evidence.and_(source == declared)).selectinload(skill)`, `populate_existing`. Con `for_update`: `with_for_update(of=Application)` | 3 |
 | `get_by_tracking_token_hash(hash)` | Igual, por el índice único de `tracking_token_hash` | 3 |
 | `email_exists(job_opening_id, email)` | `SELECT 1 … LIMIT 1` sobre la restricción única | 1 |
-| `list_for_job_opening(job_opening_id, stage, offset, limit)` | `COUNT` + página, `created_at DESC, id DESC`, sin cargar relaciones | 2 |
+| `list_for_job_opening(job_opening_id, stage, offset, limit)` | `COUNT` + página, `created_at DESC, id DESC`, sin cargar relaciones. Sin regla por estado de la vacante: el `items: []` de un `draft` sale de la consulta, porque crear en un borrador da `404` (decisión de Raúl, 22 nov). El servicio comprueba antes que la vacante existe con un `SELECT 1` (`job_openings_service.get_existing_id`, `job_openings_repository.exists`) y no con `get_for_recruiter`, que cargaría requisitos y habilidades: 3 idas y vueltas en total | 2 |
 | `add(application)` | `session.add` + `flush` | — |
 
 - El filtro `source == declared` en la carga deja fuera las evidencias detectadas que traerá F1, para que el seguimiento no las muestre antes de que D4 se decida (`rf.md` §10).

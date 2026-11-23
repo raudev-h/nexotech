@@ -3,12 +3,12 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from app.models import Application, SkillEvidence
-from app.models.enums import EvidenceSource
+from app.models.enums import ApplicationStage, EvidenceSource
 
 
 def _with_detail_relations() -> list[Any]:
@@ -53,3 +53,28 @@ async def get_by_tracking_token_hash(
         .options(*_with_detail_relations())
         .execution_options(populate_existing=True)
     )
+
+
+async def list_for_job_opening(
+    session: AsyncSession,
+    job_opening_id: uuid.UUID,
+    *,
+    stage: ApplicationStage | None,
+    offset: int,
+    limit: int,
+) -> tuple[list[Application], int]:
+    """Newest first (``id`` breaks ties); no relationships loaded (plan §7.2)."""
+    filters = [Application.job_opening_id == job_opening_id]
+    if stage is not None:
+        filters.append(Application.stage == stage)
+    total = await session.scalar(
+        select(func.count()).select_from(Application).where(*filters)
+    )
+    items = await session.scalars(
+        select(Application)
+        .where(*filters)
+        .order_by(Application.created_at.desc(), Application.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    return list(items.all()), total or 0
