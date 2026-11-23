@@ -11,7 +11,7 @@ exist, accounts that exist, job opening status) live in
 import uuid
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -113,6 +113,15 @@ class ApplicationCreate(BaseModel):
     declared_skill_ids: list[uuid.UUID] = []
     preferred_language: PreferredLanguage
     repo_analysis_consent: bool = False
+
+
+class StageChangeRequest(BaseModel):
+    """Recruiter moves an application forward (spec 002 §9.2). ``rejected`` is
+    not a valid target: rejecting has its own flow."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stage: Literal["in_review", "interview", "offer"]
 
 
 class JobOpeningRef(BaseModel):

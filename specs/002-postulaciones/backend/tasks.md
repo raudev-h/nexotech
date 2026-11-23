@@ -174,7 +174,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-04.03.
   - Hecho cuando: `change_stage` lee con `FOR UPDATE` y solo avanza (se pueden saltar etapas); retroceder, repetir o mover una `rejected` → `409 invalid_stage_transition`; funciona con la vacante `closed`; `updated_at` posterior a `created_at` (el test retrasa antes `created_at`, plan §11).
 
-- [ ] **T-BE-05.02 · `POST /v1/recruiter/applications/{id}/stage`** (contrato)
+- [x] **T-BE-05.02 · `POST /v1/recruiter/applications/{id}/stage`** (contrato)
   - RF: RF-B-09 (CA-B-09-04, parte API).
   - Depende de: T-BE-05.01.
   - Hecho cuando: `StageChangeRequest` solo acepta `in_review`, `interview` y `offer` (`rejected` → `422 validation_error`); devuelve el detalle; contrato regenerado.

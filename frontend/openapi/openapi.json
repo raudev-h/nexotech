@@ -1366,6 +1366,106 @@
           }
         }
       }
+    },
+    "/v1/recruiter/applications/{application_id}/stage": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Change Application Stage",
+        "description": "Moves the application forward in the pipeline; skipping stages is allowed (RF-B-09).",
+        "operationId": "change_application_stage_v1_recruiter_applications__application_id__stage_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2299,6 +2399,26 @@
         ],
         "title": "SkillRef",
         "description": "A skill inside another resource (e.g. a job opening requirement)."
+      },
+      "StageChangeRequest": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "in_review",
+              "interview",
+              "offer"
+            ],
+            "title": "Stage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "StageChangeRequest",
+        "description": "Recruiter moves an application forward (spec 002 §9.2). ``rejected`` is\nnot a valid target: rejecting has its own flow."
       },
       "TrackedJobOpening": {
         "properties": {

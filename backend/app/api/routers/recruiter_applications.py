@@ -1,5 +1,5 @@
-"""Recruiter panel: applications of a job opening and the detail of one.
-Every route needs a session."""
+"""Recruiter panel: applications of a job opening, the detail of one and its
+stage change. Every route needs a session."""
 
 from typing import Annotated
 
@@ -7,7 +7,11 @@ from fastapi import APIRouter, Depends, Path, Query
 
 from app.api.dependencies import PaginationDep, SessionDep, get_current_recruiter
 from app.models.enums import ApplicationStage
-from app.schemas.applications import ApplicationDetail, ApplicationSummary
+from app.schemas.applications import (
+    ApplicationDetail,
+    ApplicationSummary,
+    StageChangeRequest,
+)
 from app.schemas.common import Page, error_responses
 from app.services import applications as applications_service
 
@@ -57,4 +61,20 @@ async def get_application(
 ) -> ApplicationDetail:
     """Detail of an application, whatever its opening status (RF-B-09)."""
     application = await applications_service.get_for_recruiter(session, application_id)
+    return ApplicationDetail.from_model(application)
+
+
+@router.post(
+    "/applications/{application_id}/stage",
+    responses=error_responses(401, 404, 409, 422, 503),
+)
+async def change_application_stage(
+    application_id: ApplicationId,
+    body: StageChangeRequest,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Moves the application forward in the pipeline; skipping stages is allowed (RF-B-09)."""
+    application = await applications_service.change_stage(
+        session, application_id, ApplicationStage(body.stage)
+    )
     return ApplicationDetail.from_model(application)
