@@ -45,7 +45,7 @@ El 23 nov la rama se rebasó sobre `feat/002-postulaciones-backend` (`1c692da`),
   - Depende de: —.
   - Hecho cuando: una función por variable (`ANALYSIS_MAX_REPOSITORIES`, `EVIDENCE_STRONG_MIN_REPOSITORIES`, `EVIDENCE_RECENT_ACTIVITY_MONTHS`, `EVIDENCE_LANGUAGE_MIN_SHARE`, `GITHUB_RATE_LIMIT_RESERVE`) lee el entorno en cada uso, devuelve el valor por defecto si falta o está vacía y lanza `RuntimeError` si no es entero o está fuera de rango (≥ 1; 1–100 para el porcentaje; ≥ 0 para la reserva); test parametrizado, con `GITHUB_RATE_LIMIT_RESERVE=0` válido.
 
-- [ ] **T-BE-00.05 · `.env.example`**
+- [x] **T-BE-00.05 · `.env.example`**
   - RF: spec §10.1; RNF-BE-01; plan P-17.
   - Depende de: T-BE-00.04.
   - Hecho cuando: documenta las cinco variables de §10.1 sin valor, con el valor por defecto en el comentario, y `SEED_DEMO_GITHUB_USERNAME` y `SEED_FRONTEND_URL` (fase 8).
