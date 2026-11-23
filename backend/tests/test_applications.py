@@ -23,7 +23,6 @@ from app.models import Application, Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
-    CodeHostingProvider,
     EvidenceSource,
     RejectionReason,
 )
@@ -35,8 +34,6 @@ from tests.helpers import add_application, create, published_opening
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
 EMAIL = "Lucia@Example.com"
 NAME = "Lucía Gómez"
-GITHUB = CodeHostingProvider.GITHUB
-GITLAB = CodeHostingProvider.GITLAB
 
 
 @pytest.fixture
@@ -194,16 +191,10 @@ async def test_same_email_in_another_job_opening_returns_201(
             "string_pattern_mismatch",
         ),
         (
-            {"gitlab_username": "oct/ocat"},
+            {"gitlab_username": "tanuki"},
             "validation_error",
             "gitlab_username",
-            "string_pattern_mismatch",
-        ),
-        (
-            {"gitlab_username": "octo cat"},
-            "validation_error",
-            "gitlab_username",
-            "string_pattern_mismatch",
+            "extra_forbidden",
         ),
         (
             {"declared_skill_ids": None},
@@ -230,8 +221,7 @@ async def test_same_email_in_another_job_opening_returns_201(
         "html-name",
         "github-slash",
         "github-space",
-        "gitlab-slash",
-        "gitlab-space",
+        "gitlab-is-unknown",
         "skills-null",
         "skill-not-uuid",
         "unknown-field",
@@ -256,7 +246,7 @@ async def test_format_errors_return_422_with_their_code_and_do_not_call_the_prov
     [
         {"candidate_name": "<script>alert(1)</script>"},
         {"github_username": "octo/secret"},
-        {"gitlab_username": "gl secret"},
+        {"gitlab_username": "gl-secret"},
         {"candidate_email": "not-an-email-secret"},
         {"declared_skill_ids": ["secret-not-uuid"]},
         {"secret_extra_field": "secret-value"},
@@ -390,26 +380,18 @@ async def test_invalid_declared_skills_returns_422_with_reasons_and_unknown_ids(
     assert await stored(db_session) == []
 
 
-async def test_invalid_account_returns_422_with_reasons_per_field(
+async def test_invalid_account_returns_422_with_its_reason(
     client, verifier, opening, db_session
 ):
-    # CA-B-07-05, CA-B-07-06 · spec §10.3
-    verifier.results.update(
-        {
-            (GITHUB, "octocat"): AccountCheck(
-                AccountCheckOutcome.ACCOUNT_IS_ORGANIZATION
-            ),
-            (GITLAB, "tanuki"): AccountCheck(AccountCheckOutcome.UNAVAILABLE),
-        }
+    # CA-B-07-05 · spec §6.4, §10.3
+    verifier.results["octocat"] = AccountCheck(
+        AccountCheckOutcome.ACCOUNT_IS_ORGANIZATION
     )
-    response = await client.post(url(opening.id), json=body(gitlab_username="tanuki"))
+    response = await client.post(url(opening.id), json=body())
     assert response.status_code == 422
     data = response.json()
     assert data["code"] == "invalid_code_host_accounts"
-    assert data["fields"] == {
-        "github_username": ["account_is_organization"],
-        "gitlab_username": ["unavailable"],
-    }
+    assert data["fields"] == {"github_username": ["account_is_organization"]}
     assert await stored(db_session) == []
 
 
@@ -417,9 +399,7 @@ async def test_unavailable_provider_returns_503_with_the_affected_field(
     client, verifier, opening, db_session
 ):
     # CA-B-07-07 · spec §10.3
-    verifier.results.update(
-        {(GITHUB, "octocat"): AccountCheck(AccountCheckOutcome.UNAVAILABLE)}
-    )
+    verifier.results["octocat"] = AccountCheck(AccountCheckOutcome.UNAVAILABLE)
     response = await client.post(url(opening.id), json=body())
     assert response.status_code == 503
     data = response.json()
@@ -431,7 +411,7 @@ async def test_unavailable_provider_returns_503_with_the_affected_field(
 # --- end to end: CA-API-24, CA-API-25, CA-B-07-04, CA-B-07-12 -------------------------
 
 
-async def test_empty_usernames_are_null_and_email_is_stored_lowercase(
+async def test_empty_username_is_null_and_email_is_stored_lowercase(
     client, verifier, opening, db_session, skills
 ):
     # CA-API-24
@@ -440,7 +420,6 @@ async def test_empty_usernames_are_null_and_email_is_stored_lowercase(
         json=body(
             candidate_email="  LUCIA@Example.COM ",
             github_username="",
-            gitlab_username="",
             repo_analysis_consent=False,
             declared_skill_ids=[str(skills["docker"])],
         ),
@@ -449,7 +428,6 @@ async def test_empty_usernames_are_null_and_email_is_stored_lowercase(
     [saved] = await stored(db_session, opening.id)
     assert saved.candidate_email == "lucia@example.com"
     assert saved.github_username is None
-    assert saved.gitlab_username is None
     assert saved.analysis_status == AnalysisStatus.NOT_APPLICABLE
     assert verifier.calls == []
     evidence = (await db_session.scalars(select(SkillEvidence))).all()
@@ -490,12 +468,8 @@ async def test_canonical_username_from_the_provider_is_stored(
     client, verifier, opening, db_session
 ):
     # CA-B-07-04
-    verifier.results.update(
-        {
-            (GITHUB, "octocat"): AccountCheck(
-                AccountCheckOutcome.VALID, canonical_username="OctoCat"
-            )
-        }
+    verifier.results["octocat"] = AccountCheck(
+        AccountCheckOutcome.VALID, canonical_username="OctoCat"
     )
     response = await client.post(url(opening.id), json=body())
     assert response.status_code == 201, response.text
@@ -641,7 +615,6 @@ async def test_tracking_response_exposes_no_candidate_or_recruiter_data(
     created = await apply(
         client,
         opening,
-        gitlab_username="gitlab-lucia",
         declared_skill_ids=[str(skills["docker"])],
     )
     note = "NOTA-INTERNA-7f3a"
@@ -669,7 +642,6 @@ async def test_tracking_response_exposes_no_candidate_or_recruiter_data(
         "candidate_name",
         "candidate_email",
         "github_username",
-        "gitlab_username",
         "preferred_language",
         "rejection_reasons",
         "rejection_internal_note",
@@ -681,7 +653,6 @@ async def test_tracking_response_exposes_no_candidate_or_recruiter_data(
         "lucia@example.com",
         NAME.lower(),
         "octocat",
-        "gitlab-lucia",
         note.lower(),
         reason,
         "73.25",

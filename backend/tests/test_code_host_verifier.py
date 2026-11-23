@@ -12,7 +12,6 @@ from app.integrations.code_hosts import (
     close_http_client,
     get_http_client,
 )
-from app.models.enums import CodeHostingProvider
 from tests.fakes import FakeCodeHostVerifier
 
 
@@ -26,46 +25,21 @@ async def _reset_client():
 def _client(requests: list[httpx.Request]) -> httpx.AsyncClient:
     def handler(request: httpx.Request) -> httpx.Response:
         requests.append(request)
-        if request.url.host == "api.github.com":
-            return httpx.Response(200, json={"type": "User", "login": "Octocat"})
-        return httpx.Response(200, json=[{"username": "tanuki", "state": "active"}])
+        return httpx.Response(200, json={"type": "User", "login": "Octocat"})
 
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-async def test_github_provider_is_checked_on_github(monkeypatch):
-    # spec 002 §6.1
+async def test_the_account_is_checked_on_github(monkeypatch):
+    # spec 002 §6.1 (GitHub only since v0.5)
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_test")
     requests: list[httpx.Request] = []
     async with _client(requests) as client:
         verifier = HttpCodeHostVerifier(client=client)
-        result = await verifier.verify(CodeHostingProvider.GITHUB, "octocat")
+        result = await verifier.verify("octocat")
 
     assert [r.url.host for r in requests] == ["api.github.com"]
     assert result == AccountCheck(AccountCheckOutcome.VALID, "Octocat")
-
-
-async def test_gitlab_provider_is_checked_on_gitlab(monkeypatch):
-    # spec 002 §6.1
-    monkeypatch.delenv("GITLAB_BASE_URL", raising=False)
-    requests: list[httpx.Request] = []
-    async with _client(requests) as client:
-        verifier = HttpCodeHostVerifier(client=client)
-        result = await verifier.verify(CodeHostingProvider.GITLAB, "tanuki")
-
-    assert [r.url.host for r in requests] == ["gitlab.com"]
-    assert result.outcome is AccountCheckOutcome.VALID
-
-
-async def test_string_provider_values_are_dispatched_too(monkeypatch):
-    # spec 002 §6.1: CodeHostingProvider is a StrEnum, "github" equals GITHUB
-    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test")
-    requests: list[httpx.Request] = []
-    async with _client(requests) as client:
-        verifier = HttpCodeHostVerifier(client=client)
-        await verifier.verify("github", "octocat")  # type: ignore[arg-type]
-
-    assert [r.url.host for r in requests] == ["api.github.com"]
 
 
 async def test_without_client_the_shared_one_is_resolved_on_verify(monkeypatch):
@@ -77,17 +51,10 @@ async def test_without_client_the_shared_one_is_resolved_on_verify(monkeypatch):
 
     async with _client(requests) as client:
         monkeypatch.setattr(code_hosts, "get_http_client", lambda: client)
-        result = await verifier.verify(CodeHostingProvider.GITHUB, "octocat")
+        result = await verifier.verify("octocat")
 
     assert [r.url.host for r in requests] == ["api.github.com"]
     assert result.outcome is AccountCheckOutcome.VALID
-
-
-async def test_unsupported_provider_raises_value_error():
-    async with _client([]) as client:
-        verifier = HttpCodeHostVerifier(client=client)
-        with pytest.raises(ValueError):
-            await verifier.verify("bitbucket", "x")  # type: ignore[arg-type]
 
 
 async def test_timeout_seconds_is_read_from_env_on_access(monkeypatch):
@@ -124,15 +91,11 @@ async def test_dependency_override_replaces_verifier_with_fake():
 
     @app.get("/probe")
     async def probe(verifier: CodeHostVerifierDep) -> dict[str, object]:
-        check = await verifier.verify(CodeHostingProvider.GITHUB, "octocat")
+        check = await verifier.verify("octocat")
         return {"type": type(verifier).__name__, "outcome": check.outcome.value}
 
     fake = FakeCodeHostVerifier(
-        results={
-            (CodeHostingProvider.GITHUB, "octocat"): AccountCheck(
-                AccountCheckOutcome.USER_NOT_FOUND
-            )
-        }
+        results={"octocat": AccountCheck(AccountCheckOutcome.USER_NOT_FOUND)}
     )
     app.dependency_overrides[get_code_host_verifier] = lambda: fake
 
@@ -145,4 +108,4 @@ async def test_dependency_override_replaces_verifier_with_fake():
         "type": "FakeCodeHostVerifier",
         "outcome": "user_not_found",
     }
-    assert fake.calls == [(CodeHostingProvider.GITHUB, "octocat")]
+    assert fake.calls == ["octocat"]

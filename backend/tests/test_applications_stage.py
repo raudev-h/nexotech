@@ -280,7 +280,6 @@ async def test_change_stage_logs_no_candidate_data(db_session, opening, caplog, 
         db_session,
         opening.id,
         github_username="lucia-gh",
-        gitlab_username="lucia-gl",
         rejection_internal_note="nota interna secreta",
     )
     application_id = application.id
@@ -297,7 +296,6 @@ async def test_change_stage_logs_no_candidate_data(db_session, opening, caplog, 
         "Lucía",
         "Gómez",
         "lucia-gh",
-        "lucia-gl",
         "nota interna secreta",
     ):
         assert secret not in text

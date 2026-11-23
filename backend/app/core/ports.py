@@ -9,11 +9,9 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
-from app.models.enums import CodeHostingProvider
-
 
 class AccountCheckOutcome(StrEnum):
-    """Result of checking an account on a code hosting provider.
+    """Result of checking a GitHub account.
 
     The last three values are also the reasons the API returns in ``fields``
     (spec 002-postulaciones §10.3), so the service copies them without
@@ -28,7 +26,7 @@ class AccountCheckOutcome(StrEnum):
 
 @dataclass(frozen=True)
 class AccountCheck:
-    """Outcome of one check plus, when valid, the provider's canonical name."""
+    """Outcome of the check plus, when valid, GitHub's canonical name."""
 
     outcome: AccountCheckOutcome
     # Username as the provider returns it (spec §6.2); only set when VALID.
@@ -36,7 +34,9 @@ class AccountCheck:
 
 
 class CodeHostVerifier(Protocol):
-    """Checks that a user exists on GitHub or GitLab.
+    """Checks that a user exists on GitHub.
+
+    GitHub only since spec 002 v0.5: GitLab left the MVP.
 
     Never raises for provider errors: they are converted to ``UNAVAILABLE``.
     ``timeout_seconds`` is read-only: implementations may expose a plain
@@ -45,9 +45,7 @@ class CodeHostVerifier(Protocol):
 
     @property
     def timeout_seconds(self) -> float:
-        """Common deadline the service applies to every check (spec §6.5)."""
+        """Deadline the service applies to the check (spec §6.5)."""
         ...
 
-    async def verify(
-        self, provider: CodeHostingProvider, username: str
-    ) -> AccountCheck: ...
+    async def verify(self, username: str) -> AccountCheck: ...

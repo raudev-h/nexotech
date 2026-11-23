@@ -33,7 +33,6 @@ ITEM_KEYS = {
     "created_at",
     "stage",
     "github_username",
-    "gitlab_username",
 }
 BASE = datetime(2026, 11, 1, tzinfo=UTC)
 
@@ -94,7 +93,6 @@ async def test_list_returns_a_page_of_summaries_without_email_newest_first(
     oldest = body["items"][-1]
     assert oldest["candidate_name"] == "Lucía Gómez"
     assert oldest["github_username"] == "octocat"
-    assert oldest["gitlab_username"] is None
 
 
 async def test_list_has_no_store_cache_control(
@@ -277,7 +275,6 @@ DETAIL_KEYS = {
     "candidate_name",
     "candidate_email",
     "github_username",
-    "gitlab_username",
     "repo_analysis_consent",
     "preferred_language",
     "stage",
@@ -303,7 +300,6 @@ async def test_detail_returns_the_application_with_exact_keys(
         opening.id,
         declared_skill_ids=[skills["fastapi"]],
         github_username="octocat",
-        gitlab_username="gitlab-lucia",
     )
     await db_session.commit()
     row_id, opening_id, title = str(row.id), str(opening.id), opening.title
@@ -326,7 +322,6 @@ async def test_detail_returns_the_application_with_exact_keys(
     assert data["candidate_name"] == "Lucía Gómez"
     assert data["candidate_email"] == "lucia@example.com"
     assert data["github_username"] == "octocat"
-    assert data["gitlab_username"] == "gitlab-lucia"
     assert data["repo_analysis_consent"] is True
     assert data["preferred_language"] == "es"
     assert data["stage"] == "received"
@@ -338,7 +333,7 @@ async def test_detail_returns_the_application_with_exact_keys(
     assert datetime.fromisoformat(data["updated_at"]) == row_updated_at
 
 
-async def test_detail_without_accounts_has_null_usernames_and_no_declared_skills(
+async def test_detail_without_accounts_has_null_username_and_no_declared_skills(
     client, auth_headers, db_session, recruiter, skills
 ):
     # spec 002 §9.2
@@ -350,7 +345,6 @@ async def test_detail_without_accounts_has_null_usernames_and_no_declared_skills
     assert response.status_code == 200, response.text
     data = response.json()
     assert data["github_username"] is None
-    assert data["gitlab_username"] is None
     assert data["repo_analysis_consent"] is False
     assert data["declared_skills"] == []
 

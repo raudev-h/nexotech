@@ -1,15 +1,14 @@
-"""Shared HTTP client, settings and verifier for the code-host account check.
+"""Shared HTTP client, settings and verifier for the GitHub account check.
 
-``HttpCodeHostVerifier`` is the real ``CodeHostVerifier``: it dispatches each
-check to ``github.verify_user`` or ``gitlab.verify_user`` by provider.
+``HttpCodeHostVerifier`` is the real ``CodeHostVerifier``: it calls
+``github.verify_user`` (GitHub only since spec 002 v0.5).
 
-One ``httpx.AsyncClient`` per process serves every GitHub/GitLab check: it
-reuses the TLS connection with the host, since a new handshake costs about
-100-300 ms and would eat into the 2 s budget of RNF-BE-10.
+One ``httpx.AsyncClient`` per process serves every GitHub check: it reuses the
+TLS connection with the host, since a new handshake costs about 100-300 ms and
+would eat into the 2 s budget of RNF-BE-10.
 
 Settings come from the environment:
 - ``CODE_HOST_VERIFY_TIMEOUT_SECONDS``: timeout per request (default 1.5).
-- ``GITLAB_BASE_URL``: GitLab instance (default https://gitlab.com).
 """
 
 import logging
@@ -20,13 +19,12 @@ from functools import lru_cache
 import httpx
 
 from app.core.ports import AccountCheck
-from app.models.enums import CodeHostingProvider
+from app.integrations import github
 
 DEFAULT_VERIFY_TIMEOUT_SECONDS = 1.5
-DEFAULT_GITLAB_BASE_URL = "https://gitlab.com"
 
 # httpx logs an INFO line with the full URL of each request, and the URL
-# carries the GitHub/GitLab username. The spec forbids logging it (spec 002
+# carries the GitHub username. The spec forbids logging it (spec 002
 # §12, RNF-BE-29), so keep these loggers at WARNING.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -48,20 +46,12 @@ def get_verify_timeout_seconds() -> float:
     return value
 
 
-def get_gitlab_base_url() -> str:
-    """GitLab base URL without trailing slash, from the environment."""
-    raw = os.environ.get("GITLAB_BASE_URL", "").strip()
-    if not raw:
-        return DEFAULT_GITLAB_BASE_URL
-    return raw.rstrip("/")
-
-
 @lru_cache(maxsize=1)
 def get_http_client() -> httpx.AsyncClient:
     """Process-wide client, created on first use (not at import time).
 
     No default authentication headers: the GitHub token is sent per request
-    (T-BE-01.03) so it can never reach GitLab through a shared client.
+    (T-BE-01.03), only in the requests that need it.
     """
     return httpx.AsyncClient(
         follow_redirects=False,
@@ -77,7 +67,7 @@ async def close_http_client() -> None:
 
 
 class HttpCodeHostVerifier:
-    """Real ``CodeHostVerifier`` backed by the GitHub and GitLab HTTP APIs."""
+    """Real ``CodeHostVerifier`` backed by the GitHub HTTP API."""
 
     def __init__(self, client: httpx.AsyncClient | None = None) -> None:
         # Resolved lazily in verify() so building the verifier never touches
@@ -88,16 +78,6 @@ class HttpCodeHostVerifier:
     def timeout_seconds(self) -> float:
         return get_verify_timeout_seconds()
 
-    async def verify(
-        self, provider: CodeHostingProvider, username: str
-    ) -> AccountCheck:
-        # Imported here: gitlab.py imports get_gitlab_base_url from this module.
-        from app.integrations import github, gitlab
-
+    async def verify(self, username: str) -> AccountCheck:
         client = self._client if self._client is not None else get_http_client()
-        match provider:
-            case CodeHostingProvider.GITHUB:
-                return await github.verify_user(client, username)
-            case CodeHostingProvider.GITLAB:
-                return await gitlab.verify_user(client, username)
-        raise ValueError(f"Unsupported code hosting provider: {provider!r}")
+        return await github.verify_user(client, username)

@@ -27,7 +27,6 @@ from app.models.application import UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
-    CodeHostingProvider,
     EvidenceSource,
     JobOpeningStatus,
 )
@@ -90,61 +89,31 @@ async def _load_declared_skills(
     return [skills[skill_id] for skill_id in skill_ids]
 
 
-async def _verify_before_deadline(
-    verifier: CodeHostVerifier,
-    provider: CodeHostingProvider,
-    username: str,
-    deadline: float,
-) -> AccountCheck:
-    """One check bounded by the common deadline; hitting it means unavailable."""
-    try:
-        async with asyncio.timeout_at(deadline):
-            return await verifier.verify(provider, username)
-    except TimeoutError:
-        # Provider only: the username is personal data (RNF-BE-29).
-        logger.warning("%s check timed out", provider.value)
-        return AccountCheck(AccountCheckOutcome.UNAVAILABLE)
+async def _check_github_account(
+    verifier: CodeHostVerifier, username: str | None
+) -> AccountCheck | None:
+    """Checks the GitHub account, if any, within the deadline (spec §6.4, §6.5).
 
-
-async def _check_accounts(
-    verifier: CodeHostVerifier, data: ApplicationCreate
-) -> dict[str, AccountCheck]:
-    """Checks the accounts present in parallel, keyed by their ``fields`` name.
-
-    Each check has its own timeout against one shared deadline (a single
-    timeout around ``gather`` would discard the results that did arrive, §6.5).
-    Raises per §6.4: 422 wins over 503; nothing is saved.
+    ``None`` when the form has no account. Raises 422 for an account that does
+    not exist or is an organization, and 503 when it could not be checked;
+    nothing is saved in either case.
     """
-    accounts = {
-        "github_username": (CodeHostingProvider.GITHUB, data.github_username),
-        "gitlab_username": (CodeHostingProvider.GITLAB, data.gitlab_username),
-    }
-    requested = {
-        field: (provider, username)
-        for field, (provider, username) in accounts.items()
-        if username
-    }
-    if not requested:
-        return {}
-    deadline = asyncio.get_running_loop().time() + verifier.timeout_seconds
-    results = await asyncio.gather(
-        *(
-            _verify_before_deadline(verifier, provider, username, deadline)
-            for provider, username in requested.values()
-        )
-    )
-    checks = dict(zip(requested, results, strict=True))
+    if not username:
+        return None
+    try:
+        async with asyncio.timeout(verifier.timeout_seconds):
+            check = await verifier.verify(username)
+    except TimeoutError:
+        # Never the username: it is personal data (RNF-BE-29).
+        logger.warning("github check timed out")
+        check = AccountCheck(AccountCheckOutcome.UNAVAILABLE)
 
-    not_valid = {
-        field: [check.outcome.value]
-        for field, check in checks.items()
-        if check.outcome != AccountCheckOutcome.VALID
-    }
-    if any(check.outcome in INVALID_ACCOUNT_OUTCOMES for check in checks.values()):
-        raise InvalidCodeHostAccountsException(fields=not_valid)
-    if not_valid:
-        raise CodeHostUnavailableException(fields=not_valid)
-    return checks
+    fields = {"github_username": [check.outcome.value]}
+    if check.outcome in INVALID_ACCOUNT_OUTCOMES:
+        raise InvalidCodeHostAccountsException(fields=fields)
+    if check.outcome == AccountCheckOutcome.UNAVAILABLE:
+        raise CodeHostUnavailableException(fields=fields)
+    return check
 
 
 def _violated_constraint(error: IntegrityError) -> str | None:
@@ -265,7 +234,7 @@ async def create(
     if job_opening.status == JobOpeningStatus.CLOSED:
         raise JobOpeningNotAcceptingApplicationsException()
     # Step 4.
-    has_account = bool(data.github_username or data.gitlab_username)
+    has_account = bool(data.github_username)
     if not has_account and not data.declared_skill_ids:
         raise ApplicationRequiresEvidenceSourceException()
     if has_account and not data.repo_analysis_consent:
@@ -278,26 +247,23 @@ async def create(
     # Step 6.
     skills = await _load_declared_skills(session, data.declared_skill_ids)
     # Step 7: end the read transaction so the pooled connection is not held
-    # while waiting on GitHub/GitLab (P-05).
+    # while waiting on GitHub (P-05).
     await session.commit()
     # Step 8.
-    checks = await _check_accounts(verifier, data)
-    # Step 9: canonical usernames, not what the form sent.
-    github = checks.get("github_username")
-    gitlab = checks.get("gitlab_username")
+    github = await _check_github_account(verifier, data.github_username)
+    # Step 9: the canonical username, not what the form sent.
     tracking_token = new_session_token()
     application = Application(
         job_opening=job_opening,
         candidate_name=data.candidate_name,
         candidate_email=data.candidate_email,
         github_username=github.canonical_username if github else None,
-        gitlab_username=gitlab.canonical_username if gitlab else None,
-        repo_analysis_consent=data.repo_analysis_consent if checks else False,
+        repo_analysis_consent=data.repo_analysis_consent if github else False,
         preferred_language=data.preferred_language,
         stage=ApplicationStage.RECEIVED,
         tracking_token_hash=hash_session_token(tracking_token),
         analysis_status=(
-            AnalysisStatus.PENDING if checks else AnalysisStatus.NOT_APPLICABLE
+            AnalysisStatus.PENDING if github else AnalysisStatus.NOT_APPLICABLE
         ),
         skill_evidence=[
             SkillEvidence(skill_id=skill.id, source=EvidenceSource.DECLARED)
@@ -316,7 +282,7 @@ async def create(
         raise
     # Step 11. The application is already saved: a failure here must not become
     # a 500, or the candidate would lose the tracking token (spec §4).
-    if checks:
+    if github:
         try:
             await on_application_created(application.id)
         except Exception:

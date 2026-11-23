@@ -79,7 +79,7 @@ class HtmlNotAllowedException(AppException):
 class ApplicationRequiresEvidenceSourceException(AppException):
     status_code = 422
     code = "application_requires_evidence_source"
-    message = "The application needs a GitHub or GitLab account or at least one declared skill"
+    message = "The application needs a GitHub account or at least one declared skill"
 
 
 class RepoAnalysisConsentRequiredException(AppException):

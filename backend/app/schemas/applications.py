@@ -35,8 +35,6 @@ from app.schemas.common import NoNullCharacter, name_sort_key, reject_html
 CANDIDATE_NAME_MAX_LENGTH = 100
 CANDIDATE_EMAIL_MAX_LENGTH = 254
 GITHUB_USERNAME_MAX_LENGTH = 39
-GITLAB_USERNAME_MIN_LENGTH = 2
-GITLAB_USERNAME_MAX_LENGTH = 255
 
 
 class CandidateVisibleStage(StrEnum):
@@ -87,29 +85,18 @@ GitHubUsername = Annotated[
     | None,
     BeforeValidator(_empty_string_to_none),
 ]
-GitLabUsername = Annotated[
-    Annotated[
-        str,
-        StringConstraints(
-            min_length=GITLAB_USERNAME_MIN_LENGTH,
-            max_length=GITLAB_USERNAME_MAX_LENGTH,
-            pattern=r"^[A-Za-z0-9_.-]+$",
-        ),
-    ]
-    | None,
-    BeforeValidator(_empty_string_to_none),
-]
 
 
 class ApplicationCreate(BaseModel):
     """Candidate application form. Unknown fields are rejected."""
+
+    # Since spec 002 v0.5 that includes ``gitlab_username``: GitLab left the MVP.
 
     model_config = ConfigDict(extra="forbid")
 
     candidate_name: CandidateName
     candidate_email: CandidateEmail
     github_username: GitHubUsername = None
-    gitlab_username: GitLabUsername = None
     declared_skill_ids: list[uuid.UUID] = []
     preferred_language: PreferredLanguage
     repo_analysis_consent: bool = False
@@ -193,7 +180,6 @@ class ApplicationSummary(BaseModel):
     created_at: datetime
     stage: ApplicationStage
     github_username: str | None
-    gitlab_username: str | None
 
     @classmethod
     def from_model(cls, application: Application) -> Self:
@@ -203,7 +189,6 @@ class ApplicationSummary(BaseModel):
             created_at=application.created_at,
             stage=application.stage,
             github_username=application.github_username,
-            gitlab_username=application.gitlab_username,
         )
 
 
@@ -216,7 +201,6 @@ class ApplicationDetail(BaseModel):
     candidate_name: str
     candidate_email: str
     github_username: str | None
-    gitlab_username: str | None
     repo_analysis_consent: bool
     preferred_language: PreferredLanguage
     stage: ApplicationStage
@@ -234,7 +218,6 @@ class ApplicationDetail(BaseModel):
             candidate_name=application.candidate_name,
             candidate_email=application.candidate_email,
             github_username=application.github_username,
-            gitlab_username=application.gitlab_username,
             repo_analysis_consent=application.repo_analysis_consent,
             preferred_language=application.preferred_language,
             stage=application.stage,

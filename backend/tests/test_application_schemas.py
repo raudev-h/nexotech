@@ -30,7 +30,6 @@ def test_minimal_payload_is_valid_with_defaults():
     # spec 002 §10.1 (defaults)
     data = ApplicationCreate.model_validate(body())
     assert data.github_username is None
-    assert data.gitlab_username is None
     assert data.declared_skill_ids == []
     assert data.repo_analysis_consent is False
     assert data.preferred_language == PreferredLanguage.ES
@@ -42,14 +41,12 @@ def test_full_payload_is_valid():
     data = ApplicationCreate.model_validate(
         body(
             github_username="ana-dev",
-            gitlab_username="ana_dev.x",
             declared_skill_ids=[str(i) for i in ids],
             preferred_language="en",
             repo_analysis_consent=True,
         )
     )
     assert data.github_username == "ana-dev"
-    assert data.gitlab_username == "ana_dev.x"
     assert data.declared_skill_ids == ids
     assert data.preferred_language == PreferredLanguage.EN
     assert data.repo_analysis_consent is True
@@ -126,20 +123,18 @@ def test_candidate_email_with_null_character_is_rejected():
     assert error_types(body(candidate_email="ana\x00@example.com")) == {"value_error"}
 
 
-@pytest.mark.parametrize("field", ["github_username", "gitlab_username"])
 @pytest.mark.parametrize(
     "value", ["ana/evil", "ana dev", " ana", "ana?x", "ana#x", "ana\n", "ana\x00"]
 )
-def test_username_with_slash_or_spaces_is_rejected(field, value):
+def test_username_with_slash_or_spaces_is_rejected(value):
     # spec 002 §10.1 usernames; CA-API-23
-    assert error_types(body(**{field: value})) == {"string_pattern_mismatch"}
+    assert error_types(body(github_username=value)) == {"string_pattern_mismatch"}
 
 
-@pytest.mark.parametrize("field", ["github_username", "gitlab_username"])
-def test_empty_username_becomes_none(field):
+def test_empty_username_becomes_none():
     # spec 002 §10.1 (an empty username counts as null)
-    data = ApplicationCreate.model_validate(body(**{field: ""}))
-    assert getattr(data, field) is None
+    data = ApplicationCreate.model_validate(body(github_username=""))
+    assert data.github_username is None
 
 
 def test_github_username_of_39_characters_is_accepted_and_40_rejected():
@@ -154,19 +149,10 @@ def test_github_username_rejects_underscore_and_dot():
     assert error_types(body(github_username="a.b")) == {"string_pattern_mismatch"}
 
 
-def test_gitlab_username_length_limits_are_2_to_255():
-    # spec 002 §10.1 gitlab_username (2-255)
-    ApplicationCreate.model_validate(body(gitlab_username="ab"))
-    ApplicationCreate.model_validate(body(gitlab_username="a" * 255))
-    assert error_types(body(gitlab_username="a")) == {"string_too_short"}
-    assert error_types(body(gitlab_username="a" * 256)) == {"string_too_long"}
-
-
-@pytest.mark.parametrize("field", ["github_username", "gitlab_username"])
 @pytest.mark.parametrize("value", [False, 0, []])
-def test_falsy_non_string_username_is_rejected_not_turned_into_none(field, value):
+def test_falsy_non_string_username_is_rejected_not_turned_into_none(value):
     # only "" counts as null; other falsy values must fail the type check
-    assert error_types(body(**{field: value})) == {"string_type"}
+    assert error_types(body(github_username=value)) == {"string_type"}
 
 
 def test_declared_skill_ids_null_is_rejected():
@@ -200,3 +186,9 @@ def test_missing_preferred_language_is_rejected():
 def test_unknown_field_is_rejected():
     # spec 002 §10.1 (extra="forbid"); CA-API-23
     assert error_types(body(unexpected="x")) == {"extra_forbidden"}
+
+
+@pytest.mark.parametrize("value", ["tanuki", "", None])
+def test_gitlab_username_is_an_unknown_field(value):
+    # spec 002 v0.5 §10.1: GitLab left the MVP, so the old field is rejected
+    assert error_types(body(gitlab_username=value)) == {"extra_forbidden"}

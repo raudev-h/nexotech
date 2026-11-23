@@ -9,17 +9,14 @@ import httpx
 import pytest
 
 from app.integrations.code_hosts import (
-    DEFAULT_GITLAB_BASE_URL,
     DEFAULT_VERIFY_TIMEOUT_SECONDS,
     close_http_client,
-    get_gitlab_base_url,
     get_http_client,
     get_verify_timeout_seconds,
 )
 from app.main import app as fastapi_app
 
 TIMEOUT_ENV = "CODE_HOST_VERIFY_TIMEOUT_SECONDS"
-GITLAB_ENV = "GITLAB_BASE_URL"
 
 
 @pytest.fixture(autouse=True)
@@ -32,7 +29,6 @@ async def _reset_client():
 async def test_defaults_match_the_spec():
     # plan P-03
     assert DEFAULT_VERIFY_TIMEOUT_SECONDS == 1.5
-    assert DEFAULT_GITLAB_BASE_URL == "https://gitlab.com"
 
 
 async def test_verify_timeout_defaults_when_unset(monkeypatch):
@@ -57,32 +53,6 @@ async def test_verify_timeout_invalid_value_raises_runtime_error(monkeypatch, ra
     monkeypatch.setenv(TIMEOUT_ENV, raw)
     with pytest.raises(RuntimeError):
         get_verify_timeout_seconds()
-
-
-async def test_gitlab_base_url_defaults_when_unset(monkeypatch):
-    # spec 002 §6.6
-    monkeypatch.delenv(GITLAB_ENV, raising=False)
-    assert get_gitlab_base_url() == "https://gitlab.com"
-
-
-async def test_gitlab_base_url_defaults_when_empty(monkeypatch):
-    monkeypatch.setenv(GITLAB_ENV, "")
-    assert get_gitlab_base_url() == "https://gitlab.com"
-
-
-async def test_gitlab_base_url_strips_trailing_slash(monkeypatch):
-    monkeypatch.setenv(GITLAB_ENV, "https://gitlab.example.com/")
-    assert get_gitlab_base_url() == "https://gitlab.example.com"
-
-
-async def test_gitlab_base_url_strips_surrounding_whitespace(monkeypatch):
-    monkeypatch.setenv(GITLAB_ENV, "https://gitlab.example.com/\n")
-    assert get_gitlab_base_url() == "https://gitlab.example.com"
-
-
-async def test_gitlab_base_url_defaults_when_only_whitespace(monkeypatch):
-    monkeypatch.setenv(GITLAB_ENV, " \n\t ")
-    assert get_gitlab_base_url() == "https://gitlab.com"
 
 
 async def test_http_client_is_a_process_singleton():

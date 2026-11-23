@@ -348,8 +348,6 @@ export interface components {
             candidate_email: string;
             /** Github Username */
             github_username?: string | null;
-            /** Gitlab Username */
-            gitlab_username?: string | null;
             /**
              * Declared Skill Ids
              * @default []
@@ -394,8 +392,6 @@ export interface components {
             candidate_email: string;
             /** Github Username */
             github_username: string | null;
-            /** Gitlab Username */
-            gitlab_username: string | null;
             /** Repo Analysis Consent */
             repo_analysis_consent: boolean;
             preferred_language: components["schemas"]["PreferredLanguage"];
@@ -442,8 +438,6 @@ export interface components {
             stage: components["schemas"]["ApplicationStage"];
             /** Github Username */
             github_username: string | null;
-            /** Gitlab Username */
-            gitlab_username: string | null;
         };
         /**
          * ApplicationTracking

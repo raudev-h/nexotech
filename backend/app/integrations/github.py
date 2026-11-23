@@ -54,8 +54,8 @@ async def verify_user(client: httpx.AsyncClient, username: str) -> AccountCheck:
     """Check that ``username`` is a GitHub user account (not an organization).
 
     The token is read from the environment on every call and sent in this
-    request's headers, never set on the shared client: that client also talks
-    to GitLab and must not be able to leak the GitHub token to it.
+    request's headers, never set on the shared client, so it only travels in
+    the requests that need it, whatever else the client is later used for.
     """
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     # A non-ASCII token cannot go in an HTTP header: treat it as missing.

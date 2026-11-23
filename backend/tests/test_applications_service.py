@@ -2,7 +2,7 @@
 
 Steps 2 to 11 of plan §7.3 (spec 002-postulaciones §10.2, §9.1 "Al crear"):
 job opening, evidence source, duplicate email, declared skills, the external
-account check with a common deadline (§6.4, §6.5), saving the application and
+account check with its deadline (§6.4, §6.5), saving the application and
 the ``on_application_created`` hook; then ``candidate_visible_stage`` (T-BE-03.01)
 and ``get_for_tracking`` (T-BE-03.02). Service-level tests, without HTTP.
 """
@@ -36,7 +36,6 @@ from app.models import Application, Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
-    CodeHostingProvider,
     EvidenceSource,
     PreferredLanguage,
 )
@@ -201,7 +200,7 @@ async def test_apply_with_empty_usernames_and_skills_raises_requires_evidence_so
         await apply(
             db_session,
             str(opening.id),
-            form(github_username="", gitlab_username="", declared_skill_ids=[]),
+            form(github_username="", declared_skill_ids=[]),
             verifier,
         )
     assert verifier.calls == []
@@ -220,22 +219,16 @@ async def test_consent_without_accounts_or_skills_still_requires_evidence_source
     assert verifier.calls == []
 
 
-@pytest.mark.parametrize(
-    "accounts",
-    [
-        {"github_username": "octocat"},
-        {"gitlab_username": "tanuki"},
-        {"github_username": "octocat", "gitlab_username": "tanuki"},
-    ],
-)
 async def test_apply_with_account_and_consent_omitted_raises_consent_required(
-    db_session, recruiter, skills, accounts
+    db_session, recruiter, skills
 ):
     # spec 002 §10.2 step 4 · CA-API-25 (consent omitted, default false)
     opening = await published_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier()
     with pytest.raises(RepoAnalysisConsentRequiredException):
-        await apply(db_session, str(opening.id), form(**accounts), verifier)
+        await apply(
+            db_session, str(opening.id), form(github_username="octocat"), verifier
+        )
     assert verifier.calls == []
 
 
@@ -297,7 +290,7 @@ async def test_account_with_consent_passes_steps_2_to_4(db_session, recruiter, s
     opening = await published_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier(
         results={
-            (CodeHostingProvider.GITHUB, "octocat"): AccountCheck(
+            "octocat": AccountCheck(
                 AccountCheckOutcome.VALID, canonical_username="octocat"
             )
         }
@@ -633,10 +626,8 @@ async def test_invalid_declared_skills_with_account_and_consent_do_not_call_veri
     assert verifier.calls == []
 
 
-# --- steps 7 and 8: external check with a common deadline ----------------------------
+# --- steps 7 and 8: external check with its deadline ---------------------------------
 
-GITHUB = CodeHostingProvider.GITHUB
-GITLAB = CodeHostingProvider.GITLAB
 NOT_FOUND = AccountCheck(AccountCheckOutcome.USER_NOT_FOUND)
 ORGANIZATION = AccountCheck(AccountCheckOutcome.ACCOUNT_IS_ORGANIZATION)
 UNAVAILABLE = AccountCheck(AccountCheckOutcome.UNAVAILABLE)
@@ -662,42 +653,22 @@ async def expect_error(exception_type, db_session, recruiter, skills, verifier, 
     return exc_info.value
 
 
-BOTH = {"github_username": "gh", "gitlab_username": "gl"}
-
-
-async def test_both_accounts_valid_does_not_raise(db_session, recruiter, skills):
-    # spec 002 §6.4 (all valid)
-    verifier = FakeCodeHostVerifier()
-    await apply_with_accounts(db_session, recruiter, skills, verifier, **BOTH)
-    assert sorted(verifier.calls, key=lambda c: c[0].value) == [
-        (GITHUB, "gh"),
-        (GITLAB, "gl"),
-    ]
-
-
-async def test_only_github_account_does_not_call_gitlab(db_session, recruiter, skills):
-    # spec 002 §10.2 step 7: only the accounts present are checked
+async def test_github_account_is_checked_once_with_the_username_sent(
+    db_session, recruiter, skills
+):
+    # spec 002 §6.2, §6.4 (valid)
     verifier = FakeCodeHostVerifier()
     await apply_with_accounts(
         db_session, recruiter, skills, verifier, github_username="Octo-Cat"
     )
-    assert verifier.calls == [(GITHUB, "Octo-Cat")]
-
-
-async def test_only_gitlab_account_does_not_call_github(db_session, recruiter, skills):
-    # spec 002 §10.2 step 7
-    verifier = FakeCodeHostVerifier()
-    await apply_with_accounts(
-        db_session, recruiter, skills, verifier, gitlab_username="gl.user"
-    )
-    assert verifier.calls == [(GITLAB, "gl.user")]
+    assert verifier.calls == ["Octo-Cat"]
 
 
 async def test_user_not_found_raises_invalid_code_host_accounts(
     db_session, recruiter, skills
 ):
-    # spec 002 §6.4, §10.3 · CA-B-07-06
-    verifier = FakeCodeHostVerifier(results={(GITHUB, "gh"): NOT_FOUND})
+    # spec 002 §6.4, §10.3
+    verifier = FakeCodeHostVerifier(results={"gh": NOT_FOUND})
     error = await expect_error(
         InvalidCodeHostAccountsException,
         db_session,
@@ -712,138 +683,24 @@ async def test_user_not_found_raises_invalid_code_host_accounts(
 async def test_account_is_organization_raises_invalid_code_host_accounts(
     db_session, recruiter, skills
 ):
-    # spec 002 §6.4, §10.3
-    verifier = FakeCodeHostVerifier(results={(GITLAB, "gl"): ORGANIZATION})
+    # spec 002 §6.4, §10.3 · CA-B-07-05
+    verifier = FakeCodeHostVerifier(results={"gh": ORGANIZATION})
     error = await expect_error(
         InvalidCodeHostAccountsException,
         db_session,
         recruiter,
         skills,
         verifier,
-        gitlab_username="gl",
-    )
-    assert error.fields == {"gitlab_username": ["account_is_organization"]}
-
-
-async def test_one_invalid_and_one_valid_reports_only_the_invalid(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.4
-    verifier = FakeCodeHostVerifier(results={(GITHUB, "gh"): ORGANIZATION})
-    error = await expect_error(
-        InvalidCodeHostAccountsException,
-        db_session,
-        recruiter,
-        skills,
-        verifier,
-        **BOTH,
+        github_username="gh",
     )
     assert error.fields == {"github_username": ["account_is_organization"]}
-
-
-async def test_both_accounts_invalid_report_both_reasons(db_session, recruiter, skills):
-    # spec 002 §6.4 (all the reasons)
-    verifier = FakeCodeHostVerifier(
-        results={(GITHUB, "gh"): NOT_FOUND, (GITLAB, "gl"): ORGANIZATION}
-    )
-    error = await expect_error(
-        InvalidCodeHostAccountsException,
-        db_session,
-        recruiter,
-        skills,
-        verifier,
-        **BOTH,
-    )
-    assert error.fields == {
-        "github_username": ["user_not_found"],
-        "gitlab_username": ["account_is_organization"],
-    }
-
-
-async def test_invalid_and_unavailable_double_result_raises_422_with_both(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.4 · CA-B-07-06: the 422 wins and includes ``unavailable``
-    verifier = FakeCodeHostVerifier(
-        results={(GITHUB, "gh"): NOT_FOUND, (GITLAB, "gl"): UNAVAILABLE}
-    )
-    error = await expect_error(
-        InvalidCodeHostAccountsException,
-        db_session,
-        recruiter,
-        skills,
-        verifier,
-        **BOTH,
-    )
-    assert error.fields == {
-        "github_username": ["user_not_found"],
-        "gitlab_username": ["unavailable"],
-    }
-
-
-async def test_invalid_github_and_gitlab_timeout_keeps_the_github_result(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.5 (Q-01), §10.3 · CA-B-07-06, CA-B-07-08: a single timeout around
-    # gather would lose the GitHub result and answer 503.
-    verifier = FakeCodeHostVerifier(
-        results={(GITHUB, "gh"): NOT_FOUND},
-        delays={(GITLAB, "gl"): HANGS},
-        timeout_seconds=0.1,
-    )
-    error = await expect_error(
-        InvalidCodeHostAccountsException,
-        db_session,
-        recruiter,
-        skills,
-        verifier,
-        **BOTH,
-    )
-    assert error.fields == {
-        "github_username": ["user_not_found"],
-        "gitlab_username": ["unavailable"],
-    }
-
-
-async def test_invalid_gitlab_and_github_timeout_keeps_the_gitlab_result(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.5 (Q-01) · CA-B-07-06, CA-B-07-08: symmetric case
-    verifier = FakeCodeHostVerifier(
-        results={(GITLAB, "gl"): ORGANIZATION},
-        delays={(GITHUB, "gh"): HANGS},
-        timeout_seconds=0.1,
-    )
-    error = await expect_error(
-        InvalidCodeHostAccountsException,
-        db_session,
-        recruiter,
-        skills,
-        verifier,
-        **BOTH,
-    )
-    assert error.fields == {
-        "github_username": ["unavailable"],
-        "gitlab_username": ["account_is_organization"],
-    }
-
-
-async def test_valid_account_and_timeout_on_the_other_raises_503_for_the_slow_one(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.4, §6.5 · CA-B-07-07, CA-B-07-08
-    verifier = FakeCodeHostVerifier(delays={(GITLAB, "gl"): HANGS}, timeout_seconds=0.1)
-    error = await expect_error(
-        CodeHostUnavailableException, db_session, recruiter, skills, verifier, **BOTH
-    )
-    assert error.fields == {"gitlab_username": ["unavailable"]}
 
 
 async def test_unavailable_double_result_alone_raises_503_with_its_field(
     db_session, recruiter, skills
 ):
     # spec 002 §6.4 · CA-B-07-07: ``unavailable`` result, not a timeout
-    verifier = FakeCodeHostVerifier(results={(GITHUB, "gh"): UNAVAILABLE})
+    verifier = FakeCodeHostVerifier(results={"gh": UNAVAILABLE})
     error = await expect_error(
         CodeHostUnavailableException,
         db_session,
@@ -855,57 +712,24 @@ async def test_unavailable_double_result_alone_raises_503_with_its_field(
     assert error.fields == {"github_username": ["unavailable"]}
 
 
-async def test_both_accounts_unavailable_raise_503_with_both_fields(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.4 · CA-B-07-07
-    verifier = FakeCodeHostVerifier(
-        results={(GITHUB, "gh"): UNAVAILABLE, (GITLAB, "gl"): UNAVAILABLE}
-    )
-    error = await expect_error(
-        CodeHostUnavailableException, db_session, recruiter, skills, verifier, **BOTH
-    )
-    assert error.fields == {
-        "github_username": ["unavailable"],
-        "gitlab_username": ["unavailable"],
-    }
-
-
-async def test_both_accounts_timing_out_raise_503_with_both_fields(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.5 · CA-B-07-07, CA-B-07-08
+async def test_timed_out_check_raises_503_with_its_field(db_session, recruiter, skills):
+    # spec 002 §6.4, §6.5 · CA-B-07-07, CA-B-07-08
     verifier = FakeCodeHostVerifier(delay_seconds=HANGS, timeout_seconds=0.1)
     error = await expect_error(
-        CodeHostUnavailableException, db_session, recruiter, skills, verifier, **BOTH
+        CodeHostUnavailableException,
+        db_session,
+        recruiter,
+        skills,
+        verifier,
+        github_username="gh",
     )
-    assert error.fields == {
-        "github_username": ["unavailable"],
-        "gitlab_username": ["unavailable"],
-    }
+    assert error.fields == {"github_username": ["unavailable"]}
 
 
-async def test_slow_verifier_with_both_accounts_responds_within_the_deadline(
+async def test_slow_verifier_responds_within_the_deadline(
     db_session, recruiter, skills
 ):
     # spec 002 §6.5 · CA-API-35, CA-B-07-08: 0.1 s deadline, answer < 0.4 s
-    opening = await published_opening(db_session, recruiter, skills)
-    verifier = FakeCodeHostVerifier(delay_seconds=HANGS, timeout_seconds=0.1)
-    start = time.perf_counter()
-    with pytest.raises(CodeHostUnavailableException):
-        await apply(
-            db_session,
-            str(opening.id),
-            form(repo_analysis_consent=True, **BOTH),
-            verifier,
-        )
-    assert time.perf_counter() - start < 0.4
-
-
-async def test_slow_verifier_with_one_account_responds_within_the_deadline(
-    db_session, recruiter, skills
-):
-    # spec 002 §6.5 · CA-API-35
     opening = await published_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier(delay_seconds=HANGS, timeout_seconds=0.1)
     start = time.perf_counter()
@@ -919,24 +743,15 @@ async def test_slow_verifier_with_one_account_responds_within_the_deadline(
     assert time.perf_counter() - start < 0.4
 
 
-async def test_accounts_are_checked_in_parallel(db_session, recruiter, skills):
-    # spec 002 §6.5: a Barrier(2) only opens when both checks are in flight; run
-    # one after the other, the first would wait until the deadline and become
-    # ``unavailable``.
-    verifier = FakeCodeHostVerifier(barrier=asyncio.Barrier(2), timeout_seconds=1.0)
-    await apply_with_accounts(db_session, recruiter, skills, verifier, **BOTH)
-    assert len(verifier.calls) == 2
-
-
 class TransactionRecordingVerifier(FakeCodeHostVerifier):
     def __init__(self, session) -> None:
         super().__init__()
         self.session = session
         self.in_transaction: list[bool] = []
 
-    async def verify(self, provider, username):
+    async def verify(self, username):
         self.in_transaction.append(self.session.in_transaction())
-        return await super().verify(provider, username)
+        return await super().verify(username)
 
 
 async def test_read_transaction_is_closed_before_calling_the_verifier(
@@ -951,9 +766,12 @@ async def test_read_transaction_is_closed_before_calling_the_verifier(
     opening = await published_opening(db_session, recruiter, skills)
     verifier = TransactionRecordingVerifier(db_session)
     await apply(
-        db_session, str(opening.id), form(repo_analysis_consent=True, **BOTH), verifier
+        db_session,
+        str(opening.id),
+        form(repo_analysis_consent=True, github_username="gh"),
+        verifier,
     )
-    assert verifier.in_transaction == [False, False]
+    assert verifier.in_transaction == [False]
 
 
 class NoDeadlineVerifier(FakeCodeHostVerifier):
@@ -993,35 +811,10 @@ def warnings_of(caplog) -> list[str]:
     ]
 
 
-async def test_timed_out_account_logs_a_warning_with_provider_and_without_username(
+async def test_timed_out_account_logs_a_warning_without_the_username(
     db_session, recruiter, skills, caplog
 ):
     # spec 002 §6.3 "timeout" row, §12: only the provider is logged
-    caplog.set_level(logging.DEBUG)
-    verifier = FakeCodeHostVerifier(
-        delays={(GITLAB, "zq-slow-gl"): HANGS}, timeout_seconds=0.1
-    )
-    await expect_error(
-        CodeHostUnavailableException,
-        db_session,
-        recruiter,
-        skills,
-        verifier,
-        github_username="zq-fast-gh",
-        gitlab_username="zq-slow-gl",
-    )
-    warnings = warnings_of(caplog)
-    assert len(warnings) == 1
-    assert "gitlab" in warnings[0].lower()
-    assert "github" not in warnings[0].lower()
-    assert "zq-slow-gl" not in caplog.text
-    assert "zq-fast-gh" not in caplog.text
-
-
-async def test_both_timed_out_accounts_log_one_warning_per_provider(
-    db_session, recruiter, skills, caplog
-):
-    # spec 002 §6.3, §12
     caplog.set_level(logging.DEBUG)
     verifier = FakeCodeHostVerifier(delay_seconds=HANGS, timeout_seconds=0.1)
     await expect_error(
@@ -1030,15 +823,12 @@ async def test_both_timed_out_accounts_log_one_warning_per_provider(
         recruiter,
         skills,
         verifier,
-        github_username="zq-one-gh",
-        gitlab_username="zq-two-gl",
+        github_username="zq-slow-gh",
     )
     warnings = warnings_of(caplog)
-    assert len(warnings) == 2
-    assert sum("github" in w.lower() for w in warnings) == 1
-    assert sum("gitlab" in w.lower() for w in warnings) == 1
-    assert "zq-one-gh" not in caplog.text
-    assert "zq-two-gl" not in caplog.text
+    assert len(warnings) == 1
+    assert "github" in warnings[0].lower()
+    assert "zq-slow-gh" not in caplog.text
 
 
 async def test_unavailable_result_without_timeout_adds_no_service_warning(
@@ -1047,7 +837,7 @@ async def test_unavailable_result_without_timeout_adds_no_service_warning(
     # plan §8: the service only logs the deadline cut-off; the
     # adapter logs its own unavailable results.
     caplog.set_level(logging.DEBUG)
-    verifier = FakeCodeHostVerifier(results={(GITHUB, "zq-gh"): UNAVAILABLE})
+    verifier = FakeCodeHostVerifier(results={"zq-gh": UNAVAILABLE})
     await expect_error(
         CodeHostUnavailableException,
         db_session,
@@ -1139,20 +929,19 @@ async def test_saved_application_has_stage_received_and_the_form_data(
 async def test_application_with_accounts_is_saved_with_analysis_pending_and_consent(
     db_session, recruiter, skills
 ):
-    # spec 002 §9.1 "Al crear" (pending with any account)
+    # spec 002 §9.1 "Al crear" (pending with an account)
     _, application, _ = await apply_ok(
         db_session,
         recruiter,
         skills,
-        gitlab_username="gl.user",
+        github_username="gh-user",
         repo_analysis_consent=True,
     )
     [row] = await saved_applications(db_session)
     assert row.id == application.id
     assert row.analysis_status == AnalysisStatus.PENDING
     assert row.repo_analysis_consent is True
-    assert row.github_username is None
-    assert row.gitlab_username == "gl.user"
+    assert row.github_username == "gh-user"
 
 
 async def test_application_without_accounts_is_saved_with_analysis_not_applicable(
@@ -1164,7 +953,6 @@ async def test_application_without_accounts_is_saved_with_analysis_not_applicabl
     assert row.analysis_status == AnalysisStatus.NOT_APPLICABLE
     assert row.repo_analysis_consent is False
     assert row.github_username is None
-    assert row.gitlab_username is None
 
 
 async def test_consent_true_without_accounts_is_saved_as_false(
@@ -1188,7 +976,7 @@ async def test_canonical_github_username_is_saved_not_the_one_typed(
     # spec 002 CA-B-07-04: the case returned by the API
     verifier = FakeCodeHostVerifier(
         results={
-            (GITHUB, "octo-cat"): AccountCheck(
+            "octo-cat": AccountCheck(
                 AccountCheckOutcome.VALID, canonical_username="Octo-Cat"
             )
         }
@@ -1203,53 +991,6 @@ async def test_canonical_github_username_is_saved_not_the_one_typed(
     )
     [row] = await saved_applications(db_session)
     assert row.github_username == "Octo-Cat"
-    assert row.gitlab_username is None
-
-
-async def test_canonical_gitlab_username_is_saved_not_the_one_typed(
-    db_session, recruiter, skills
-):
-    # spec 002 CA-B-07-04
-    verifier = FakeCodeHostVerifier(
-        results={
-            (GITLAB, "gl.user"): AccountCheck(
-                AccountCheckOutcome.VALID, canonical_username="GL.User"
-            )
-        }
-    )
-    await apply_ok(
-        db_session,
-        recruiter,
-        skills,
-        verifier,
-        gitlab_username="gl.user",
-        repo_analysis_consent=True,
-    )
-    [row] = await saved_applications(db_session)
-    assert row.gitlab_username == "GL.User"
-    assert row.github_username is None
-
-
-async def test_both_canonical_usernames_are_saved_each_in_its_own_column(
-    db_session, recruiter, skills
-):
-    # spec 002 CA-B-07-04: no mix-up between providers
-    verifier = FakeCodeHostVerifier(
-        results={
-            (GITHUB, "gh"): AccountCheck(
-                AccountCheckOutcome.VALID, canonical_username="GH-Canonical"
-            ),
-            (GITLAB, "gl"): AccountCheck(
-                AccountCheckOutcome.VALID, canonical_username="GL-Canonical"
-            ),
-        }
-    )
-    await apply_ok(
-        db_session, recruiter, skills, verifier, repo_analysis_consent=True, **BOTH
-    )
-    [row] = await saved_applications(db_session)
-    assert row.github_username == "GH-Canonical"
-    assert row.gitlab_username == "GL-Canonical"
 
 
 # --- token (§7) ---
@@ -1415,10 +1156,10 @@ class DeletesSkillVerifier(FakeCodeHostVerifier):
         self.session = session
         self.skill_id = skill_id
 
-    async def verify(self, provider, username):
+    async def verify(self, username):
         await self.session.execute(delete(Skill).where(Skill.id == self.skill_id))
         await self.session.commit()
-        return await super().verify(provider, username)
+        return await super().verify(username)
 
 
 async def test_failing_skill_evidence_insert_does_not_save_the_application(
@@ -1481,10 +1222,10 @@ class RacingVerifier(FakeCodeHostVerifier):
         self.job_opening_id = job_opening_id
         self.email = email
 
-    async def verify(self, provider, username):
+    async def verify(self, username):
         await add_application(self.session, self.job_opening_id, self.email)
         await self.session.commit()
-        return await super().verify(provider, username)
+        return await super().verify(username)
 
 
 async def test_duplicate_email_appearing_after_the_check_raises_already_exists(
@@ -1594,7 +1335,7 @@ async def test_account_checks_failing_save_nothing_even_with_declared_skills(
         (CodeHostUnavailableException, UNAVAILABLE),
     ]
     for exception_type, outcome in cases:
-        verifier = FakeCodeHostVerifier(results={(GITHUB, "gh"): outcome})
+        verifier = FakeCodeHostVerifier(results={"gh": outcome})
         with pytest.raises(exception_type):
             await apply(
                 db_session,
@@ -1622,7 +1363,7 @@ async def test_a_successful_application_logs_no_personal_data_or_token(
     opening = await published_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier(
         results={
-            (GITHUB, "zq-priv-gh"): AccountCheck(
+            "zq-priv-gh": AccountCheck(
                 AccountCheckOutcome.VALID, canonical_username="ZQ-Canonical-GH"
             )
         }
@@ -1681,17 +1422,14 @@ def created_hook(monkeypatch, db_session):
 
 
 GH_OK = {"github_username": "gh", "repo_analysis_consent": True}
-GL_OK = {"gitlab_username": "gl", "repo_analysis_consent": True}
-BOTH_OK = BOTH | {"repo_analysis_consent": True}
 
 
-@pytest.mark.parametrize("accounts", [GH_OK, GL_OK, BOTH_OK], ids=["gh", "gl", "both"])
 async def test_on_application_created_is_called_once_with_the_id_when_there_is_an_account(
-    db_session, recruiter, skills, created_hook, accounts
+    db_session, recruiter, skills, created_hook
 ):
     # spec 002 §4 · CA-B-07-11
     calls = created_hook
-    _, application, _ = await apply_ok(db_session, recruiter, skills, **accounts)
+    _, application, _ = await apply_ok(db_session, recruiter, skills, **GH_OK)
     assert [call[0] for call in calls] == [application.id]
 
 
@@ -1723,7 +1461,7 @@ async def test_on_application_created_is_not_called_when_the_account_check_fails
 ):
     # spec 002 §4: only for saved applications
     calls = created_hook
-    verifier = FakeCodeHostVerifier(results={(GITHUB, "gh"): outcome})
+    verifier = FakeCodeHostVerifier(results={"gh": outcome})
     with pytest.raises(
         (InvalidCodeHostAccountsException, CodeHostUnavailableException)
     ):
@@ -1813,11 +1551,8 @@ async def test_a_failing_on_application_created_logs_the_id_and_traceback_withou
     opening = await published_opening(db_session, recruiter, skills)
     verifier = FakeCodeHostVerifier(
         results={
-            (GITHUB, "zq-priv-gh"): AccountCheck(
+            "zq-priv-gh": AccountCheck(
                 AccountCheckOutcome.VALID, canonical_username="ZQ-Canonical-GH"
-            ),
-            (GITLAB, "zq-priv-gl"): AccountCheck(
-                AccountCheckOutcome.VALID, canonical_username="ZQ-Canonical-GL"
             ),
         }
     )
@@ -1829,7 +1564,6 @@ async def test_a_failing_on_application_created_logs_the_id_and_traceback_withou
             candidate_name="Zq Privada Nombre",
             candidate_email="zq.privado@example.com",
             github_username="zq-priv-gh",
-            gitlab_username="zq-priv-gl",
             repo_analysis_consent=True,
         ),
         verifier,
@@ -1859,9 +1593,7 @@ async def test_a_failing_on_application_created_logs_the_id_and_traceback_withou
         "zq.privado@example.com",
         "Zq Privada Nombre",
         "zq-priv-gh",
-        "zq-priv-gl",
         "ZQ-Canonical-GH",
-        "ZQ-Canonical-GL",
     ):
         assert private not in all_text
 

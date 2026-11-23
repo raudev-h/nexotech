@@ -1398,20 +1398,6 @@
             ],
             "title": "Github Username"
           },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 255,
-                "minLength": 2,
-                "pattern": "^[A-Za-z0-9_.-]+$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
-          },
           "declared_skill_ids": {
             "items": {
               "type": "string",
@@ -1493,17 +1479,6 @@
             ],
             "title": "Github Username"
           },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
-          },
           "repo_analysis_consent": {
             "type": "boolean",
             "title": "Repo Analysis Consent"
@@ -1557,7 +1532,6 @@
           "candidate_name",
           "candidate_email",
           "github_username",
-          "gitlab_username",
           "repo_analysis_consent",
           "preferred_language",
           "stage",
@@ -1610,17 +1584,6 @@
               }
             ],
             "title": "Github Username"
-          },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
           }
         },
         "type": "object",
@@ -1629,8 +1592,7 @@
           "candidate_name",
           "created_at",
           "stage",
-          "github_username",
-          "gitlab_username"
+          "github_username"
         ],
         "title": "ApplicationSummary",
         "description": "Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."
