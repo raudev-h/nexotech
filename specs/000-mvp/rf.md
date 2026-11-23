@@ -120,13 +120,14 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 
 #### RF-F1-01 · Análisis de repositorios públicos · I
 - Tras la postulación, el sistema obtiene los repos públicos del usuario indicado mediante las APIs públicas de GitHub y/o GitLab.
-- Excluye forks y repos archivados, y analiza como máximo los N con actividad más reciente (configurable; por defecto, 20).
+- Solo analiza repos de la cuenta personal, no de organizaciones. Excluye forks y repos archivados, y analiza como máximo N repos por cuenta (configurable; por defecto, 10): primero los fijados en el perfil de GitHub y después los de actividad más reciente (spec 003 §7.1).
 - Se ejecuta en segundo plano: la respuesta al candidato no espera al análisis.
 - Estados: pendiente, en curso, completado, fallido y no aplica (el candidato no indicó ninguna cuenta). Un fallo guarda su motivo: sin repos públicos, límite de la API alcanzado o error de red.
 - El reclutador puede relanzar un análisis fallido.
 
 #### RF-F1-02 · Detección de habilidades con evidencia · I
 - Detecta habilidades del catálogo a partir de los lenguajes que informa la API de cada repo y de los archivos de dependencias y configuración: `requirements.txt`, `pyproject.toml`, `package.json`, `Dockerfile`, `docker-compose.yml` y `.gitlab-ci.yml` / `.github/workflows`.
+- Un lenguaje solo cuenta si ocupa al menos un porcentaje configurable de los bytes del repo (por defecto, 10 %), para no detectar habilidades por un script suelto o por dependencias copiadas en el repo.
 - La detección es determinista: el mismo repo siempre da el mismo resultado y no depende del LLM.
 - Cada habilidad detectada guarda su evidencia: repo, archivo si corresponde y enlace directo.
 - Lo que no está en el catálogo se ignora.
@@ -270,11 +271,14 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 | RF-B-08 | 002, 003 | F6 | La retroalimentación publicada en el seguimiento, campo `feedback`. Se añade a la respuesta como cambio aditivo | spec 002 §6.1; H-08 |
 | RF-B-09 | 002, 003 | F3 | `fit_score` y `covers_all_required_skills` en el listado, y el orden por puntuación. Cambios aditivos | H-08; H-18 |
 | RF-F3-01 | 003 | F3 | Rellenar `on_analysis_completed` (recalcular la puntuación cuando termina o se relanza el análisis) | spec 003 §4 |
-| RF-F3-01 | 003 | F3 | Decidir si una cuenta con la propiedad sin verificar pesa menos en la puntuación | spec 003 §8.3 |
+| RF-F3-01 | 003 | F3 | Decidir si la puntuación usa `evidence_level` (todas las cuentas) o `verified_evidence_level` (solo las verificadas). Si usa el verificado, verificar una cuenta tiene que recalcular la caché (`on_ownership_verified` o reutilizar `on_analysis_completed`) | spec 003 §9; H-04 |
+| RF-F3-01 | 003 | F3 | La caché de `fit_score` se queda vieja con el paso del tiempo: el nivel de evidencia se calcula al leer y depende de la fecha (umbral de 12 meses de RF-F1-03). Decidir si se recalcula al leer, cada cierto tiempo o se acepta el desfase | spec 003 §9; H-20 |
 | RF-F3-03 | — | F3 | El filtro "cubre todos los obligatorios" | spec 002 §2 |
 | RF-F6-02 | — | F6 | Rellenar `on_application_rejected` (generar el borrador de retroalimentación) | spec 002 §3 |
+| RF-F6-02 | 003 | F6 | Si el análisis de F1 estaba fallido al descartar, el borrador se genera sin datos de F1. Decidir cómo avisar al reclutador. Relanzar el análisis después no cambia una retroalimentación ya publicada | spec 003 §6.4; H-34 |
 | RF-F6-04 | — | F6 | Si el reclutador nunca aprueba la retroalimentación, el candidato ve "en revisión" para siempre. Mitigarlo sin publicarla sola (constitución IV), p. ej. con un aviso en el panel de los descartes sin publicar desde hace más de N días | H-05 |
 | RF-B-08 | 002 | Después del MVP | Recuperar un enlace de seguimiento perdido por correo (endpoint de reenvío que genera un token nuevo y lo envía solo al email registrado). Solo si hay dominio propio y un proveedor viable desde Cuba | H-01; `docs/decisions.md`, 19 nov |
+| RF-F1-01 | 003 | Después del MVP | Volver a analizar un análisis `completed`, p. ej. tras cambiar los alias del catálogo o cuando el candidato publica repos nuevos. Hoy solo se relanzan los fallidos | spec 003 §3; H-24 |
 | RF-B-09 | 002 | Después del MVP | Permitir retroceder una etapa entre las etapas activas, para corregir un avance equivocado (el descarte sigue siendo irreversible). ~15 min de backend, sin migración ni riesgo técnico; el candidato no lo nota (H-05). Cambia la decisión Q2 de la spec 002 (solo se avanza) | H-19 |
 | RF-B-11 | 001 | Rama del backend de 002 | Corregir tres docstrings que citan RF-B-08 con el significado antiguo de 001 (ahora RF-B-11): `app/services/job_openings.py`, `app/schemas/job_openings.py` y `app/api/routers/recruiter_job_openings.py`. Van con código, no en un MR de docs. El docstring del router sale en el contrato: en el mismo MR hay que regenerar `frontend/openapi/openapi.json` y ejecutar `npm run generate:api` (`types.gen.ts`), o fallará el job `frontend-contract`. | H-30 |
 
