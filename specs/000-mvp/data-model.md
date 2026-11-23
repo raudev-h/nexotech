@@ -99,18 +99,17 @@ Por la regla de `rf.md` §8, el análisis, la caché del matching y la retroalim
 | `candidate_name` | varchar(100) | NN. **Nunca al LLM ni a los logs** (RNF-BE-08, 29) |
 | `candidate_email` | varchar(254) | NN, en minúsculas. Único por vacante (`uq_applications_job_opening_id_candidate_email`) |
 | `github_username` | varchar(39) | opcional (máximo de GitHub) |
-| `gitlab_username` | varchar(255) | opcional |
-| `repo_analysis_consent` | bool | NN, `false`. `CHECK`: `true` si hay alguna cuenta |
+| `repo_analysis_consent` | bool | NN, `false`. `CHECK`: `true` si hay `github_username` |
 | `preferred_language` | varchar | NN: `es`, `en` |
 | `stage` | varchar | NN, `received`: `received`, `in_review`, `interview`, `offer`, `rejected`. Solo la etapa actual |
 | `tracking_token_hash` | varchar(64) | NN, único. SHA-256 en hex del token (`CHECK ^[0-9a-f]{64}$`); el token nunca se guarda (RNF-BE-05) |
-| `analysis_status` | varchar | NN: `pending`, `running`, `completed`, `failed`, `not_applicable`. `CHECK`: `not_applicable` si y solo si no hay cuentas |
+| `analysis_status` | varchar | NN: `pending`, `running`, `completed`, `failed`, `not_applicable`. `CHECK`: `not_applicable` si y solo si no hay `github_username` |
 | `analysis_error` | varchar | `no_public_repos`, `rate_limited`, `network_error`, `unexpected_error`. `CHECK`: presente si y solo si `failed` |
 | `analysis_started_at`, `analysis_finished_at` | timestamptz | opcionales. Sirven para medir RNF-BE-11. `analysis_started_at` identifica además cada ejecución: al guardar, un análisis comprueba que sigue siendo el suyo (spec 003 §6.1) |
 | `analysis_attempts` | integer | NN, 0. Veces que ha empezado el análisis desde el último relanzamiento manual; el barrido automático no relanza uno que haya empezado 3 veces (spec 003 §6.2). Llega con la spec 003 |
 | `profile_summary` | text | opcional. Resumen del LLM o de plantilla (RF-F1-05, deseable) |
 | `ownership_challenge_code` | varchar(16) | NN. Código que el candidato pega en su bio (RF-F1-06). **Lo genera la base** con un valor por defecto aleatorio a partir de `gen_random_uuid()` (10 caracteres hexadecimales en grupos, p. ej. `7f3a-9c0d-a2`), también en filas sin cuenta, donde la API lo devuelve como `null`. Sin `CHECK`, para que el código anterior pueda seguir insertando (regla de §5). No es secreto. Llega con la spec 003 |
-| `github_ownership_verified_at`, `gitlab_ownership_verified_at` | timestamptz | opcionales. `CHECK`: cada una solo si existe su usuario. Fecha en que se verificó la propiedad de esa cuenta; no caduca (RF-F1-06). Llegan con la spec 003 |
+| `github_ownership_verified_at` | timestamptz | opcional. `CHECK`: solo si existe `github_username`. Fecha en que se verificó la propiedad de la cuenta; no caduca (RF-F1-06). Llega con la spec 003 |
 | `fit_score` | numeric(5,2) | 0–100 (`CHECK`). `NULL` hasta el primer cálculo |
 | `covers_all_required_skills` | bool | caché para el filtro de RF-F3-03 |
 | `fit_computed_at` | timestamptz | cuándo se calculó la caché |
@@ -121,7 +120,7 @@ Por la regla de `rf.md` §8, el análisis, la caché del matching y la retroalim
 | `created_at`, `updated_at` | timestamptz | NN. `created_at` es la fecha de postulación |
 
 Índice `(job_opening_id, fit_score DESC NULLS LAST)` para RF-B-09 y RF-F3-03.
-**En el servicio:** al menos una cuenta o una habilidad declarada (RF-B-07); máximo 15 declaradas (RF-F1-07); las transiciones de etapa de RF-B-09.
+**En el servicio:** una cuenta de GitHub o al menos una habilidad declarada (RF-B-07); máximo 15 declaradas (RF-F1-07); las transiciones de etapa de RF-B-09.
 
 ### 3.6 `skill_evidence` — evidencias de habilidad (RF-F1-02, RF-F1-07)
 
@@ -131,7 +130,7 @@ Por la regla de `rf.md` §8, el análisis, la caché del matching y la retroalim
 | `application_id` | uuid | NN, FK `applications` (`CASCADE`) |
 | `skill_id` | uuid | NN, FK `skills` (`RESTRICT`) |
 | `source` | varchar | NN: `detected`, `declared` |
-| `provider` | varchar | `github`, `gitlab` |
+| `provider` | varchar | `github` (`gitlab` hasta la spec 002 v0.5) |
 | `repository_full_name` | varchar(255) | p. ej. `laura/api` |
 | `repository_url` | varchar(500) | |
 | `file_path` | varchar(500) | `NULL` si la prueba es el lenguaje que informa la API |
@@ -187,5 +186,5 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 
 ## 6. Fuera de esta versión
 
-- Spec 003 (F1): las columnas de §3.5 que llegan con ella (`ownership_challenge_code`, las dos fechas de verificación y `analysis_attempts`) van en su propia migración, que se añadirá a §5 al implementarla. Son dos fechas de verificación, una por cuenta, en lugar de la única `ownership_verified_at` que se anunciaba aquí, porque con dos cuentas cada una se verifica por separado.
+- Spec 003 (F1): las columnas de §3.5 que llegan con ella (`ownership_challenge_code`, `github_ownership_verified_at` y `analysis_attempts`) van en su propia migración, que se añadirá a §5 al implementarla. GitLab salió del MVP el 23 nov (spec 002 v0.5), así que hay una sola fecha de verificación.
 - F2 (mini-reto): sus tablas tendrán su propio documento.

@@ -18,7 +18,7 @@ El MVP tiene tres funcionalidades diferenciadoras sobre una base mínima de ATS:
 
 | Código | Funcionalidad | Qué resuelve |
 |---|---|---|
-| **F1** | Perfil verificado desde GitHub/GitLab | El CV dice "sé FastAPI"; el perfil lo demuestra con enlaces al código |
+| **F1** | Perfil verificado desde GitHub | El CV dice "sé FastAPI"; el perfil lo demuestra con enlaces al código |
 | **F3** | Matching explicable | El reclutador ve por qué encaja cada candidato y qué le falta, no un porcentaje opaco |
 | **F6** | Retroalimentación al descartado | Cero *ghosting*: el descartado se va con brechas concretas y una ruta de aprendizaje |
 
@@ -87,9 +87,9 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 - Una vacante inexistente o en borrador responde `404` en la vista pública.
 
 #### RF-B-07 · Postularse a una vacante · I
-- Formulario: nombre, email, usuario de GitHub y/o de GitLab (opcionales), habilidades declaradas (opcional, RF-F1-07), idioma preferido (español o inglés) y, si se indica alguna cuenta, aceptación explícita del análisis de sus repos públicos.
-- El candidato debe aportar **al menos una cuenta o una habilidad declarada**. Si no aporta ninguna, el formulario lo indica y no se envía.
-- Si indica una cuenta, el sistema comprueba contra la API correspondiente que el usuario existe. Si no existe, lo indica en ese campo.
+- Formulario: nombre, email, usuario de GitHub (opcional), habilidades declaradas (opcional, RF-F1-07), idioma preferido (español o inglés) y, si se indica la cuenta, aceptación explícita del análisis de sus repos públicos.
+- El candidato debe aportar **una cuenta de GitHub o al menos una habilidad declarada**. Si no aporta ninguna, el formulario lo indica y no se envía.
+- Si indica una cuenta, el sistema comprueba contra la API de GitHub que el usuario existe. Si no existe, lo indica en ese campo.
 - No admite dos postulaciones con el mismo email a la misma vacante.
 - Al enviar, el candidato recibe una confirmación con su **enlace privado de seguimiento**, que contiene un token aleatorio imposible de adivinar.
 - La postulación se registra aunque el análisis de F1 no haya terminado.
@@ -116,11 +116,11 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 - El reclutador ve el detalle de cualquier vacante, borradores incluidos, con todos sus campos y los requisitos separados en obligatorios y deseables.
 - Detalle y criterios: `specs/001-vacantes/spec.md` (en 001 se numeró RF-B-08; ver su C-17).
 
-### 4.2 F1 · Perfil verificado desde GitHub/GitLab
+### 4.2 F1 · Perfil verificado desde GitHub
 
 #### RF-F1-01 · Análisis de repositorios públicos · I
-- Tras la postulación, el sistema obtiene los repos públicos del usuario indicado mediante las APIs públicas de GitHub y/o GitLab.
-- Solo analiza repos de la cuenta personal, no de organizaciones. Excluye forks y repos archivados, y analiza como máximo N repos por cuenta (configurable; por defecto, 10): primero los fijados en el perfil de GitHub y después los de actividad más reciente (spec 003 §7.1).
+- Tras la postulación, el sistema obtiene los repos públicos del usuario indicado mediante la API de GitHub. GitLab queda fuera del MVP (decisión del 23 nov, §6).
+- Solo analiza repos de la cuenta personal, no de organizaciones. Excluye forks y repos archivados, y analiza como máximo N repos (configurable; por defecto, 10): primero los fijados en el perfil y después los de actividad más reciente (spec 003 §7.1).
 - Se ejecuta en segundo plano: la respuesta al candidato no espera al análisis.
 - Estados: pendiente, en curso, completado, fallido y no aplica (el candidato no indicó ninguna cuenta). Un fallo guarda su motivo: sin repos públicos, límite de la API alcanzado o error de red.
 - El reclutador puede relanzar un análisis fallido.
@@ -152,6 +152,7 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 - El sistema muestra al candidato un código único para que lo añada a la bio de su cuenta.
 - El sistema lo comprueba con la API y marca la cuenta como "propiedad verificada".
 - Sin verificar, el perfil se muestra igual, con la etiqueta "propiedad no verificada".
+- Solo cuentas de GitHub: GitLab.com no deja leer la bio sin token, así que una cuenta de GitLab no se podría verificar (decisión del 23 nov, §6).
 
 #### RF-F1-07 · Habilidades declaradas · I
 - En la postulación, el candidato puede elegir hasta 15 habilidades del catálogo, aunque no tenga código público que las respalde.
@@ -205,7 +206,8 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 Esto **no** se construye, aunque un agente lo sugiera:
 
 - F2, el mini-reto técnico. Tendrá su propio documento si F1, F3 y F6 quedan terminadas.
-- Cuentas de candidato e inicio de sesión con GitHub o GitLab (OAuth).
+- Cuentas de candidato e inicio de sesión con GitHub (OAuth).
+- Cuentas de GitLab en la postulación y en el perfil verificado (decisión del 23 nov; fila en §10).
 - Registro público de reclutadores y gestión de usuarios o roles desde la interfaz.
 - Varias empresas en la misma instalación (multiempresa).
 - Entrevistas, *scorecards* y calendario.
@@ -225,6 +227,7 @@ Esto **no** se construye, aunque un agente lo sugiera:
 - 13 nov · No se guarda historial de cambios de etapa; la postulación solo tiene su etapa actual.
 - 19 nov · D1: la propiedad de la cuenta se comprueba con un código en la bio (opción b), y RF-F1-06 pasa a imprescindible. Sin comprobarla, cualquiera puede postularse con el usuario de otra persona. OAuth sigue fuera del alcance.
 - 21 nov · D4: el candidato ve su perfil verificado en el seguimiento, con las habilidades y su nivel, pero sin repos ni enlaces. Los enlaces a la evidencia (`github.com/<usuario>/…`) revelarían quién se postuló si el enlace se filtra (H-16 de la spec 002). Spec 003, Q1.
+- 23 nov · GitLab sale del MVP: solo cuentas de GitHub. GitLab.com no deja leer la bio sin token, así que una cuenta de GitLab nunca se podría verificar (RF-F1-06), y una evidencia que no se puede verificar va contra D1. Specs 002 v0.5 y 003 v0.4.
 
 ## 7. Trazabilidad: demo → requisitos
 
@@ -271,7 +274,7 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 | RF-B-08 | 002, 003 | F6 | La retroalimentación publicada en el seguimiento, campo `feedback`. Se añade a la respuesta como cambio aditivo | spec 002 §6.1; H-08 |
 | RF-B-09 | 002, 003 | F3 | `fit_score` y `covers_all_required_skills` en el listado, y el orden por puntuación. Cambios aditivos | H-08; H-18 |
 | RF-F3-01 | 003 | F3 | Rellenar `on_analysis_completed` (recalcular la puntuación cuando termina o se relanza el análisis) | spec 003 §4 |
-| RF-F3-01 | 003 | F3 | Decidir si la puntuación usa `evidence_level` (todas las cuentas) o `verified_evidence_level` (solo las verificadas). Si usa el verificado, verificar una cuenta tiene que recalcular la caché (`on_ownership_verified` o reutilizar `on_analysis_completed`) | spec 003 §9; H-04 |
+| RF-F3-01 | 003 | F3 | Decidir si la puntuación usa `evidence_level` (con la cuenta sin verificar) o `verified_evidence_level` (solo si está verificada). Si usa el verificado, verificar la cuenta tiene que recalcular la caché (`on_ownership_verified` o reutilizar `on_analysis_completed`) | spec 003 §9; H-04 |
 | RF-F3-01 | 003 | F3 | La caché de `fit_score` se queda vieja con el paso del tiempo: el nivel de evidencia se calcula al leer y depende de la fecha (umbral de 12 meses de RF-F1-03). Decidir si se recalcula al leer, cada cierto tiempo o se acepta el desfase | spec 003 §9; H-20 |
 | RF-F3-03 | — | F3 | El filtro "cubre todos los obligatorios" | spec 002 §2 |
 | RF-F6-02 | — | F6 | Rellenar `on_application_rejected` (generar el borrador de retroalimentación) | spec 002 §3 |
@@ -279,6 +282,7 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 | RF-F6-04 | — | F6 | Si el reclutador nunca aprueba la retroalimentación, el candidato ve "en revisión" para siempre. Mitigarlo sin publicarla sola (constitución IV), p. ej. con un aviso en el panel de los descartes sin publicar desde hace más de N días | H-05 |
 | RF-B-08 | 002 | Después del MVP | Recuperar un enlace de seguimiento perdido por correo (endpoint de reenvío que genera un token nuevo y lo envía solo al email registrado). Solo si hay dominio propio y un proveedor viable desde Cuba | H-01; `docs/decisions.md`, 19 nov |
 | RF-F1-01 | 003 | Después del MVP | Volver a analizar un análisis `completed`, p. ej. tras cambiar los alias del catálogo o cuando el candidato publica repos nuevos. Hoy solo se relanzan los fallidos | spec 003 §3; H-24 |
+| RF-F1-01, RF-F1-06 | 002, 003 | Después del MVP | Volver a añadir las cuentas de GitLab. Salieron porque GitLab.com no deja leer la bio sin token (`GET /api/v4/users/{id}` responde `403` sin autenticar, comprobado el 23 nov), así que no se podían verificar. Opciones: leer el código del **estado** del usuario (`GET /api/v4/users/{usuario}/status`, campo `message`, público y de una petición) o un `GITLAB_TOKEN` para leer la bio. Hay que devolver el campo al formulario, la columna `gitlab_username`, el cliente y un `accounts` en lista en el perfil (spec 003 §11) | spec 002 v0.5; spec 003 v0.4; `docs/decisions.md`, 23 nov |
 | RF-B-09 | 002 | Después del MVP | Permitir retroceder una etapa entre las etapas activas, para corregir un avance equivocado (el descarte sigue siendo irreversible). ~15 min de backend, sin migración ni riesgo técnico; el candidato no lo nota (H-05). Cambia la decisión Q2 de la spec 002 (solo se avanza) | H-19 |
 | RF-B-11 | 001 | Rama del backend de 002 | Corregir tres docstrings que citan RF-B-08 con el significado antiguo de 001 (ahora RF-B-11): `app/services/job_openings.py`, `app/schemas/job_openings.py` y `app/api/routers/recruiter_job_openings.py`. Van con código, no en un MR de docs. El docstring del router sale en el contrato: en el mismo MR hay que regenerar `frontend/openapi/openapi.json` y ejecutar `npm run generate:api` (`types.gen.ts`), o fallará el job `frontend-contract`. | H-30 |
 
