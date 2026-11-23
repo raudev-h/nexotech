@@ -177,6 +177,7 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 | `c79478762e23` | `create mvp schema`: las 6 tablas, restricciones e índices |
 | `64185226bddd` | `lock down supabase api roles` |
 | `1fac88b50e12` | `create recruiter sessions`: tabla `recruiter_sessions` con RLS y sin permisos para `anon` ni `authenticated` |
+| `d968fa97e96f` | `drop gitlab username`: GitLab sale del MVP (spec 002 v0.5). Borra `applications.gitlab_username`, los `CHECK` de consentimiento y `not_applicable` miran solo `github_username`, y `skill_evidence.provider` solo admite `github`. Un solo paso: la versión anterior (`main`) no lee ni escribe `applications` |
 
 - `DATABASE_URL` sale solo del entorno; `alembic.ini` no guarda ninguna URL. En Supabase: session pooler (puerto 5432) con `?ssl=require`.
 - Nombres de archivo con fecha (`2026_11_16_2041-<rev>_<slug>.py`) para que el orden se lea en el árbol.

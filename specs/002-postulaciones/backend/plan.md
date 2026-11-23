@@ -297,7 +297,7 @@ GitLab sale del MVP (spec v0.5; `docs/decisions.md`, 23 nov). Se hace en la rama
 | Servicio | `_check_accounts` + `_verify_before_deadline` pasan a `_check_github_account`: una comprobación dentro de `asyncio.timeout(verifier.timeout_seconds)`, sin `gather` ni plazo común (spec §6.5). El WARNING del timeout sigue sin el usuario | Spec v0.5 §6.4 y §6.5 |
 | `ApplicationCreate`, `ApplicationSummary`, `ApplicationDetail` | Sin `gitlab_username` ni `GitLabUsername`. Con `extra="forbid"`, enviar `gitlab_username` da `422 validation_error` | Contrato (spec §9 y §10.1). Cambio incompatible aceptado: el formulario del frontend aún no existe |
 | `CodeHostingProvider` | Solo `GITHUB` | La columna `skill_evidence.provider` se queda (spec 003 §7.4) |
-| `FakeCodeHostVerifier` | `results` y `calls` por usuario; sin `delays` ni `barrier`, que solo servían para las dos comprobaciones en paralelo | — |
+| `FakeCodeHostVerifier` | `results` y `calls` por usuario; sin `delays`, que solo servía para las dos comprobaciones en paralelo. `barrier` se queda: lo usa T-BE-06.02 (dos postulaciones a la vez) | — |
 | Tests | Se borran `test_gitlab.py`, los de `GITLAB_BASE_URL`, los del resultado combinado y los del paralelo (CA-B-07-06 y CA-API-27, eliminados en la spec). Los demás pasan a una sola cuenta | — |
 | Contrato | `frontend/openapi/openapi.json` y `types.gen.ts` regenerados | `frontend-contract` |
 
