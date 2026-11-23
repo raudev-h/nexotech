@@ -164,7 +164,7 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 #### RF-F3-01 · Puntuación de encaje · I
 - Cada postulación recibe una puntuación de 0 a 100 frente a los requisitos de su vacante.
 - La fórmula es determinista, está documentada y no usa el LLM. Propuesta inicial: un requisito obligatorio pesa 3 y uno deseable 1; la evidencia fuerte vale 1, la débil 0,5, una habilidad solo declarada 0,25 y la ausencia de evidencia 0. Puntuación = suma ponderada / máximo posible × 100.
-- Se recalcula cuando termina o se relanza el análisis de F1 y cuando cambian los requisitos de la vacante.
+- Se calcula al crear la postulación y se recalcula cuando termina o se relanza el análisis de F1. No hace falta recalcularla al cambiar los requisitos de la vacante: solo se editan en borrador, y una vacante en borrador no tiene postulaciones (spec 004, Q-04).
 
 #### RF-F3-02 · Explicación por requisito · I
 - Para cada requisito de la vacante muestra su estado: **cumple** (evidencia fuerte), **parcial** (evidencia débil), **declarada** (sin verificar) o **sin evidencia**, con enlaces a las pruebas cuando existen.
@@ -272,11 +272,10 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 | Requisito | Cubierto en | Queda para | Qué falta | Origen |
 |---|---|---|---|---|
 | RF-B-08 | 002, 003 | F6 | La retroalimentación publicada en el seguimiento, campo `feedback`. Se añade a la respuesta como cambio aditivo | spec 002 §6.1; H-08 |
-| RF-B-09 | 002, 003 | F3 | `fit_score` y `covers_all_required_skills` en el listado, y el orden por puntuación. Cambios aditivos | H-08; H-18 |
-| RF-F3-01 | 003 | F3 | Rellenar `on_analysis_completed` (recalcular la puntuación cuando termina o se relanza el análisis) | spec 003 §4 |
+| RF-F3-01 | 003, 004 | F3 | Rellenar `on_analysis_completed`: llamar a `recompute_fit` en la transacción que escribe las evidencias detectadas, al terminar o relanzar el análisis | spec 003 §4; spec 004 §7.2, §13 |
 | RF-F3-01 | 003 | F3 | Decidir si la puntuación usa `evidence_level` (con la cuenta sin verificar) o `verified_evidence_level` (solo si está verificada). Si usa el verificado, verificar la cuenta tiene que recalcular la caché (`on_ownership_verified` o reutilizar `on_analysis_completed`) | spec 003 §9; H-04 |
-| RF-F3-01 | 003 | F3 | La caché de `fit_score` se queda vieja con el paso del tiempo: el nivel de evidencia se calcula al leer y depende de la fecha (umbral de 12 meses de RF-F1-03). Decidir si se recalcula al leer, cada cierto tiempo o se acepta el desfase | spec 003 §9; H-20 |
-| RF-F3-03 | — | F3 | El filtro "cubre todos los obligatorios" | spec 002 §2 |
+| RF-F3-01 | 004 | Después del MVP | La caché de la puntuación no se refresca sola con el paso del tiempo: un repo deja de ser "reciente" sin que cambie la puntuación. Se refresca con el comando `app.scripts.recompute_fit_scores` | spec 003 §9; H-20; spec 004 §7.3 |
+| RF-F3-05 | — | Después de F6 | La explicación del encaje en lenguaje natural (deseable). Necesita `LLMProvider` y `TemplateProvider`, que creará F6 | spec 004, Q-02 |
 | RF-F6-02 | — | F6 | Rellenar `on_application_rejected` (generar el borrador de retroalimentación) | spec 002 §3 |
 | RF-F6-02 | 003 | F6 | Si el análisis de F1 estaba fallido al descartar, el borrador se genera sin datos de F1. Decidir cómo avisar al reclutador. Relanzar el análisis después no cambia una retroalimentación ya publicada | spec 003 §6.4; H-34 |
 | RF-F6-04 | — | F6 | Si el reclutador nunca aprueba la retroalimentación, el candidato ve "en revisión" para siempre. Mitigarlo sin publicarla sola (constitución IV), p. ej. con un aviso en el panel de los descartes sin publicar desde hace más de N días | H-05 |
