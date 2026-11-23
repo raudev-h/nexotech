@@ -40,14 +40,3 @@ def get_client_ip(request: Request) -> str:
     if request.client:
         return request.client.host
     return UNKNOWN_CLIENT
-
-
-def describe_forwarded_for(request: Request) -> str:
-    """TEMPORARY diagnostic (20 Nov 2026): the shape of the header, no addresses.
-
-    Confirms in production how many proxies append to the header. Remove it
-    once the structure is verified (``rf.md`` §10, row CA-B-01-07).
-    """
-    entries = _forwarded_for_entries(request)
-    flags = [_is_public(entry) for entry in entries]
-    return f"x-forwarded-for: {len(entries)} entries, global={flags}"
