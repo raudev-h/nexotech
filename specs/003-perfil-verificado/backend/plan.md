@@ -204,6 +204,16 @@ Forma según V-04 (sección 4). `EvidenceLevel` y `OwnershipStatus` se publican 
 
 El resultado y el guardado siguen spec §6.3 y P-08. Después del `commit`, si es `completed`, se llama a `on_analysis_completed` dentro de `try/except`, como `on_application_created` en 002.
 
+### 7.4 Catálogo (alias de detección)
+
+Los alias de `seed/skills.json` siguen las tres formas de spec §7.3 (T-BE-00.06). Añadidos:
+
+- Exigidos por la spec: `csharp` `*.csproj` (sustituye a `.csproj`); `github-actions` `.github/workflows/` (sustituye a `.github/workflows`); `docker` `docker-compose.yml`, `docker-compose.yaml`, `compose.yml`; `mongodb` `mongo`; `gcp` `google-cloud-storage`.
+- Nombres comunes: `python` `requirements.txt`, `pyproject.toml`; `csharp` `*.sln`; `java` `build.gradle.kts`; `angular` `angular.json`; `nextjs` `next.config.js`, `next.config.mjs`; `kubernetes` `k8s/`, `chart.yaml`; `pytest` `pytest.ini`; `sqlalchemy` `flask-sqlalchemy`; `mysql` `mysqlclient`, `mysql-connector-python`; `mongodb` `motor`; `sqlite` `aiosqlite`, `better-sqlite3`; `aws` `botocore`; `gcp` `@google-cloud/storage`; `azure` `azure-storage-blob`, `@azure/storage-blob`, `azure-identity`.
+- Quitado: `azure` `@azure`, un ámbito de npm sin paquete que no tiene ninguna de las tres formas y, con la comparación exacta, nunca coincidía.
+
+No detectables, aparecen como "sin evidencia": `git` (no deja rastro legible) y `spring-boot` (solo aparece en `pom.xml` o `build.gradle`, cuyo contenido no se lee).
+
 ## 8. Seguridad y privacidad
 
 | Qué | Cómo | Requisito |

@@ -4,7 +4,9 @@
     "name": "Python",
     "category": "language",
     "detection_aliases": [
-      "python"
+      "python",
+      "requirements.txt",
+      "pyproject.toml"
     ],
     "learning_resources": [
       {
@@ -81,7 +83,8 @@
     "detection_aliases": [
       "java",
       "pom.xml",
-      "build.gradle"
+      "build.gradle",
+      "build.gradle.kts"
     ],
     "learning_resources": [
       {
@@ -98,7 +101,8 @@
     "detection_aliases": [
       "c#",
       "csharp",
-      ".csproj"
+      "*.csproj",
+      "*.sln"
     ],
     "learning_resources": [
       {
@@ -173,7 +177,8 @@
     "name": "SQLAlchemy",
     "category": "framework",
     "detection_aliases": [
-      "sqlalchemy"
+      "sqlalchemy",
+      "flask-sqlalchemy"
     ],
     "learning_resources": [
       {
@@ -225,7 +230,8 @@
     "category": "framework",
     "detection_aliases": [
       "angular",
-      "@angular/core"
+      "@angular/core",
+      "angular.json"
     ],
     "learning_resources": [
       {
@@ -261,7 +267,9 @@
     "category": "framework",
     "detection_aliases": [
       "next",
-      "nextjs"
+      "nextjs",
+      "next.config.js",
+      "next.config.mjs"
     ],
     "learning_resources": [
       {
@@ -313,7 +321,9 @@
     "detection_aliases": [
       "mysql",
       "pymysql",
-      "mysql2"
+      "mysql2",
+      "mysqlclient",
+      "mysql-connector-python"
     ],
     "learning_resources": [
       {
@@ -330,7 +340,9 @@
     "detection_aliases": [
       "mongodb",
       "mongoose",
-      "pymongo"
+      "pymongo",
+      "mongo",
+      "motor"
     ],
     "learning_resources": [
       {
@@ -362,7 +374,9 @@
     "category": "database",
     "detection_aliases": [
       "sqlite",
-      "sqlite3"
+      "sqlite3",
+      "aiosqlite",
+      "better-sqlite3"
     ],
     "learning_resources": [
       {
@@ -380,7 +394,10 @@
       "docker",
       "dockerfile",
       "docker-compose",
-      "compose.yaml"
+      "compose.yaml",
+      "docker-compose.yml",
+      "docker-compose.yaml",
+      "compose.yml"
     ],
     "learning_resources": [
       {
@@ -431,7 +448,7 @@
     "name": "GitHub Actions",
     "category": "tool",
     "detection_aliases": [
-      ".github/workflows",
+      ".github/workflows/",
       "github-actions"
     ],
     "learning_resources": [
@@ -472,7 +489,9 @@
       "kubernetes",
       "k8s",
       "kubectl",
-      "helm"
+      "helm",
+      "k8s/",
+      "chart.yaml"
     ],
     "learning_resources": [
       {
@@ -504,7 +523,8 @@
     "category": "tool",
     "detection_aliases": [
       "pytest",
-      "conftest.py"
+      "conftest.py",
+      "pytest.ini"
     ],
     "learning_resources": [
       {
@@ -538,7 +558,8 @@
     "detection_aliases": [
       "aws",
       "boto3",
-      "aws-sdk"
+      "aws-sdk",
+      "botocore"
     ],
     "learning_resources": [
       {
@@ -554,7 +575,9 @@
     "category": "cloud",
     "detection_aliases": [
       "gcp",
-      "google-cloud"
+      "google-cloud",
+      "google-cloud-storage",
+      "@google-cloud/storage"
     ],
     "learning_resources": [
       {
@@ -570,7 +593,9 @@
     "category": "cloud",
     "detection_aliases": [
       "azure",
-      "@azure"
+      "azure-storage-blob",
+      "@azure/storage-blob",
+      "azure-identity"
     ],
     "learning_resources": [
       {

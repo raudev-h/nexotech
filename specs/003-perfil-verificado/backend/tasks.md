@@ -50,7 +50,7 @@ El 23 nov la rama se rebasó sobre `feat/002-postulaciones-backend` (`1c692da`),
   - Depende de: T-BE-00.04.
   - Hecho cuando: documenta las cinco variables de §10.1 sin valor, con el valor por defecto en el comentario, y `SEED_DEMO_GITHUB_USERNAME` y `SEED_FRONTEND_URL` (fase 8).
 
-- [ ] **T-BE-00.06 · Alias del catálogo**
+- [x] **T-BE-00.06 · Alias del catálogo**
   - RF: RF-F1-02; spec §7.3 (H-11, H-30).
   - Depende de: —.
   - Hecho cuando: en `app/seed/skills.json`, `.csproj` → `*.csproj`, `.github/workflows` → `.github/workflows/`, Docker con los cuatro nombres de compose, y añadidos los nombres comunes que faltan (`mongo` como imagen, `google-cloud-storage`, etc.); las habilidades no detectables (p. ej. `git`) se listan en `plan.md` §7 (JSON no admite comentarios); un test del catálogo comprueba que cada alias tiene una de las tres formas de §7.3 o es un token en minúsculas, y que no hay alias repetidos entre habilidades. La habilidad `gitlab-ci` se queda.
@@ -87,7 +87,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-01.06 · `detect_skills` y la evidencia**
   - RF: RF-F1-02 (CA-F1-02-01 a 05, 08, 09, 10); spec §7.2 a §7.4.
   - Depende de: T-BE-01.02 a T-BE-01.05.
-  - Hecho cuando: con lenguajes (umbral `EVIDENCE_LANGUAGE_MIN_SHARE` como parámetro), rutas, contenidos leídos y el catálogo, devuelve evidencias `(skill, repo, file_path | None, evidence_url, last_activity_at)` sin duplicados (misma habilidad, repo y archivo); el enlace al archivo es `…/blob/<rama>/<ruta>` codificado por segmentos (rama con `/`, ruta con espacios) y el del lenguaje es el repo; una prueba que no cabe en su columna (255/500/1000) se salta; coincidencias exactas, nunca subcadenas; misma entrada → misma salida.
+  - Hecho cuando: con lenguajes (umbral `EVIDENCE_LANGUAGE_MIN_SHARE` como parámetro), rutas, contenidos leídos y el catálogo, devuelve evidencias `(skill, repo, file_path | None, evidence_url, last_activity_at)` sin duplicados (misma habilidad, repo y archivo); el enlace al archivo es `…/blob/<rama>/<ruta>` codificado por segmentos (rama con `/`, ruta con espacios) y el del lenguaje es el repo; una prueba que no cabe en su columna (255/500/1000) se salta; coincidencias exactas, nunca subcadenas; misma entrada → misma salida; el lenguaje `Dockerfile` que informa GitHub no cuenta como lenguaje (spec §7.2), aunque `dockerfile` sea alias de `docker` (que se detecta por el archivo).
 
 - [ ] **T-BE-01.07 · Datos de la demo**
   - RF: CA-F1-02-11; plan §3 (C-04).
