@@ -3,7 +3,7 @@
 Versión 0.1 · 23 de noviembre de 2026 · Raúl
 Ruta en el repo: `specs/003-perfil-verificado/backend/tasks.md`
 
-Fuente: `specs/003-perfil-verificado/backend/plan.md` (v0.2, cerrado) y `specs/003-perfil-verificado/spec.md` (v0.4, sin GitLab; en revisión en `refactor/quitar-gitlab`).
+Fuente: `specs/003-perfil-verificado/backend/plan.md` (v0.2, cerrado) y `specs/003-perfil-verificado/spec.md` (v0.4, sin GitLab, en revisión).
 
 Estado: **aprobadas por Raúl** (23 nov), en ejecución.
 
@@ -15,22 +15,17 @@ Las de `specs/002-postulaciones/backend/tasks.md`, y además:
 - **Hecho cuando** incluye siempre `uv run pytest` y `uv run ruff check --no-cache . && uv run ruff format --no-cache --check .` en verde.
 - **(contrato):** la tarea cambia `/openapi.json` y regenera en su mismo commit `frontend/openapi/openapi.json` y `frontend/src/lib/api/types.gen.ts` (`npm run generate:api`). Si añade una ruta `/v1`, la añade también a `frontend/src/lib/api/contract.test.ts`.
 - Los tests nunca llaman a la red: `FakeGitHubReader` (`tests/fakes.py`) o `httpx.MockTransport`.
-- **Base de test propia:** en este worktree, `TEST_DATABASE_URL` apunta a `nexotech_003_test` en la IP del contenedor (`172.18.0.2:5432`; el puerto 5433 por loopback se cuelga). Los agentes de esta rama no corren pytest a la vez que los de 002 ni que los del refactor.
-- **(espera al refactor):** la tarea toca archivos que el refactor de GitLab (plan §16) también cambia. No se empieza hasta rebasar sobre `refactor/quitar-gitlab` con el código ya sin GitLab.
+- **Base de test propia:** en este worktree, `TEST_DATABASE_URL` apunta a `nexotech_003_test` en la IP del contenedor (`172.18.0.2:5432`; el puerto 5433 por loopback se cuelga). Cada worktree tiene su propia base, así que no choca con 002; dentro de esta rama, el test-writer y el implementer no corren pytest a la vez.
 - **(espera a 002):** necesita una fase de 002 que aún no está en la rama.
 - Flujo por tarea (`.claude/WORKFLOW.md`): test-writer → implementer → code-reviewer → aprobación humana → un commit con el id de la tarea.
 
 ## Orden de arranque
 
-El plan pide rebasar sobre el refactor **antes de la fase 0**. Mientras el refactor no tenga código, se adelantan las tareas que solo crean archivos nuevos o tocan archivos que el refactor no toca:
-
-1. **Ya:** T-BE-00.02, 00.03, 00.04 y la fase 1 entera (funciones puras), y T-BE-00.06 (`skills.json`).
-2. **Tras el refactor:** T-BE-00.01 (migración: el refactor también migra `applications` y las dos cabezas de Alembic chocarían), 00.05 y las fases 2 a 8.
-3. **Tras 002:** las partes marcadas de las fases 5, 9 y 10.
+El 23 nov la rama se rebasó sobre `feat/002-postulaciones-backend` (`1c692da`), que ya incluye el refactor sin GitLab (plan §16) y la migración `d968fa97e96f`. Ya no hay que esperar al refactor: la migración de T-BE-00.01 cuelga de `d968fa97e96f`. Siguen esperando a 002 las partes marcadas de las fases 5, 9 y 10.
 
 ## Fase 0 · Preparación
 
-- [ ] **T-BE-00.01 · Migración y modelo** (espera al refactor)
+- [ ] **T-BE-00.01 · Migración y modelo**
   - RF: RF-F1-06 (CA-F1-06-01, formato); CA-API-40; spec §13.1; plan P-09, §7.1.
   - Depende de: —.
   - Hecho cuando: la migración `add verified profile columns` añade `ownership_challenge_code` (varchar(16) NN, valor por defecto de P-09), `github_ownership_verified_at` con `ck_applications_github_ownership_requires_username` y `analysis_attempts` (NN, 0); `downgrade` lo deshace; el modelo `Application` las declara con `server_default` y `eager_defaults`; `alembic check` limpio; tests: las filas creadas antes del `upgrade` reciben códigos distintos con el formato `xxxx-xxxx-xx` (hex, sin "nexotech"), un `INSERT` en SQL que no nombra las columnas recibe código, y `upgrade → downgrade → upgrade` funciona; la migración entra en la tabla de `data-model.md` §5 en el mismo MR.
@@ -50,10 +45,10 @@ El plan pide rebasar sobre el refactor **antes de la fase 0**. Mientras el refac
   - Depende de: —.
   - Hecho cuando: una función por variable (`ANALYSIS_MAX_REPOSITORIES`, `EVIDENCE_STRONG_MIN_REPOSITORIES`, `EVIDENCE_RECENT_ACTIVITY_MONTHS`, `EVIDENCE_LANGUAGE_MIN_SHARE`, `GITHUB_RATE_LIMIT_RESERVE`) lee el entorno en cada uso, devuelve el valor por defecto si falta o está vacía y lanza `RuntimeError` si no es entero o está fuera de rango (≥ 1; 1–100 para el porcentaje; ≥ 0 para la reserva); test parametrizado, con `GITHUB_RATE_LIMIT_RESERVE=0` válido.
 
-- [ ] **T-BE-00.05 · `.env.example`** (espera al refactor)
+- [ ] **T-BE-00.05 · `.env.example`**
   - RF: spec §10.1; RNF-BE-01; plan P-17.
   - Depende de: T-BE-00.04.
-  - Hecho cuando: documenta las cinco variables de §10.1 sin valor, con el valor por defecto en el comentario, y `SEED_DEMO_GITHUB_USERNAME` y `SEED_FRONTEND_URL` (fase 8). El refactor quita `GITLAB_BASE_URL` del mismo archivo.
+  - Hecho cuando: documenta las cinco variables de §10.1 sin valor, con el valor por defecto en el comentario, y `SEED_DEMO_GITHUB_USERNAME` y `SEED_FRONTEND_URL` (fase 8).
 
 - [ ] **T-BE-00.06 · Alias del catálogo**
   - RF: RF-F1-02; spec §7.3 (H-11, H-30).
@@ -109,7 +104,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-01.08.
   - Hecho cuando: con el estado del análisis, la cuenta (o ninguna), si está verificada, las evidencias detectadas y declaradas y los umbrales, devuelve una estructura interna con `account`, `detected_skills` (ordenadas por categoría y nombre, con `repository_count`, `last_activity_at`, los dos niveles y como mucho 5 pruebas de los repos más recientes) y `declared_only_skills`; `verified_evidence_level` es `null` sin verificar e igual a `evidence_level` verificada; sin `completed` → `detected_skills: []`; sin cuenta → `account: None`; una declarada detectada solo sale en `detected_skills`.
 
-## Fase 2 · Lectura de GitHub (espera al refactor)
+## Fase 2 · Lectura de GitHub
 
 - [ ] **T-BE-02.01 · `GitHubReader`, `GitHubReadError` y el doble**
   - RF: spec §10; plan P-01.
@@ -136,7 +131,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-02.02.
   - Hecho cuando: `get_bio` usa `GET /users/{login}` con el timeout de 002 (`null` → `""`, `404` → `None`); la bio no aparece en ningún log; `get_github_reader` y `GitHubReaderDep` en `api/dependencies.py`, sustituibles con `app.dependency_overrides` (test).
 
-## Fase 3 · Análisis (espera al refactor)
+## Fase 3 · Análisis
 
 - [ ] **T-BE-03.01 · Reclamar**
   - RF: spec §6.1; plan P-06, §7.2.
@@ -168,7 +163,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-03.05.
   - Hecho cuando: un INFO con id, duración, peticiones, repos y archivos saltados, sin usuario, repos ni rutas; `on_analysis_completed` se llama tras el `commit` solo con `completed`; si lanza, el análisis sigue `completed` y el error va al log sin datos del candidato.
 
-## Fase 4 · Lanzador y barrido (espera al refactor)
+## Fase 4 · Lanzador y barrido
 
 - [ ] **T-BE-04.01 · `AnalysisLauncher`**
   - RF: CA-F1-01-18; spec §6.2; plan P-05.
@@ -192,7 +187,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 5 · Perfil en las respuestas
 
-- [ ] **T-BE-05.01 · Cargar todas las evidencias** (espera al refactor)
+- [ ] **T-BE-05.01 · Cargar todas las evidencias**
   - RF: plan P-14; spec §21.
   - Depende de: T-BE-01.09, T-BE-00.01.
   - Hecho cuando: `_with_detail_relations()` carga todas las evidencias con su habilidad (`selectinload`); `declared_skills` del seguimiento y del detalle sigue con solo las declaradas (test); sin N+1 (número de consultas fijo con 1 y con 20 evidencias).
@@ -236,7 +231,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-00.03.
   - Hecho cuando: segunda instancia de `LoginRateLimiter` (5 en 10 min, bloqueo 10 min, clave `(str(id), "ownership")`) con su getter y un fixture `autouse` que la limpia; la sexta comprobación → `TooManyOwnershipChecksException`; el bloqueo de 10 min sale de una constante y un test comprueba que el mensaje de la excepción la cita (revisión de T-BE-00.03).
 
-- [ ] **T-BE-07.02 · `ownership.verify` en el servicio** (espera al refactor)
+- [ ] **T-BE-07.02 · `ownership.verify` en el servicio**
   - RF: CA-F1-06-02, 03, 04, 05, 07, 10; spec §8.2, §8.3.
   - Depende de: T-BE-07.01, T-BE-02.05, T-BE-00.01.
   - Hecho cuando: sigue el orden de §8.2 (token → sin cuenta `409` → límite → ya verificada `200` sin llamar → bio); bio con el código → `verify_ownership` (solo si la fecha es `NULL`) y `verified`; sin código → `code_not_found`; usuario inexistente → `user_not_found`; no se pudo leer → `503 code_host_unavailable`; los pasos que no llaman a GitHub no cuentan para el límite; verificar una postulación deja `not_verified` otra con la misma cuenta; la bio no se guarda ni sale en el log.

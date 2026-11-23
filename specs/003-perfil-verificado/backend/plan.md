@@ -3,13 +3,13 @@
 Versión 0.2 · 23 de noviembre de 2026 · Raúl
 Ruta en el repo: `specs/003-perfil-verificado/backend/plan.md`
 
-Estado: **cerrado** (23 nov, Raúl). La spec v0.3 está aprobada e integrada en `main` (MR !35, 77dd71c). **Este plan ya es solo de GitHub**: GitLab sale del MVP (decisión del 23 nov, sección 4), lo que pide una v0.4 de la spec y un refactor previo (sección 16). Queda pendiente la parte de Aniel de C-04.
+Estado: **cerrado** (23 nov, Raúl). La spec v0.3 está aprobada e integrada en `main` (MR !35, 77dd71c). **Este plan ya es solo de GitHub**: GitLab sale del MVP (decisión del 23 nov, sección 4), lo que pide una v0.4 de la spec y un refactor previo (sección 16). C-04 está hecho (sección 3).
 
 Fuente: `specs/003-perfil-verificado/spec.md` (v0.3, aprobada), su revisión QA (`archive/findings-r1.md`) y los cambios de la v0.4 de la sección 4. Precedencia: constitución → `docs/producto.md` y RNF → spec → este plan. Si algo del plan contradice la spec, manda la spec.
 
 Sigue los patrones de 002 (`specs/002-postulaciones/backend/plan.md`) y cita el precedente en cada decisión.
 
-**Rama:** `feat/003-perfil-verificado-backend`, sacada hoy de `feat/002-postulaciones-backend` (b591b8a, fase 3 de 002 hecha), porque F1 amplía su código. **Antes de escribir código se rebasa sobre la rama del refactor de la sección 16**, y sobre `main` cuando 002 y el refactor se integren. La sección 12 marca qué fases esperan a 002.
+**Rama:** `feat/003-perfil-verificado-backend`, sacada hoy de `feat/002-postulaciones-backend` (b591b8a, fase 3 de 002 hecha), porque F1 amplía su código. **Rebasada el 23 nov sobre `feat/002-postulaciones-backend` (`1c692da`)**, que ya incluye el refactor de la sección 16 y la migración `d968fa97e96f`; se rebasará sobre `main` cuando 002 se integre. La sección 12 marca qué fases esperan a 002.
 
 ## 1. Alcance
 
@@ -59,7 +59,7 @@ La spec las deja al plan (§8.2 y §10). El 22 nov se comprobó con el lector we
 | C-01 | El token *fine-grained* funciona con la API GraphQL | `! curl -s -H "Authorization: bearer $GITHUB_TOKEN" -X POST https://api.github.com/graphql -d '{"query":"{ user(login:\"<usuario>\") { pinnedItems(first:6) { totalCount } } }"}'` con el token en la variable, sin escribirlo en la línea | Sin fijados en GitHub (solo los recientes). Se anota en la spec como limitación; no hace falta otro token | **Confirmado** (23 nov, desde el terminal con el token del `.env`). `user(login:)` devuelve `pinnedItems` de un usuario ajeno con `nameWithOwner`, `owner`, `isFork`, `isArchived`, `pushedAt` y `defaultBranchRef`. Un usuario inexistente da `200` con `errors[].type = NOT_FOUND` (P-11) |
 | C-02 | GitLab tiene repos fijados en su API | Buscarlo en la documentación de la API de usuarios y proyectos | GitLab usa solo los recientes (spec §10) | **Ya no aplica.** No existe, hasta donde se pudo leer: las páginas de la API de usuarios y de proyectos no mencionan proyectos fijados (la de proyectos no se leyó entera). GitLab usa solo los recientes |
 | C-03 | Qué endpoint de GitLab devuelve `bio` | `curl -s "https://gitlab.com/api/v4/users?username=<usuario>"` y, si no trae `bio`, `curl -s https://gitlab.com/api/v4/users/<id>` | Si hace falta `/users/{id}`, la verificación de GitLab cuesta 2 peticiones | **Ninguno, sin token** (23 nov, desde el terminal). `users?username=` no trae `bio`; `/users/{id}` responde `403 Not authorized` sin autenticar para cualquier usuario (probados id 1 y 444), y GraphQL `user { bio }` también lo deniega. Sí son públicos `/users/{usuario}/projects`, `/users/{usuario}/status`, lenguajes, árbol y archivos. **Es el motivo de que GitLab salga del MVP** (sección 4) |
-| C-04 | Las cuentas de la demo tienen sus repos fijados | Raúl y Aniel fijan los repos a enseñar | Sin esto no se puede preparar el fixture de CA-F1-02-11 (fase 1) | **Raúl, hecho** (`raudev-h`, 6 fijados, comprobado el 23 nov). Aniel, pendiente |
+| C-04 | Las cuentas de la demo tienen sus repos fijados | Raúl y Aniel fijan los repos a enseñar | Sin esto no se puede preparar el fixture de CA-F1-02-11 (fase 1) | **Hecho** (comprobado el 23 nov por GraphQL). Raúl: `raudev-h`, 6 fijados. Aniel: `printaniel`, 1 fijado (`printaniel/restaurante-pedidos-api`, propio y no fork) |
 
 ## 4. Preguntas sobre la spec
 
