@@ -54,113 +54,113 @@ Fuente: `specs/003-perfil-verificado/frontend/plan.md` (v0.1) y `specs/003-perfi
 
 ## Fase 1 · Contrato y acceso a la API ⛔
 
-- [ ] **T-FE-34 · Regenerar tipos desde el contrato real** ⛔
+- [x] **T-FE-34 · Regenerar tipos desde el contrato real** ⛔
   - RF: transversal, constitución XI; apoyo a RF-F1-01, RF-F1-04, RF-F1-06.
   - Depende de: `backend/plan.md` aprobado y `frontend/openapi/openapi.json` actualizado.
   - Hecho cuando: `npm run generate:api` incluye `ownership_challenge_code`, los campos de análisis, `verified_profile`, `ownership_check` y los dos endpoints nuevos; una segunda ejecución no produce diff y `tsc -b` pasa.
 
-- [ ] **T-FE-35 · Frontera `wire.ts` del perfil y los campos aditivos** ⛔
+- [x] **T-FE-35 · Frontera `wire.ts` del perfil y los campos aditivos** ⛔
   - RF: RF-B-08, RF-B-09, RF-F1-04 (CA-F1-04-04, 05), RF-F1-06.
   - Depende de: T-FE-34.
   - Hecho cuando: un test de `wire.ts` mapea las dos formas de `verified_profile`, `ownership_check` y `analysis_*` a dominio `camelCase`, y el tipo del candidato no expone usuarios, fechas de verificación ni `evidence`.
 
-- [ ] **T-FE-36 · Handlers MSW y fixtures de los dos endpoints** ⛔
+- [x] **T-FE-36 · Handlers MSW y fixtures de los dos endpoints** ⛔
   - RF: transversal; da soporte a RF-F1-01, RF-F1-04, RF-F1-06.
   - Depende de: T-FE-34, T-FE-35.
   - Hecho cuando: MSW responde la verificación y el relanzamiento con las formas de la spec §11.4 y los casos `200`, `202`, `404`, `409`, `429` y `503`, usando solo tipos generados y sin llamadas de red reales.
 
-- [ ] **T-FE-37 · Llamada de verificación de propiedad** ⛔
+- [x] **T-FE-37 · Llamada de verificación de propiedad** ⛔
   - RF: RF-F1-06 (CA-F1-06-03, CA-F1-06-05).
   - Depende de: T-FE-34, T-FE-35, T-FE-36.
   - Hecho cuando: un test con MSW comprueba que `verifyOwnershipRequest` envía `X-Tracking-Token` sin sesión, que el token no aparece en la URL y que devuelve `ownershipCheck` tal cual llegó.
 
-- [ ] **T-FE-38 · Llamada de relanzamiento del análisis** ⛔
+- [x] **T-FE-38 · Llamada de relanzamiento del análisis** ⛔
   - RF: RF-F1-01 (CA-F1-01-12, CA-F1-01-13).
   - Depende de: T-FE-34, T-FE-35, T-FE-36.
   - Hecho cuando: un test con MSW comprueba que `relaunchAnalysisRequest` envía `Bearer`, recibe el detalle del `202` y no expone el código de error como texto visible.
 
 ## Fase 2 · Vista compartida `features/verified-profile`
 
-- [ ] **T-FE-39 · `VerifiedProfileView` para el candidato**
+- [x] **T-FE-39 · `VerifiedProfileView` para el candidato**
   - RF: RF-F1-04 (CA-F1-04-04, 05), RF-F1-06, RF-F1-07 (CA-F1-07-03, 04).
   - Depende de: T-FE-28, T-FE-29, T-FE-35.
   - Hecho cuando: un test de render con datos del panel comprueba que no aparecen usuarios, nombres de repo, enlaces ni fechas de verificación, y que las declaradas sin detectar van en su bloque.
 
-- [ ] **T-FE-40 · `VerifiedProfileView` para el reclutador y lista de pruebas**
+- [x] **T-FE-40 · `VerifiedProfileView` para el reclutador y lista de pruebas**
   - RF: RF-F1-02, RF-F1-03, RF-F1-04 (CA-F1-04-01, 08, 10).
   - Depende de: T-FE-28, T-FE-39.
   - Hecho cuando: un test con 6 evidencias muestra como máximo 5, cada enlace con `target="_blank"` y `rel="noopener noreferrer"`, los dos niveles y la marca de cuenta sin verificar; nunca aparece "no sabe".
 
-- [ ] **T-FE-41 · Badge de estado y motivo del análisis**
+- [x] **T-FE-41 · Badge de estado y motivo del análisis**
   - RF: RF-F1-01 (CA-F1-04-02), RF-F1-04.
   - Depende de: T-FE-28.
   - Hecho cuando: un test parametrizado muestra los 5 estados con texto traducido y, solo con `failed`, su `AnalysisError`; con `pending`/`running` no se pinta un perfil vacío.
 
-- [ ] **T-FE-42 · Botón de relanzar (presentación)**
+- [x] **T-FE-42 · Botón de relanzar (presentación)**
   - RF: RF-F1-01 (CA-F1-04-09).
   - Depende de: T-FE-28, T-FE-33.
   - Hecho cuando: un test de componente renderiza el botón solo con `failed`, lo deshabilita mientras envía y no lo renderiza con `completed`, `not_applicable`, `pending` ni `running`.
 
 ## Fase 3 · Candidato: formulario, confirmación y seguimiento
 
-- [ ] **T-FE-43 · Código de verificación en la confirmación**
+- [x] **T-FE-43 · Código de verificación en la confirmación**
   - RF: RF-F1-06 (CA-F1-06-01, 11).
   - Depende de: T-FE-31, T-FE-35.
   - Hecho cuando: un test con una `201` que trae código muestra los grupos, el botón de copiar y el anuncio; sin cuentas no aparece nada y el código no queda en la URL ni en almacenamiento.
 
-- [ ] **T-FE-44 · Seguimiento: estado del análisis y perfil**
+- [x] **T-FE-44 · Seguimiento: estado del análisis y perfil**
   - RF: RF-B-08, RF-F1-01, RF-F1-04 (CA-F1-04-02, 05).
   - Depende de: T-FE-35, T-FE-36, T-FE-39, T-FE-41.
   - Hecho cuando: tests con `pending`, `failed` y `completed` muestran estado o perfil según corresponda, sin campos del reclutador y sin romperse con un `verified_profile` vacío.
 
-- [ ] **T-FE-45 · Bloque de verificación en el seguimiento**
+- [x] **T-FE-45 · Bloque de verificación en el seguimiento**
   - RF: RF-F1-06 (CA-F1-06-01, 09, 11).
   - Depende de: T-FE-28, T-FE-31, T-FE-37, T-FE-43.
   - Hecho cuando: un test pulsa "verificar", comprueba la cabecera `X-Tracking-Token`, pinta el código y los avisos, y actualiza el estado de cada cuenta con la respuesta sin recargar la página.
 
-- [ ] **T-FE-46 · Resultados parciales por cuenta**
+- [x] **T-FE-46 · Resultados parciales por cuenta**
   - RF: RF-F1-06 (CA-F1-06-03, 05).
   - Depende de: T-FE-45.
   - Hecho cuando: un test con `verified` en GitHub y `code_not_found` en GitLab muestra ambos mensajes junto a su cuenta; con todas verificadas no se repite ninguna comprobación que llame al proveedor.
 
-- [ ] **T-FE-47 · Límites y errores de la verificación**
+- [x] **T-FE-47 · Límites y errores de la verificación**
   - RF: RF-F1-06 (CA-F1-06-06), RF-B-08.
   - Depende de: T-FE-33, T-FE-45.
   - Hecho cuando: tests de `429` muestran la espera de 10 minutos y deshabilitan el botón sin reintentos; `503` ofrece reintento manual; `404` muestra "enlace no válido" sin botón de reintento.
 
-- [ ] **T-FE-48 · Sondeo del análisis en el seguimiento**
+- [x] **T-FE-48 · Sondeo del análisis en el seguimiento**
   - RF: RF-F1-01, RF-F1-04 (CA-F1-04-07).
   - Depende de: T-FE-30, T-FE-44.
   - Hecho cuando: un test con relojes falsos registra una petición cada 5 s en `pending`, ninguna tras `completed` y una opción de recargar a los 2 minutos; la verificación de cuentas nunca se sondea sola.
 
-- [ ] **T-FE-49 · Nivel con cuentas verificadas tras verificar**
+- [x] **T-FE-49 · Nivel con cuentas verificadas tras verificar**
   - RF: RF-F1-03 (CA-F1-03-04), RF-F1-04 (CA-F1-04-08).
   - Depende de: T-FE-40, T-FE-45.
   - Hecho cuando: un test cambia el fixture tras la verificación y comprueba que un nuevo `GET` del seguimiento pinta el `verifiedEvidenceLevel` devuelto y quita la marca de dependencia cuando ya coincide.
 
 ## Fase 4 · Panel del reclutador
 
-- [ ] **T-FE-50 · Estado del análisis en el listado**
+- [x] **T-FE-50 · Estado del análisis en el listado**
   - RF: RF-B-09, RF-F1-01 (CA-F1-04-03).
   - Depende de: T-FE-35, T-FE-36, T-FE-41.
   - Hecho cuando: un test de `ApplicationRow` muestra el badge de `analysisStatus` en cada fila y no pide el perfil completo.
 
-- [ ] **T-FE-51 · Perfil completo en el detalle**
+- [x] **T-FE-51 · Perfil completo en el detalle**
   - RF: RF-F1-02, RF-F1-04 (CA-F1-04-01, 04, 08), RF-F1-06 (CA-F1-06-09).
   - Depende de: T-FE-35, T-FE-40, T-FE-41.
   - Hecho cuando: un test del detalle muestra cuentas verificadas/no verificadas, niveles, pruebas y declaradas aparte; con `pending`/`running`/`failed` muestra el estado en lugar de un perfil vacío.
 
-- [ ] **T-FE-52 · Relanzar un análisis fallido**
+- [x] **T-FE-52 · Relanzar un análisis fallido**
   - RF: RF-F1-01 (CA-F1-01-12, CA-F1-04-09).
   - Depende de: T-FE-36, T-FE-38, T-FE-42.
   - Hecho cuando: un test con `failed` envía `POST …/analysis` con sesión, pinta el detalle `running` del `202` y un doble clic no genera dos peticiones.
 
-- [ ] **T-FE-53 · Conflicto y no encontrado al relanzar**
+- [x] **T-FE-53 · Conflicto y no encontrado al relanzar**
   - RF: RF-F1-01 (CA-F1-01-13, CA-API-36).
   - Depende de: T-FE-33, T-FE-52.
   - Hecho cuando: un test de `409 analysis_not_relaunchable` recarga el detalle y avisa con texto traducido; un `404 application_not_found` muestra no encontrada; el `message` del servidor no aparece.
 
-- [ ] **T-FE-54 · Sondeo del análisis en el detalle del panel**
+- [x] **T-FE-54 · Sondeo del análisis en el detalle del panel**
   - RF: RF-F1-01, RF-F1-04 (CA-F1-04-07); RF-F1-06 (D-FE-38).
   - Depende de: T-FE-30, T-FE-51.
   - Hecho cuando: un test con relojes falsos sondea cada 5 s solo en `pending`/`running`, para al terminar o a los 2 minutos, y no incluye ninguna petición de verificación de propiedad.
