@@ -204,7 +204,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 - [ ] **T-BE-06.03 · Cambio de etapa a la vez**
   - RF: RF-B-09 (CA-B-09-05).
   - Depende de: T-BE-06.01.
-  - Hecho cuando: dos `/stage` a la vez sobre la misma postulación dan un `200` y un `409 invalid_stage_transition`, nunca `500`.
+  - Hecho cuando: dos `/stage` a la vez sobre la misma postulación dan un `200` y un `409 invalid_stage_transition`, nunca `500`. Las dos piden la misma etapa (p. ej. `interview`): con destinos crecientes las dos dan `200` legítimamente (revisión de la fase 5).
 
 - [ ] **T-BE-06.04 · Logs sin datos del candidato**
   - RF: RNF-BE-29; CA-API-34; spec §12.
@@ -216,7 +216,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 - [ ] **T-BE-07.01 · Contrato y aviso al frontend**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: todas las anteriores.
-  - Hecho cuando: las rutas nuevas declaran modelo de respuesta y `ErrorResponse` en sus errores; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de rutas, esquemas y códigos (plan §6 y §10) para su plan del frontend; el aviso incluye que el esquema de `ApplicationCreate` publica `minLength` en `github_username`/`gitlab_username` aunque la API acepta `""` como `null` (CA-API-24), por si el formulario valida contra el esquema (revisión de T-BE-02.07), y que el tipo generado marca `declared_skill_ids` y `repo_analysis_consent` como obligatorios (tienen valor por defecto), así que el formulario debe enviarlos siempre (revisión de la fase 2); y que desde T-BE-03.03 todas las respuestas de `/v1` llevan `Cache-Control: no-store` por defecto, también las de 001 (`/v1/skills`, `/v1/job-openings`), así que el navegador ya no las cachea (plan, fila "Caché"). También, que `RejectRequest` no publica `uniqueItems` en `reasons` aunque la API rechaza los repetidos (`duplicate_value`), y que el `maxLength` de `internal_note` se aplica después de recortar los espacios (revisión de T-BE-05.04).
+  - Hecho cuando: las rutas nuevas declaran modelo de respuesta y `ErrorResponse` en sus errores; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de rutas, esquemas y códigos (plan §6 y §10) para su plan del frontend; el aviso incluye que el esquema de `ApplicationCreate` publica `minLength` en `github_username` aunque la API acepta `""` como `null` (CA-API-24), por si el formulario valida contra el esquema (revisión de T-BE-02.07), y que el tipo generado marca `declared_skill_ids` y `repo_analysis_consent` como obligatorios (tienen valor por defecto), así que el formulario debe enviarlos siempre (revisión de la fase 2); y que desde T-BE-03.03 todas las respuestas de `/v1` llevan `Cache-Control: no-store` por defecto, también las de 001 (`/v1/skills`, `/v1/job-openings`), así que el navegador ya no las cachea (plan, fila "Caché"). También, que `RejectRequest` no publica `uniqueItems` en `reasons` aunque la API rechaza los repetidos (`duplicate_value`), y que el `maxLength` de `internal_note` se aplica después de recortar los espacios (revisión de T-BE-05.04).
 
 - [ ] **T-BE-07.02 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25.

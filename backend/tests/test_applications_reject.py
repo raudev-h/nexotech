@@ -20,6 +20,7 @@ from app.core.exceptions import (
 )
 from app.models import Application
 from app.models.enums import ApplicationStage as Stage
+from app.models.enums import JobOpeningStatus
 from app.schemas.applications import RejectRequest
 from app.services import applications as applications_service
 from tests.helpers import (
@@ -137,7 +138,7 @@ async def test_reject_works_with_a_closed_job_opening(db_session, recruiter, ski
     )
 
     assert result.stage == Stage.REJECTED
-    assert result.job_opening.status == closed.status
+    assert result.job_opening.status == JobOpeningStatus.CLOSED
 
 
 async def test_rejecting_twice_raises_409_and_keeps_the_first_rejection(
@@ -186,9 +187,8 @@ async def test_rejecting_an_already_rejected_row_locks_before_deciding(
     assert any("FOR UPDATE OF applications" in s for s in statements)
 
 
-@pytest.mark.parametrize("reasons", [[]])
 async def test_reject_without_reasons_raises_rejection_reason_required(
-    db_session, opening, reasons
+    db_session, opening
 ):
     # plan P-06 · spec 002 §11 · CA-F6-01-02
     application = await add_application(db_session, opening.id)
@@ -196,7 +196,7 @@ async def test_reject_without_reasons_raises_rejection_reason_required(
 
     with pytest.raises(RejectionReasonRequiredException) as error:
         await applications_service.reject(
-            db_session, str(application_id), reject_body(reasons, SECRET_NOTE)
+            db_session, str(application_id), reject_body([], SECRET_NOTE)
         )
 
     assert error.value.status_code == 422

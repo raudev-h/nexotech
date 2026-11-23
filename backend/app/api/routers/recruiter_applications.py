@@ -74,7 +74,7 @@ async def change_application_stage(
     body: StageChangeRequest,
     session: SessionDep,
 ) -> ApplicationDetail:
-    """Moves the application forward in the pipeline; skipping stages is allowed (RF-B-09)."""
+    """Moves the application forward; skipping stages is allowed (RF-B-09, RF-F3-04)."""
     application = await applications_service.change_stage(
         session, application_id, ApplicationStage(body.stage)
     )
@@ -90,6 +90,6 @@ async def reject_application(
     body: RejectRequest,
     session: SessionDep,
 ) -> ApplicationDetail:
-    """Rejects the application from any active stage with at least one reason and an optional internal note; rejected is final (RF-F6-01)."""
+    """Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01)."""
     application = await applications_service.reject(session, application_id, body)
     return ApplicationDetail.from_model(application)

@@ -341,7 +341,7 @@ export interface paths {
         put?: never;
         /**
          * Change Application Stage
-         * @description Moves the application forward in the pipeline; skipping stages is allowed (RF-B-09).
+         * @description Moves the application forward; skipping stages is allowed (RF-B-09, RF-F3-04).
          */
         post: operations["change_application_stage_v1_recruiter_applications__application_id__stage_post"];
         delete?: never;
@@ -361,7 +361,7 @@ export interface paths {
         put?: never;
         /**
          * Reject Application
-         * @description Rejects the application from any active stage with at least one reason and an optional internal note; rejected is final (RF-F6-01).
+         * @description Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01).
          */
         post: operations["reject_application_v1_recruiter_applications__application_id__reject_post"];
         delete?: never;

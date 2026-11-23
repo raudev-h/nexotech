@@ -141,3 +141,22 @@ def count_statements(session) -> Iterator[list[str]]:
         yield statements
     finally:
         event.remove(sync_engine, "before_cursor_execute", capture)
+
+
+MISSING_ID = "00000000-0000-4000-8000-000000000000"
+
+DETAIL_KEYS = {
+    "id",
+    "job_opening",
+    "candidate_name",
+    "candidate_email",
+    "github_username",
+    "repo_analysis_consent",
+    "preferred_language",
+    "stage",
+    "declared_skills",
+    "rejection_reasons",
+    "rejection_internal_note",
+    "created_at",
+    "updated_at",
+}

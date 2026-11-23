@@ -19,6 +19,8 @@ from app.models.enums import (
     RejectionReason,
 )
 from tests.helpers import (
+    DETAIL_KEYS,
+    MISSING_ID,
     add_application,
     closed_opening,
     create,
@@ -26,7 +28,6 @@ from tests.helpers import (
 )
 
 # Fixed, not uuid4(): see tests/test_job_openings.py.
-MISSING_ID = "00000000-0000-4000-8000-000000000000"
 ITEM_KEYS = {
     "id",
     "candidate_name",
@@ -268,22 +269,6 @@ def test_openapi_application_summary_has_no_email():
 
 
 # === T-BE-04.03 · GET /v1/recruiter/applications/{id} =================================
-
-DETAIL_KEYS = {
-    "id",
-    "job_opening",
-    "candidate_name",
-    "candidate_email",
-    "github_username",
-    "repo_analysis_consent",
-    "preferred_language",
-    "stage",
-    "declared_skills",
-    "rejection_reasons",
-    "rejection_internal_note",
-    "created_at",
-    "updated_at",
-}
 
 
 def detail_url(application_id) -> str:

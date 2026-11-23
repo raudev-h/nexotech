@@ -14,8 +14,13 @@ from sqlalchemy import select, update
 from app.main import app
 from app.models import Application
 from app.models.enums import ApplicationStage as Stage
-from tests.helpers import add_application, closed_opening, published_opening
-from tests.test_recruiter_applications import DETAIL_KEYS, MISSING_ID
+from tests.helpers import (
+    DETAIL_KEYS,
+    MISSING_ID,
+    add_application,
+    closed_opening,
+    published_opening,
+)
 
 STAGE_PATH = "/v1/recruiter/applications/{application_id}/stage"
 

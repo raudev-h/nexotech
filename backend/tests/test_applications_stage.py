@@ -16,6 +16,7 @@ from app.core.exceptions import (
 )
 from app.models import Application
 from app.models.enums import ApplicationStage as Stage
+from app.models.enums import JobOpeningStatus
 from app.services import applications as applications_service
 from tests.helpers import (
     add_application,
@@ -204,7 +205,7 @@ async def test_change_stage_works_with_a_closed_job_opening(
     )
 
     assert result.stage == Stage.INTERVIEW
-    assert result.job_opening.status == closed.status
+    assert result.job_opening.status == JobOpeningStatus.CLOSED
 
 
 async def test_change_stage_sets_updated_at_after_created_at(db_session, opening):

@@ -14,8 +14,13 @@ from app.main import app
 from app.models import Application
 from app.models.enums import ApplicationStage as Stage
 from app.services import applications as applications_service
-from tests.helpers import add_application, closed_opening, published_opening
-from tests.test_recruiter_applications import DETAIL_KEYS, MISSING_ID
+from tests.helpers import (
+    DETAIL_KEYS,
+    MISSING_ID,
+    add_application,
+    closed_opening,
+    published_opening,
+)
 
 REJECT_PATH = "/v1/recruiter/applications/{application_id}/reject"
 SECRET_NOTE = "nota interna secreta"
