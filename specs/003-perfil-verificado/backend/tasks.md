@@ -64,7 +64,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: —.
   - Hecho cuando: `core/ports.py` define `RepositoryInfo` (`full_name`, `url`, `default_branch`, `last_activity_at`, `is_fork`, `is_archived`, `owner`), `TreeEntry` (`path`, `is_file`, `size_bytes | None`) y `LanguageShares`; son inmutables (test).
 
-- [ ] **T-BE-01.02 · `select_repositories`**
+- [x] **T-BE-01.02 · `select_repositories`**
   - RF: RF-F1-01 (CA-F1-01-03); CA-F1-02-10; spec §7.1 (H-06, H-29).
   - Depende de: T-BE-01.01.
   - Hecho cuando: recibe listado, fijados, usuario y máximo; descarta forks, archivados y ajenos (`owner` distinto del usuario, sin distinguir mayúsculas); primero los fijados en su orden, luego por `last_activity_at` desc con desempate por `full_name`, sin repetir, hasta el máximo; tabla de casos y un test de determinismo (misma entrada en otro orden → misma salida).
