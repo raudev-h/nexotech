@@ -45,7 +45,7 @@ El plan pide rebasar sobre el refactor **antes de la fase 0**. Mientras el refac
   - Depende de: —.
   - Hecho cuando: `core/exceptions.py` define `AnalysisNotRelaunchableException` (409 `analysis_not_relaunchable`), `ApplicationHasNoAccountsException` (409 `application_has_no_accounts`) y `TooManyOwnershipChecksException` (429 `too_many_ownership_checks`); entran en el test parametrizado de excepciones.
 
-- [ ] **T-BE-00.04 · `analysis_settings.py`**
+- [x] **T-BE-00.04 · `analysis_settings.py`**
   - RF: spec §10.1; CA-API-41; plan P-15.
   - Depende de: —.
   - Hecho cuando: una función por variable (`ANALYSIS_MAX_REPOSITORIES`, `EVIDENCE_STRONG_MIN_REPOSITORIES`, `EVIDENCE_RECENT_ACTIVITY_MONTHS`, `EVIDENCE_LANGUAGE_MIN_SHARE`, `GITHUB_RATE_LIMIT_RESERVE`) lee el entorno en cada uso, devuelve el valor por defecto si falta o está vacía y lanza `RuntimeError` si no es entero o está fuera de rango (≥ 1; 1–100 para el porcentaje; ≥ 0 para la reserva); test parametrizado, con `GITHUB_RATE_LIMIT_RESERVE=0` válido.
