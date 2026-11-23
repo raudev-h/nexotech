@@ -191,7 +191,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 ## Fase 6 · Concurrencia y logs
 
-- [ ] **T-BE-06.01 · Fixture `committed_client`**
+- [x] **T-BE-06.01 · Fixture `committed_client`**
   - RF: RNF-BE-19 (P-11).
   - Depende de: T-BE-05.04.
   - Hecho cuando: el fixture usa un engine propio sobre la base `_test`, una sesión por petición con commits reales y `TRUNCATE` de las tablas de datos al terminar; un test comprueba que una fila escrita por una petición la ve otra y que el siguiente test empieza vacío.
