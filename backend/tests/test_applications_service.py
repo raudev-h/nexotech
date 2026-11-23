@@ -12,6 +12,7 @@ import logging
 import re
 import time
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import delete, func, select
@@ -37,7 +38,7 @@ from app.models.enums import (
     PreferredLanguage,
 )
 from app.repositories import skills as skills_repository
-from app.schemas.applications import ApplicationCreate
+from app.schemas.applications import ApplicationCreate, CandidateVisibleStage
 from app.services import applications as applications_service
 from tests.fakes import FakeCodeHostVerifier
 from tests.helpers import add_application, closed_opening, create, published_opening
@@ -1865,3 +1866,57 @@ async def test_a_cancelled_on_application_created_is_not_swallowed(
     monkeypatch.setattr(applications_service, "on_application_created", cancelled)
     with pytest.raises(asyncio.CancelledError):
         await apply_ok(db_session, recruiter, skills, **GH_OK)
+
+
+# --- candidate_visible_stage (T-BE-03.01): pure, no database ---
+
+
+def test_candidate_visible_stage_has_exactly_three_values():
+    # spec 002-postulaciones §8.1, CA-B-08-04
+    assert {stage.value for stage in CandidateVisibleStage} == {
+        "received",
+        "in_review",
+        "rejected",
+    }
+
+
+VISIBLE_STAGE_CASES = [
+    (ApplicationStage.RECEIVED, False, "received"),
+    (ApplicationStage.IN_REVIEW, False, "in_review"),
+    (ApplicationStage.INTERVIEW, False, "in_review"),
+    (ApplicationStage.OFFER, False, "in_review"),
+    (ApplicationStage.REJECTED, False, "in_review"),
+    (ApplicationStage.REJECTED, True, "rejected"),
+]
+
+
+def test_candidate_visible_stage_table_covers_every_application_stage():
+    # spec 002-postulaciones §8.1: a new stage must get a row
+    assert {case[0] for case in VISIBLE_STAGE_CASES} == set(ApplicationStage)
+
+
+@pytest.mark.parametrize(
+    ("stage", "feedback_published", "expected"),
+    VISIBLE_STAGE_CASES,
+    ids=[
+        "received",
+        "in_review",
+        "interview",
+        "offer",
+        "rejected_feedback_unpublished",
+        "rejected_feedback_published",
+    ],
+)
+def test_candidate_visible_stage_follows_the_section_8_1_table(
+    stage, feedback_published, expected
+):
+    # spec 002-postulaciones §8.1, CA-B-08-04
+    application = Application(
+        stage=stage,
+        feedback_published_at=datetime.now(UTC) if feedback_published else None,
+    )
+
+    result = applications_service.candidate_visible_stage(application)
+
+    assert result == CandidateVisibleStage(expected)
+    assert isinstance(result, CandidateVisibleStage)

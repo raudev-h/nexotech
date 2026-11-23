@@ -31,7 +31,7 @@ from app.models.enums import (
 )
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
-from app.schemas.applications import ApplicationCreate
+from app.schemas.applications import ApplicationCreate, CandidateVisibleStage
 from app.services import job_openings as job_openings_service
 
 MAX_DECLARED_SKILLS = 15
@@ -141,6 +141,22 @@ def _violated_constraint(error: IntegrityError) -> str | None:
     """Constraint name from the asyncpg exception that SQLAlchemy's adapter
     keeps in ``orig.orig`` (the adapter itself has no ``constraint_name``)."""
     return getattr(getattr(error.orig, "orig", None), "constraint_name", None)
+
+
+def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
+    """Stage shown to the candidate (spec 002 §8.1, CA-B-08-04).
+
+    A rejection is not visible until its feedback is published, so the
+    candidate does not learn it before the explanation arrives.
+    """
+    if application.stage == ApplicationStage.RECEIVED:
+        return CandidateVisibleStage.RECEIVED
+    if (
+        application.stage == ApplicationStage.REJECTED
+        and application.feedback_published_at is not None
+    ):
+        return CandidateVisibleStage.REJECTED
+    return CandidateVisibleStage.IN_REVIEW
 
 
 async def on_application_created(application_id: uuid.UUID) -> None:

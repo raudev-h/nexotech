@@ -8,6 +8,7 @@ exist, accounts that exist, job opening status) live in
 """
 
 import uuid
+from enum import StrEnum
 from typing import Annotated, Self
 
 from pydantic import (
@@ -29,6 +30,14 @@ CANDIDATE_EMAIL_MAX_LENGTH = 254
 GITHUB_USERNAME_MAX_LENGTH = 39
 GITLAB_USERNAME_MIN_LENGTH = 2
 GITLAB_USERNAME_MAX_LENGTH = 255
+
+
+class CandidateVisibleStage(StrEnum):
+    """Stage as the candidate sees it (spec 002 §8.1). Derived, never stored."""
+
+    RECEIVED = "received"
+    IN_REVIEW = "in_review"
+    REJECTED = "rejected"
 
 
 def _empty_string_to_none(value: object) -> object:

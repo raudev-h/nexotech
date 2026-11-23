@@ -14,7 +14,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 - `[ ]` pendiente · `[x]` hecha.
 - **RF**: requisito funcional y criterios `CA` de `spec.md` que cubre.
 - **Hecho cuando**: condición verificable. Siempre incluye `uv run pytest` y `uv run ruff check . && uv run ruff format --check .` en verde.
-- **Contrato:** toda tarea que cambie `/openapi.json` (rutas, esquemas o docstrings de routers) regenera en su mismo commit `frontend/openapi/openapi.json` y `frontend/src/lib/api/types.gen.ts` (`npm run generate:api`); si no, falla `frontend-contract`. Se marcan con **(contrato)**.
+- **Contrato:** toda tarea que cambie `/openapi.json` (rutas, esquemas o docstrings de routers) regenera en su mismo commit `frontend/openapi/openapi.json` y `frontend/src/lib/api/types.gen.ts` (`npm run generate:api`); si no, falla `frontend-contract`. Si la tarea añade una ruta `/v1`, también la añade a la lista de `frontend/src/lib/api/contract.test.ts`, o falla `frontend-test` (pipeline 403). Se marcan con **(contrato)**.
 - Los tests nunca llaman a la red: verificador falso (`tests/fakes.py`) o `httpx.MockTransport`.
 - Flujo por tarea (`.claude/WORKFLOW.md`): test-writer → implementer → code-reviewer → aprobación humana → un commit con el id de la tarea.
 
@@ -135,7 +135,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 ## Fase 3 · Seguimiento
 
-- [ ] **T-BE-03.01 · `candidate_visible_stage`**
+- [x] **T-BE-03.01 · `candidate_visible_stage`**
   - RF: RF-B-08 (CA-B-08-04); spec §8.1.
   - Depende de: —.
   - Hecho cuando: función pura en `services/applications.py`; test parametrizado sin base con las cinco filas de la tabla de §8.1.
