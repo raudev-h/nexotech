@@ -179,7 +179,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-05.01.
   - Hecho cuando: `StageChangeRequest` solo acepta `in_review`, `interview` y `offer` (`rejected` → `422 validation_error`); devuelve el detalle; contrato regenerado.
 
-- [ ] **T-BE-05.03 · Descarte en el servicio**
+- [x] **T-BE-05.03 · Descarte en el servicio**
   - RF: RF-F6-01 (CA-F6-01-01, CA-F6-01-02); CA-API-31; spec §8, §10.1 (P-06, P-07).
   - Depende de: T-BE-05.01.
   - Hecho cuando: `RejectRequest` rechaza motivos desconocidos o repetidos (`duplicate_value`) y una nota de 2001 caracteres; nota solo con espacios → `NULL`; motivos vacíos → `422 rejection_reason_required` antes de leer la postulación; guarda `stage`, motivos y nota con `FOR UPDATE`; descartar dos veces → `409`.

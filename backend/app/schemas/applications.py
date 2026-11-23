@@ -22,6 +22,7 @@ from pydantic import (
     Field,
     StringConstraints,
 )
+from pydantic_core import PydanticCustomError
 
 from app.models import Application, JobOpening
 from app.models.enums import (
@@ -30,13 +31,20 @@ from app.models.enums import (
     PreferredLanguage,
     RejectionReason,
 )
-from app.schemas.common import NoNullCharacter, name_sort_key, reject_html
+from app.schemas.common import (
+    NoNullCharacter,
+    blank_to_none,
+    name_sort_key,
+    reject_html,
+)
 
 CANDIDATE_NAME_MAX_LENGTH = 100
 CANDIDATE_EMAIL_MAX_LENGTH = 254
 GITHUB_USERNAME_MAX_LENGTH = 39
 GITLAB_USERNAME_MIN_LENGTH = 2
 GITLAB_USERNAME_MAX_LENGTH = 255
+INTERNAL_NOTE_MAX_LENGTH = 2000
+DUPLICATE_VALUE_ERROR_TYPE = "duplicate_value"
 
 
 class CandidateVisibleStage(StrEnum):
@@ -122,6 +130,40 @@ class StageChangeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     stage: Literal["in_review", "interview", "offer"]
+
+
+def _reject_duplicate_reasons(
+    reasons: list[RejectionReason],
+) -> list[RejectionReason]:
+    if len(set(reasons)) != len(reasons):
+        raise PydanticCustomError(
+            DUPLICATE_VALUE_ERROR_TYPE, "Repeated values are not allowed"
+        )
+    return reasons
+
+
+# Like ``Location`` (trim, blank -> None) plus the HTML rule, which only runs on
+# text: the note is shown to other recruiters.
+InternalNote = Annotated[
+    Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=INTERNAL_NOTE_MAX_LENGTH),
+        NoNullCharacter,
+        AfterValidator(reject_html),
+    ]
+    | None,
+    AfterValidator(blank_to_none),
+]
+
+
+class RejectRequest(BaseModel):
+    """Recruiter rejects an application (spec 002 §10.1). An empty ``reasons``
+    list is valid here: the service answers ``rejection_reason_required``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reasons: Annotated[list[RejectionReason], AfterValidator(_reject_duplicate_reasons)]
+    internal_note: InternalNote = None
 
 
 class JobOpeningRef(BaseModel):
