@@ -74,7 +74,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-01.01.
   - Hecho cuando: del árbol elige solo `requirements.txt`, `pyproject.toml`, `package.json` y los cuatro nombres de compose, en la raíz o en una carpeta de primer nivel; descarta los de más de 100 KB o sin tamaño; como mucho 5, primero los de la raíz y después por ruta; tabla de casos.
 
-- [ ] **T-BE-01.04 · Normalización y analizadores**
+- [x] **T-BE-01.04 · Normalización y analizadores**
   - RF: CA-F1-02-02, CA-F1-02-04, CA-F1-02-05, CA-F1-02-07; spec §7.2, §7.3 (H-31).
   - Depende de: —.
   - Hecho cuando: `normalize_package` corta en el primer `[ < > = ! ~ ; @` (salvo el `@` inicial) o espacio, pasa `_` a `-` y a minúsculas; analizadores de `requirements.txt` (ignora líneas con `-` o `#` inicial, corta en `#`), `pyproject.toml` (`[project] dependencies`, `optional-dependencies`, `[dependency-groups]` solo cadenas, `[tool.poetry.*dependencies]`), `package.json` (claves de `dependencies`, `devDependencies`, `peerDependencies`) y compose (`image:` línea a línea, sin comillas, salta `$`, nombre tras la última `/` y antes de `:` o `@`); TOML/JSON inválido o `RecursionError` → "no interpretable" sin excepción; tabla de casos por analizador.
@@ -87,7 +87,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-01.06 · `detect_skills` y la evidencia**
   - RF: RF-F1-02 (CA-F1-02-01 a 05, 08, 09, 10); spec §7.2 a §7.4.
   - Depende de: T-BE-01.02 a T-BE-01.05.
-  - Hecho cuando: con lenguajes (umbral `EVIDENCE_LANGUAGE_MIN_SHARE` como parámetro), rutas, contenidos leídos y el catálogo, devuelve evidencias `(skill, repo, file_path | None, evidence_url, last_activity_at)` sin duplicados (misma habilidad, repo y archivo); el enlace al archivo es `…/blob/<rama>/<ruta>` codificado por segmentos (rama con `/`, ruta con espacios) y el del lenguaje es el repo; una prueba que no cabe en su columna (255/500/1000) se salta; coincidencias exactas, nunca subcadenas; misma entrada → misma salida; el lenguaje `Dockerfile` que informa GitHub no cuenta como lenguaje (spec §7.2), aunque `dockerfile` sea alias de `docker` (que se detecta por el archivo).
+  - Hecho cuando: con lenguajes (umbral `EVIDENCE_LANGUAGE_MIN_SHARE` como parámetro), rutas, contenidos leídos y el catálogo, devuelve evidencias `(skill, repo, file_path | None, evidence_url, last_activity_at)` sin duplicados (misma habilidad, repo y archivo); el enlace al archivo es `…/blob/<rama>/<ruta>` codificado por segmentos (rama con `/`, ruta con espacios) y el del lenguaje es el repo; una prueba que no cabe en su columna (255/500/1000) se salta; coincidencias exactas, nunca subcadenas; misma entrada → misma salida; el lenguaje `Dockerfile` que informa GitHub no cuenta como lenguaje (spec §7.2), aunque `dockerfile` sea alias de `docker` (que se detecta por el archivo). Ordena las evidencias (los analizadores devuelven `set`) para que el resultado no dependa de `PYTHONHASHSEED` (CA-F1-02-10; revisión de T-BE-01.04).
 
 - [ ] **T-BE-01.07 · Datos de la demo**
   - RF: CA-F1-02-11; plan §3 (C-04).
@@ -119,7 +119,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-02.03 · Lenguajes, árbol y archivo**
   - RF: CA-API-38 (repo vacío, redirección); CA-F1-01-05; plan P-13.
   - Depende de: T-BE-02.02.
-  - Hecho cuando: `get_languages` pasa bytes a porcentaje; `get_tree` (`recursive=1`) devuelve rutas y tamaños y acepta `truncated`; `get_file` usa `Accept: application/vnd.github.raw+json`; `404`, `409` y `3xx` → `repository`; resto de clases como en 02.02; rutas codificadas por segmentos; ningún log con repo, ruta ni URL.
+  - Hecho cuando: `get_languages` pasa bytes a porcentaje; `get_tree` (`recursive=1`) devuelve rutas y tamaños y acepta `truncated`; `get_file` usa `Accept: application/vnd.github.raw+json`; `404`, `409` y `3xx` → `repository`; resto de clases como en 02.02; rutas codificadas por segmentos; ningún log con repo, ruta ni URL. El contenido se decodifica con `utf-8` (no `utf-8-sig`) y un `UnicodeDecodeError` cuenta como archivo no interpretable (se salta), no como `unexpected` (revisión de T-BE-01.04).
 
 - [ ] **T-BE-02.04 · Fijados por GraphQL**
   - RF: CA-API-38 (GraphQL); CA-F1-01-11; plan P-11.

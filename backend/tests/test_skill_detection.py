@@ -5,7 +5,15 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.core.ports import RepositoryInfo, TreeEntry
-from app.services.skill_detection import select_files_to_read, select_repositories
+from app.services.skill_detection import (
+    normalize_package,
+    parse_compose_images,
+    parse_package_json,
+    parse_pyproject,
+    parse_requirements,
+    select_files_to_read,
+    select_repositories,
+)
 
 BASE = datetime(2025, 6, 1, 12, 0, tzinfo=UTC)
 
@@ -603,3 +611,304 @@ def test_select_files_to_read_orders_folder_files_ignoring_case():
     # spec 003 §7.3 (decision: case-insensitive)
     tree = [blob("Web/package.json"), blob("backend/package.json")]
     assert select_files_to_read(tree) == ["backend/package.json", "Web/package.json"]
+
+
+# --- T-BE-01.04: package normalization and file parsers (spec 003 §7.2, §7.3) ---
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("fastapi[standard]>=0.1", "fastapi"),  # literal example of the spec
+        ("fastapi", "fastapi"),
+        ("Flask_SQLAlchemy==3", "flask-sqlalchemy"),
+        ("a_b_c", "a-b-c"),
+        ("requests<3", "requests"),
+        ("requests>2", "requests"),
+        ("requests!=2", "requests"),
+        ("requests~=2.1", "requests"),
+        ("requests;python_version<'3'", "requests"),
+        ("requests@1.0", "requests"),
+        ("requests extra", "requests"),
+        ("@scope/pkg", "@scope/pkg"),
+        ("@scope/pkg@1.0", "@scope/pkg"),
+        ("@Scope/Pkg", "@scope/pkg"),
+        ("  Django  ", "django"),
+        ("\tdjango>=4\t", "django"),
+        ("django\t>=4", "django"),
+        ("django\r\n", "django"),
+        ("SQLAlchemy[asyncio]", "sqlalchemy"),
+    ],
+)
+def test_normalize_package_table(raw, expected):
+    # spec 003 §7.3 (paquetes), CA-F1-02-02
+    assert normalize_package(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            "fastapi[standard]>=0.1\nFlask_SQLAlchemy==3\n",
+            {"fastapi", "flask-sqlalchemy"},
+        ),
+        ("-r other.txt\nflask\n", {"flask"}),
+        ("-e .\nflask\n", {"flask"}),
+        ("--hash=sha256:abc\nflask\n", {"flask"}),
+        ("# comment\nflask\n", {"flask"}),
+        ("flask  # comment\n", {"flask"}),
+        ("flask#comment\n", {"flask"}),
+        ("flask==2 # pinned, see requests\n", {"flask"}),
+        ("   # indented comment\nflask\n", {"flask"}),
+        ("  -r other.txt\nflask\n", {"flask"}),
+        ("\t-e .\nflask\n", {"flask"}),
+        ("\n   \n\t\nflask\n\n", {"flask"}),
+        ("flask==2\r\nrequests\r\n", {"flask", "requests"}),
+        ("  Flask  \n\tDjango>=4\n", {"flask", "django"}),
+        ("flask\nflask==2\n", {"flask"}),
+        ("", set()),
+        ("   \n\t\n", set()),
+        ("# only a comment", set()),
+        ("flask # a\n# b\nrequests", {"flask", "requests"}),
+    ],
+)
+def test_parse_requirements_table(text, expected):
+    # spec 003 §7.3 (requirements.txt), CA-F1-02-02
+    assert parse_requirements(text) == expected
+
+
+PYPROJECT_FULL = """
+[project]
+name = "x"
+dependencies = ["FastAPI[standard]>=0.1", "SQLAlchemy>=2", "pydantic_settings"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "Ruff"]
+docs = ["mkdocs ; python_version>'3.8'"]
+
+[dependency-groups]
+lint = ["black", {include-group = "dev"}]
+test = ["coverage"]
+"""
+
+
+def test_parse_pyproject_reads_project_optional_and_groups():
+    # spec 003 §7.2 and §7.3, CA-F1-02-02
+    assert parse_pyproject(PYPROJECT_FULL) == {
+        "fastapi",
+        "sqlalchemy",
+        "pydantic-settings",
+        "pytest",
+        "ruff",
+        "mkdocs",
+        "black",
+        "coverage",
+    }
+
+
+def test_parse_pyproject_dependency_groups_ignore_tables():
+    # spec 003 §7.2 ([dependency-groups]: solo las cadenas)
+    text = '[dependency-groups]\ndev = [{include-group = "lint"}]\n'
+    assert parse_pyproject(text) == set()
+
+
+def test_parse_pyproject_reads_poetry_dependency_keys():
+    # spec 003 §7.2 ([tool.poetry.*dependencies])
+    text = (
+        "[tool.poetry.dependencies]\n"
+        'Flask_SQLAlchemy = "^3"\n'
+        'requests = {version = "^2", extras = ["socks"]}\n'
+    )
+    assert parse_pyproject(text) == {"flask-sqlalchemy", "requests"}
+
+
+def test_parse_pyproject_reads_poetry_dev_dependencies_section():
+    # spec 003 §7.3 ([tool.poetry.*dependencies] matches dev-dependencies)
+    text = '[tool.poetry.dev-dependencies]\npytest = "^8"\n'
+    assert parse_pyproject(text) == {"pytest"}
+
+
+def test_parse_pyproject_with_crlf_line_endings():
+    # checklist: CRLF
+    text = '[project]\r\ndependencies = ["flask", "requests"]\r\n'
+    assert parse_pyproject(text) == {"flask", "requests"}
+
+
+@pytest.mark.parametrize("text", ["", "   \n\t\n", '[project]\nname = "x"\n'])
+def test_parse_pyproject_without_dependencies_returns_empty_set(text):
+    # valid TOML without dependencies: interpretable, nothing found
+    assert parse_pyproject(text) == set()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[project\ndependencies = [",
+        "not = = toml",
+        "[project]\ndependencies = 'flask'\n",  # section with unexpected type
+        "[project]\ndependencies = {a = 1}\n",
+        "[project.optional-dependencies]\ndev = 'pytest'\n",
+        "[project]\noptional-dependencies = ['pytest']\n",
+        "[dependency-groups]\ndev = 'pytest'\n",
+        "[tool.poetry]\ndependencies = ['flask']\n",
+        "x = " + "[" * 100000,  # deep nesting, RecursionError
+        "x = " + "1" * 5000,  # huge integer, ValueError
+        "[tool.poetry]\ngroup = 1",
+        "dependency-groups = 1",
+        "project = 1",
+        "[tool.poetry.group]\nx = 1",
+        "tool = 1",
+        "[tool]\npoetry = []",
+        "[tool]\npoetry = ''",
+    ],
+)
+def test_parse_pyproject_not_interpretable_returns_none(text):
+    # spec 003 §7.3 ("se salta"), plan 003 §8 (RecursionError captured)
+    assert parse_pyproject(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (
+            '{"dependencies": {"express": "^4", "Lodash": "1"}}',
+            {"express", "lodash"},
+        ),
+        (
+            '{"devDependencies": {"jest": "1"}, "peerDependencies": {"react": "18"}}',
+            {"jest", "react"},
+        ),
+        (
+            '{"dependencies": {"@Nestjs/Core": "10", "@scope/pkg": "1"}}',
+            {"@nestjs/core", "@scope/pkg"},
+        ),
+        ('{"dependencies": {"express-validator": "7"}}', {"express-validator"}),
+        ('{"name": "x", "scripts": {"build": "tsc"}}', set()),
+        ('{"optionalDependencies": {"fsevents": "1"}}', set()),
+        ('{"dependencies": {}}', set()),
+        ("{}", set()),
+        ('  \r\n{"dependencies":\r\n\t{"vue": "3"}}\r\n', {"vue"}),
+        (
+            '{"dependencies": {"a": "1"}, "devDependencies": {"a": "1"}}',
+            {"a"},
+        ),
+    ],
+)
+def test_parse_package_json_table(text, expected):
+    # spec 003 §7.2 (package.json), CA-F1-02-02
+    assert parse_package_json(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{not json",
+        "",
+        "   ",
+        "[]",
+        '["express"]',
+        '"express"',
+        "0",
+        "null",
+        '{"dependencies": ["express"]}',  # section with unexpected type
+        '{"dependencies": "express"}',
+        '{"devDependencies": []}',
+        '{"peerDependencies": 0}',
+        "[" * 100000,  # deep nesting, RecursionError
+        '{"a":' * 100000,
+    ],
+)
+def test_parse_package_json_not_interpretable_returns_none(text):
+    # spec 003 §7.3 ("se salta"), plan 003 §8 (RecursionError captured)
+    assert parse_package_json(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("services:\n  db:\n    image: postgres:17\n", {"postgres"}),
+        ("    image: docker.io/library/postgres:17\n", {"postgres"}),
+        ('    image: "redis:7-alpine"\n', {"redis"}),
+        ("    image: 'redis:7-alpine'\n", {"redis"}),
+        ("    image: mongo@sha256:abc123\n", {"mongo"}),
+        ("    image: ghcr.io/org/app@sha256:abc123\n", {"app"}),
+        ("    image: localhost:5000/team/redis\n", {"redis"}),
+        ("    image: registry.example.com:5000/a/b/redis:7\n", {"redis"}),
+        ("    image: Postgres:17\n", {"postgres"}),
+        ("    image: nginx\n", {"nginx"}),
+        ("    image:   nginx:1   \n", {"nginx"}),
+        ("\t\timage: nginx:1\n", {"nginx"}),
+        ("services:\r\n  a:\r\n    image: nginx:1\r\n", {"nginx"}),
+        ("    image: ${DB_IMAGE}\n", set()),
+        ("    image: postgres:${PG_VERSION}\n", set()),
+        ('    image: "$REGISTRY/app:1"\n', set()),
+        (
+            (
+                "  a:\n    image: nginx:1\n  b:\n    image: redis\n"
+                "  c:\n    image: ${X}\n  d:\n    image: nginx:2\n"
+            ),
+            {"nginx", "redis"},
+        ),
+        ("services:\n  a:\n    build: .\n", set()),
+        ("", set()),
+        ("   \n\t\n", set()),
+    ],
+)
+def test_parse_compose_images_table(text, expected):
+    # spec 003 §7.3 (compose), CA-F1-02-02
+    assert parse_compose_images(text) == expected
+
+
+def test_parse_compose_images_does_not_read_other_keys_ending_in_image():
+    # spec 003 §7.2 (el nombre de cada `image:`)
+    assert (
+        parse_compose_images("    base_image: redis\n    imagename: nginx\n") == set()
+    )
+
+
+def test_parse_pyproject_reads_poetry_group_dependencies():
+    # spec 003 §7.3 (decision: [tool.poetry.group.<g>.dependencies] counts)
+    text = '[tool.poetry.group.test.dependencies]\nPytest = "^8"\n'
+    assert parse_pyproject(text) == {"pytest"}
+
+
+def test_parse_pyproject_ignores_non_string_items_in_lists():
+    # spec 003 §7.3 (decision: non-string items and empty names are ignored)
+    text = '[project]\ndependencies = ["flask", 3, {a = 1}, "", "  "]\n'
+    assert parse_pyproject(text) == {"flask"}
+
+
+def test_parse_compose_images_ignores_commented_line():
+    # spec 003 §7.3 (decision: a commented image line does not count)
+    assert parse_compose_images("    # image: redis\n    image: nginx\n") == {"nginx"}
+
+
+def test_parse_compose_images_strips_trailing_comment():
+    # spec 003 §7.3 (decision: " #" starts a trailing comment)
+    assert parse_compose_images("    image: redis # cache\n") == {"redis"}
+
+
+def test_parse_compose_images_ignores_list_item():
+    # spec 003 §7.3 (decision: "- image: x" does not count)
+    assert parse_compose_images("  - image: redis\n") == set()
+
+
+def test_parsers_strip_a_leading_bom():
+    # spec 003 §7.3 (decision: a leading BOM is removed before parsing)
+    bom = "\ufeff"
+    assert parse_requirements(bom + "flask\n") == {"flask"}
+    assert parse_pyproject(bom + '[project]\ndependencies = ["flask"]\n') == {"flask"}
+    assert parse_package_json(bom + '{"dependencies": {"vue": "3"}}') == {"vue"}
+    assert parse_compose_images(bom + "image: nginx\n") == {"nginx"}
+
+
+def test_parse_package_json_trims_keys_and_drops_empty_ones():
+    # spec 003 §7.3 (decision: trim and lowercase only; empty names dropped)
+    text = '{"dependencies": {" ": "1", " Vue ": "3"}}'
+    assert parse_package_json(text) == {"vue"}
+
+
+def test_parse_pyproject_drops_empty_poetry_key():
+    # spec 003 §7.3 (decision: empty normalized names are dropped)
+    text = '[tool.poetry.dependencies]\n"" = "1"\nflask = "1"\n'
+    assert parse_pyproject(text) == {"flask"}

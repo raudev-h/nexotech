@@ -214,6 +214,10 @@ Los alias de `seed/skills.json` siguen las tres formas de spec §7.3 (T-BE-00.06
 
 No detectables, aparecen como "sin evidencia": `git` (no deja rastro legible) y `spring-boot` (solo aparece en `pom.xml` o `build.gradle`, cuyo contenido no se lee).
 
+### 7.5 Analizadores de archivos
+
+Decisiones de T-BE-01.04: líneas URL/VCS de requirements sin trato especial; `python` de Poetry se devuelve; cuentan también `[tool.poetry.group.<g>.dependencies]`; solo cuentan líneas que empiezan por `image:` (no `- image:` ni comentadas) y se quita el comentario final ` #…`; claves de package.json con recorte y minúsculas; en listas de dependencias se ignoran los no-cadena y los nombres vacíos (un tipo de sección inesperado da `None`); un BOM inicial se quita.
+
 ## 8. Seguridad y privacidad
 
 | Qué | Cómo | Requisito |
@@ -221,7 +225,7 @@ No detectables, aparecen como "sin evidencia": `git` (no deja rastro legible) y 
 | Logs | El cliente registra el código HTTP y la clase; el análisis, el id de la postulación, la duración, las peticiones y los saltos. Nunca el usuario, los repos, las rutas, las URL, la bio ni el código. `httpx` ya está en WARNING (P-04 de 002) | RNF-BE-29, spec §14 |
 | Token de GitHub | Solo en las peticiones a GitHub, también en GraphQL. El cliente compartido no lleva cabeceras por defecto (002) | spec §10 |
 | Rutas en las URL | `quote(…, safe="")` para el usuario y las rutas. Las URL de evidencia se codifican por segmentos (spec §7.4) | CA-F1-02-09 |
-| Contenido no confiable | Solo `json` y `tomllib`, con el tamaño ya limitado a 100 KB y `RecursionError` capturado como "no se puede interpretar". Nunca se ejecuta | spec §7.2 |
+| Contenido no confiable | Solo `json` y `tomllib`, con el tamaño ya limitado a 100 KB, y `RecursionError` y `ValueError` (enteros enormes, UTF-8) capturados como "no se puede interpretar". Nunca se ejecuta | spec §7.2 |
 | Seguimiento | La versión del candidato no tiene campos de repos ni de usuario (§6.3) | H-16 de 002 |
 | Caché | El middleware `no-store` de `/v1` (fase 3 de 002) ya cubre las dos rutas nuevas | RNF-BE-05 |
 
