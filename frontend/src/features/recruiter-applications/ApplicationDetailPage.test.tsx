@@ -11,6 +11,7 @@ import {
   advanceMockApplication,
   getMockApplication,
   MOCK_APPLICATIONS,
+  relaunchMockAnalysis,
   MOCK_CLOSED_JOB_OPENING_ID,
   MOCK_CREDENTIALS,
   MOCK_PUBLISHED_JOB_OPENING_ID,
@@ -22,11 +23,13 @@ import { translate, type TranslationKey } from '../i18n/i18n'
 const label = (key: TranslationKey) => translate('es', key)
 const DETAIL_URL = `${API_URL}/v1/recruiter/applications/:id`
 const STAGE_URL = `${API_URL}/v1/recruiter/applications/:id/stage`
+const ANALYSIS_URL = `${API_URL}/v1/recruiter/applications/:id/analysis`
 
-const LAURA = MOCK_APPLICATIONS[0] // received, vacante publicada
+const LAURA = MOCK_APPLICATIONS[0] // received, vacante publicada, análisis completed
+const MARCO = MOCK_APPLICATIONS[1] // análisis running
 const SOFIA = MOCK_APPLICATIONS[2] // interview
 const IVAN = MOCK_APPLICATIONS[3] // rejected
-const ELENA = MOCK_APPLICATIONS[4] // offer, vacante cerrada
+const ELENA = MOCK_APPLICATIONS[4] // offer, vacante cerrada, análisis failed (rate_limited)
 
 function signIn() {
   saveSession({
@@ -358,5 +361,197 @@ describe('ApplicationDetailPage', () => {
       ),
     )
     expect(getMockApplication(id)?.stage).toBe('rejected')
+  })
+})
+
+/** Región del perfil verificado del detalle. */
+function profileRegion() {
+  return screen.getByRole('region', { name: label('recruiterApplications.detail.verifiedProfileTitle') })
+}
+
+/** Cabeceras de los POST de relanzamiento, sin cambiar la respuesta. */
+function watchRelaunchRequests() {
+  const authorizations: (string | null)[] = []
+  server.use(
+    http.post(ANALYSIS_URL, ({ request }) => {
+      authorizations.push(request.headers.get('Authorization'))
+    }),
+  )
+  return authorizations
+}
+
+const SERVER_MESSAGE = 'Internal server text that must never be shown'
+
+describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-09)', () => {
+  it('con completed muestra cuentas, niveles, pruebas y las declaradas aparte', async () => {
+    const id = '20000000-0000-4000-8000-000000000051'
+    addMockApplication({
+      ...LAURA,
+      id,
+      candidateEmail: 'laura51@example.com',
+      gitlabUsername: 'laura.gl',
+      trackingToken: 'mock-tracking-51-000000000000000000000000000000051',
+      verifiedProfile: {
+        ...LAURA.verifiedProfile,
+        accounts: [
+          {
+            provider: 'github',
+            username: 'laura-dev',
+            ownershipStatus: 'verified',
+            ownershipVerifiedAt: '2026-11-19T08:00:00.000Z',
+          },
+          { provider: 'gitlab', username: 'laura.gl', ownershipStatus: 'not_verified', ownershipVerifiedAt: null },
+        ],
+      },
+    })
+    await openDetail(id)
+    const region = profileRegion()
+
+    expect(within(region).getByText(label('analysis.status.completed'))).toBeInTheDocument()
+
+    const accounts = within(region).getByRole('region', { name: label('verifiedProfile.accountsTitle') })
+    const accountItems = within(accounts).getAllByRole('listitem')
+    expect(accountItems[0]).toHaveTextContent('laura-dev')
+    expect(accountItems[0]).toHaveTextContent(label('ownershipVerification.status.verified'))
+    expect(accountItems[1]).toHaveTextContent('laura.gl')
+    expect(accountItems[1]).toHaveTextContent(label('ownershipVerification.status.notVerified'))
+
+    const detected = within(region).getByRole('region', { name: label('verifiedProfile.detectedSkillsTitle') })
+    expect(detected).toHaveTextContent('Python')
+    expect(detected).toHaveTextContent(label('verifiedProfile.evidenceLevel.strong'))
+    expect(detected).toHaveTextContent(label('verifiedProfile.evidenceLevel.weak'))
+    expect(detected).toHaveTextContent(label('verifiedProfile.dependsOnUnverified'))
+    const evidence = within(detected).getAllByRole('link')
+    expect(evidence.length).toBeGreaterThan(0)
+    for (const link of evidence) {
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    }
+
+    const declared = within(region).getByRole('region', { name: label('verifiedProfile.declaredOnlyTitle') })
+    expect(declared).toHaveTextContent('Docker')
+    expect(detected).not.toHaveTextContent('Docker')
+  })
+
+  it.each([
+    ['pending', null, '000000000521'],
+    ['running', null, '000000000522'],
+    ['failed', 'network_error', '000000000523'],
+  ] as const)('con %s muestra el estado en lugar de un perfil vacío', async (status, error, suffix) => {
+    const id = `20000000-0000-4000-8000-${suffix}`
+    addMockApplication({
+      ...LAURA,
+      id,
+      candidateEmail: `${status}@example.com`,
+      trackingToken: `mock-tracking-${suffix}-00000000000000000000000000000`,
+      analysisStatus: status,
+      analysisError: error,
+      verifiedProfile: { accounts: LAURA.verifiedProfile.accounts, detectedSkills: [], declaredOnlySkills: [] },
+    })
+    await openDetail(id)
+    const region = profileRegion()
+
+    expect(within(region).getByText(label(`analysis.status.${status}`))).toBeInTheDocument()
+    if (error) expect(region).toHaveTextContent(label(`analysis.error.${error}`))
+    expect(within(region).queryByRole('region')).not.toBeInTheDocument()
+  })
+})
+
+describe('relanzar un análisis fallido (T-FE-52, CA-F1-01-12, CA-F1-04-09)', () => {
+  it('sin failed no aparece el botón', async () => {
+    await openDetail(MARCO.id)
+    expect(screen.queryByRole('button', { name: label('analysis.relaunch') })).not.toBeInTheDocument()
+  })
+
+  it('envía POST …/analysis con sesión y pinta el detalle running del 202', async () => {
+    const user = userEvent.setup()
+    const authorizations = watchRelaunchRequests()
+    await openDetail(ELENA.id)
+
+    expect(profileRegion()).toHaveTextContent(label('analysis.error.rate_limited'))
+    await user.click(screen.getByRole('button', { name: label('analysis.relaunch') }))
+
+    await waitFor(() =>
+      expect(within(profileRegion()).getByText(label('analysis.status.running'))).toBeInTheDocument(),
+    )
+    expect(authorizations).toEqual([`Bearer ${MOCK_TOKEN}`])
+    expect(profileRegion()).not.toHaveTextContent(label('analysis.error.rate_limited'))
+    expect(screen.queryByRole('button', { name: label('analysis.relaunch') })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(label('analysis.relaunched'))
+    expect(getMockApplication(ELENA.id)?.analysisStatus).toBe('running')
+  })
+
+  it('un doble clic no genera dos peticiones y el botón queda deshabilitado mientras envía', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const authorizations = watchRelaunchRequests()
+    server.use(
+      http.post(ANALYSIS_URL, async () => {
+        await gate
+      }),
+    )
+    await openDetail(ELENA.id)
+
+    await user.dblClick(screen.getByRole('button', { name: label('analysis.relaunch') }))
+
+    expect(screen.getByRole('button', { name: label('analysis.relaunching') })).toBeDisabled()
+    release()
+
+    await waitFor(() =>
+      expect(within(profileRegion()).getByText(label('analysis.status.running'))).toBeInTheDocument(),
+    )
+    expect(authorizations).toHaveLength(1)
+  })
+})
+
+describe('conflicto y no encontrado al relanzar (T-FE-53, CA-F1-01-13, CA-API-36)', () => {
+  it('con 409 analysis_not_relaunchable recarga el detalle en su sitio y avisa traducido', async () => {
+    const user = userEvent.setup()
+    // Otra persona lo relanza justo antes.
+    server.use(
+      http.post(
+        ANALYSIS_URL,
+        () => {
+          relaunchMockAnalysis(ELENA.id)
+          return HttpResponse.json({ code: 'analysis_not_relaunchable', message: SERVER_MESSAGE }, { status: 409 })
+        },
+        { once: true },
+      ),
+    )
+    const heading = await openDetail(ELENA.id)
+
+    await user.click(screen.getByRole('button', { name: label('analysis.relaunch') }))
+
+    await waitFor(() =>
+      expect(within(profileRegion()).getByText(label('analysis.status.running'))).toBeInTheDocument(),
+    )
+    // Mismo nodo: no se pasó por el estado de carga.
+    expect(heading).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(label('errors.analysisNotRelaunchable'))
+    expect(screen.queryByText(SERVER_MESSAGE, { exact: false })).not.toBeInTheDocument()
+    expect(screen.queryByText('analysis_not_relaunchable', { exact: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: label('analysis.relaunch') })).not.toBeInTheDocument()
+  })
+
+  it('con 404 application_not_found muestra no encontrada sin el mensaje del servidor', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(
+        ANALYSIS_URL,
+        () => HttpResponse.json({ code: 'application_not_found', message: SERVER_MESSAGE }, { status: 404 }),
+        { once: true },
+      ),
+    )
+    await openDetail(ELENA.id)
+
+    await user.click(screen.getByRole('button', { name: label('analysis.relaunch') }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(label('recruiterApplications.notFound'))
+    expect(screen.queryByText(SERVER_MESSAGE, { exact: false })).not.toBeInTheDocument()
+    expect(screen.queryByText('application_not_found', { exact: false })).not.toBeInTheDocument()
   })
 })

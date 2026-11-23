@@ -128,4 +128,27 @@ describe('OwnershipCodeCopy (T-FE-31, CA-F1-06-11)', () => {
 
     expect(writeText).toHaveBeenCalledWith('7f3a-9c0d-a2')
   })
+
+  it('el botón usa el botón común con altura táctil mínima (revisión fase 3, punto 5)', () => {
+    renderCopy('es', vi.fn().mockResolvedValue(undefined))
+
+    const button = screen.getByRole('button', { name: text('ownershipVerification.copy.copy') })
+    expect(button).toHaveAttribute('type', 'button')
+    expect(button).toHaveClass('min-h-11')
+    expect(button).toHaveClass('disabled:opacity-50')
+  })
+
+  it('copiar dos veces cambia el aviso para que se vuelva a anunciar (revisión fase 3, punto 5)', async () => {
+    const user = renderCopy('es', vi.fn().mockResolvedValue(undefined))
+    const button = screen.getByRole('button', { name: text('ownershipVerification.copy.copy') })
+    const status = screen.getByRole('status')
+
+    await user.click(button)
+    await waitFor(() => expect(status).toHaveTextContent(text('ownershipVerification.copy.copied')))
+    const first = status.textContent
+
+    await user.click(button)
+    await waitFor(() => expect(status.textContent).not.toBe(first))
+    expect(status).toHaveTextContent(text('ownershipVerification.copy.copied'))
+  })
 })

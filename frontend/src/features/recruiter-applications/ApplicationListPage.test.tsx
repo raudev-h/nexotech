@@ -63,6 +63,7 @@ function serveMany(total = 25) {
     stage: index % 5 === 0 ? 'interview' : 'received',
     github_username: null,
     gitlab_username: null,
+    analysis_status: 'pending',
   }))
   server.use(
     http.get(LIST_URL, ({ request }) => {
@@ -225,5 +226,47 @@ describe('vacante cerrada (T-FE-24.05, CA-B-09-06)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Platform lead' })).toBeInTheDocument()
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(rows()[0]).toHaveTextContent('Elena Martín')
+  })
+})
+
+describe('estado del análisis en el listado (T-FE-50, CA-F1-04-02)', () => {
+  it('cada fila muestra el estado de análisis traducido', async () => {
+    renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
+
+    // Orden: más reciente primero → LAURA, MARCO, SOFIA, IVAN
+    await waitFor(() => expect(rows()).toHaveLength(4))
+
+    expect(rows()[0]).toHaveTextContent(label('analysis.status.completed')) // LAURA
+    expect(rows()[1]).toHaveTextContent(label('analysis.status.running')) // MARCO
+    expect(rows()[2]).toHaveTextContent(label('analysis.status.completed')) // SOFIA
+    expect(rows()[3]).toHaveTextContent(label('analysis.status.not_applicable')) // IVAN
+  })
+
+  it('la columna tiene cabecera traducida y el estado va en su celda', async () => {
+    renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
+
+    await waitFor(() => expect(rows()).toHaveLength(4))
+
+    expect(
+      screen.getByRole('columnheader', { name: label('recruiterApplications.columns.analysis') }),
+    ).toBeInTheDocument()
+    const cell = rows()[1].querySelector(`[data-label="${label('recruiterApplications.columns.analysis')}"]`)
+    expect(cell).toHaveTextContent(label('analysis.status.running'))
+  })
+
+  it('no pide el detalle ni el perfil completo de ninguna postulación', async () => {
+    const detailRequests: string[] = []
+    server.use(
+      http.get(`${API_URL}/v1/recruiter/applications/:id`, ({ request }) => {
+        detailRequests.push(request.url)
+      }),
+    )
+    renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
+
+    await waitFor(() => expect(rows()).toHaveLength(4))
+
+    expect(detailRequests).toEqual([])
+    expect(screen.queryByText(label('verifiedProfile.detectedSkillsTitle'))).not.toBeInTheDocument()
+    expect(screen.queryByText('Python')).not.toBeInTheDocument()
   })
 })

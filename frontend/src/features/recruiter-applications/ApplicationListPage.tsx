@@ -12,6 +12,7 @@ import { useAuth } from '../auth/useAuth'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { useTranslation } from '../i18n/useTranslation'
 import { getJobPostingRequest } from '../job-postings/panelApi'
+import { AnalysisStatusBadge } from '../verified-profile/AnalysisStatusBadge'
 import { listApplicationsRequest, type ApplicationSummary } from './recruiterApplicationsApi'
 import { StageBadge } from './StageBadge'
 import { applicationFiltersFromSearch, searchFromApplicationFilters } from './stageFilterParams'
@@ -106,7 +107,8 @@ function Accounts({ application }: { application: ApplicationSummary }) {
 /**
  * Postulaciones de una vacante (RF-B-09, CA-B-09-01/02): de la más reciente a
  * la más antigua, con filtro por etapa en la URL y "Cargar más". Sin email en
- * las filas: solo se ve en el detalle.
+ * las filas: solo se ve en el detalle. Cada fila trae solo `analysisStatus`;
+ * el perfil completo se pide al abrir el detalle (CA-F1-04-03).
  */
 export function ApplicationListPage() {
   const { t, formatDate } = useTranslation()
@@ -257,6 +259,9 @@ export function ApplicationListPage() {
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t('recruiterApplications.columns.accounts')}
                   </th>
+                  <th scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t('recruiterApplications.columns.analysis')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -278,6 +283,9 @@ export function ApplicationListPage() {
                     </td>
                     <td data-label={t('recruiterApplications.columns.accounts')} className="px-4 py-3 text-sm text-fg">
                       <Accounts application={application} />
+                    </td>
+                    <td data-label={t('recruiterApplications.columns.analysis')} className="px-4 py-3">
+                      <AnalysisStatusBadge status={application.analysisStatus} />
                     </td>
                   </tr>
                 ))}

@@ -377,7 +377,8 @@
       "reload": "Reload"
     },
     "relaunch": "Relaunch analysis",
-    "relaunching": "Relaunching…"
+    "relaunching": "Relaunching…",
+    "relaunched": "Analysis relaunched."
   },
   "recruiterApplications": {
     "title": "Applications",
@@ -395,7 +396,8 @@
       "candidate": "Candidate",
       "appliedAt": "Date",
       "stage": "Stage",
-      "accounts": "Accounts"
+      "accounts": "Accounts",
+      "analysis": "Analysis"
     },
     "stages": {
       "received": "Received",
@@ -417,6 +419,7 @@
       "gitlabUsername": "GitLab",
       "noAccount": "Not provided",
       "repoAnalysisConsent": "Repository analysis",
+      "verifiedProfileTitle": "Verified profile",
       "consentGiven": "Agreed",
       "consentNotGiven": "Not agreed",
       "preferredLanguage": "Preferred language",

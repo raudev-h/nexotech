@@ -41,6 +41,14 @@ interface VerificationState {
   errorKey: TranslationKey | null
 }
 
+/** Estado de una carga fallida: un `404` es «enlace no válido», el resto se reintenta. */
+function loadErrorState(requestKey: string, reason: unknown): TrackingState {
+  const { code } = normalizeError(reason)
+  return code === 'application_not_found'
+    ? { requestKey, kind: 'invalidLink' }
+    : { requestKey, kind: 'error', code }
+}
+
 const INITIAL_VERIFICATION: VerificationState = {
   checks: [],
   submitting: false,
@@ -85,7 +93,6 @@ export function TrackingPage() {
   const { t, formatDate } = useTranslation()
   const token = readTrackingToken(useLocationHash())
   const [attempt, setAttempt] = useState(0)
-  const [pollTick, setPollTick] = useState(0)
   const requestKey = `${token ?? ''}#${attempt}`
   const [state, setState] = useState<TrackingState | null>(null)
   // Los resultados de verificación pertenecen a una carga concreta: al cambiar
@@ -98,6 +105,8 @@ export function TrackingPage() {
     verificationStore?.key === requestKey ? verificationStore.value : INITIAL_VERIFICATION
   // Evita una segunda verificación antes de que React pinte el botón deshabilitado.
   const verifyingRef = useRef(false)
+  // Cada verificación invalida las respuestas de sondeo que ya estaban en vuelo.
+  const actionSeqRef = useRef(0)
 
   // Título genérico en todos los estados: ni la vacante ni el token (RNF-FE-09).
   useDocumentTitle(t('tracking.title'))
@@ -118,19 +127,13 @@ export function TrackingPage() {
         if (active) setState({ requestKey, kind: 'loaded', tracking })
       })
       .catch((reason: unknown) => {
-        if (!active) return
-        const { code } = normalizeError(reason)
-        setState(
-          code === 'application_not_found'
-            ? { requestKey, kind: 'invalidLink' }
-            : { requestKey, kind: 'error', code },
-        )
+        if (active) setState(loadErrorState(requestKey, reason))
       })
 
     return () => {
       active = false
     }
-  }, [token, requestKey, pollTick])
+  }, [token, requestKey])
 
   // Al cambiar de token no se muestra el seguimiento anterior mientras carga.
   const current = state?.requestKey === requestKey ? state : null
@@ -139,12 +142,50 @@ export function TrackingPage() {
   // Sin datos cargados el estado es terminal: el sondeo solo corre con perfil.
   const pollingState = useAnalysisPolling({
     status: loadedTracking?.analysisStatus ?? 'not_applicable',
-    onPoll: () => setPollTick((tick) => tick + 1),
+    onPoll: () => void pollInPlace(),
   })
+
+  /**
+   * Un tick del sondeo: actualiza en su sitio. Un fallo puntual (red, `5xx`)
+   * se ignora y lo reintenta el siguiente tick; solo un `404` cambia la página,
+   * porque el enlace ya no es válido. Una respuesta que salió antes de una
+   * verificación se descarta para no pisar su resultado.
+   */
+  async function pollInPlace() {
+    if (!token || verifyingRef.current) return
+    const seq = actionSeqRef.current
+    try {
+      const tracking = await getTrackingRequest(token)
+      if (seq === actionSeqRef.current && !verifyingRef.current) {
+        setState({ requestKey, kind: 'loaded', tracking })
+      }
+    } catch (reason) {
+      if (normalizeError(reason).code === 'application_not_found') {
+        setState({ requestKey, kind: 'invalidLink' })
+      }
+    }
+  }
+
+  /**
+   * «Volver a cargar» tras el fin del sondeo: misma carga, sin cambiar de
+   * `requestKey`, así se conserva el estado de la verificación (un `429`
+   * sigue bloqueando el botón).
+   */
+  async function reloadInPlace() {
+    if (!token) return
+    const seq = actionSeqRef.current
+    try {
+      const tracking = await getTrackingRequest(token)
+      if (seq === actionSeqRef.current) setState({ requestKey, kind: 'loaded', tracking })
+    } catch (reason) {
+      setState(loadErrorState(requestKey, reason))
+    }
+  }
 
   async function handleVerify() {
     if (!token || verifyingRef.current || verification.rateLimited) return
     verifyingRef.current = true
+    actionSeqRef.current += 1
     updateVerification((value) => ({ ...value, submitting: true, errorKey: null }))
 
     try {
@@ -247,7 +288,7 @@ export function TrackingPage() {
         {pollingState === 'timedOut' ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-fg-muted">{t('analysis.polling.timedOut')}</p>
-            <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
+            <Button variant="secondary" onClick={() => void reloadInPlace()}>
               {t('analysis.polling.reload')}
             </Button>
           </div>

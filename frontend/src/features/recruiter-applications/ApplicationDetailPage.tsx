@@ -17,11 +17,15 @@ import type { TranslationKey } from '../i18n/i18n'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { useTranslation } from '../i18n/useTranslation'
 import { BackToPanelLink } from '../job-postings/BackToPanelLink'
+import { AnalysisRelaunchButton } from '../verified-profile/AnalysisRelaunchButton'
+import { useAnalysisPolling } from '../verified-profile/useAnalysisPolling'
+import { VerifiedProfileView } from '../verified-profile/VerifiedProfileView'
 import { RejectDialog } from './RejectDialog'
 import {
   changeStageRequest,
   getApplicationRequest,
   rejectRequest,
+  relaunchAnalysisRequest,
   type AdvanceStage,
   type ApplicationDetail,
   type RejectApplicationRequest,
@@ -42,8 +46,14 @@ const ACTION_ERROR_CODES = [
   'service_unavailable',
   'network',
 ] as const satisfies readonly ErrorMessageCode[]
+const RELAUNCH_ERROR_CODES = [
+  'analysis_not_relaunchable',
+  'service_unavailable',
+  'network',
+] as const satisfies readonly ErrorMessageCode[]
 
-type Pending = AdvanceStage | 'reject' | null
+type StageAction = AdvanceStage | 'reject'
+type Pending = StageAction | 'relaunch' | null
 
 type Notice = { tone: 'success' | 'error'; key: TranslationKey }
 
@@ -69,6 +79,9 @@ function DetailItem({ term, children }: { term: TranslationKey; children: ReactN
  * Detalle de una postulación del panel (RF-B-09) con avance de etapa
  * (CA-B-09-03/07) y descarte (RF-F6-01). Sin estado optimista: lo que se ve
  * es lo que devuelve la API, y un `409` recarga en su sitio y avisa (D-FE-28).
+ * Incluye el perfil verificado (RF-F1-04), el relanzamiento de un análisis
+ * `failed` (CA-F1-01-12) y el sondeo mientras el análisis no termina
+ * (CA-F1-04-07). La verificación de propiedad nunca se lanza desde aquí.
  */
 export function ApplicationDetailPage() {
   const { t } = useTranslation()
@@ -87,8 +100,11 @@ export function ApplicationDetailPage() {
   const [focusTick, setFocusTick] = useState(0)
   // Evita una segunda petición antes de que React pinte los botones deshabilitados.
   const pendingRef = useRef(false)
+  // Cada acción invalida las respuestas de sondeo que ya estaban en vuelo.
+  const actionSeqRef = useRef(0)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const skillsId = useId()
+  const profileId = useId()
 
   useEffect(() => {
     if (!token || !applicationId) return
@@ -114,6 +130,12 @@ export function ApplicationDetailPage() {
   const detail = current?.detail ?? null
   useDocumentTitle(detail ? `${detail.candidateName} · ${t('recruiterApplications.title')}` : undefined)
 
+  // Sin detalle cargado el estado es terminal: solo se sondea con datos.
+  const pollingState = useAnalysisPolling({
+    status: detail?.analysisStatus ?? 'not_applicable',
+    onPoll: () => void pollInPlace(),
+  })
+
   function showDetail(next: ApplicationDetail) {
     setState({ key: loadKey, detail: next, errorCode: null })
   }
@@ -127,9 +149,49 @@ export function ApplicationDetailPage() {
     }
   }
 
-  async function run(action: Exclude<Pending, null>, body?: RejectApplicationRequest) {
+  // Un fallo puntual del sondeo no tapa el detalle: el siguiente tick reintenta.
+  async function pollInPlace() {
+    if (!token || pendingRef.current) return
+    const seq = actionSeqRef.current
+    try {
+      const next = await getApplicationRequest(token, applicationId)
+      if (seq === actionSeqRef.current && !pendingRef.current) showDetail(next)
+    } catch {
+      // Se ignora a propósito.
+    }
+  }
+
+  async function relaunch() {
     if (!token || pendingRef.current) return
     pendingRef.current = true
+    actionSeqRef.current += 1
+    setPending('relaunch')
+    setNotice(null)
+
+    try {
+      showDetail(await relaunchAnalysisRequest(token, applicationId))
+      setNotice({ tone: 'success', key: 'analysis.relaunched' })
+      setFocusTick((tick) => tick + 1)
+    } catch (reason) {
+      const { code } = normalizeError(reason)
+      if (code === 'application_not_found') {
+        setState({ key: loadKey, detail: null, errorCode: code })
+      } else {
+        // Con `409` el estado ya cambió en el servidor: se recarga en su sitio.
+        if (code === 'analysis_not_relaunchable') await reloadInPlace(token)
+        setNotice({ tone: 'error', key: errorMessageKey(code, RELAUNCH_ERROR_CODES) })
+        setFocusTick((tick) => tick + 1)
+      }
+    } finally {
+      pendingRef.current = false
+      setPending(null)
+    }
+  }
+
+  async function run(action: StageAction, body?: RejectApplicationRequest) {
+    if (!token || pendingRef.current) return
+    pendingRef.current = true
+    actionSeqRef.current += 1
     setPending(action)
     setNotice(null)
     setRejectErrorKey(null)
@@ -349,6 +411,33 @@ export function ApplicationDetailPage() {
           <p className="text-fg-muted">{t('recruiterApplications.detail.noDeclaredSkills')}</p>
         )}
       </div>
+
+      <section aria-labelledby={profileId} className="flex flex-col gap-4">
+        <h2 id={profileId} className="text-lg font-semibold text-fg">
+          {t('recruiterApplications.detail.verifiedProfileTitle')}
+        </h2>
+        <VerifiedProfileView
+          variant="recruiter"
+          analysisStatus={detail.analysisStatus}
+          analysisError={detail.analysisError}
+          profile={detail.verifiedProfile}
+        />
+        <div className="self-start">
+          <AnalysisRelaunchButton
+            status={detail.analysisStatus}
+            busy={pending === 'relaunch'}
+            onRelaunch={() => void relaunch()}
+          />
+        </div>
+        {pollingState === 'timedOut' ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-fg-muted">{t('analysis.polling.timedOut')}</p>
+            <Button variant="secondary" onClick={() => token && void reloadInPlace(token)}>
+              {t('analysis.polling.reload')}
+            </Button>
+          </div>
+        ) : null}
+      </section>
 
       {confirmingStage ? (
         <ConfirmDialog
