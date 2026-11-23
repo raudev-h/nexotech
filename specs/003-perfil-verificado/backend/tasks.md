@@ -25,7 +25,7 @@ El 23 nov la rama se rebasó sobre `feat/002-postulaciones-backend` (`1c692da`),
 
 ## Fase 0 · Preparación
 
-- [ ] **T-BE-00.01 · Migración y modelo**
+- [x] **T-BE-00.01 · Migración y modelo**
   - RF: RF-F1-06 (CA-F1-06-01, formato); CA-API-40; spec §13.1; plan P-09, §7.1.
   - Depende de: —.
   - Hecho cuando: la migración `add verified profile columns` añade `ownership_challenge_code` (varchar(16) NN, valor por defecto de P-09), `github_ownership_verified_at` con `ck_applications_github_ownership_requires_username` y `analysis_attempts` (NN, 0); `downgrade` lo deshace; el modelo `Application` las declara con `server_default` y `eager_defaults`; `alembic check` limpio; tests: las filas creadas antes del `upgrade` reciben códigos distintos con el formato `xxxx-xxxx-xx` (hex, sin "nexotech"), un `INSERT` en SQL que no nombra las columnas recibe código, y `upgrade → downgrade → upgrade` funciona; la migración entra en la tabla de `data-model.md` §5 en el mismo MR.

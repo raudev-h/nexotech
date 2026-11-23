@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import ClassVar
 
 from sqlalchemy import (
     Boolean,
@@ -28,6 +29,13 @@ from app.models.enums import (
 )
 from app.models.job_opening import JobOpening
 
+# P-09: one gen_random_uuid() per row, formatted xxxx-xxxx-xx. Must match the
+# migration; a database default lets the previous version keep inserting.
+_OWNERSHIP_CODE_DEFAULT = (
+    "regexp_replace(substr(md5(gen_random_uuid()::text), 1, 10),"
+    " '^(.{4})(.{4})(.{2})$', '\\1-\\2-\\3')"
+)
+
 UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT = "uq_applications_job_opening_id_candidate_email"
 _REJECTION_REASON_VALUES = ", ".join(f"'{reason.value}'" for reason in RejectionReason)
 
@@ -42,6 +50,10 @@ class Application(TimestampMixin, Base):
     """
 
     __tablename__ = "applications"
+    # Plan P-09. The INSERT already returns the server defaults; True also
+    # returns updated_at (onupdate) after each UPDATE, so it is never stale and
+    # reading it in async does not raise MissingGreenlet.
+    __mapper_args__: ClassVar[dict[str, bool]] = {"eager_defaults": True}
     __table_args__ = (
         UniqueConstraint(
             "job_opening_id",
@@ -86,6 +98,11 @@ class Application(TimestampMixin, Base):
             "feedback_published_at IS NULL "
             "OR (stage = 'rejected' AND feedback_text IS NOT NULL)",
             name="published_feedback_requires_text",
+        ),
+        # Spec 003 §13.1: ownership can only be verified for a given account.
+        CheckConstraint(
+            "github_ownership_verified_at IS NULL OR github_username IS NOT NULL",
+            name="github_ownership_requires_username",
         ),
         # RF-B-09 / RF-F3-03: list by opening, best fit first.
         Index(
@@ -132,7 +149,18 @@ class Application(TimestampMixin, Base):
     analysis_finished_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
+    analysis_attempts: Mapped[int] = mapped_column(
+        server_default=text("0")
+    )  # spec 003 §6.2
     profile_summary: Mapped[str | None] = mapped_column(Text)  # RF-F1-05 (D)
+
+    # Spec 003: proof that the candidate owns the GitHub account (RF-F1-06).
+    ownership_challenge_code: Mapped[str] = mapped_column(
+        String(16), server_default=text(_OWNERSHIP_CODE_DEFAULT)
+    )
+    github_ownership_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
 
     # F3 cache: recomputed from requirements + evidence (RF-F3-01).
     fit_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
