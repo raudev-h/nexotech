@@ -162,7 +162,7 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 #### RF-F3-01 · Puntuación de encaje · I
 - Cada postulación recibe una puntuación de 0 a 100 frente a los requisitos de su vacante.
 - La fórmula es determinista, está documentada y no usa el LLM. Propuesta inicial: un requisito obligatorio pesa 3 y uno deseable 1; la evidencia fuerte vale 1, la débil 0,5, una habilidad solo declarada 0,25 y la ausencia de evidencia 0. Puntuación = suma ponderada / máximo posible × 100.
-- Se recalcula cuando termina o se relanza el análisis de F1 y cuando cambian los requisitos de la vacante.
+- Se calcula al crear la postulación y se recalcula cuando termina o se relanza el análisis de F1. No hace falta recalcularla al cambiar los requisitos de la vacante: solo se editan en borrador, y una vacante en borrador no tiene postulaciones (spec 004, Q-04).
 
 #### RF-F3-02 · Explicación por requisito · I
 - Para cada requisito de la vacante muestra su estado: **cumple** (evidencia fuerte), **parcial** (evidencia débil), **declarada** (sin verificar) o **sin evidencia**, con enlaces a las pruebas cuando existen.
@@ -268,8 +268,10 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 | Requisito | Cubierto en | Queda para | Qué falta | Origen |
 |---|---|---|---|---|
 | RF-B-08 | 002 | F1, F6 | El perfil verificado en el seguimiento (F1; depende de D4) y la retroalimentación publicada, campo `feedback` (F6). Se añaden a la respuesta como cambio aditivo. **Para D4:** la spec 002 no devuelve nombre, email ni usuarios en el seguimiento, para que un enlace filtrado no revele quién se postuló; los enlaces a la evidencia (`github.com/<usuario>/…`) volverían a revelarlo, así que D4 tiene que decidir si es aceptable | spec 002 §6.1; H-08; H-16 |
-| RF-B-09 | 002 | F1, F3 | `analysis_status` (y `analysis_error`) en el listado y el detalle del reclutador (F1); `fit_score` y `covers_all_required_skills` en el listado, y el orden por puntuación (F3). Cambios aditivos | H-08; H-18 |
-| RF-F3-03 | — | F3 | El filtro "cubre todos los obligatorios" | spec 002 §2 |
+| RF-B-09 | 002, 004 | F1 | `analysis_status` (y `analysis_error`) en el listado y el detalle del reclutador. Cambio aditivo. La parte de F3 la cubre la spec 004 (§8) | H-08; H-18 |
+| RF-F1-01 | 004 | F1 | Llamar a `recompute_fit` en la transacción que escribe las evidencias detectadas, al terminar o relanzar el análisis. Usar la `evidence_level` de la spec 004 (§6), o implementarla si F1 llega antes al código | spec 004 §7.2, §13 |
+| RF-F3-05 | — | Después de F6 | La explicación del encaje en lenguaje natural (deseable). Necesita `LLMProvider` y `TemplateProvider`, que creará F6 | spec 004, Q-02 |
+| RF-F3-01 | 004 | Después del MVP | La caché de la puntuación no se refresca sola con el paso del tiempo: un repo deja de ser "reciente" sin que cambie la puntuación. Se refresca con el comando `app.scripts.recompute_fit_scores` | spec 004 §7.3 |
 | RF-F1-01 | — | F1 | Rellenar `on_application_created` (lanzar el análisis) y ampliar el cliente de GitHub/GitLab de la spec 002 para leer repos. Al desplegar F1, analizar las postulaciones que estén en `pending`: las creadas antes de F1 y las que dejó así un fallo del punto de extensión (H-01). Añadir `analysis_status` al seguimiento | spec 002 §3; H-08; H-18 |
 | RF-F1-06 | — | F1 | Implementarla (imprescindible desde el 19 nov) y añadirla al recorrido de la demo (§3) y a la trazabilidad (§7), como exige la constitución II | H-04; D1 |
 | RNF-BE-11, RNF-BE-15 | — | F1 | Proteger la cuota de GitHub ante abuso: el formulario es público y cada análisis gasta hasta 150 peticiones, así que unas 33 postulaciones agotan la cuota de una hora. En la spec 002 se aceptó el riesgo | H-03 |
