@@ -6,6 +6,7 @@ in ``tests/fakes.py``.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
@@ -31,6 +32,37 @@ class AccountCheck:
     outcome: AccountCheckOutcome
     # Username as the provider returns it (spec §6.2); only set when VALID.
     canonical_username: str | None = None
+
+
+@dataclass(frozen=True)
+class RepositoryInfo:
+    """Public repository metadata (plan 003 P-02, spec 003 §7.1)."""
+
+    full_name: str
+    # Web address of the repo: REST ``html_url`` / GraphQL ``url``, never the
+    # API one (spec §7.4).
+    url: str
+    default_branch: str
+    # GitHub's ``pushed_at``, not ``updated_at`` (spec §7.1).
+    # Timezone-aware (UTC).
+    last_activity_at: datetime
+    is_fork: bool
+    is_archived: bool
+    owner: str
+
+
+@dataclass(frozen=True)
+class TreeEntry:
+    """One entry of a repository tree (plan 003 P-02, spec 003 §7.2)."""
+
+    path: str
+    is_file: bool
+    # ``None`` for folders (spec §7.2).
+    size_bytes: int | None
+
+
+# Percentage of code per language, e.g. {"Python": 62.5} (plan 003 P-02).
+LanguageShares = dict[str, float]
 
 
 class CodeHostVerifier(Protocol):

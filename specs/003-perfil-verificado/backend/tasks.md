@@ -59,7 +59,7 @@ El 23 nov la rama se rebasó sobre `feat/002-postulaciones-backend` (`1c692da`),
 
 Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, sin sesión, sin red y sin lector (RNF-BE-20). Los tipos de entrada (`RepositoryInfo`, `TreeEntry`, `LanguageShares`) se crean aquí en `core/ports.py` como `dataclass(frozen=True)` (plan P-02); el `Protocol` llega en la fase 2.
 
-- [ ] **T-BE-01.01 · Tipos de datos del lector**
+- [x] **T-BE-01.01 · Tipos de datos del lector**
   - RF: plan P-02.
   - Depende de: —.
   - Hecho cuando: `core/ports.py` define `RepositoryInfo` (`full_name`, `url`, `default_branch`, `last_activity_at`, `is_fork`, `is_archived`, `owner`), `TreeEntry` (`path`, `is_file`, `size_bytes | None`) y `LanguageShares`; son inmutables (test).
@@ -114,7 +114,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-02.02 · Listado y `rate_limit`**
   - RF: CA-API-38 (listado); CA-F1-01-07, CA-F1-01-08; plan P-13, P-16.
   - Depende de: T-BE-02.01.
-  - Hecho cuando: `HttpGitHubReader` en `integrations/github.py` sobre el cliente compartido; `GET /users/{u}/repos?type=owner&sort=pushed&per_page=100` con `timeout=10` → `RepositoryInfo`; `404` → `[]`; `GET /rate_limit` → restantes; cada respuesta expone `x-ratelimit-remaining`; con `MockTransport`: `401` → `token_rejected` + ERROR "GITHUB_TOKEN rechazado", límite agotado → `rate_limited`, `5xx`/timeout/red → `transient`, inesperado → `unexpected` con el código HTTP; el usuario va codificado con `quote(…, safe="")` y no aparece en el log.
+  - Hecho cuando: `HttpGitHubReader` en `integrations/github.py` sobre el cliente compartido; `GET /users/{u}/repos?type=owner&sort=pushed&per_page=100` con `timeout=10` → `RepositoryInfo`; `404` → `[]`; `GET /rate_limit` → restantes; cada respuesta expone `x-ratelimit-remaining`; con `MockTransport`: `401` → `token_rejected` + ERROR "GITHUB_TOKEN rechazado", límite agotado → `rate_limited`, `5xx`/timeout/red → `transient`, inesperado → `unexpected` con el código HTTP; el usuario va codificado con `quote(…, safe="")` y no aparece en el log; un repo con `pushed_at` o `default_branch` a `null` (p. ej. vacío) se descarta en el cliente, con un caso en su tabla de tests (revisión de T-BE-01.01).
 
 - [ ] **T-BE-02.03 · Lenguajes, árbol y archivo**
   - RF: CA-API-38 (repo vacío, redirección); CA-F1-01-05; plan P-13.
@@ -124,7 +124,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-02.04 · Fijados por GraphQL**
   - RF: CA-API-38 (GraphQL); CA-F1-01-11; plan P-11.
   - Depende de: T-BE-02.02.
-  - Hecho cuando: `POST https://api.github.com/graphql` con la consulta de P-11 y el token; `200` con `errors` (p. ej. `NOT_FOUND`) → `unexpected`; nodos → `RepositoryInfo`; resto de clases como en 02.02.
+  - Hecho cuando: `POST https://api.github.com/graphql` con la consulta de P-11 y el token; `200` con `errors` (p. ej. `NOT_FOUND`) → `unexpected`; nodos → `RepositoryInfo`; un nodo con `pushedAt` o `defaultBranchRef` a `null` (p. ej. repo vacío) se descarta en el cliente, con un caso en su tabla de tests (revisión de T-BE-01.01); resto de clases como en 02.02.
 
 - [ ] **T-BE-02.05 · Bio y dependencia**
   - RF: RF-F1-06 (CA-F1-06-10); spec §8.2; plan P-12.
