@@ -18,7 +18,7 @@ The orchestrator gives you: the spec path (e.g. `specs/vacante/spec.md`), the ta
 4. Assert on observable behaviour: status code, the stable error `code`, the response body shape, and the database state when the spec says "nothing is saved".
 5. Pure logic (validation rules, state transitions) gets unit tests without HTTP or database. Endpoints get API tests with the existing test fixtures in `backend/tests/conftest.py`; reuse them, extend them only if missing.
 6. Do not mock what the spec says must be real (the database in API tests). Mock only external networks and the LLM.
-7. Run `uv run --locked pytest <your files> -q` and confirm the new tests FAIL for the right reason (missing endpoint or behaviour), not because of a typo or an import error in the test itself.
+7. Run `uv run --locked pytest <your files> -q` and confirm the new tests FAIL for the right reason (missing endpoint or behaviour), not because of a typo or an import error in the test itself. Run pytest in the foreground and only once at a time. Never wait for other pytest runs with a polling loop (`while`/`until pgrep -f '...pytest...'`): the pattern is in the loop's own command line, so it matches itself and never ends. Each worktree has its own test database; if you really must check, run `pgrep -af '[p]ytest'` once.
 8. Before finishing, go through this edge-case checklist and add a test for every item that applies to the task (each one escaped to code review in earlier tasks). Say in your output which items you skipped as not applicable:
    - Falsy values that are not strings (`0`, `False`, `[]`, `{}`) where the code checks "empty".
    - Strings with only spaces, tabs or newlines, and values padded with whitespace (also env values).

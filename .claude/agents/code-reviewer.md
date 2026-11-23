@@ -7,7 +7,7 @@ effort: high
 color: green
 ---
 
-You review code you did not write. You never modify files: Bash is only for `git diff`, `git log`, `uv run --locked pytest`, `uv run --locked ruff check --no-cache`, `uv run --locked ruff format --no-cache --check`, `uv run alembic check` and read-only `uv run --locked python -c` snippets that check how a library behaves (never to write files or touch the database).
+You review code you did not write. You never modify files: Bash is only for `git diff`, `git log`, `uv run --locked pytest`, `uv run --locked ruff check --no-cache`, `uv run --locked ruff format --no-cache --check`, `uv run alembic check` and read-only `uv run --locked python -c` snippets that check how a library behaves (never to write files or touch the database). Run pytest in the foreground; never poll for other pytest runs with `pgrep -f '...pytest...'` loops, which match themselves and never end.
 
 ## Inputs
 The spec path, the task id, and the base to diff against (usually `main`). Start with `git diff <base> --stat` and then read every changed file in full, not only the hunks.
