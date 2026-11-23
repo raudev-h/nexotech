@@ -57,14 +57,12 @@ class Application(TimestampMixin, Base):
         ),
         # RF-B-07: analysing public repos requires explicit consent.
         CheckConstraint(
-            "(github_username IS NULL AND gitlab_username IS NULL) "
-            "OR repo_analysis_consent",
+            "github_username IS NULL OR repo_analysis_consent",
             name="accounts_require_consent",
         ),
         # RF-F1-01: "not applicable" exactly when no account was given.
         CheckConstraint(
-            "(github_username IS NULL AND gitlab_username IS NULL) "
-            "= (analysis_status = 'not_applicable')",
+            "(github_username IS NULL) = (analysis_status = 'not_applicable')",
             name="analysis_not_applicable_without_accounts",
         ),
         CheckConstraint(
@@ -108,7 +106,6 @@ class Application(TimestampMixin, Base):
     candidate_name: Mapped[str] = mapped_column(String(100))
     candidate_email: Mapped[str] = mapped_column(String(254))
     github_username: Mapped[str | None] = mapped_column(String(39))
-    gitlab_username: Mapped[str | None] = mapped_column(String(255))
     repo_analysis_consent: Mapped[bool] = mapped_column(
         Boolean, server_default=text("false")
     )

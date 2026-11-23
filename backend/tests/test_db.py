@@ -79,8 +79,9 @@ def test_relationships_resolve():
 def test_migrations_have_a_single_head():
     config = Config(BACKEND_DIR / "alembic.ini")
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["1fac88b50e12"]
+    assert script.get_heads() == ["d968fa97e96f"]
     assert [rev.revision for rev in script.walk_revisions()] == [
+        "d968fa97e96f",
         "1fac88b50e12",
         "64185226bddd",
         "c79478762e23",
@@ -135,14 +136,13 @@ async def test_database_error_does_not_expose_parameter_values(migrated_database
 PRIVATE_NAME = "Zq Secret Name"
 PRIVATE_EMAIL = "ZQ.SECRET@EXAMPLE.COM"  # uppercase: violates email_is_lowercase
 PRIVATE_GITHUB = "Zq-Secret-Gh"
-PRIVATE_GITLAB = "zq-secret-gl"
-PRIVATE_VALUES = (PRIVATE_NAME, PRIVATE_EMAIL, PRIVATE_GITHUB, PRIVATE_GITLAB)
+PRIVATE_VALUES = (PRIVATE_NAME, PRIVATE_EMAIL, PRIVATE_GITHUB)
 
 INSERT_APPLICATION = text(
     "INSERT INTO applications (job_opening_id, candidate_name, candidate_email,"
-    " github_username, gitlab_username, repo_analysis_consent, preferred_language,"
+    " github_username, repo_analysis_consent, preferred_language,"
     " tracking_token_hash, analysis_status)"
-    " VALUES (gen_random_uuid(), :name, :email, :github, :gitlab, true, 'es',"
+    " VALUES (gen_random_uuid(), :name, :email, :github, true, 'es',"
     " repeat('a', 64), 'pending')"
 )
 
@@ -158,7 +158,6 @@ async def provoke_check_violation(name: str = PRIVATE_NAME) -> DBAPIError:
                         "name": name,
                         "email": PRIVATE_EMAIL,
                         "github": PRIVATE_GITHUB,
-                        "gitlab": PRIVATE_GITLAB,
                     },
                 )
     finally:
@@ -230,3 +229,66 @@ async def test_unique_violation_keeps_its_constraint_name_for_the_409_path(
     finally:
         await engine.dispose()
     assert error.value.orig.orig.constraint_name == "uq_skills_name"
+
+
+# --- migration d968fa97e96f · GitLab left the MVP (spec 002 v0.5) -----------------
+
+
+async def constraint_violated_by(statement: str) -> str:
+    """Runs ``statement`` with the job_openings FK switched off for the
+    connection, so only the CHECK under test can fail; returns its name."""
+    engine = build_engine()
+    try:
+        async with engine.connect() as connection:
+            await connection.begin()
+            await connection.execute(
+                text("SET LOCAL session_replication_role = replica")
+            )
+            with pytest.raises(IntegrityError) as error:
+                await connection.execute(text(statement))
+            await connection.rollback()
+    finally:
+        await engine.dispose()
+    return error.value.orig.orig.constraint_name
+
+
+async def test_applications_no_longer_have_a_gitlab_username_column(
+    migrated_database,
+):
+    # spec 002 v0.5 §16, plan §16.2
+    engine = build_engine()
+    try:
+        async with engine.connect() as connection:
+            columns = await connection.run_sync(
+                lambda sync: {
+                    c["name"] for c in inspect(sync).get_columns("applications")
+                }
+            )
+    finally:
+        await engine.dispose()
+    assert "github_username" in columns
+    assert "gitlab_username" not in columns
+
+
+async def test_pending_analysis_without_github_account_violates_not_applicable_check(
+    migrated_database,
+):
+    # plan §16.2: the CHECK now looks only at github_username
+    constraint = await constraint_violated_by(
+        "INSERT INTO applications (job_opening_id, candidate_name, candidate_email,"
+        " repo_analysis_consent, preferred_language, tracking_token_hash,"
+        " analysis_status) VALUES (gen_random_uuid(), 'n', 'n@example.com', true,"
+        " 'es', repeat('a', 64), 'pending')"
+    )
+    assert constraint == "ck_applications_analysis_not_applicable_without_accounts"
+
+
+async def test_gitlab_evidence_provider_is_rejected(migrated_database):
+    # plan §16.2: skill_evidence.provider only accepts github
+    constraint = await constraint_violated_by(
+        "INSERT INTO skill_evidence (application_id, skill_id, source, provider,"
+        " repository_full_name, repository_url, evidence_url)"
+        " VALUES (gen_random_uuid(), gen_random_uuid(), 'detected', 'gitlab',"
+        " 'a/b', 'https://gitlab.com/a/b', 'https://gitlab.com/a/b')"
+    )
+    assert constraint == "ck_skill_evidence_provider"

@@ -81,7 +81,6 @@ async def add_application(
     created_at: datetime | None = None,
     declared_skill_ids: Sequence[uuid.UUID] = (),
     github_username: str | None = None,
-    gitlab_username: str | None = None,
     rejection_reasons: list[str] | None = None,
     rejection_internal_note: str | None = None,
 ) -> Application:
@@ -92,7 +91,7 @@ async def add_application(
     are set to satisfy the CHECKs; a rejected stage without reasons gets
     ``["other"]``. Flushes, does not commit.
     """
-    has_accounts = bool(github_username or gitlab_username)
+    has_accounts = bool(github_username)
     application = Application(
         job_opening_id=job_opening_id,
         candidate_name="Lucía Gómez",
@@ -100,7 +99,6 @@ async def add_application(
         preferred_language=PreferredLanguage.ES,
         tracking_token_hash=uuid.uuid4().hex + uuid.uuid4().hex,
         github_username=github_username,
-        gitlab_username=gitlab_username,
         repo_analysis_consent=has_accounts,
         analysis_status=(
             AnalysisStatus.PENDING if has_accounts else AnalysisStatus.NOT_APPLICABLE
