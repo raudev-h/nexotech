@@ -9,6 +9,7 @@ import hashlib
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime
 
 import pytest
 from sqlalchemy import select
@@ -16,12 +17,13 @@ from sqlalchemy import select
 from app.api.dependencies import get_code_host_verifier
 from app.core.ports import AccountCheck, AccountCheckOutcome
 from app.main import app
-from app.models import Application, SkillEvidence
+from app.models import Application, Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
     CodeHostingProvider,
     EvidenceSource,
+    RejectionReason,
 )
 from app.services import applications as applications_service
 from app.services import job_openings as job_openings_service
@@ -541,3 +543,244 @@ def test_openapi_documents_create_application_with_its_schemas():
             "$ref": "#/components/schemas/ErrorResponse"
         }
     assert "security" not in operation
+
+
+# --- GET /v1/applications/tracking (T-BE-03.03) -------------------------------------
+
+TRACKING_URL = "/v1/applications/tracking"
+TRACKING_HEADER = "X-Tracking-Token"
+
+
+async def apply(client, opening, **overrides) -> dict:
+    """Creates an application through the POST route and returns its body."""
+    response = await client.post(url(opening.id), json=body(**overrides))
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def track(client, token):
+    return await client.get(TRACKING_URL, headers={TRACKING_HEADER: token})
+
+
+async def test_tracking_returns_200_with_the_exact_shape_and_values(
+    client, verifier, opening, db_session, skills
+):
+    # spec 002 §9.1, §8.1 · CA-B-08-01
+    created = await apply(
+        client,
+        opening,
+        declared_skill_ids=[str(skills["docker"]), str(skills["python"])],
+    )
+    [saved] = await stored(db_session, opening.id)
+    created_at = saved.created_at
+    expected_skills = {
+        (s.slug, s.name)
+        for s in (
+            await db_session.scalars(
+                select(Skill).where(Skill.id.in_([skills["docker"], skills["python"]]))
+            )
+        ).all()
+    }
+    response = await track(client, created["tracking_token"])
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert set(data) == {"job_opening", "applied_at", "stage", "declared_skills"}
+    assert set(data["job_opening"]) == {"id", "title", "status"}
+    assert data["job_opening"] == {
+        "id": str(opening.id),
+        "title": opening.title,
+        "status": "published",
+    }
+    assert datetime.fromisoformat(data["applied_at"]) == created_at
+    assert data["stage"] == "received"
+    assert all(set(item) == {"slug", "name"} for item in data["declared_skills"])
+    assert {(i["slug"], i["name"]) for i in data["declared_skills"]} == expected_skills
+    assert len(data["declared_skills"]) == 2
+
+
+async def test_tracking_without_declared_skills_returns_an_empty_list(
+    client, verifier, opening
+):
+    # spec 002 §9.1
+    created = await apply(client, opening)
+    response = await track(client, created["tracking_token"])
+    assert response.status_code == 200, response.text
+    assert response.json()["declared_skills"] == []
+
+
+async def test_tracking_declared_skills_are_sorted_by_name_ignoring_case(
+    client, verifier, opening, skills
+):
+    # spec 002 §9.1; same order as 001's required_skills
+    created = await apply(
+        client,
+        opening,
+        declared_skill_ids=[
+            str(skills["pytest"]),
+            str(skills["python"]),
+            str(skills["react"]),
+        ],
+    )
+    response = await track(client, created["tracking_token"])
+    assert response.status_code == 200, response.text
+    assert [item["name"] for item in response.json()["declared_skills"]] == [
+        "pytest",
+        "Python",
+        "React",
+    ]
+
+
+async def test_tracking_response_has_cache_control_no_store(client, verifier, opening):
+    # spec 002 §7, §9.1
+    created = await apply(client, opening)
+    response = await track(client, created["tracking_token"])
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+async def test_tracking_response_exposes_no_candidate_or_recruiter_data(
+    client, verifier, opening, skills
+):
+    # spec 002 §9.1, §12 · CA-B-08-02
+    created = await apply(
+        client,
+        opening,
+        gitlab_username="gitlab-lucia",
+        declared_skill_ids=[str(skills["docker"])],
+    )
+    response = await track(client, created["tracking_token"])
+    assert response.status_code == 200, response.text
+    text = response.text.lower()
+    for leaked in ("lucia@example.com", NAME.lower(), "octocat", "gitlab-lucia"):
+        assert leaked not in text
+    assert created["tracking_token"] not in response.text
+
+
+@pytest.mark.parametrize(
+    "stage", [ApplicationStage.INTERVIEW, ApplicationStage.REJECTED]
+)
+async def test_tracking_shows_in_review_for_interview_and_rejected(
+    client, verifier, opening, db_session, stage
+):
+    # spec 002 §8.1 · CA-B-08-01
+    created = await apply(client, opening)
+    [saved] = await stored(db_session, opening.id)
+    saved.stage = stage
+    if stage == ApplicationStage.REJECTED:
+        saved.rejection_reasons = [RejectionReason.OTHER.value]
+        saved.feedback_published_at = None
+    await db_session.commit()
+    response = await track(client, created["tracking_token"])
+    assert response.status_code == 200, response.text
+    assert response.json()["stage"] == "in_review"
+    assert "rejection" not in response.text
+
+
+INVALID_TOKENS = {
+    "no_header": None,
+    "empty": "",
+    "short": "abc",
+    "very_long": "x" * 500,
+    "invalid_characters": "tok en/?#%\"'<>;",
+}
+
+
+async def _tracking_404(client, token):
+    headers = {} if token is None else {TRACKING_HEADER: token}
+    return await client.get(TRACKING_URL, headers=headers)
+
+
+@pytest.mark.parametrize("case", list(INVALID_TOKENS))
+async def test_tracking_with_a_missing_or_unknown_token_returns_404(
+    client, verifier, opening, case
+):
+    # spec 002 §7, §10.4 · CA-B-08-03
+    await apply(client, opening)
+    response = await _tracking_404(client, INVALID_TOKENS[case])
+    assert response.status_code == 404, response.text
+    assert response.json()["code"] == "application_not_found"
+
+
+async def test_tracking_404_bodies_are_identical_for_every_invalid_token(
+    client, verifier, opening
+):
+    # spec 002 §7, §10.4 · CA-B-08-03
+    await apply(client, opening)
+    bodies = []
+    for token in INVALID_TOKENS.values():
+        response = await _tracking_404(client, token)
+        assert response.status_code == 404
+        bodies.append(response.json())
+    assert all(item == bodies[0] for item in bodies)
+
+
+@pytest.mark.parametrize("param", ["token", "tracking_token"])
+async def test_tracking_token_in_the_query_string_is_ignored(
+    client, verifier, opening, param
+):
+    # spec 002 §7: the token travels only in the header
+    created = await apply(client, opening)
+    response = await client.get(TRACKING_URL, params={param: created["tracking_token"]})
+    assert response.status_code == 404
+    assert response.json()["code"] == "application_not_found"
+
+
+async def test_tracking_is_public_and_ignores_a_bad_authorization_header(
+    client, verifier, opening
+):
+    # spec 002 §9 public route: no session, never 401
+    created = await apply(client, opening)
+    response = await client.get(
+        TRACKING_URL,
+        headers={
+            TRACKING_HEADER: created["tracking_token"],
+            "Authorization": "Bearer nope",
+        },
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_openapi_documents_tracking_with_its_header_and_schemas():
+    # spec 002 plan §6.1
+    paths = app.openapi()["paths"]
+    assert TRACKING_URL in paths
+    operation = paths[TRACKING_URL]["get"]
+    [parameter] = [
+        p
+        for p in operation["parameters"]
+        if p["name"].lower() == TRACKING_HEADER.lower()
+    ]
+    assert parameter["in"] == "header"
+    assert parameter.get("required", False) is False
+    responses = operation["responses"]
+    assert responses["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ApplicationTracking"
+    }
+    for status_code in ("404", "503"):
+        assert responses[status_code]["content"]["application/json"]["schema"] == {
+            "$ref": "#/components/schemas/ErrorResponse"
+        }
+    assert "security" not in operation
+
+
+@pytest.mark.parametrize("case", list(INVALID_TOKENS))
+async def test_tracking_404_has_no_store_for_every_invalid_token_case(
+    client, verifier, opening, case
+):
+    # decision: no-store on every /v1 response without its own Cache-Control
+    await apply(client, opening)
+    response = await _tracking_404(client, INVALID_TOKENS[case])
+    assert response.status_code == 404
+    assert response.headers.get_list("Cache-Control") == ["no-store"]
+
+
+async def test_create_and_tracking_200_carry_a_single_no_store(
+    client, verifier, opening
+):
+    # the router already sets it: the middleware must not duplicate it
+    response = await client.post(url(opening.id), json=body())
+    assert response.status_code == 201
+    assert response.headers.get_list("Cache-Control") == ["no-store"]
+    response = await track(client, response.json()["tracking_token"])
+    assert response.status_code == 200
+    assert response.headers.get_list("Cache-Control") == ["no-store"]

@@ -24,7 +24,12 @@ from app.models.enums import (
     SeniorityLevel,
     WorkMode,
 )
-from app.schemas.common import NoNullCharacter, blank_to_none, reject_html
+from app.schemas.common import (
+    NoNullCharacter,
+    blank_to_none,
+    name_sort_key,
+    reject_html,
+)
 from app.schemas.skills import SkillRef
 
 TITLE_MIN_LENGTH = 3
@@ -114,7 +119,7 @@ def _sorted_skills(
         for requirement in job_opening.requirements
         if requirement.requirement_type == requirement_type
     ]
-    skills.sort(key=lambda skill: skill.name.lower())
+    skills.sort(key=name_sort_key)
     return [SkillRef.model_validate(skill) for skill in skills]
 
 

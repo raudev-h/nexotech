@@ -492,6 +492,78 @@
         }
       }
     },
+    "/v1/applications/tracking": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Get Application Tracking",
+        "description": "Candidate view of an application by its tracking token (RF-B-08).",
+        "operationId": "get_application_tracking_v1_applications_tracking_get",
+        "parameters": [
+          {
+            "name": "X-Tracking-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tracking token received when applying",
+              "title": "X-Tracking-Token"
+            },
+            "description": "Tracking token received when applying"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationTracking"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/recruiter/job-openings": {
       "get": {
         "tags": [
@@ -1192,6 +1264,65 @@
         "title": "ApplicationCreated",
         "description": "Confirmation shown once: the plain tracking token is never stored."
       },
+      "ApplicationTracking": {
+        "properties": {
+          "job_opening": {
+            "$ref": "#/components/schemas/TrackedJobOpening"
+          },
+          "applied_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Applied At"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/CandidateVisibleStage"
+          },
+          "declared_skills": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "type": "array",
+            "title": "Declared Skills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_opening",
+          "applied_at",
+          "stage",
+          "declared_skills"
+        ],
+        "title": "ApplicationTracking",
+        "description": "What the candidate sees with the tracking token (spec 002 §9.1): no\npersonal data, reasons, notes or scores."
+      },
+      "CandidateVisibleStage": {
+        "type": "string",
+        "enum": [
+          "received",
+          "in_review",
+          "rejected"
+        ],
+        "title": "CandidateVisibleStage",
+        "description": "Stage as the candidate sees it (spec 002 §8.1). Derived, never stored."
+      },
+      "DeclaredSkill": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "DeclaredSkill"
+      },
       "ErrorResponse": {
         "properties": {
           "code": {
@@ -1756,6 +1887,30 @@
         ],
         "title": "SkillRef",
         "description": "A skill inside another resource (e.g. a job opening requirement)."
+      },
+      "TrackedJobOpening": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobOpeningStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "title": "TrackedJobOpening",
+        "description": "The opening as shown on the tracking page (its status can change)."
       },
       "WorkMode": {
         "type": "string",

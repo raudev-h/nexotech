@@ -8,6 +8,7 @@ exist, accounts that exist, job opening status) live in
 """
 
 import uuid
+from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Self
 
@@ -22,8 +23,8 @@ from pydantic import (
 )
 
 from app.models import Application
-from app.models.enums import PreferredLanguage
-from app.schemas.common import NoNullCharacter, reject_html
+from app.models.enums import JobOpeningStatus, PreferredLanguage
+from app.schemas.common import NoNullCharacter, name_sort_key, reject_html
 
 CANDIDATE_NAME_MAX_LENGTH = 100
 CANDIDATE_EMAIL_MAX_LENGTH = 254
@@ -130,4 +131,45 @@ class ApplicationCreated(BaseModel):
             job_opening=JobOpeningRef(
                 id=application.job_opening.id, title=application.job_opening.title
             ),
+        )
+
+
+class TrackedJobOpening(BaseModel):
+    """The opening as shown on the tracking page (its status can change)."""
+
+    id: uuid.UUID
+    title: str
+    status: JobOpeningStatus
+
+
+class DeclaredSkill(BaseModel):
+    slug: str
+    name: str
+
+
+class ApplicationTracking(BaseModel):
+    """What the candidate sees with the tracking token (spec 002 §9.1): no
+    personal data, reasons, notes or scores."""
+
+    job_opening: TrackedJobOpening
+    applied_at: datetime
+    stage: CandidateVisibleStage
+    declared_skills: list[DeclaredSkill]
+
+    @classmethod
+    def from_model(cls, application: Application, stage: CandidateVisibleStage) -> Self:
+        opening = application.job_opening
+        skills = sorted(
+            (evidence.skill for evidence in application.skill_evidence),
+            key=name_sort_key,
+        )
+        return cls(
+            job_opening=TrackedJobOpening(
+                id=opening.id, title=opening.title, status=opening.status
+            ),
+            applied_at=application.created_at,
+            stage=stage,
+            declared_skills=[
+                DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills
+            ],
         )

@@ -178,6 +178,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/applications/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Application Tracking
+         * @description Candidate view of an application by its tracking token (RF-B-08).
+         */
+        get: operations["get_application_tracking_v1_applications_tracking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recruiter/job-openings": {
         parameters: {
             query?: never;
@@ -315,6 +335,35 @@ export interface components {
             /** Tracking Token */
             tracking_token: string;
             job_opening: components["schemas"]["JobOpeningRef"];
+        };
+        /**
+         * ApplicationTracking
+         * @description What the candidate sees with the tracking token (spec 002 §9.1): no
+         *     personal data, reasons, notes or scores.
+         */
+        ApplicationTracking: {
+            job_opening: components["schemas"]["TrackedJobOpening"];
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            stage: components["schemas"]["CandidateVisibleStage"];
+            /** Declared Skills */
+            declared_skills: components["schemas"]["DeclaredSkill"][];
+        };
+        /**
+         * CandidateVisibleStage
+         * @description Stage as the candidate sees it (spec 002 §8.1). Derived, never stored.
+         * @enum {string}
+         */
+        CandidateVisibleStage: "received" | "in_review" | "rejected";
+        /** DeclaredSkill */
+        DeclaredSkill: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
         };
         /**
          * ErrorResponse
@@ -564,6 +613,20 @@ export interface components {
             slug: string;
             /** Name */
             name: string;
+        };
+        /**
+         * TrackedJobOpening
+         * @description The opening as shown on the tracking page (its status can change).
+         */
+        TrackedJobOpening: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            status: components["schemas"]["JobOpeningStatus"];
         };
         /**
          * WorkMode
@@ -920,6 +983,56 @@ export interface operations {
                 };
             };
             /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_application_tracking_v1_applications_tracking_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tracking token received when applying */
+                "X-Tracking-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationTracking"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -222,3 +222,8 @@ class Page[T](BaseModel):
 def error_responses(*status_codes: int) -> dict[int | str, dict[str, Any]]:
     """OpenAPI ``responses`` entries documenting ``ErrorResponse`` bodies."""
     return {status_code: {"model": ErrorResponse} for status_code in status_codes}
+
+
+def name_sort_key(item: Any) -> str:
+    """Sort key for skills listed by name, ignoring case (001 and 002 agree)."""
+    return str(item.name).lower()

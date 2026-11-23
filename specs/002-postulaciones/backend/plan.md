@@ -131,7 +131,7 @@ Prefijo `/v1`. Modelos Pydantic en `/openapi.json` (RNF-BE-21), errores `{code, 
 | `ApplicationCreated` | `application_id`, `tracking_token`, `job_opening: {id, title}` |
 | `ApplicationTracking` | `job_opening: {id, title, status}`, `applied_at`, `stage: CandidateVisibleStage`, `declared_skills: list[DeclaredSkill]` |
 | `CandidateVisibleStage` | Enum de esquema, no de modelo: `received`, `in_review`, `rejected`. No se guarda, así que no va en `models/enums.py`; OpenAPI muestra solo los tres valores |
-| `DeclaredSkill` | `slug`, `name` (sin `id`, como pide §9.1) |
+| `DeclaredSkill` | `slug`, `name` (sin `id`, como pide §9.1). La lista sale ordenada por nombre sin distinguir mayúsculas, como `_sorted_skills` de 001: el orden de declaración no se puede recuperar (ids aleatorios, una sola transacción) |
 | `ApplicationSummary` | `id`, `candidate_name`, `created_at`, `stage`, `github_username`, `gitlab_username` |
 | `ApplicationDetail` | `id`, `job_opening: {id, title, status}`, `candidate_name`, `candidate_email`, `github_username`, `gitlab_username`, `repo_analysis_consent`, `preferred_language`, `stage`, `declared_skills`, `rejection_reasons`, `rejection_internal_note`, `created_at`, `updated_at` |
 | `StageChangeRequest` | `stage: Literal["in_review", "interview", "offer"]` |
@@ -205,6 +205,7 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 | Token de seguimiento | Solo el hash en la base; se devuelve una vez; cabecera, no ruta; sin validar formato: sin cabecera o vacía → `404` sin consultar la base; cualquier otro valor → hash y búsqueda | RNF-BE-05, §7 |
 | CORS | `X-Tracking-Token` en `allow_headers` | RNF-BE-02, CA-B-08-05 |
 | Logs | `hide_parameters=True` en `build_engine`, que no basta: Postgres pone en el `DETAIL` de un `CHECK`/`NOT NULL` violado la fila completa ("Failing row contains (…)"), asyncpg lo añade al texto de su excepción y la traza que registra uvicorn lo incluye. `build_engine` quita también el `DETAIL` de los errores del driver (revisión de T-BE-02.05; errata del punto 3 de spec §12, a proponer en la fase 7); `httpx` a WARNING (P-04); los clientes registran proveedor y código HTTP; los puntos de extensión, solo el id | RNF-BE-29, §12 |
+| Caché | Middleware ASGI que pone `Cache-Control: no-store` en toda respuesta de `/v1` que no traiga su propio `Cache-Control` (seguro por defecto). Cubre los `404`/`503` del seguimiento, que el manejador global construye sin las cabeceras del router: la URL es la misma para todos y el token va en una cabecera, así que un `404` cacheado se serviría a un token válido. Cubre de paso las rutas del reclutador, con emails. Una ruta que quiera caché pone su cabecera y el middleware la respeta. No cubre el `500` de `ServerErrorMiddleware`, que no lleva datos. Decisión de Raúl (22 nov, T-BE-03.03); afecta también a las rutas de 001 | §7, RNF-BE-05 |
 | Respuestas `422` | `validation_fields` de 001: solo códigos, nunca el valor | §12 |
 | Nota interna | Solo en `ApplicationDetail` | §12 |
 | Organizaciones de GitHub | `account_is_organization` | H-06 |

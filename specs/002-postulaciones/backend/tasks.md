@@ -145,10 +145,10 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: T-BE-02.05, T-BE-00.08.
   - Hecho cuando: `repositories/applications.get_by_tracking_token_hash` carga la vacante (`joinedload`) y solo las habilidades `declared` (`selectinload`); el servicio responde `404 application_not_found` sin cabecera o vacía (sin consultar la base), con una cadena corta, de 500 caracteres o con caracteres no válidos.
 
-- [ ] **T-BE-03.03 · `GET /v1/applications/tracking`** (contrato)
+- [x] **T-BE-03.03 · `GET /v1/applications/tracking`** (contrato)
   - RF: RF-B-08 (CA-B-08-01, CA-B-08-02).
   - Depende de: T-BE-03.01, T-BE-03.02.
-  - Hecho cuando: lee `X-Tracking-Token` (declarada en OpenAPI); `200 ApplicationTracking` con vacante, `applied_at`, etapa visible y habilidades declaradas, y `Cache-Control: no-store`; un test comprueba que la respuesta no tiene nombre, email, usuarios, idioma, motivos, nota ni puntuación; contrato regenerado.
+  - Hecho cuando: lee `X-Tracking-Token` (declarada en OpenAPI); `200 ApplicationTracking` con vacante, `applied_at`, etapa visible y habilidades declaradas, y `Cache-Control: no-store`; un test comprueba que la respuesta no tiene nombre, email, usuarios, idioma, motivos, nota ni puntuación; un middleware pone `Cache-Control: no-store` en toda respuesta de `/v1` sin su propio `Cache-Control` (plan, fila "Caché"), con tests del `404` del seguimiento, de una ruta del reclutador y de que se respeta la cabecera de una ruta; contrato regenerado y la ruta añadida a `frontend/src/lib/api/contract.test.ts`.
 
 ## Fase 4 · Panel del reclutador
 
