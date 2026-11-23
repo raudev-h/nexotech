@@ -167,12 +167,12 @@ Fuente: `specs/003-perfil-verificado/frontend/plan.md` (v0.1) y `specs/003-perfi
 
 ## Fase 5 · Cierre y calidad
 
-- [ ] **T-FE-55 · Puertas estáticas y paridad final**
+- [x] **T-FE-55 · Puertas estáticas y paridad final**
   - RF: RF-B-10, RNF-FE-01, RNF-FE-02; apoyo a todos los RF de la feature.
   - Depende de: T-FE-27 a T-FE-54.
   - Hecho cuando: `npm run test`, `npm run lint` y `npm run build` pasan sin avisos nuevos, y los tests de paridad y textos fijos cubren todas las claves añadidas.
 
-- [ ] **T-FE-56 · Recorrido de la demo (pasos 3 y 4) y privacidad**
+- [x] **T-FE-56 · Recorrido de la demo (pasos 3 y 4) y privacidad**
   - RF: RF-B-07, RF-B-08, RF-F1-01, RF-F1-04, RF-F1-06, RF-F1-07; RF-B-10.
   - Depende de: T-FE-32, T-FE-43 a T-FE-49, T-FE-51 a T-FE-54.
   - Hecho cuando: un test de integración recorre postular → copiar código → verificar → ver perfil en el panel, en `es` y en `en`, y afirma que el token y el código no aparecen en URL, `localStorage`, `sessionStorage`, título ni logs.
@@ -181,3 +181,37 @@ Fuente: `specs/003-perfil-verificado/frontend/plan.md` (v0.1) y `specs/003-perfi
   - RF: RNF-FE-03 a RNF-FE-11; apoyo a RF-F1-04 y RF-F1-06.
   - Depende de: T-FE-55, T-FE-56.
   - Hecho cuando: se adjuntan capturas a 360/768/1280 px sin scroll horizontal ni solapamientos, resultados de Lighthouse sobre `vite preview` (Performance ≥ 90, Accessibility ≥ 95, Best Practices ≥ 90, SEO ≥ 90) y comprobación en DevTools de las cabeceras de `/tracking` y de que el código no se guarda.
+
+## Fase 6 · Actualización al contrato real de OpenAPI ⛔
+
+Añadida el 23 de noviembre de 2026. Hasta hoy, todo el frontend de 002 y 003 se ha construido contra el contrato simulado `frontend/openapi/applications.mock.json`. El `frontend/openapi/openapi.json` real aún no tiene ninguno de los 8 endpoints de postulaciones (`/v1/job-openings/{id}/applications`, `/v1/applications/tracking`, `/v1/applications/tracking/ownership-verification` y los cinco de `/v1/recruiter/…`). Esta fase cambia el simulado por el real cuando el backend lo publique. Ninguna tarea se cierra antes.
+
+- [ ] **T-FE-58 · Traer el contrato real y medir las diferencias** ⛔
+  - RF: transversal, constitución XI.
+  - Depende de: `/openapi.json` del backend publicado con los endpoints de 002 y 003 (spec 003 §11).
+  - Hecho cuando: `frontend/openapi/openapi.json` se actualiza desde el backend, `npm run generate:api` regenera `src/lib/api/types.gen.ts` con los 8 endpoints, una segunda ejecución no produce diff, y el MR adjunta la lista de diferencias frente a `applications.mock.json` (nombres de esquemas, campos obligatorios u opcionales, enums, códigos de estado y de error).
+
+- [ ] **T-FE-59 · Usar los tipos generados del contrato real** ⛔
+  - RF: transversal, constitución XI.
+  - Depende de: T-FE-58.
+  - Hecho cuando: `wire.ts`, `applicationApi.ts`, `recruiterApplicationsApi.ts`, `test/msw/handlers.ts`, `trackingTestFixtures.ts` y los tests que hoy importan `applications.mock.gen` importan `types.gen`; ya no hay ninguna referencia a `applications.mock.gen` en `src/`, y `tsc -b` pasa.
+
+- [ ] **T-FE-60 · Ajustar la frontera `wire.ts` y los handlers MSW a las diferencias** ⛔
+  - RF: RF-B-07, RF-B-08, RF-B-09, RF-B-10, RF-F1-01, RF-F1-04, RF-F1-06.
+  - Depende de: T-FE-59.
+  - Hecho cuando: cada diferencia de T-FE-58 tiene su cambio en `wire.ts`, en los handlers o en las fixtures; `applicationWire.test.ts`, `applicationsContract.test.ts` y `applicationHandlers.test.ts` pasan contra los tipos reales, y los tipos de dominio (`camelCase`) no cambian, salvo lo que la spec obligue.
+
+- [ ] **T-FE-61 · Retirar el contrato simulado** ⛔
+  - RF: transversal, constitución X y XI.
+  - Depende de: T-FE-60.
+  - Hecho cuando: se borran `openapi/applications.mock.json`, `src/lib/api/applications.mock.gen.ts` y el script `generate:api:mock` de `package.json`; `applicationsContract.test.ts` comprueba los endpoints sobre `openapi.json`; `npm run test`, `npm run lint` y `npm run build` pasan.
+
+- [ ] **T-FE-62 · Recorrido de la demo contra el backend real** ⛔
+  - RF: RF-B-07, RF-B-08, RF-F1-01, RF-F1-04, RF-F1-06, RF-F1-07; RNF-FE-09.
+  - Depende de: T-FE-61 y el backend de 003 desplegado en local (`docker compose`).
+  - Hecho cuando: con `VITE_ENABLE_MOCKS` vacío se recorren los pasos 3 y 4 de la demo en `es` y en `en` (postular → copiar código → verificar → ver el perfil en el panel). El MR adjunta capturas de DevTools con `X-Tracking-Token` en la petición, el token fuera de la URL de la petición y los códigos `201`, `200`, `202`, `409` y `429` reales. Queda anotado que el análisis simulado del mock (`completeMockAnalysis`, retraso de 8 s) no existe en el backend real.
+
+- [ ] **T-FE-63 · Cerrar la evidencia de RNF pendiente (T-FE-57) con datos reales** ⛔
+  - RF: RNF-FE-03 a RNF-FE-11.
+  - Depende de: T-FE-62.
+  - Hecho cuando: T-FE-57 se completa sobre `vite preview` apuntando al backend real, no a pantallas de error. Sin backend, `vite preview` no carga los mocks, porque solo se activan en modo desarrollo.

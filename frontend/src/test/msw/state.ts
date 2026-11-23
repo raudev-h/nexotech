@@ -684,6 +684,7 @@ let ownershipChecksUsed = new Map<string, number>()
 export function resetMockApplications(): void {
   applications = structuredClone([...MOCK_APPLICATIONS])
   ownershipChecksUsed = new Map<string, number>()
+  analysisStartedAt = new Map<string, number>()
 }
 
 /** Postulaciones de una vacante con el orden del backend: `created_at` DESC, `id` DESC (P-08). */
@@ -691,6 +692,7 @@ export function getMockApplicationsOf(
   jobOpeningId: string,
   stage?: ApplicationStage | null,
 ): MockApplication[] {
+  advanceMockAnalyses()
   return applications
     .filter((item) => item.jobOpeningId === jobOpeningId)
     .filter((item) => !stage || item.stage === stage)
@@ -698,10 +700,12 @@ export function getMockApplicationsOf(
 }
 
 export function getMockApplication(applicationId: string): MockApplication | undefined {
+  advanceMockAnalyses()
   return applications.find((item) => item.id === applicationId)
 }
 
 export function findMockApplicationByToken(token: string): MockApplication | undefined {
+  advanceMockAnalyses()
   return token === '' ? undefined : applications.find((item) => item.trackingToken === token)
 }
 
@@ -714,6 +718,7 @@ export function mockEmailExists(jobOpeningId: string, email: string): boolean {
 
 export function addMockApplication(application: MockApplication): void {
   applications = [application, ...applications]
+  if (isInProgress(application)) analysisStartedAt.set(application.id, Date.now())
 }
 
 function replaceMockApplication(updated: MockApplication): MockApplication {
@@ -847,6 +852,7 @@ export function relaunchMockAnalysis(
   if (!current) return 'not_found'
   if (current.analysisStatus !== 'failed') return 'conflict'
 
+  analysisStartedAt.set(applicationId, Date.now())
   return replaceMockApplication({
     ...current,
     analysisStatus: 'running',
@@ -862,4 +868,105 @@ export function relaunchMockAnalysis(
  */
 export function mockCandidateVisibleStage(stage: ApplicationStage): CandidateVisibleStage {
   return stage === 'received' ? 'received' : 'in_review'
+}
+
+// ---------------------------------------------------------------------------
+// 003 · Simulación del worker de análisis (T-FE-56). Sin backend nadie termina
+// un análisis: aquí se completa con un perfil sintético. En los tests está
+// apagada y se usa `completeMockAnalysis` a mano; `browser.ts` la enciende.
+// ---------------------------------------------------------------------------
+
+/** Habilidades que el análisis simulado sabe detectar, con el fichero que lo prueba. */
+const DETECTABLE_SKILL_FILES: Record<string, string> = {
+  python: 'pyproject.toml',
+  javascript: 'src/main.js',
+  react: 'package.json',
+  postgresql: 'migrations/0001.sql',
+  docker: 'Dockerfile',
+}
+
+const SEED_APPLICATION_IDS = new Set(MOCK_APPLICATIONS.map((item) => item.id))
+
+let analysisSimulationMs: number | null = null
+/** Cuándo empezó cada análisis de esta sesión (alta o relanzamiento). */
+let analysisStartedAt = new Map<string, number>()
+
+export function enableMockAnalysisSimulation(delayMs: number): void {
+  analysisSimulationMs = delayMs
+}
+
+export function disableMockAnalysisSimulation(): void {
+  analysisSimulationMs = null
+}
+
+function isInProgress(application: MockApplication): boolean {
+  return application.analysisStatus === 'pending' || application.analysisStatus === 'running'
+}
+
+/**
+ * Termina un análisis `pending`/`running` como lo haría el worker: detecta
+ * las declaradas que sabe reconocer (o Python si no hay ninguna), con una
+ * prueba por cuenta. El nivel con cuentas verificadas es fuerte solo si hay
+ * alguna cuenta verificada (spec §6, CA-F1-03-04).
+ */
+export function completeMockAnalysis(applicationId: string): MockApplication | undefined {
+  const current = getMockApplication(applicationId)
+  if (!current || !isInProgress(current)) return undefined
+
+  const accounts = current.verifiedProfile.accounts
+  const declared = current.declaredSkillIds
+    .map((id) => MOCK_SKILLS.find((skill) => skill.id === id))
+    .filter((skill): skill is Skill => skill !== undefined)
+  const detectable = declared.filter((skill) => skill.slug in DETECTABLE_SKILL_FILES)
+  const detectedSlugs = detectable.length > 0 ? detectable.map((skill) => skill.slug) : ['python']
+  const anyVerified = accounts.some((account) => account.ownershipStatus === 'verified')
+  const now = new Date().toISOString()
+
+  analysisStartedAt.delete(applicationId)
+  return replaceMockApplication({
+    ...current,
+    analysisStatus: 'completed',
+    analysisError: null,
+    analysisFinishedAt: now,
+    updatedAt: now,
+    verifiedProfile: {
+      accounts,
+      detectedSkills: detectedSlugs.map((slug) =>
+        detectedSkill(
+          slug,
+          'strong',
+          anyVerified ? 'strong' : 'weak',
+          accounts.length,
+          now,
+          accounts.map((account) =>
+            profileEvidence(account.provider, `${account.username}/portfolio`, DETECTABLE_SKILL_FILES[slug]),
+          ),
+        ),
+      ),
+      declaredOnlySkills: declared
+        .filter((skill) => !detectedSlugs.includes(skill.slug))
+        .map((skill) => profileSkill(skill.slug)),
+    },
+  })
+}
+
+/**
+ * Con la simulación encendida, termina los análisis de esta sesión que llevan
+ * en curso al menos el retraso. Un `running` de los datos de ejemplo no se
+ * toca salvo que se relance (así se sigue viendo el aviso de los 2 minutos).
+ */
+export function advanceMockAnalyses(now: number = Date.now()): void {
+  if (analysisSimulationMs === null) return
+
+  for (const application of applications) {
+    if (!isInProgress(application)) continue
+    const startedAt = analysisStartedAt.get(application.id)
+    if (startedAt === undefined) {
+      // Un `running` de ejemplo no se toca; uno relanzado sí está en el mapa.
+      // Tras recargar el navegador el mapa se pierde: el reloj vuelve a empezar.
+      if (!SEED_APPLICATION_IDS.has(application.id)) analysisStartedAt.set(application.id, now)
+    } else if (now - startedAt >= analysisSimulationMs) {
+      completeMockAnalysis(application.id)
+    }
+  }
 }
