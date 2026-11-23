@@ -1,9 +1,25 @@
 import { http } from 'msw'
 import { API_URL } from '../../lib/api'
+import type { components as ApplicationComponents } from '../../lib/api/applications.mock.gen'
 import type { components } from '../../lib/api/types.gen'
-import type { JobPostingDetail, JobRequirement, SkillRef } from '../../lib/api/wire'
+import type {
+  ApplicationStage,
+  JobPostingDetail,
+  JobRequirement,
+  SkillRef,
+} from '../../lib/api/wire'
 import {
+  addMockApplication,
   addMockJobPostingDetail,
+  advanceMockApplication,
+  findMockApplicationByToken,
+  getMockApplication,
+  getMockApplicationsOf,
+  MOCK_CODE_HOST_USERNAMES,
+  mockCandidateVisibleStage,
+  mockEmailExists,
+  rejectMockApplication,
+  type MockApplication,
   addMockPanelJobPosting,
   deleteMockJobPosting,
   getMockJobPostingDetail,
@@ -138,6 +154,349 @@ function readPagination(params: URLSearchParams): { page: number; pageSize: numb
 
   return { page, pageSize }
 }
+
+// ---------------------------------------------------------------------------
+// 002 · Postulaciones sobre el contrato SIMULADO (D-FE-33)
+// ---------------------------------------------------------------------------
+
+type AppSchemas = ApplicationComponents['schemas']
+
+const APPLICATION_STAGES: readonly ApplicationStage[] = [
+  'received',
+  'in_review',
+  'interview',
+  'offer',
+  'rejected',
+]
+const ADVANCE_STAGES: readonly string[] = ['in_review', 'interview', 'offer']
+const REJECTION_REASONS: readonly string[] = [
+  'missing_required_skills',
+  'seniority_mismatch',
+  'position_filled',
+  'other',
+]
+const MAX_DECLARED_SKILLS = 15
+const GITHUB_PATTERN = /^[A-Za-z0-9-]{1,39}$/
+const GITLAB_PATTERN = /^[A-Za-z0-9_.-]{2,255}$/
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const NO_STORE = { 'Cache-Control': 'no-store' }
+
+function noStore(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...NO_STORE },
+  })
+}
+
+async function readBody<T>(request: Request): Promise<Partial<T>> {
+  try {
+    const body: unknown = await request.json()
+    return typeof body === 'object' && body !== null ? (body as Partial<T>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function blankToNull(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+}
+
+/** Paso 1 de plan backend §7.3: lo que Pydantic rechazaría con `validation_error`. */
+function validateApplicationBody(
+  body: Partial<AppSchemas['ApplicationCreate']>,
+): Record<string, string[]> {
+  const fields: Record<string, string[]> = {}
+  const name = typeof body.candidate_name === 'string' ? body.candidate_name.trim() : ''
+  const email = typeof body.candidate_email === 'string' ? body.candidate_email.trim() : ''
+  const github = blankToNull(body.github_username)
+  const gitlab = blankToNull(body.gitlab_username)
+
+  if (name.length === 0) fields.candidate_name = ['string_too_short']
+  else if (name.length > 100) fields.candidate_name = ['string_too_long']
+  if (!EMAIL_PATTERN.test(email) || email.length > 254) fields.candidate_email = ['value_error']
+  if (github && !GITHUB_PATTERN.test(github)) fields.github_username = ['string_pattern_mismatch']
+  if (gitlab && !GITLAB_PATTERN.test(gitlab)) fields.gitlab_username = ['string_pattern_mismatch']
+  if (body.preferred_language !== 'es' && body.preferred_language !== 'en') {
+    fields.preferred_language = ['enum']
+  }
+  if (body.declared_skill_ids !== undefined && !Array.isArray(body.declared_skill_ids)) {
+    fields.declared_skill_ids = ['list_type']
+  }
+
+  return fields
+}
+
+/** Paso 6: todos los motivos a la vez (spec §10.3). */
+function declaredSkillErrors(ids: string[]): Record<string, string[]> | null {
+  if (ids.length > MAX_DECLARED_SKILLS) {
+    return { declared_skill_ids: ['too_many_declared_skills'] }
+  }
+
+  const reasons = new Set<string>()
+  if (new Set(ids).size !== ids.length) reasons.add('duplicate_skill')
+  const unknown = [...new Set(ids.filter((id) => !MOCK_SKILLS.some((skill) => skill.id === id)))]
+  if (unknown.length > 0) reasons.add('unknown_skill')
+
+  if (reasons.size === 0) return null
+  return {
+    declared_skill_ids: [...reasons],
+    ...(unknown.length > 0 ? { unknown_skill_ids: unknown } : {}),
+  }
+}
+
+type AccountOutcome = 'valid' | 'user_not_found' | 'account_is_organization' | 'unavailable'
+
+/** Simula la comprobación de GitHub y GitLab con los usuarios de `MOCK_CODE_HOST_USERNAMES`. */
+function verifyAccount(username: string): AccountOutcome {
+  switch (username.toLowerCase()) {
+    case MOCK_CODE_HOST_USERNAMES.userNotFound:
+      return 'user_not_found'
+    case MOCK_CODE_HOST_USERNAMES.organization:
+      return 'account_is_organization'
+    case MOCK_CODE_HOST_USERNAMES.unavailable:
+      return 'unavailable'
+    default:
+      return 'valid'
+  }
+}
+
+/** Paso 8: `422` si alguna cuenta es inválida; `503` si solo falla la disponibilidad (spec §6.4). */
+function accountErrors(github: string | null, gitlab: string | null): Response | null {
+  const fields: Record<string, string[]> = {}
+  for (const [field, username] of [
+    ['github_username', github],
+    ['gitlab_username', gitlab],
+  ] as const) {
+    if (!username) continue
+    const outcome = verifyAccount(username)
+    if (outcome !== 'valid') fields[field] = [outcome]
+  }
+
+  const outcomes = Object.values(fields).flat()
+  if (outcomes.length === 0) return null
+  if (outcomes.every((outcome) => outcome === 'unavailable')) {
+    return errorResponse('code_host_unavailable', 503, fields)
+  }
+  return errorResponse('invalid_code_host_accounts', 422, fields)
+}
+
+/** Token sintético de 256 bits en hex, como `new_session_token()` del backend. */
+function syntheticTrackingToken(): string {
+  return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
+}
+
+function declaredSkillsOf(application: MockApplication): AppSchemas['DeclaredSkill'][] {
+  return application.declaredSkillIds.flatMap((id) => {
+    const skill = MOCK_SKILLS.find((item) => item.id === id)
+    return skill ? [{ slug: skill.slug, name: skill.name }] : []
+  })
+}
+
+function applicationJobOpening(jobOpeningId: string): AppSchemas['ApplicationJobOpening'] {
+  const detail = getMockJobPostingDetail(jobOpeningId)
+  return { id: jobOpeningId, title: detail?.title ?? '', status: detail?.status ?? 'closed' }
+}
+
+function toWireApplicationSummary(
+  application: MockApplication,
+): AppSchemas['ApplicationSummary'] {
+  return {
+    id: application.id,
+    candidate_name: application.candidateName,
+    created_at: application.createdAt,
+    stage: application.stage,
+    github_username: application.githubUsername,
+    gitlab_username: application.gitlabUsername,
+  }
+}
+
+function toWireApplicationDetail(application: MockApplication): AppSchemas['ApplicationDetail'] {
+  return {
+    ...toWireApplicationSummary(application),
+    job_opening: applicationJobOpening(application.jobOpeningId),
+    candidate_email: application.candidateEmail,
+    repo_analysis_consent: application.repoAnalysisConsent,
+    preferred_language: application.preferredLanguage,
+    declared_skills: declaredSkillsOf(application),
+    rejection_reasons: application.rejectionReasons,
+    rejection_internal_note: application.rejectionInternalNote,
+    updated_at: application.updatedAt,
+  }
+}
+
+function applicationResult(
+  result: MockApplication | 'not_found' | 'conflict',
+): Response {
+  if (result === 'not_found') return errorResponse('application_not_found', 404)
+  if (result === 'conflict') return errorResponse('invalid_stage_transition', 409)
+  return jsonResponse(toWireApplicationDetail(result), 200)
+}
+
+const RECRUITER_APPLICATIONS = `${V1}/recruiter/applications`
+
+const applicationHandlers = [
+  http.post(`${V1}/job-openings/:id/applications`, async ({ request, params }) => {
+    const body = await readBody<AppSchemas['ApplicationCreate']>(request)
+
+    const invalid = validateApplicationBody(body)
+    if (Object.keys(invalid).length > 0) {
+      return errorResponse('validation_error', 422, invalid)
+    }
+
+    const jobOpeningId = String(params.id)
+    const jobOpening = getMockJobPostingDetail(jobOpeningId)
+    if (!jobOpening || jobOpening.status === 'draft') {
+      return errorResponse('job_opening_not_found', 404)
+    }
+    if (jobOpening.status === 'closed') {
+      return errorResponse('job_opening_not_accepting_applications', 409)
+    }
+
+    const github = blankToNull(body.github_username)
+    const gitlab = blankToNull(body.gitlab_username)
+    const skillIds = body.declared_skill_ids ?? []
+    const hasAccount = github !== null || gitlab !== null
+
+    if (!hasAccount && skillIds.length === 0) {
+      return errorResponse('application_requires_evidence_source', 422)
+    }
+    if (hasAccount && body.repo_analysis_consent !== true) {
+      return errorResponse('repo_analysis_consent_required', 422)
+    }
+
+    const email = String(body.candidate_email).trim().toLowerCase()
+    if (mockEmailExists(jobOpeningId, email)) {
+      return errorResponse('application_already_exists', 409)
+    }
+
+    const skillErrors = declaredSkillErrors(skillIds)
+    if (skillErrors) return errorResponse('invalid_declared_skills', 422, skillErrors)
+
+    const accountFailure = accountErrors(github, gitlab)
+    if (accountFailure) return accountFailure
+
+    const now = new Date().toISOString()
+    const application: MockApplication = {
+      id: crypto.randomUUID(),
+      jobOpeningId,
+      candidateName: String(body.candidate_name).trim(),
+      candidateEmail: email,
+      githubUsername: github,
+      gitlabUsername: gitlab,
+      repoAnalysisConsent: hasAccount,
+      preferredLanguage: body.preferred_language as AppSchemas['PreferredLanguage'],
+      stage: 'received',
+      declaredSkillIds: skillIds,
+      rejectionReasons: [],
+      rejectionInternalNote: null,
+      createdAt: now,
+      updatedAt: now,
+      trackingToken: syntheticTrackingToken(),
+    }
+    addMockApplication(application)
+
+    const created: AppSchemas['ApplicationCreated'] = {
+      application_id: application.id,
+      tracking_token: application.trackingToken,
+      job_opening: { id: jobOpening.id, title: jobOpening.title },
+    }
+    return noStore(created, 201)
+  }),
+
+  // Sin cabecera, vacía o desconocida: siempre el mismo 404 (spec §10.4).
+  http.get(`${V1}/applications/tracking`, ({ request }) => {
+    const application = findMockApplicationByToken(
+      request.headers.get('X-Tracking-Token')?.trim() ?? '',
+    )
+    if (!application) return errorResponse('application_not_found', 404)
+
+    const tracking: AppSchemas['ApplicationTracking'] = {
+      job_opening: applicationJobOpening(application.jobOpeningId),
+      applied_at: application.createdAt,
+      stage: mockCandidateVisibleStage(application.stage),
+      declared_skills: declaredSkillsOf(application),
+    }
+    return noStore(tracking, 200)
+  }),
+
+  http.get(`${OPENINGS}/:id/applications`, ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const query = new URL(request.url).searchParams
+    const pagination = readPagination(query)
+    const stage = query.get('stage')
+    if (!pagination || (stage !== null && !(APPLICATION_STAGES as string[]).includes(stage))) {
+      return errorResponse('validation_error', 422)
+    }
+
+    const jobOpeningId = String(params.id)
+    if (!getMockJobPostingDetail(jobOpeningId)) {
+      return errorResponse('job_opening_not_found', 404)
+    }
+
+    const all = getMockApplicationsOf(jobOpeningId, stage as ApplicationStage | null)
+    const start = (pagination.page - 1) * pagination.pageSize
+    const page: AppSchemas['Page_ApplicationSummary_'] = {
+      items: all.slice(start, start + pagination.pageSize).map(toWireApplicationSummary),
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      total: all.length,
+    }
+    return jsonResponse(page, 200)
+  }),
+
+  http.get(`${RECRUITER_APPLICATIONS}/:id`, ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const application = getMockApplication(String(params.id))
+    return applicationResult(application ?? 'not_found')
+  }),
+
+  http.post(`${RECRUITER_APPLICATIONS}/:id/stage`, async ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const body = await readBody<AppSchemas['StageChangeRequest']>(request)
+    if (typeof body.stage !== 'string' || !ADVANCE_STAGES.includes(body.stage)) {
+      return errorResponse('validation_error', 422, { stage: ['literal_error'] })
+    }
+
+    return applicationResult(advanceMockApplication(String(params.id), body.stage))
+  }),
+
+  http.post(`${RECRUITER_APPLICATIONS}/:id/reject`, async ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const body = await readBody<AppSchemas['RejectRequest']>(request)
+    const reasons: unknown[] = Array.isArray(body.reasons) ? body.reasons : []
+    const note = typeof body.internal_note === 'string' ? body.internal_note.trim() : ''
+
+    if (!Array.isArray(body.reasons) || reasons.some((reason) => !REJECTION_REASONS.includes(String(reason)))) {
+      return errorResponse('validation_error', 422, { reasons: ['enum'] })
+    }
+    if (new Set(reasons).size !== reasons.length) {
+      return errorResponse('validation_error', 422, { reasons: ['duplicate_value'] })
+    }
+    if (note.length > 2000) {
+      return errorResponse('validation_error', 422, { internal_note: ['string_too_long'] })
+    }
+    // P-06: la regla del cuerpo va antes de leer la postulación.
+    if (reasons.length === 0) {
+      return errorResponse('rejection_reason_required', 422)
+    }
+
+    return applicationResult(
+      rejectMockApplication(
+        String(params.id),
+        reasons as AppSchemas['RejectionReason'][],
+        note === '' ? null : note,
+      ),
+    )
+  }),
+]
 
 export const handlers = [
   http.post(`${V1}/auth/login`, async ({ request }) => {
@@ -359,4 +718,5 @@ export const handlers = [
       return jsonResponse(toWireDetail(result), 200)
     }),
   ),
+  ...applicationHandlers,
 ]

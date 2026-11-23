@@ -1,0 +1,1046 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "NEXOTECH API - 002 postulaciones (MOCK)",
+    "version": "0.0.0-mock",
+    "description": "Contrato SIMULADO de 002 a partir de specs/002-postulaciones/backend/plan.md §6 (D-FE-33). No es el /openapi.json del backend: se sustituye por el real en la fase 27 (T-FE-27.*)."
+  },
+  "paths": {
+    "/v1/job-openings/{job_opening_id}/applications": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Create Application",
+        "operationId": "create_application_v1_job_openings__job_opening_id__applications_post",
+        "parameters": [
+          {
+            "name": "job_opening_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Opening Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationCreated"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/applications/tracking": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Get Application Tracking",
+        "operationId": "get_application_tracking_v1_applications_tracking_get",
+        "parameters": [
+          {
+            "name": "X-Tracking-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tracking-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationTracking"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recruiter/job-openings/{job_opening_id}/applications": {
+      "get": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "List Applications",
+        "operationId": "list_applications_v1_recruiter_job_openings__job_opening_id__applications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_opening_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Opening Id"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ApplicationStage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ApplicationSummary_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}": {
+      "get": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Get Application",
+        "operationId": "get_application_v1_recruiter_applications__application_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}/stage": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Change Application Stage",
+        "operationId": "change_application_stage_v1_recruiter_applications__application_id__stage_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}/reject": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Reject Application",
+        "operationId": "reject_application_v1_recruiter_applications__application_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Application Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApplicationCreate": {
+        "type": "object",
+        "title": "ApplicationCreate",
+        "additionalProperties": false,
+        "properties": {
+          "candidate_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "title": "Candidate Name"
+          },
+          "candidate_email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "title": "Candidate Email"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]{1,39}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          },
+          "gitlab_username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_.-]{2,255}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gitlab Username"
+          },
+          "declared_skill_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "title": "Declared Skill Ids",
+            "default": []
+          },
+          "preferred_language": {
+            "$ref": "#/components/schemas/PreferredLanguage"
+          },
+          "repo_analysis_consent": {
+            "type": "boolean",
+            "title": "Repo Analysis Consent",
+            "default": false
+          }
+        },
+        "required": [
+          "candidate_name",
+          "candidate_email",
+          "preferred_language"
+        ]
+      },
+      "ApplicationCreated": {
+        "type": "object",
+        "title": "ApplicationCreated",
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Application Id"
+          },
+          "tracking_token": {
+            "type": "string",
+            "title": "Tracking Token"
+          },
+          "job_opening": {
+            "$ref": "#/components/schemas/JobOpeningRef"
+          }
+        },
+        "required": [
+          "application_id",
+          "tracking_token",
+          "job_opening"
+        ]
+      },
+      "ApplicationTracking": {
+        "type": "object",
+        "title": "ApplicationTracking",
+        "properties": {
+          "job_opening": {
+            "$ref": "#/components/schemas/ApplicationJobOpening"
+          },
+          "applied_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Applied At"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/CandidateVisibleStage"
+          },
+          "declared_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "title": "Declared Skills"
+          }
+        },
+        "required": [
+          "job_opening",
+          "applied_at",
+          "stage",
+          "declared_skills"
+        ]
+      },
+      "ApplicationSummary": {
+        "type": "object",
+        "title": "ApplicationSummary",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "candidate_name": {
+            "type": "string",
+            "title": "Candidate Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ApplicationStage"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          },
+          "gitlab_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gitlab Username"
+          }
+        },
+        "required": [
+          "id",
+          "candidate_name",
+          "created_at",
+          "stage",
+          "github_username",
+          "gitlab_username"
+        ]
+      },
+      "ApplicationDetail": {
+        "type": "object",
+        "title": "ApplicationDetail",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_opening": {
+            "$ref": "#/components/schemas/ApplicationJobOpening"
+          },
+          "candidate_name": {
+            "type": "string",
+            "title": "Candidate Name"
+          },
+          "candidate_email": {
+            "type": "string",
+            "format": "email",
+            "title": "Candidate Email"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          },
+          "gitlab_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gitlab Username"
+          },
+          "repo_analysis_consent": {
+            "type": "boolean",
+            "title": "Repo Analysis Consent"
+          },
+          "preferred_language": {
+            "$ref": "#/components/schemas/PreferredLanguage"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ApplicationStage"
+          },
+          "declared_skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "title": "Declared Skills"
+          },
+          "rejection_reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RejectionReason"
+            },
+            "title": "Rejection Reasons"
+          },
+          "rejection_internal_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Internal Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "job_opening",
+          "candidate_name",
+          "candidate_email",
+          "github_username",
+          "gitlab_username",
+          "repo_analysis_consent",
+          "preferred_language",
+          "stage",
+          "declared_skills",
+          "rejection_reasons",
+          "rejection_internal_note",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "Page_ApplicationSummary_": {
+        "type": "object",
+        "title": "Page[ApplicationSummary]",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationSummary"
+            },
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "page_size",
+          "total"
+        ]
+      },
+      "StageChangeRequest": {
+        "type": "object",
+        "title": "StageChangeRequest",
+        "additionalProperties": false,
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "in_review",
+              "interview",
+              "offer"
+            ],
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "stage"
+        ]
+      },
+      "RejectRequest": {
+        "type": "object",
+        "title": "RejectRequest",
+        "additionalProperties": false,
+        "properties": {
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RejectionReason"
+            },
+            "title": "Reasons"
+          },
+          "internal_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Note",
+            "default": null
+          }
+        },
+        "required": [
+          "reasons"
+        ]
+      },
+      "JobOpeningRef": {
+        "type": "object",
+        "title": "JobOpeningRef",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "ApplicationJobOpening": {
+        "type": "object",
+        "title": "ApplicationJobOpening",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobOpeningStatus"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ]
+      },
+      "DeclaredSkill": {
+        "type": "object",
+        "title": "DeclaredSkill",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "ApplicationStage": {
+        "type": "string",
+        "enum": [
+          "received",
+          "in_review",
+          "interview",
+          "offer",
+          "rejected"
+        ],
+        "title": "ApplicationStage"
+      },
+      "CandidateVisibleStage": {
+        "type": "string",
+        "enum": [
+          "received",
+          "in_review",
+          "rejected"
+        ],
+        "title": "CandidateVisibleStage"
+      },
+      "RejectionReason": {
+        "type": "string",
+        "enum": [
+          "missing_required_skills",
+          "seniority_mismatch",
+          "position_filled",
+          "other"
+        ],
+        "title": "RejectionReason"
+      },
+      "PreferredLanguage": {
+        "type": "string",
+        "enum": [
+          "es",
+          "en"
+        ],
+        "title": "PreferredLanguage"
+      },
+      "JobOpeningStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "published",
+          "closed"
+        ],
+        "title": "JobOpeningStatus"
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "title": "ErrorResponse",
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "examples": [
+              "validation_error"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

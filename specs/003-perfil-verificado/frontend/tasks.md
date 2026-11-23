@@ -17,37 +17,37 @@ Fuente: `specs/003-perfil-verificado/frontend/plan.md` (v0.1) y `specs/003-perfi
 
 ## Fase 0 · Piezas puras y textos (sin contrato)
 
-- [ ] **T-FE-27 · Claves de textos de F1 en los dos idiomas**
+- [x] **T-FE-27 · Claves de textos de F1 en los dos idiomas**
   - RF: RF-B-10, RNF-FE-01; apoyo a RF-F1-01, RF-F1-03, RF-F1-04, RF-F1-06.
   - Depende de: —.
   - Hecho cuando: `dictionaryParity.test.ts` y `noHardcodedText.test.ts` pasan con los espacios `verifiedProfile.*`, `ownershipVerification.*`, `analysis.*` y los tres textos nuevos de `errors.*`; no hay claves vacías en `es.json` ni en `en.json`.
 
-- [ ] **T-FE-28 · Etiquetas puras de estados, niveles y resultados**
+- [x] **T-FE-28 · Etiquetas puras de estados, niveles y resultados**
   - RF: RF-F1-01 (CA-F1-04-02), RF-F1-03 (CA-F1-04-08), RF-F1-04, RF-F1-06; RF-B-10.
   - Depende de: T-FE-27.
   - Hecho cuando: un test unitario recorre los 5 `AnalysisStatus`, los 4 `AnalysisError`, `strong`/`weak`, los 4 resultados de propiedad y "sin evidencia", y falla si alguna clave no existe en los dos idiomas.
 
-- [ ] **T-FE-29 · Agrupación de habilidades por categoría**
+- [x] **T-FE-29 · Agrupación de habilidades por categoría**
   - RF: RF-F1-02 (vista), RF-F1-04 (CA-F1-04-01).
   - Depende de: —.
   - Hecho cuando: `groupDetectedSkills.test.ts` comprueba que respeta el orden de la API, agrupa categorías repetidas, no muta la entrada y devuelve `[]` con un perfil sin detectadas.
 
-- [ ] **T-FE-30 · Máquina de sondeo del análisis**
+- [x] **T-FE-30 · Máquina de sondeo del análisis**
   - RF: RF-F1-01, RF-F1-04 (CA-F1-04-07).
   - Depende de: —.
   - Hecho cuando: un test con relojes falsos verifica una llamada cada 5 s en `pending`/`running`, parada en `completed`/`failed` y a los 2 minutos con estado `timedOut`, y ninguna llamada en `not_applicable`.
 
-- [ ] **T-FE-31 · Copia del código con respaldo accesible**
+- [x] **T-FE-31 · Copia del código con respaldo accesible**
   - RF: RF-F1-06 (CA-F1-06-11).
   - Depende de: T-FE-27.
   - Hecho cuando: un test simula `navigator.clipboard.writeText`, su fallo y su ausencia; el código queda seleccionable y el resultado se anuncia por `aria-live` con texto traducido.
 
-- [ ] **T-FE-32 · Avisos del formulario y casilla de consentimiento**
+- [x] **T-FE-32 · Avisos del formulario y casilla de consentimiento**
   - RF: RF-B-07, RF-F1-06 (CA-F1-06-12), RF-F1-07.
   - Depende de: T-FE-27 y frontend de 002 en `main`.
   - Hecho cuando: un test de `ApplicationForm` muestra el aviso de repos fijados, el de repos solo personales y la casilla que dice que la cuenta es del candidato, y comprueba que no se envía ninguna petición nueva.
 
-- [ ] **T-FE-33 · Tres códigos de error estables**
+- [x] **T-FE-33 · Tres códigos de error estables**
   - RF: RF-B-10 (CA-API-36, CA-API-37), RF-F1-01, RF-F1-06.
   - Depende de: T-FE-27.
   - Hecho cuando: un test mapea `analysis_not_relaunchable`, `application_has_no_accounts` y `too_many_ownership_checks` sin caer en `unknown`, conserva `fieldErrors` y nunca devuelve el `message` del servidor.

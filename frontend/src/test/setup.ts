@@ -5,7 +5,11 @@ import { resetEditorDraftState } from '../features/job-postings/editorDraftStora
 import { installIntersectionObserver, resetIntersectionObservers } from './intersectionObserver'
 import { installMatchMedia, resetMatchMedia } from './matchMedia'
 import { server } from './msw/server'
-import { resetMockAuthState, resetMockPanelJobPostings } from './msw/state'
+import {
+  resetMockApplications,
+  resetMockAuthState,
+  resetMockPanelJobPostings,
+} from './msw/state'
 
 class MemoryStorage implements Storage {
   private readonly items = new Map<string, string>()
@@ -92,6 +96,7 @@ afterEach(() => {
   server.resetHandlers()
   resetMockAuthState()
   resetMockPanelJobPostings()
+  resetMockApplications()
   resetEditorDraftState()
 })
 

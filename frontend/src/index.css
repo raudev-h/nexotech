@@ -348,6 +348,53 @@ html:has([data-route="home"]) {
   html[data-transition="filter"]::view-transition-new(root) {
     animation: 320ms ease-out both filter-fade-in;
   }
+
+  /* Descripción ↔ formulario: mismo fundido, con un leve desplazamiento en el
+     sentido del recorrido (hacia el formulario, desde la derecha; al volver,
+     desde la izquierda). */
+  html[data-transition="apply-forward"]::view-transition-old(root) {
+    animation: 220ms cubic-bezier(0.4, 0, 1, 1) both swap-out-left;
+  }
+
+  html[data-transition="apply-forward"]::view-transition-new(root) {
+    animation: 460ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both swap-in-right;
+  }
+
+  html[data-transition="apply-backward"]::view-transition-old(root) {
+    animation: 220ms cubic-bezier(0.4, 0, 1, 1) both swap-out-right;
+  }
+
+  html[data-transition="apply-backward"]::view-transition-new(root) {
+    animation: 460ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both swap-in-left;
+  }
+}
+
+@keyframes swap-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes swap-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes swap-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes swap-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
 }
 
 @keyframes filter-fade-in {
@@ -388,4 +435,39 @@ dialog::backdrop {
 :where(a, button, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+/*
+ * Listado de postulaciones (T-FE-24.02): la tabla se adapta a su propio ancho
+ * (container query). Si no cabe, cada fila pasa a ser una tarjeta con el
+ * nombre arriba y cada dato con su etiqueta (`data-label`).
+ */
+.applications-table-wrapper {
+  container-type: inline-size;
+}
+
+@container (width < 40rem) {
+  .applications-table,
+  .applications-table :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  /* La cabecera sobra: cada dato lleva su etiqueta. */
+  .applications-table thead {
+    display: none;
+  }
+
+  .applications-table tr {
+    padding-block: 0.5rem;
+  }
+
+  .applications-table td {
+    padding-block: 0.25rem;
+  }
+
+  .applications-table td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: var(--color-fg-muted);
+  }
 }

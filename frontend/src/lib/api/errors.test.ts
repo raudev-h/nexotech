@@ -1,10 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { API_ERROR_CODES, ApiHttpError, normalizeError } from './errors'
 
+/** Los 10 códigos nuevos de 002 (plan frontend §8). */
+const NEW_VERIFIED_PROFILE_CODES = [
+  'analysis_not_relaunchable',
+  'application_has_no_accounts',
+  'too_many_ownership_checks',
+] as const
+
+const NEW_APPLICATION_CODES = [
+  'application_requires_evidence_source',
+  'repo_analysis_consent_required',
+  'invalid_declared_skills',
+  'invalid_code_host_accounts',
+  'code_host_unavailable',
+  'application_already_exists',
+  'job_opening_not_accepting_applications',
+  'application_not_found',
+  'invalid_stage_transition',
+  'rejection_reason_required',
+] as const
+
 describe('normalizeError', () => {
-  it('reconoce los 11 códigos del contrato real (T-FE-13.02)', () => {
+  it('reconoce los 11 códigos de 001, los 10 de 002 y los 3 de 003 (T-FE-33)', () => {
     expect([...API_ERROR_CODES].sort()).toEqual(
       [
+        ...NEW_VERIFIED_PROFILE_CODES,
+        ...NEW_APPLICATION_CODES,
         'authentication_required',
         'html_not_allowed',
         'invalid_credentials',
@@ -58,8 +80,70 @@ describe('normalizeError', () => {
       level: ['enum'],
       modality: ['enum'],
       requirements: ['uuid_parsing', 'missing_required_skill'],
-      unknown_skill_ids: ['s-9'],
     })
+    expect(failure.unknownSkillIds).toEqual(['s-9'])
+  })
+
+  it.each(NEW_APPLICATION_CODES)('el código nuevo %s no sale como unknown (T-FE-20.02)', (code) => {
+    expect(normalizeError(new ApiHttpError(409, { code, message: 'x' })).code).toBe(code)
+  })
+
+  it.each(NEW_VERIFIED_PROFILE_CODES)(
+    'el código de perfil verificado %s no sale como unknown y conserva fieldErrors (T-FE-33)',
+    (code) => {
+      const failure = normalizeError(
+        new ApiHttpError(409, {
+          code,
+          message: 'MENSAJE_INTERNO_DEL_BACKEND',
+          fieldErrors: { owner: ['not_mine'] },
+          fields: { title: ['required'] },
+        }),
+      )
+
+      expect(failure.code).toBe(code)
+      expect(failure.fieldErrors).toEqual({ title: ['required'] })
+      expect(JSON.stringify(failure)).not.toContain('MENSAJE_INTERNO_DEL_BACKEND')
+    },
+  )
+
+  it('guarda unknown_skill_ids aparte y no entre los códigos de campo (T-FE-20.02)', () => {
+    const failure = normalizeError(
+      new ApiHttpError(422, {
+        code: 'invalid_declared_skills',
+        message: 'x',
+        fields: {
+          declared_skill_ids: ['unknown_skill', 'duplicate_skill'],
+          unknown_skill_ids: ['3f1c0000-0000-4000-8000-000000000001', 'bad'],
+        },
+      }),
+    )
+
+    expect(failure.code).toBe('invalid_declared_skills')
+    expect(failure.unknownSkillIds).toEqual(['3f1c0000-0000-4000-8000-000000000001', 'bad'])
+    expect(failure.fieldErrors).not.toBeNull()
+    expect(Object.keys(failure.fieldErrors ?? {})).not.toContain('unknown_skill_ids')
+    expect(Object.keys(failure.fieldErrors ?? {})).not.toContain('unknownSkillIds')
+    expect(Object.values(failure.fieldErrors ?? {}).flat()).not.toContain('bad')
+  })
+
+  it('sin unknown_skill_ids no hay unknownSkillIds', () => {
+    const failure = normalizeError(
+      new ApiHttpError(422, { code: 'validation_error', fields: { title: ['missing'] } }),
+    )
+
+    expect(failure.unknownSkillIds).toBeUndefined()
+  })
+
+  it('solo unknown_skill_ids deja fieldErrors en null', () => {
+    const failure = normalizeError(
+      new ApiHttpError(422, {
+        code: 'invalid_job_requirements',
+        fields: { unknown_skill_ids: ['s-1'] },
+      }),
+    )
+
+    expect(failure.fieldErrors).toBeNull()
+    expect(failure.unknownSkillIds).toEqual(['s-1'])
   })
 
   it('mapea los códigos estables de la API', () => {

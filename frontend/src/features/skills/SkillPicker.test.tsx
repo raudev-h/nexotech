@@ -130,3 +130,44 @@ describe('SkillPicker de solo lectura', () => {
     }
   })
 })
+
+describe('SkillPicker con límite y marcas (T-FE-21.03, T-FE-21.06)', () => {
+  it('sin maxSelected no limita ni muestra aviso', async () => {
+    renderPicker('es', { selectedSkillIds: MOCK_SKILLS.slice(0, 5).map((skill) => skill.id) })
+
+    expect(await screen.findByRole('checkbox', { name: 'AWS' })).toBeEnabled()
+  })
+
+  it('al llegar a maxSelected deshabilita las no elegidas y anuncia el aviso', async () => {
+    const selected = MOCK_SKILLS.slice(0, 2).map((skill) => skill.id)
+    const { onSelectionChange } = renderPicker('es', {
+      selectedSkillIds: selected,
+      maxSelected: 2,
+      limitReachedMessage: 'Límite alcanzado',
+    })
+
+    const other = await screen.findByRole('checkbox', { name: 'AWS' })
+    expect(other).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Python' })).toBeEnabled()
+    expect(screen.getByText('Límite alcanzado').closest('[aria-live="polite"]')).not.toBeNull()
+
+    await userEvent.setup().click(other)
+    expect(onSelectionChange).not.toHaveBeenCalled()
+  })
+
+  it('por debajo del límite la región viva existe pero está vacía', async () => {
+    renderPicker('es', { maxSelected: 2, limitReachedMessage: 'Límite alcanzado' })
+
+    await screen.findByRole('checkbox', { name: 'AWS' })
+    expect(screen.queryByText('Límite alcanzado')).not.toBeInTheDocument()
+    expect(document.querySelector('[aria-live="polite"]')).not.toBeNull()
+  })
+
+  it('marca como inválidas las habilidades de invalidSkillIds', async () => {
+    const python = skillId('Python')
+    renderPicker('es', { selectedSkillIds: [python], invalidSkillIds: [python] })
+
+    expect(await screen.findByRole('checkbox', { name: 'Python' })).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('checkbox', { name: 'AWS' })).not.toHaveAttribute('aria-invalid', 'true')
+  })
+})

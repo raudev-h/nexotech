@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "generate:api": "openapi-typescript openapi/openapi.json -o src/lib/api/types.gen.ts",
+    "generate:api:mock": "openapi-typescript openapi/applications.mock.json -o src/lib/api/applications.mock.gen.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },

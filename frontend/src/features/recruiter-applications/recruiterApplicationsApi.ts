@@ -1,0 +1,102 @@
+import { request } from '../../lib/api/client'
+import type { components } from '../../lib/api/applications.mock.gen'
+import {
+  fromWireApplicationDetail,
+  fromWireApplicationPage,
+  toWireReject,
+  toWireStageChange,
+  type AdvanceStage,
+  type ApplicationDetail,
+  type ApplicationPage,
+  type ApplicationStage,
+  type ApplicationSummary,
+  type RejectApplicationRequest,
+  type RejectionReason,
+} from '../../lib/api/wire'
+
+type Schemas = components['schemas']
+
+export type {
+  AdvanceStage,
+  ApplicationDetail,
+  ApplicationPage,
+  ApplicationStage,
+  ApplicationSummary,
+  RejectApplicationRequest,
+  RejectionReason,
+}
+
+/** Tamaño de página del listado ("Cargar más" pide la siguiente). */
+export const APPLICATIONS_PAGE_SIZE = 20
+
+export interface ListApplicationsOptions {
+  /** Sin etapa no se envía `?stage=`: se listan todas. */
+  stage?: ApplicationStage | null
+  page?: number
+}
+
+function applicationPath(applicationId: string) {
+  return `/v1/recruiter/applications/${encodeURIComponent(applicationId)}`
+}
+
+/** Postulaciones de una vacante, más recientes primero (CA-B-09-01, CA-B-09-02). */
+export async function listApplicationsRequest(
+  token: string,
+  jobOpeningId: string,
+  { stage = null, page = 1 }: ListApplicationsOptions = {},
+): Promise<ApplicationPage> {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(APPLICATIONS_PAGE_SIZE),
+  })
+  if (stage) params.set('stage', stage)
+
+  return fromWireApplicationPage(
+    await request<Schemas['Page_ApplicationSummary_']>(
+      `/v1/recruiter/job-openings/${encodeURIComponent(jobOpeningId)}/applications?${params.toString()}`,
+      { token },
+    ),
+  )
+}
+
+export async function getApplicationRequest(
+  token: string,
+  applicationId: string,
+): Promise<ApplicationDetail> {
+  return fromWireApplicationDetail(
+    await request<Schemas['ApplicationDetail']>(applicationPath(applicationId), { token }),
+  )
+}
+
+/**
+ * Avanza la etapa (CA-B-09-03). El backend decide: retroceder o mover una
+ * postulación descartada da `409 invalid_stage_transition`.
+ */
+export async function changeStageRequest(
+  token: string,
+  applicationId: string,
+  stage: AdvanceStage,
+): Promise<ApplicationDetail> {
+  return fromWireApplicationDetail(
+    await request<Schemas['ApplicationDetail']>(`${applicationPath(applicationId)}/stage`, {
+      method: 'POST',
+      token,
+      body: toWireStageChange(stage),
+    }),
+  )
+}
+
+/** Descarta con motivos y nota interna opcional (CA-F6-01-01). No se puede deshacer. */
+export async function rejectRequest(
+  token: string,
+  applicationId: string,
+  body: RejectApplicationRequest,
+): Promise<ApplicationDetail> {
+  return fromWireApplicationDetail(
+    await request<Schemas['ApplicationDetail']>(`${applicationPath(applicationId)}/reject`, {
+      method: 'POST',
+      token,
+      body: toWireReject(body),
+    }),
+  )
+}

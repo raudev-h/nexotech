@@ -6,6 +6,9 @@ export type RouteId =
   | 'panelJobNew'
   | 'panelJobDetail'
   | 'panelJobEdit'
+  | 'tracking'
+  | 'panelJobApplications'
+  | 'panelApplicationDetail'
   | 'notFound'
 
 export interface RouteDefinition {
@@ -59,7 +62,12 @@ export const routes: RouteDefinition[] = [
   defineRoute('panel', '/panel'),
   defineRoute('panelJobNew', '/panel/jobs/new'),
   defineRoute('panelJobEdit', '/panel/jobs/:id/edit'),
+  defineRoute('panelJobApplications', '/panel/jobs/:id/applications'),
   defineRoute('panelJobDetail', '/panel/jobs/:id'),
+  defineRoute('panelApplicationDetail', '/panel/applications/:id'),
+  // El token de seguimiento va en el fragmento (`/tracking#<token>`), que no
+  // forma parte del pathname: la ruta nunca lo ve (spec 002 §7).
+  defineRoute('tracking', '/tracking'),
 ]
 
 export const notFoundRoute = defineRoute('notFound', '*')

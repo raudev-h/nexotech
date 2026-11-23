@@ -57,7 +57,20 @@
     "serviceUnavailable": "The service is unavailable.",
     "network": "Could not connect to the server.",
     "unknown": "An unexpected error occurred.",
-    "sessionExpired": "Your session has expired."
+    "sessionExpired": "Your session has expired.",
+    "applicationRequiresEvidenceSource": "Add at least one GitHub or GitLab account or one declared skill.",
+    "repoAnalysisConsentRequired": "We need your consent to analyze your repositories.",
+    "invalidDeclaredSkills": "Review the declared skills.",
+    "invalidCodeHostAccounts": "Review the GitHub or GitLab accounts.",
+    "codeHostUnavailable": "We could not check your accounts right now. Your data is kept: try again in a few minutes.",
+    "applicationAlreadyExists": "There is already an application with this email for this job posting. A lost tracking link cannot be recovered.",
+    "jobOpeningNotAcceptingApplications": "This job posting no longer accepts applications.",
+    "applicationNotFound": "The application does not exist or the link is not valid.",
+    "invalidStageTransition": "The application stage changed in the meantime. We have loaded its current state.",
+    "rejectionReasonRequired": "Choose at least one rejection reason.",
+    "analysisNotRelaunchable": "This analysis can't be relaunched. Reload the detail.",
+    "applicationHasNoAccounts": "This application has no accounts to verify.",
+    "tooManyOwnershipChecks": "You've reached the verification limit. Wait 10 minutes."
   },
   "validation": {
     "emailInvalid": "Enter a valid email.",
@@ -209,5 +222,218 @@
   },
   "footer": {
     "tagline": "Hire on evidence, not résumés."
+  },
+  "applications": {
+    "title": "Apply for this job",
+    "fields": {
+      "candidateName": "Full name",
+      "candidateEmail": "Email",
+      "githubUsername": "GitHub username",
+      "gitlabUsername": "GitLab username",
+      "accountsHelp": "Optional. We'll check the account exists and only read what's already public.",
+      "declaredSkills": "Skills you master",
+      "declaredSkillsHelp": "Optional if you give us an account. Pick up to 15.",
+      "preferredLanguage": "Language we should write to you in",
+      "preferredLanguageHelp": "We'll use it if we send you an answer about your application.",
+      "evidence": "Your experience",
+      "declaredSkillsLimit": "You have chosen the maximum of 15 skills. Remove one to choose another."
+    },
+    "languages": {
+      "es": "Spanish",
+      "en": "English"
+    },
+    "consent": {
+      "label": "I agree to have my public repositories analysed for this application.",
+      "help": "Required if you give us a GitHub or GitLab account."
+    },
+    "submit": "Send application",
+    "submitting": "Sending…",
+    "validation": {
+      "requiresEvidenceSource": "Give us at least one GitHub or GitLab account, or one skill.",
+      "consentRequired": "To use your account, please agree to the analysis of your public repositories.",
+      "nameRequired": "Please enter your name.",
+      "nameTooLong": "Your name can't be longer than 100 characters.",
+      "emailInvalid": "Please enter a valid email.",
+      "tooManySkills": "You can pick 15 skills at most.",
+      "duplicateSkill": "You picked the same skill twice.",
+      "unknownSkill": "One of the skills is no longer in the catalog. Remove it and try again.",
+      "userNotFound": "We couldn't find that user. Check the spelling.",
+      "accountIsOrganization": "That's an organization account. Please use your personal account.",
+      "accountUnavailable": "We couldn't check this account right now.",
+      "usernameInvalid": "That username is not in a valid format. Check how it is spelled.",
+      "summary": "Review the marked fields before submitting."
+    },
+    "errors": {
+      "codeHostUnavailable": "We couldn't check your account right now. Your details are still here, so try again in a few minutes.",
+      "alreadyExists": "There's already an application with this email for this job. If you lost your tracking link, we can't recover it.",
+      "notAcceptingApplications": "This job has just closed and no longer accepts applications."
+    },
+    "confirmation": {
+      "title": "Application sent!",
+      "description": "Use this link to check where your application stands.",
+      "linkLabel": "Your tracking link",
+      "copy": "Copy link",
+      "copied": "Link copied.",
+      "copyFailed": "We couldn't copy it automatically. Select the link and copy it yourself.",
+      "notRecoverable": "Save it now: you won't see it again, and if you lose it we can't get it back."
+    },
+    "apply": "Apply",
+    "backToDescription": "Back to the description"
+  },
+  "tracking": {
+    "title": "Your application status",
+    "intro": "Here's where your application stands.",
+    "jobOpening": "Job",
+    "appliedAt": "Applied on",
+    "stage": "Status",
+    "declaredSkills": "Skills you listed",
+    "noDeclaredSkills": "You didn't list any skills.",
+    "stages": {
+      "received": "Received",
+      "in_review": "Under review",
+      "rejected": "Closed"
+    },
+    "stageDescriptions": {
+      "received": "We've got your application. Nobody on the team has looked at it yet.",
+      "in_review": "The hiring team is reviewing your application.",
+      "rejected": "The process for this job is over. We've left you an explanation."
+    },
+    "invalidLinkTitle": "Invalid link",
+    "invalidLink": "This tracking link isn't valid. Make sure you copied all of it."
+  },
+  "verifiedProfile": {
+    "noEvidence": "No evidence",
+    "dependsOnUnverified": "Depends on an unverified account",
+    "evidenceLevel": {
+      "strong": "Strong",
+      "weak": "Weak"
+    }
+  },
+  "ownershipVerification": {
+    "status": {
+      "verified": "Verified",
+      "notVerified": "Not verified"
+    },
+    "check": {
+      "verified": "Account verified.",
+      "code_not_found": "We couldn't find the code in the bio.",
+      "user_not_found": "The account no longer exists.",
+      "unavailable": "We couldn't check the account."
+    },
+    "application": {
+      "pinnedReposNotice": "We first analyze the repositories pinned to your profile.",
+      "personalReposNotice": "We only analyze public repositories from your personal account; organizations are not included.",
+      "consentLabel": "I confirm this account is mine and agree to have its public repositories analyzed."
+    },
+    "copy": {
+      "copy": "Copy code",
+      "copied": "Code copied.",
+      "manual": "Select the code and copy it manually."
+    }
+  },
+  "analysis": {
+    "status": {
+      "pending": "Pending",
+      "running": "Analyzing…",
+      "completed": "Analysis complete",
+      "failed": "Analysis failed",
+      "not_applicable": "No accounts to analyze"
+    },
+    "error": {
+      "no_public_repos": "There are no public repositories to analyze.",
+      "rate_limited": "The provider's limit was reached.",
+      "network_error": "We couldn't connect to the provider.",
+      "unexpected_error": "The analysis couldn't be completed."
+    },
+    "polling": {
+      "timedOut": "The analysis is still running. Reload to see the result.",
+      "reload": "Reload"
+    }
+  },
+  "recruiterApplications": {
+    "title": "Applications",
+    "viewApplications": "View applications",
+    "backToList": "Back to applications",
+    "empty": "No one has applied to this job yet.",
+    "emptyFiltered": "No applications at this stage.",
+    "loadMore": "Load more",
+    "notFound": "This application doesn't exist.",
+    "filter": {
+      "label": "Filter by stage",
+      "all": "All"
+    },
+    "columns": {
+      "candidate": "Candidate",
+      "appliedAt": "Date",
+      "stage": "Stage",
+      "accounts": "Accounts"
+    },
+    "stages": {
+      "received": "Received",
+      "in_review": "In review",
+      "interview": "Interview",
+      "offer": "Offer",
+      "rejected": "Rejected"
+    },
+    "rejectionReasons": {
+      "missing_required_skills": "Missing required skills",
+      "seniority_mismatch": "Seniority doesn't fit",
+      "position_filled": "Position already filled",
+      "other": "Other reason"
+    },
+    "detail": {
+      "candidate": "Candidate",
+      "email": "Email",
+      "githubUsername": "GitHub",
+      "gitlabUsername": "GitLab",
+      "noAccount": "Not provided",
+      "repoAnalysisConsent": "Repository analysis",
+      "consentGiven": "Agreed",
+      "consentNotGiven": "Not agreed",
+      "preferredLanguage": "Preferred language",
+      "declaredSkills": "Declared skills",
+      "noDeclaredSkills": "No skills declared.",
+      "stage": "Stage",
+      "rejectionReasons": "Rejection reasons",
+      "internalNote": "Internal note",
+      "noInternalNote": "No internal note.",
+      "createdAt": "Received on",
+      "updatedAt": "Last change"
+    },
+    "actions": {
+      "title": "Change stage",
+      "advanceTo": {
+        "in_review": "Move to review",
+        "interview": "Move to interview",
+        "offer": "Move to offer"
+      },
+      "advancing": "Saving…",
+      "reject": "Reject"
+    },
+    "skipConfirm": {
+      "title": "Skip stages?",
+      "description": "You're moving this application forward more than one stage. There's no going back.",
+      "confirm": "Yes, move forward",
+      "target": "New stage:"
+    },
+    "rejectDialog": {
+      "title": "Reject application",
+      "description": "Pick one or more reasons. They'll be used to draft the explanation for the candidate.",
+      "irreversible": "You can't undo this.",
+      "reasons": "Reasons",
+      "internalNote": "Internal note (optional)",
+      "internalNoteHelp": "Only your team sees it. 2000 characters max.",
+      "confirm": "Reject",
+      "rejecting": "Rejecting…",
+      "reasonRequired": "Pick at least one reason.",
+      "noteTooLong": "The note can't be longer than 2000 characters."
+    },
+    "transitions": {
+      "stageChanged": "Stage updated.",
+      "rejected": "Application rejected.",
+      "conflict": "Someone else just changed this application. Here's its current state."
+    },
+    "backToJob": "Back to the job posting",
+    "loadingMore": "Loading more…"
   }
 }

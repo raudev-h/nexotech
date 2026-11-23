@@ -1,4 +1,7 @@
+import { TrackingPage } from '../features/applications/TrackingPage'
 import { LoginPage } from '../features/auth/LoginPage'
+import { ApplicationListPage } from '../features/recruiter-applications/ApplicationListPage'
+import { ApplicationDetailPage } from '../features/recruiter-applications/ApplicationDetailPage'
 import { JobPostingDetailPage } from '../features/job-postings/JobPostingDetailPage'
 import { JobPostingEditPage } from '../features/job-postings/JobPostingEditPage'
 import { JobPostingFormPage } from '../features/job-postings/JobPostingFormPage'
@@ -19,6 +22,8 @@ export function AppRoutes() {
       return <PublicJobListPage />
     case 'publicJobDetail':
       return <PublicJobDetailPage key={match.params.id} />
+    case 'tracking':
+      return <TrackingPage />
     case 'login':
       return (
         <div data-route="login">
@@ -47,6 +52,18 @@ export function AppRoutes() {
       return (
         <ProtectedRoute>
           <JobPostingEditPage />
+        </ProtectedRoute>
+      )
+    case 'panelJobApplications':
+      return (
+        <ProtectedRoute>
+          <ApplicationListPage key={match.params.id} />
+        </ProtectedRoute>
+      )
+    case 'panelApplicationDetail':
+      return (
+        <ProtectedRoute>
+          <ApplicationDetailPage key={match.params.id} />
         </ProtectedRoute>
       )
     default:
