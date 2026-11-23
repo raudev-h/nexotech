@@ -1,17 +1,22 @@
 """Applications repository: ``email_exists`` (T-BE-02.03),
-``get_by_tracking_token_hash`` (T-BE-03.02) and ``list_for_job_opening``
-(T-BE-04.01), plan §7.2."""
+``get_by_tracking_token_hash`` (T-BE-03.02), ``list_for_job_opening``
+(T-BE-04.01) and ``get`` (T-BE-04.03), plan §7.2."""
 
 import uuid
 
-from sqlalchemy import event, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.orm import selectinload
 
 from app.core.security import hash_session_token
 from app.models import Application, SkillEvidence
 from app.models.enums import CodeHostingProvider, EvidenceSource
 from app.repositories import applications as applications_repository
-from tests.helpers import add_application, create, published_opening
+from tests.helpers import (
+    add_application,
+    count_statements,
+    create,
+    published_opening,
+)
 
 
 async def test_email_exists_is_true_for_the_same_email_in_the_same_job_opening(
@@ -193,16 +198,12 @@ async def list_repository(session, job_opening_id, *, offset=0, limit=20, stage=
     )
 
 
-async def insert(db_session, job_opening_id, n: int):
-    return await add_application(db_session, job_opening_id, f"c{n}@example.com")
-
-
 async def test_repository_returns_applications_without_relationships_loaded(
     db_session, recruiter, skills
 ):
     # plan §7.2: no relationships loaded
     opening = await published_opening(db_session, recruiter, skills)
-    await insert(db_session, opening.id, 0)
+    await add_application(db_session, opening.id, f"c{0}@example.com")
     db_session.expunge_all()  # drop the identity map so nothing is preloaded
     items, _ = await list_repository(db_session, opening.id)
     assert len(items) == 1
@@ -213,18 +214,9 @@ async def test_repository_lists_with_two_round_trips(db_session, recruiter, skil
     # plan §7.2: COUNT + page
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(3):
-        await insert(db_session, opening.id, n)
-    statements: list[str] = []
-
-    def count(conn, cursor, statement, *args):
-        statements.append(statement)
-
-    sync_engine = db_session.bind.sync_engine
-    event.listen(sync_engine, "before_cursor_execute", count)
-    try:
+        await add_application(db_session, opening.id, f"c{n}@example.com")
+    with count_statements(db_session) as statements:
         await list_repository(db_session, opening.id)
-    finally:
-        event.remove(sync_engine, "before_cursor_execute", count)
     assert len(statements) == 2
 
 
@@ -335,17 +327,8 @@ async def test_repository_get_locks_the_application_row_only_with_for_update(
 
     async def statements_of(**kwargs) -> list[str]:
         db_session.expunge_all()
-        statements: list[str] = []
-
-        def capture(conn, cursor, statement, *args):
-            statements.append(statement)
-
-        sync_engine = db_session.bind.sync_engine
-        event.listen(sync_engine, "before_cursor_execute", capture)
-        try:
+        with count_statements(db_session) as statements:
             await applications_repository.get(db_session, application.id, **kwargs)
-        finally:
-            event.remove(sync_engine, "before_cursor_execute", capture)
         return statements
 
     plain = await statements_of()
@@ -368,15 +351,6 @@ async def test_repository_get_runs_three_round_trips(db_session, recruiter, skil
     db_session.add(declared(application, skills["fastapi"]))
     await db_session.flush()
     db_session.expunge_all()
-    statements: list[str] = []
-
-    def count(conn, cursor, statement, *args):
-        statements.append(statement)
-
-    sync_engine = db_session.bind.sync_engine
-    event.listen(sync_engine, "before_cursor_execute", count)
-    try:
+    with count_statements(db_session) as statements:
         await applications_repository.get(db_session, application.id)
-    finally:
-        event.remove(sync_engine, "before_cursor_execute", count)
     assert len(statements) == 3

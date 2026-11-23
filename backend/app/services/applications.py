@@ -181,16 +181,22 @@ def _parse_application_id(raw_id: str) -> uuid.UUID:
         raise ApplicationNotFoundException() from None
 
 
-async def get_for_recruiter(
-    session: AsyncSession, raw_application_id: str
+async def _get_or_404(
+    session: AsyncSession, raw_id: str, *, for_update: bool = False
 ) -> Application:
-    """Spec §9.2, §10.5: any opening status; a missing or malformed id is a 404."""
     application = await applications_repository.get(
-        session, _parse_application_id(raw_application_id)
+        session, _parse_application_id(raw_id), for_update=for_update
     )
     if application is None:
         raise ApplicationNotFoundException()
     return application
+
+
+async def get_for_recruiter(
+    session: AsyncSession, raw_application_id: str
+) -> Application:
+    """Spec §9.2, §10.5: any opening status; a missing or malformed id is a 404."""
+    return await _get_or_404(session, raw_application_id)
 
 
 async def list_for_job_opening(

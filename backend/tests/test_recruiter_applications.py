@@ -1,8 +1,9 @@
-"""API of the recruiter panel for applications (T-BE-04.02).
+"""API of the recruiter panel for applications (T-BE-04.02, T-BE-04.03).
 
-``GET /v1/recruiter/job-openings/{id}/applications``: spec 002-postulaciones
-§9.2, §12. The service rules are tested in ``test_applications_service.py``;
-here only the HTTP layer.
+``GET /v1/recruiter/job-openings/{id}/applications`` (list, T-BE-04.02) and
+``GET /v1/recruiter/applications/{id}`` (detail, T-BE-04.03): spec
+002-postulaciones §9.2, §12. The service rules are tested in
+``test_applications_service.py``; here only the HTTP layer.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -11,11 +12,10 @@ import pytest
 from sqlalchemy import update
 
 from app.main import app
-from app.models import Application, SkillEvidence
+from app.models import Application
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
-    EvidenceSource,
     RejectionReason,
 )
 from tests.helpers import (
@@ -46,19 +46,16 @@ async def seed(
     db_session, job_opening_id, count, *, stage=None, prefix="cand"
 ) -> list[Application]:
     """``count`` applications, ``created_at`` one hour apart (oldest first)."""
-    rows = []
-    for index in range(count):
-        row = await add_application(
-            db_session, job_opening_id, email=f"{prefix}{index}@example.com"
+    return [
+        await add_application(
+            db_session,
+            job_opening_id,
+            f"{prefix}{index}@example.com",
+            stage=stage,
+            created_at=BASE + timedelta(hours=index),
         )
-        values = {"created_at": BASE + timedelta(hours=index)}
-        if stage is not None:
-            values["stage"] = stage
-        await db_session.execute(
-            update(Application).where(Application.id == row.id).values(**values)
-        )
-        rows.append(row)
-    return rows
+        for index in range(count)
+    ]
 
 
 # --- 200 --------------------------------------------------------------------------
@@ -296,39 +293,19 @@ def detail_url(application_id) -> str:
     return f"/v1/recruiter/applications/{application_id}"
 
 
-async def seed_detail(db_session, opening, skill_ids=(), **values) -> Application:
-    """One application with declared skills; ``values`` are set straight on the row."""
-    row = await add_application(db_session, opening.id)
-    for skill_id in skill_ids:
-        db_session.add(
-            SkillEvidence(
-                application_id=row.id,
-                skill_id=skill_id,
-                source=EvidenceSource.DECLARED,
-            )
-        )
-    if values:
-        await db_session.execute(
-            update(Application).where(Application.id == row.id).values(**values)
-        )
-    await db_session.commit()
-    return row
-
-
 async def test_detail_returns_the_application_with_exact_keys(
     client, auth_headers, db_session, recruiter, skills
 ):
     # spec 002 §9.2 · RF-B-09 · CA-API-30
     opening = await published_opening(db_session, recruiter, skills)
-    row = await seed_detail(
+    row = await add_application(
         db_session,
-        opening,
-        [skills["fastapi"]],
+        opening.id,
+        declared_skill_ids=[skills["fastapi"]],
         github_username="octocat",
         gitlab_username="gitlab-lucia",
-        repo_analysis_consent=True,
-        analysis_status=AnalysisStatus.PENDING,
     )
+    await db_session.commit()
     row_id, opening_id, title = str(row.id), str(opening.id), opening.title
     await db_session.refresh(row)
     row_created_at, row_updated_at = row.created_at, row.updated_at
@@ -366,7 +343,8 @@ async def test_detail_without_accounts_has_null_usernames_and_no_declared_skills
 ):
     # spec 002 §9.2
     opening = await published_opening(db_session, recruiter, skills)
-    row = await seed_detail(db_session, opening)
+    row = await add_application(db_session, opening.id)
+    await db_session.commit()
     row_id = str(row.id)
     response = await client.get(detail_url(row_id), headers=auth_headers)
     assert response.status_code == 200, response.text
@@ -382,7 +360,10 @@ async def test_detail_shows_the_real_stage_not_the_candidate_visible_one(
 ):
     # spec 002 §9.2: "stage (the real one)" · tracking maps interview to in_review
     opening = await published_opening(db_session, recruiter, skills)
-    row = await seed_detail(db_session, opening, stage=ApplicationStage.INTERVIEW)
+    row = await add_application(
+        db_session, opening.id, stage=ApplicationStage.INTERVIEW
+    )
+    await db_session.commit()
     row_id = str(row.id)
     response = await client.get(detail_url(row_id), headers=auth_headers)
     assert response.status_code == 200, response.text
@@ -394,9 +375,9 @@ async def test_detail_of_a_rejected_application_shows_reasons_and_internal_note(
 ):
     # spec 002 §9.2, §12: unlike tracking, the recruiter sees both
     opening = await published_opening(db_session, recruiter, skills)
-    row = await seed_detail(
+    row = await add_application(
         db_session,
-        opening,
+        opening.id,
         stage=ApplicationStage.REJECTED,
         rejection_reasons=[
             RejectionReason.MISSING_REQUIRED_SKILLS.value,
@@ -404,6 +385,7 @@ async def test_detail_of_a_rejected_application_shows_reasons_and_internal_note(
         ],
         rejection_internal_note="NOTA-INTERNA-7f3a",
     )
+    await db_session.commit()
     row_id = str(row.id)
     response = await client.get(detail_url(row_id), headers=auth_headers)
     assert response.status_code == 200, response.text
@@ -418,11 +400,12 @@ async def test_detail_declared_skills_are_sorted_by_name_ignoring_case(
 ):
     # spec 002 §9.2; same name_sort_key order as tracking and 001's required_skills
     opening = await published_opening(db_session, recruiter, skills)
-    row = await seed_detail(
+    row = await add_application(
         db_session,
-        opening,
-        [skills["react"], skills["python"], skills["pytest"]],
+        opening.id,
+        declared_skill_ids=[skills["react"], skills["python"], skills["pytest"]],
     )
+    await db_session.commit()
     row_id = str(row.id)
     response = await client.get(detail_url(row_id), headers=auth_headers)
     assert response.status_code == 200, response.text
@@ -438,7 +421,8 @@ async def test_detail_has_no_store_cache_control(
 ):
     # spec 002 §12 (it carries the candidate's email)
     opening = await published_opening(db_session, recruiter, skills)
-    row = await seed_detail(db_session, opening)
+    row = await add_application(db_session, opening.id)
+    await db_session.commit()
     row_id = str(row.id)
     response = await client.get(detail_url(row_id), headers=auth_headers)
     assert response.status_code == 200, response.text
@@ -450,7 +434,8 @@ async def test_detail_works_for_an_application_of_a_closed_opening(
 ):
     # spec 002 §9.2: no rule by opening status
     opening = await closed_opening(db_session, recruiter, skills)
-    row = await seed_detail(db_session, opening)
+    row = await add_application(db_session, opening.id)
+    await db_session.commit()
     row_id = str(row.id)
     response = await client.get(detail_url(row_id), headers=auth_headers)
     assert response.status_code == 200, response.text

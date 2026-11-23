@@ -23,7 +23,7 @@ from pydantic import (
     StringConstraints,
 )
 
-from app.models import Application
+from app.models import Application, JobOpening
 from app.models.enums import (
     ApplicationStage,
     JobOpeningStatus,
@@ -148,10 +148,22 @@ class TrackedJobOpening(BaseModel):
     title: str
     status: JobOpeningStatus
 
+    @classmethod
+    def from_model(cls, opening: JobOpening) -> Self:
+        return cls(id=opening.id, title=opening.title, status=opening.status)
+
 
 class DeclaredSkill(BaseModel):
     slug: str
     name: str
+
+
+def _declared_skills(application: Application) -> list[DeclaredSkill]:
+    skills = sorted(
+        (evidence.skill for evidence in application.skill_evidence),
+        key=name_sort_key,
+    )
+    return [DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills]
 
 
 class ApplicationTracking(BaseModel):
@@ -165,20 +177,11 @@ class ApplicationTracking(BaseModel):
 
     @classmethod
     def from_model(cls, application: Application, stage: CandidateVisibleStage) -> Self:
-        opening = application.job_opening
-        skills = sorted(
-            (evidence.skill for evidence in application.skill_evidence),
-            key=name_sort_key,
-        )
         return cls(
-            job_opening=TrackedJobOpening(
-                id=opening.id, title=opening.title, status=opening.status
-            ),
+            job_opening=TrackedJobOpening.from_model(application.job_opening),
             applied_at=application.created_at,
             stage=stage,
-            declared_skills=[
-                DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills
-            ],
+            declared_skills=_declared_skills(application),
         )
 
 
@@ -225,16 +228,9 @@ class ApplicationDetail(BaseModel):
 
     @classmethod
     def from_model(cls, application: Application) -> Self:
-        opening = application.job_opening
-        skills = sorted(
-            (evidence.skill for evidence in application.skill_evidence),
-            key=name_sort_key,
-        )
         return cls(
             id=application.id,
-            job_opening=TrackedJobOpening(
-                id=opening.id, title=opening.title, status=opening.status
-            ),
+            job_opening=TrackedJobOpening.from_model(application.job_opening),
             candidate_name=application.candidate_name,
             candidate_email=application.candidate_email,
             github_username=application.github_username,
@@ -242,9 +238,7 @@ class ApplicationDetail(BaseModel):
             repo_analysis_consent=application.repo_analysis_consent,
             preferred_language=application.preferred_language,
             stage=application.stage,
-            declared_skills=[
-                DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills
-            ],
+            declared_skills=_declared_skills(application),
             rejection_reasons=application.rejection_reasons,
             rejection_internal_note=application.rejection_internal_note,
             created_at=application.created_at,

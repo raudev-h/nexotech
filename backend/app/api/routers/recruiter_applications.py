@@ -18,6 +18,7 @@ router = APIRouter(
 )
 
 JobOpeningId = Annotated[str, Path(description="Job opening id (UUID)")]
+ApplicationId = Annotated[str, Path(description="Application id (UUID)")]
 
 
 @router.get(
@@ -51,7 +52,7 @@ async def list_applications(
     responses=error_responses(401, 404, 503),
 )
 async def get_application(
-    application_id: Annotated[str, Path(description="Application id (UUID)")],
+    application_id: ApplicationId,
     session: SessionDep,
 ) -> ApplicationDetail:
     """Detail of an application, whatever its opening status (RF-B-09)."""

@@ -16,7 +16,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, event, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import (
@@ -45,7 +45,13 @@ from app.repositories import skills as skills_repository
 from app.schemas.applications import ApplicationCreate, CandidateVisibleStage
 from app.services import applications as applications_service
 from tests.fakes import FakeCodeHostVerifier
-from tests.helpers import add_application, closed_opening, create, published_opening
+from tests.helpers import (
+    add_application,
+    closed_opening,
+    count_statements,
+    create,
+    published_opening,
+)
 
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
 
@@ -2038,25 +2044,6 @@ async def list_service(session, raw_id, *, offset=0, limit=20, stage=None):
     )
 
 
-async def insert(
-    db_session,
-    job_opening_id,
-    n: int,
-    *,
-    created_at: datetime | None = None,
-    stage: ApplicationStage | None = None,
-):
-    application = await add_application(db_session, job_opening_id, f"c{n}@example.com")
-    if created_at is not None:
-        application.created_at = created_at
-    if stage is not None:
-        application.stage = stage
-        if stage == ApplicationStage.REJECTED:  # ck_applications_rejected_has_reasons
-            application.rejection_reasons = ["other"]
-    await db_session.flush()
-    return application
-
-
 # ordering (CA-B-09-01)
 
 
@@ -2064,7 +2051,12 @@ async def test_list_returns_newest_first(db_session, recruiter, skills):
     # spec 002 §9.2 "created_at DESC"; CA-B-09-01
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(3):
-        await insert(db_session, opening.id, n, created_at=BASE + timedelta(hours=n))
+        await add_application(
+            db_session,
+            opening.id,
+            f"c{n}@example.com",
+            created_at=BASE + timedelta(hours=n),
+        )
     items, total = await list_service(db_session, str(opening.id))
     assert [a.candidate_email for a in items] == [
         "c2@example.com",
@@ -2079,7 +2071,12 @@ async def test_list_breaks_created_at_ties_by_id_descending(
 ):
     # plan §7.2: created_at DESC, id DESC
     opening = await published_opening(db_session, recruiter, skills)
-    rows = [await insert(db_session, opening.id, n, created_at=BASE) for n in range(6)]
+    rows = [
+        await add_application(
+            db_session, opening.id, f"c{n}@example.com", created_at=BASE
+        )
+        for n in range(6)
+    ]
     items, _ = await list_service(db_session, str(opening.id))
     assert [a.id for a in items] == sorted((a.id for a in rows), reverse=True)
 
@@ -2087,7 +2084,12 @@ async def test_list_breaks_created_at_ties_by_id_descending(
 async def test_list_tie_break_is_stable_across_pages(db_session, recruiter, skills):
     # plan §7.2: without a total order the pages would repeat or skip rows
     opening = await published_opening(db_session, recruiter, skills)
-    rows = [await insert(db_session, opening.id, n, created_at=BASE) for n in range(5)]
+    rows = [
+        await add_application(
+            db_session, opening.id, f"c{n}@example.com", created_at=BASE
+        )
+        for n in range(5)
+    ]
     expected = sorted((a.id for a in rows), reverse=True)
     first, _ = await list_service(db_session, str(opening.id), offset=0, limit=2)
     second, _ = await list_service(db_session, str(opening.id), offset=2, limit=2)
@@ -2104,7 +2106,12 @@ async def test_list_total_counts_all_matching_and_page_slices(
     # CA-API-29
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(5):
-        await insert(db_session, opening.id, n, created_at=BASE + timedelta(hours=n))
+        await add_application(
+            db_session,
+            opening.id,
+            f"c{n}@example.com",
+            created_at=BASE + timedelta(hours=n),
+        )
     items, total = await list_service(db_session, str(opening.id), offset=1, limit=2)
     assert total == 5
     assert [a.candidate_email for a in items] == ["c3@example.com", "c2@example.com"]
@@ -2115,7 +2122,7 @@ async def test_list_offset_past_the_end_returns_no_items_and_same_total(
 ):
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(3):
-        await insert(db_session, opening.id, n)
+        await add_application(db_session, opening.id, f"c{n}@example.com")
     items, total = await list_service(db_session, str(opening.id), offset=10, limit=5)
     assert list(items) == []
     assert total == 3
@@ -2129,10 +2136,18 @@ async def test_list_filters_by_stage_and_total_matches_the_filter(
 ):
     # CA-B-09-02
     opening = await published_opening(db_session, recruiter, skills)
-    await insert(db_session, opening.id, 0, stage=ApplicationStage.INTERVIEW)
-    await insert(db_session, opening.id, 1, stage=ApplicationStage.RECEIVED)
-    await insert(db_session, opening.id, 2, stage=ApplicationStage.INTERVIEW)
-    await insert(db_session, opening.id, 3, stage=ApplicationStage.REJECTED)
+    await add_application(
+        db_session, opening.id, f"c{0}@example.com", stage=ApplicationStage.INTERVIEW
+    )
+    await add_application(
+        db_session, opening.id, f"c{1}@example.com", stage=ApplicationStage.RECEIVED
+    )
+    await add_application(
+        db_session, opening.id, f"c{2}@example.com", stage=ApplicationStage.INTERVIEW
+    )
+    await add_application(
+        db_session, opening.id, f"c{3}@example.com", stage=ApplicationStage.REJECTED
+    )
     items, total = await list_service(
         db_session, str(opening.id), stage=ApplicationStage.INTERVIEW
     )
@@ -2146,14 +2161,16 @@ async def test_list_filter_by_stage_paginates_over_the_filtered_set(
 ):
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(4):
-        await insert(
+        await add_application(
             db_session,
             opening.id,
-            n,
+            f"c{n}@example.com",
             created_at=BASE + timedelta(hours=n),
             stage=ApplicationStage.OFFER,
         )
-    await insert(db_session, opening.id, 9, stage=ApplicationStage.RECEIVED)
+    await add_application(
+        db_session, opening.id, f"c{9}@example.com", stage=ApplicationStage.RECEIVED
+    )
     items, total = await list_service(
         db_session, str(opening.id), stage=ApplicationStage.OFFER, offset=3, limit=2
     )
@@ -2165,7 +2182,7 @@ async def test_list_filter_by_stage_without_matches_is_empty(
     db_session, recruiter, skills
 ):
     opening = await published_opening(db_session, recruiter, skills)
-    await insert(db_session, opening.id, 0)
+    await add_application(db_session, opening.id, f"c{0}@example.com")
     items, total = await list_service(
         db_session, str(opening.id), stage=ApplicationStage.OFFER
     )
@@ -2179,7 +2196,7 @@ async def test_list_without_stage_includes_every_stage_including_rejected(
     # spec §9.2: the recruiter sees the real stage, rejected included
     opening = await published_opening(db_session, recruiter, skills)
     for n, stage in enumerate(ApplicationStage):
-        await insert(db_session, opening.id, n, stage=stage)
+        await add_application(db_session, opening.id, f"c{n}@example.com", stage=stage)
     items, total = await list_service(db_session, str(opening.id))
     assert {a.stage for a in items} == set(ApplicationStage)
     assert total == len(ApplicationStage)
@@ -2194,9 +2211,9 @@ async def test_list_excludes_applications_of_other_job_openings(
     # T-BE-04.01 "solo salen postulaciones de la vacante pedida"
     mine = await published_opening(db_session, recruiter, skills)
     other = await published_opening(db_session, recruiter, skills)
-    await insert(db_session, mine.id, 0)
-    await insert(db_session, other.id, 1)
-    await insert(db_session, other.id, 2)
+    await add_application(db_session, mine.id, f"c{0}@example.com")
+    await add_application(db_session, other.id, f"c{1}@example.com")
+    await add_application(db_session, other.id, f"c{2}@example.com")
     items, total = await list_service(db_session, str(mine.id))
     assert [a.candidate_email for a in items] == ["c0@example.com"]
     assert total == 1
@@ -2206,8 +2223,9 @@ async def test_list_excludes_applications_of_other_job_openings(
 
 
 async def test_list_works_for_a_closed_job_opening(db_session, recruiter, skills):
+    # CA-B-09-06 (listar)
     opening = await closed_opening(db_session, recruiter, skills)
-    await insert(db_session, opening.id, 0)
+    await add_application(db_session, opening.id, f"c{0}@example.com")
     items, total = await list_service(db_session, str(opening.id))
     assert len(items) == 1
     assert total == 1
@@ -2227,7 +2245,7 @@ async def test_list_of_a_draft_job_opening_does_not_filter_by_status(
     # plan §7.2: no rule by opening status (decision 22 nov); a draft cannot
     # receive applications through the API (§6.2).
     opening = await create(db_session, recruiter, skills)
-    await insert(db_session, opening.id, 0)
+    await add_application(db_session, opening.id, f"c{0}@example.com")
     items, total = await list_service(db_session, str(opening.id))
     assert [a.candidate_email for a in items] == ["c0@example.com"]
     assert total == 1
@@ -2252,18 +2270,9 @@ async def test_list_runs_three_queries(db_session, recruiter, skills):
     # plan §7.2: existence check + COUNT + page
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(3):
-        await insert(db_session, opening.id, n)
-    statements: list[str] = []
-
-    def count(conn, cursor, statement, *args):
-        statements.append(statement)
-
-    sync_engine = db_session.bind.sync_engine
-    event.listen(sync_engine, "before_cursor_execute", count)
-    try:
+        await add_application(db_session, opening.id, f"c{n}@example.com")
+    with count_statements(db_session) as statements:
         await list_service(db_session, str(opening.id))
-    finally:
-        event.remove(sync_engine, "before_cursor_execute", count)
     assert len(statements) == 3
 
 

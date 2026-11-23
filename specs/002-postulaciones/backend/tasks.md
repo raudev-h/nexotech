@@ -153,7 +153,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 ## Fase 4 · Panel del reclutador
 
 - [x] **T-BE-04.01 · Listado por vacante**
-  - RF: RF-B-09 (CA-B-09-01, CA-B-09-02); CA-API-29.
+  - RF: RF-B-09 (CA-B-09-01, CA-B-09-02, CA-B-09-06 listar); CA-API-29.
   - Depende de: T-BE-02.05.
   - Hecho cuando: `list_for_job_opening` ordena por `created_at DESC, id DESC`, pagina y filtra por `stage`; el servicio responde `404 job_opening_not_found` para una vacante inexistente y `items: []` para una `draft`; solo salen postulaciones de la vacante pedida.
 
@@ -163,7 +163,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Hecho cuando: router en `api/routers/recruiter_applications.py` con sesión obligatoria; filtro `stage` como `Annotated[ApplicationStage | None, Query()]` (desconocido → `422`); `ApplicationSummary` sin email; la ruta entra en el test de `401`; contrato regenerado.
 
 - [x] **T-BE-04.03 · Detalle de la postulación** (contrato)
-  - RF: RF-B-09; CA-API-30.
+  - RF: RF-B-09; CA-API-30, CA-API-32 (parte).
   - Depende de: T-BE-04.02, T-BE-00.08.
   - Hecho cuando: `GET /v1/recruiter/applications/{id}` devuelve `ApplicationDetail` con email, habilidades declaradas, motivos y nota interna; inexistente o id no UUID → `404 application_not_found`; contrato regenerado.
 
@@ -242,6 +242,6 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 | RF-B-09 | CA-B-09-01 a 06 | 04.01, 05.01, 05.02, 06.03 |
 | RF-F1-07 | CA-F1-07-01, 02 | 02.03, 02.05 |
 | RF-F6-01 | CA-F6-01-01, 02 | 05.03, 05.04 |
-| API | CA-API-21 a 35 | 21: 02.02 · 22: 02.03 · 23, 24: 02.01, 02.07 · 25: 02.02, 02.05 · 26: 01.04 · 27: 01.05 · 28: 02.07 · 29: 04.01, 04.02 · 30: 04.03 · 31: 05.03 · 32: 04.02, 05.04 · 33: 05.01 · 34: 06.04 · 35: 02.04 |
+| API | CA-API-21 a 35 | 21: 02.02 · 22: 02.03 · 23, 24: 02.01, 02.07 · 25: 02.02, 02.05 · 26: 01.04 · 27: 01.05 · 28: 02.07 · 29: 04.01, 04.02 · 30: 04.03 · 31: 05.03 · 32: 04.02, 04.03, 05.04 · 33: 05.01 · 34: 06.04 · 35: 02.04 |
 
 Del frontend: CA-B-07-13, CA-B-07-14, CA-B-08-06, CA-B-08-07, CA-B-09-07, CA-F6-01-03 y la parte de interfaz de CA-B-07-02.
