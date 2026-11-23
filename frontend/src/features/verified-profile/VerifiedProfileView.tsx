@@ -1,17 +1,16 @@
 import { useId, type ReactNode } from 'react'
 import type {
-  CodeHostProvider,
   DetectedSkillCandidate,
   SkillEvidence,
   VerifiedProfileCandidate,
   VerifiedProfileRecruiter,
 } from '../../lib/api/wire'
-import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
 import { skillCategoryKey } from '../skills/skillCategoryLabels'
 import { AnalysisStatusBadge } from './AnalysisStatusBadge'
 import { EvidenceLinkList } from './EvidenceLinkList'
 import {
+  codeHostProviderKey,
   evidenceLevelKey,
   ownershipStatusKey,
   type AnalysisError,
@@ -26,11 +25,6 @@ type VerifiedProfileViewProps = {
   | { variant: 'candidate'; profile: VerifiedProfileCandidate }
   | { variant: 'recruiter'; profile: VerifiedProfileRecruiter }
 )
-
-const PROVIDER_KEYS = {
-  github: 'verifiedProfile.provider.github',
-  gitlab: 'verifiedProfile.provider.gitlab',
-} as const satisfies Record<CodeHostProvider, TranslationKey>
 
 const OWNERSHIP_CLASSES = {
   verified: 'text-success-fg',
@@ -158,29 +152,13 @@ function DeclaredOnlySkills({ skills }: { skills: VerifiedProfileCandidate['decl
   )
 }
 
-function CandidateAccounts({ accounts }: { accounts: VerifiedProfileCandidate['accounts'] }) {
-  const { t } = useTranslation()
-  return (
-    <ul className="flex flex-col gap-2">
-      {accounts.map((account) => (
-        <li key={account.provider} className="flex flex-wrap items-center gap-2 text-sm text-fg">
-          <span className="font-medium">{t(PROVIDER_KEYS[account.provider])}</span>
-          <span className={`font-semibold ${OWNERSHIP_CLASSES[account.ownershipStatus]}`}>
-            {t(ownershipStatusKey(account.ownershipStatus))}
-          </span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function RecruiterAccounts({ accounts }: { accounts: VerifiedProfileRecruiter['accounts'] }) {
   const { t, formatDate } = useTranslation()
   return (
     <ul className="flex flex-col gap-2">
       {accounts.map((account) => (
         <li key={account.provider} className="flex flex-wrap items-center gap-2 text-sm text-fg">
-          <span className="font-medium">{t(PROVIDER_KEYS[account.provider])}</span>
+          <span className="font-medium">{t(codeHostProviderKey(account.provider))}</span>
           <span className="font-mono">{account.username}</span>
           <span className={`font-semibold ${OWNERSHIP_CLASSES[account.ownershipStatus]}`}>
             {t(ownershipStatusKey(account.ownershipStatus))}
@@ -214,13 +192,11 @@ export function VerifiedProfileView(props: VerifiedProfileViewProps) {
       <AnalysisStatusBadge status={analysisStatus} error={analysisError} />
       {showProfile ? (
         <>
-          {profile.accounts.length > 0 ? (
+          {/* El estado de cada cuenta del candidato lo pinta el bloque de
+              verificación del seguimiento (spec §16): aquí no se repite. */}
+          {variant === 'recruiter' && profile.accounts.length > 0 ? (
             <ProfileSection title={t('verifiedProfile.accountsTitle')}>
-              {variant === 'candidate' ? (
-                <CandidateAccounts accounts={profile.accounts} />
-              ) : (
-                <RecruiterAccounts accounts={profile.accounts} />
-              )}
+              <RecruiterAccounts accounts={profile.accounts} />
             </ProfileSection>
           ) : null}
           {profile.detectedSkills.length > 0 ? (

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,7 @@ const linkField = () => screen.getByRole('textbox', { name: label('applications.
 const copyButton = () => screen.getByRole('button', { name: label('applications.confirmation.copy') })
 
 /** Recorrido real: detalle → Postularme → formulario → 201 con un token conocido. */
-async function applyThroughTheApp() {
+async function applyThroughTheApp(ownershipChallengeCode: string | null = null) {
   server.use(
     http.post(`${API_URL}/v1/job-openings/:id/applications`, () =>
       HttpResponse.json(
@@ -49,6 +49,7 @@ async function applyThroughTheApp() {
           application_id: '20000000-0000-4000-8000-000000000099',
           tracking_token: TOKEN,
           job_opening: { id: PUBLISHED.id, title: PUBLISHED.title },
+          ownership_challenge_code: ownershipChallengeCode,
         },
         { status: 201, headers: { 'Cache-Control': 'no-store' } },
       ),
@@ -192,5 +193,65 @@ describe('el token no se guarda en ningún sitio (T-FE-22.03, RNF-FE-09)', () =>
     expect(window.location.href).not.toContain(TOKEN)
     expect(document.title).not.toContain(TOKEN)
     expect(consoleCalls.some((args) => args.map(String).join(' ').includes(TOKEN))).toBe(false)
+  })
+})
+
+describe('código de verificación en la confirmación (T-FE-43, CA-F1-06-01, CA-F1-06-11)', () => {
+  const CODE = '7f3a-9c0d-a2'
+
+  it('la 201 con código muestra los grupos, el botón de copiar y el anuncio', async () => {
+    const user = await applyThroughTheApp(CODE)
+    // Tras setup(): user-event sustituye navigator.clipboard por el suyo.
+    const writeText = stubClipboard(() => Promise.resolve())
+
+    const section = screen.getByRole('region', {
+      name: label('ownershipVerification.confirmation.title'),
+    })
+    expect(within(section).getByTestId('ownership-code').textContent).toBe(CODE)
+    expect(
+      within(section).getByText(label('ownershipVerification.confirmation.description')),
+    ).toBeInTheDocument()
+
+    await user.click(
+      within(section).getByRole('button', { name: label('ownershipVerification.copy.copy') }),
+    )
+
+    expect(writeText).toHaveBeenCalledWith(CODE)
+    await waitFor(() =>
+      expect(within(section).getByRole('status')).toHaveTextContent(
+        label('ownershipVerification.copy.copied'),
+      ),
+    )
+  })
+
+  it('sin cuentas no aparece nada del código', async () => {
+    await applyThroughTheApp(null)
+
+    expect(screen.queryByTestId('ownership-code')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: label('ownershipVerification.confirmation.title') }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('el código no queda en la URL, almacenamiento, título ni logs', async () => {
+    const consoleCalls: unknown[][] = []
+    for (const method of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args)
+      })
+    }
+
+    await applyThroughTheApp(CODE)
+
+    const stored = (storage: Storage) =>
+      Array.from({ length: storage.length }, (_, index) => {
+        const key = storage.key(index) ?? ''
+        return `${key}=${storage.getItem(key) ?? ''}`
+      }).join('\n')
+    expect(stored(localStorage)).not.toContain(CODE)
+    expect(stored(sessionStorage)).not.toContain(CODE)
+    expect(window.location.href).not.toContain(CODE)
+    expect(document.title).not.toContain(CODE)
+    expect(consoleCalls.some((args) => args.map(String).join(' ').includes(CODE))).toBe(false)
   })
 })

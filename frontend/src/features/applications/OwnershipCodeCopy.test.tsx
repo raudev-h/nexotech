@@ -110,4 +110,22 @@ describe('OwnershipCodeCopy (T-FE-31, CA-F1-06-11)', () => {
       )
     })
   })
+
+  it('conserva los guiones del código agrupado que devuelve la API (T-FE-43, CA-F1-06-01)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    setClipboard(writeText)
+    render(
+      <I18nProvider initialLocale="es">
+        <OwnershipCodeCopy code="7f3a-9c0d-a2" />
+      </I18nProvider>,
+    )
+
+    // La copia manual selecciona lo visible: tiene que ser el código exacto.
+    expect(screen.getByTestId('ownership-code').textContent).toBe('7f3a-9c0d-a2')
+
+    await user.click(screen.getByRole('button', { name: text('ownershipVerification.copy.copy') }))
+
+    expect(writeText).toHaveBeenCalledWith('7f3a-9c0d-a2')
+  })
 })

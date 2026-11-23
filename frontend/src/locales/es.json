@@ -299,7 +299,8 @@
       "rejected": "El proceso ha terminado para esta vacante. Te hemos dejado una explicación."
     },
     "invalidLinkTitle": "Enlace no válido",
-    "invalidLink": "Este enlace de seguimiento no es válido. Comprueba que lo has copiado completo."
+    "invalidLink": "Este enlace de seguimiento no es válido. Comprueba que lo has copiado completo.",
+    "analysisTitle": "Análisis de tus repositorios"
   },
   "verifiedProfile": {
     "noEvidence": "Sin evidencia",
@@ -343,6 +344,18 @@
       "copy": "Copiar código",
       "copied": "Código copiado.",
       "manual": "Selecciona el código y cópialo manualmente."
+    },
+    "confirmation": {
+      "title": "Verifica que la cuenta es tuya",
+      "description": "Pega este código en la biografía de tu perfil y pulsa «Verificar» en el seguimiento de tu postulación."
+    },
+    "tracking": {
+      "title": "Verificación de propiedad",
+      "verify": "Verificar",
+      "verifying": "Verificando…",
+      "codeOnlyThisApplication": "Este código es solo para esta postulación.",
+      "bioDelay": "Si acabas de cambiar tu biografía, puede tardar hasta un minuto en verse.",
+      "codeRemovable": "Puedes quitar el código de tu biografía antes de verificar y también una vez verificado."
     }
   },
   "analysis": {

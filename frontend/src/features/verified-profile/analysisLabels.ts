@@ -1,3 +1,4 @@
+import type { CodeHostProvider } from '../../lib/api/wire'
 import type { TranslationKey } from '../i18n/i18n'
 
 export const ANALYSIS_STATUSES = [
@@ -62,6 +63,11 @@ const OWNERSHIP_STATUS_KEYS = {
   not_verified: 'ownershipVerification.status.notVerified',
 } as const satisfies Record<OwnershipStatus, TranslationKey>
 
+const CODE_HOST_PROVIDER_KEYS = {
+  github: 'verifiedProfile.provider.github',
+  gitlab: 'verifiedProfile.provider.gitlab',
+} as const satisfies Record<CodeHostProvider, TranslationKey>
+
 export function analysisStatusKey(status: AnalysisStatus): TranslationKey {
   return ANALYSIS_STATUS_KEYS[status]
 }
@@ -80,6 +86,10 @@ export function ownershipCheckKey(result: OwnershipCheckResult): TranslationKey 
 
 export function ownershipStatusKey(status: OwnershipStatus): TranslationKey {
   return OWNERSHIP_STATUS_KEYS[status]
+}
+
+export function codeHostProviderKey(provider: CodeHostProvider): TranslationKey {
+  return CODE_HOST_PROVIDER_KEYS[provider]
 }
 
 export function noEvidenceKey(): TranslationKey {

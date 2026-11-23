@@ -1,20 +1,52 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTitle } from '../../app/useDocumentTitle'
+import { Button } from '../../components/ui/Button'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
+import type { OwnershipCheck } from '../../lib/api/wire'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
+import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
-import { getTrackingRequest, type ApplicationTracking } from './applicationApi'
+import { VerifiedProfileView } from '../verified-profile/VerifiedProfileView'
+import { useAnalysisPolling } from '../verified-profile/useAnalysisPolling'
+import {
+  getTrackingRequest,
+  verifyOwnershipRequest,
+  type ApplicationTracking,
+} from './applicationApi'
+import { OwnershipVerificationBlock } from './OwnershipVerificationBlock'
 import { readTrackingToken } from './trackingLink'
 
 /** Errores con reintento; `application_not_found` es «enlace no válido» y no se reintenta. */
 const RETRY_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
 
+/** Errores de la verificación que se avisan en el bloque; el `404` es enlace no válido. */
+const VERIFY_ERROR_CODES = [
+  'too_many_ownership_checks',
+  'application_has_no_accounts',
+  'code_host_unavailable',
+  'network',
+] as const satisfies readonly ErrorMessageCode[]
+
 type TrackingState =
   | { requestKey: string; kind: 'loaded'; tracking: ApplicationTracking }
   | { requestKey: string; kind: 'invalidLink' }
   | { requestKey: string; kind: 'error'; code: string }
+
+interface VerificationState {
+  checks: OwnershipCheck[]
+  submitting: boolean
+  rateLimited: boolean
+  errorKey: TranslationKey | null
+}
+
+const INITIAL_VERIFICATION: VerificationState = {
+  checks: [],
+  submitting: false,
+  rateLimited: false,
+  errorKey: null,
+}
 
 /**
  * Fragmento actual (`#<token>`). El router no lo expone porque nunca sale del
@@ -45,16 +77,37 @@ function SummaryField({ term, children }: { term: string; children: ReactNode })
  * Seguimiento del candidato (`/tracking#<token>`, spec §13.3). Sin fragmento
  * no se llama a la API; un `404` también es «enlace no válido», sin reintento;
  * la red o un `5xx` dan un error que se puede reintentar.
+ *
+ * Añade F1: el estado del análisis con sondeo cada 5 s (D-FE-37), el perfil
+ * del candidato y el bloque de verificación explícita (D-FE-36).
  */
 export function TrackingPage() {
   const { t, formatDate } = useTranslation()
   const token = readTrackingToken(useLocationHash())
   const [attempt, setAttempt] = useState(0)
+  const [pollTick, setPollTick] = useState(0)
   const requestKey = `${token ?? ''}#${attempt}`
   const [state, setState] = useState<TrackingState | null>(null)
+  // Los resultados de verificación pertenecen a una carga concreta: al cambiar
+  // de token o recargar, se descartan sin efecto de reseteo.
+  const [verificationStore, setVerificationStore] = useState<{
+    key: string
+    value: VerificationState
+  } | null>(null)
+  const verification =
+    verificationStore?.key === requestKey ? verificationStore.value : INITIAL_VERIFICATION
+  // Evita una segunda verificación antes de que React pinte el botón deshabilitado.
+  const verifyingRef = useRef(false)
 
   // Título genérico en todos los estados: ni la vacante ni el token (RNF-FE-09).
   useDocumentTitle(t('tracking.title'))
+
+  function updateVerification(update: (value: VerificationState) => VerificationState) {
+    setVerificationStore((prev) => ({
+      key: requestKey,
+      value: update(prev?.key === requestKey ? prev.value : INITIAL_VERIFICATION),
+    }))
+  }
 
   useEffect(() => {
     if (!token) return
@@ -77,10 +130,52 @@ export function TrackingPage() {
     return () => {
       active = false
     }
-  }, [token, requestKey])
+  }, [token, requestKey, pollTick])
 
   // Al cambiar de token no se muestra el seguimiento anterior mientras carga.
   const current = state?.requestKey === requestKey ? state : null
+  const loadedTracking = current?.kind === 'loaded' ? current.tracking : null
+
+  // Sin datos cargados el estado es terminal: el sondeo solo corre con perfil.
+  const pollingState = useAnalysisPolling({
+    status: loadedTracking?.analysisStatus ?? 'not_applicable',
+    onPoll: () => setPollTick((tick) => tick + 1),
+  })
+
+  async function handleVerify() {
+    if (!token || verifyingRef.current || verification.rateLimited) return
+    verifyingRef.current = true
+    updateVerification((value) => ({ ...value, submitting: true, errorKey: null }))
+
+    try {
+      const response = await verifyOwnershipRequest(token)
+      // La respuesta es el seguimiento actualizado: se pinta sin recargar.
+      setState({ requestKey, kind: 'loaded', tracking: response })
+      setVerificationStore({
+        key: requestKey,
+        value: {
+          checks: response.ownershipCheck,
+          submitting: false,
+          rateLimited: false,
+          errorKey: null,
+        },
+      })
+    } catch (reason) {
+      const { code } = normalizeError(reason)
+      if (code === 'application_not_found') {
+        setState({ requestKey, kind: 'invalidLink' })
+      } else {
+        updateVerification((value) => ({
+          ...value,
+          submitting: false,
+          rateLimited: code === 'too_many_ownership_checks',
+          errorKey: errorMessageKey(code, VERIFY_ERROR_CODES),
+        }))
+      }
+    } finally {
+      verifyingRef.current = false
+    }
+  }
 
   let body: ReactNode
   if (!token || current?.kind === 'invalidLink') {
@@ -141,6 +236,34 @@ export function TrackingPage() {
             </SummaryField>
           </div>
         </dl>
+
+        <h2 className="text-xl font-semibold text-fg">{t('tracking.analysisTitle')}</h2>
+        <VerifiedProfileView
+          variant="candidate"
+          analysisStatus={tracking.analysisStatus}
+          analysisError={tracking.analysisError}
+          profile={tracking.verifiedProfile}
+        />
+        {pollingState === 'timedOut' ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-fg-muted">{t('analysis.polling.timedOut')}</p>
+            <Button variant="secondary" onClick={() => setAttempt((value) => value + 1)}>
+              {t('analysis.polling.reload')}
+            </Button>
+          </div>
+        ) : null}
+
+        {tracking.ownershipChallengeCode ? (
+          <OwnershipVerificationBlock
+            code={tracking.ownershipChallengeCode}
+            accounts={tracking.verifiedProfile.accounts}
+            checks={verification.checks}
+            submitting={verification.submitting}
+            rateLimited={verification.rateLimited}
+            errorKey={verification.errorKey}
+            onVerify={() => void handleVerify()}
+          />
+        ) : null}
       </>
     )
   } else {

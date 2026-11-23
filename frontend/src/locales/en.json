@@ -299,7 +299,8 @@
       "rejected": "The process for this job is over. We've left you an explanation."
     },
     "invalidLinkTitle": "Invalid link",
-    "invalidLink": "This tracking link isn't valid. Make sure you copied all of it."
+    "invalidLink": "This tracking link isn't valid. Make sure you copied all of it.",
+    "analysisTitle": "Analysis of your repositories"
   },
   "verifiedProfile": {
     "noEvidence": "No evidence",
@@ -343,6 +344,18 @@
       "copy": "Copy code",
       "copied": "Code copied.",
       "manual": "Select the code and copy it manually."
+    },
+    "confirmation": {
+      "title": "Verify the account is yours",
+      "description": "Paste this code into your profile bio and press \"Verify\" in your application tracking."
+    },
+    "tracking": {
+      "title": "Ownership verification",
+      "verify": "Verify",
+      "verifying": "Verifying…",
+      "codeOnlyThisApplication": "This code is only for this application.",
+      "bioDelay": "If you just changed your bio, it may take up to a minute to show.",
+      "codeRemovable": "You can remove the code from your bio before verifying and once verified."
     }
   },
   "analysis": {

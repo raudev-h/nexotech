@@ -21,9 +21,11 @@ export function ApplicationSection({ jobOpeningId, headingRef }: ApplicationSect
   const { t } = useTranslation()
   const headingId = useId()
   const [trackingLink, setTrackingLink] = useState<string | null>(null)
+  const [ownershipCode, setOwnershipCode] = useState<string | null>(null)
 
   function handleCreated(created: ApplicationCreated) {
     setTrackingLink(buildTrackingLink(window.location.origin, created.trackingToken))
+    setOwnershipCode(created.ownershipChallengeCode)
   }
 
   return (
@@ -31,7 +33,11 @@ export function ApplicationSection({ jobOpeningId, headingRef }: ApplicationSect
       {/* Tras enviar, la confirmación pasa a ser el título de la pantalla: no se
           repite «Postúlate a esta vacante». */}
       {trackingLink ? (
-        <ApplicationConfirmation trackingLink={trackingLink} headingId={headingId} />
+        <ApplicationConfirmation
+          trackingLink={trackingLink}
+          ownershipChallengeCode={ownershipCode}
+          headingId={headingId}
+        />
       ) : (
         <>
           {/* `h1`: en su pantalla sustituye a la descripción y su título. */}

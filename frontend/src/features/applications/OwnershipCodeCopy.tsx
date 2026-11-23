@@ -15,7 +15,11 @@ interface OwnershipCodeCopyProps {
 export function OwnershipCodeCopy({ code }: OwnershipCodeCopyProps) {
   const { t } = useTranslation()
   const [feedback, setFeedback] = useState<CopyFeedback | null>(null)
-  const groups = code.match(/.{1,4}/g) ?? []
+  // El código llega agrupado con guiones (spec §8.1): se conservan para que la
+  // copia manual (seleccionar lo visible) dé el código exacto que busca la API.
+  const dashed = code.includes('-')
+  const groups = dashed ? code.split('-') : (code.match(/.{1,4}/g) ?? [])
+  const separator = dashed ? '-' : ' '
 
   async function handleCopy() {
     setFeedback(await copyWithFallback(code))
@@ -30,7 +34,7 @@ export function OwnershipCodeCopy({ code }: OwnershipCodeCopyProps) {
         {groups.map((group, index) => (
           <span key={`${group}-${index}`}>
             {group}
-            {index < groups.length - 1 ? ' ' : ''}
+            {index < groups.length - 1 ? separator : ''}
           </span>
         ))}
       </code>
