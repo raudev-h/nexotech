@@ -5,7 +5,9 @@
 Run from ``backend/``, by hand: after deploying 004 (the cache starts empty),
 before the demo, and whenever the evidence thresholds change. One transaction
 per job opening: an opening that fails is rolled back and reported, and the
-rest continue. The exit code is 1 if any opening failed, 0 otherwise.
+rest continue. The exit code is 1 if any opening failed, 0 otherwise. If an
+opening fails (e.g. a deadlock with the exhausted-analysis sweep, which updates
+several rows in no fixed order), just run the command again.
 
 Logs carry only opening ids, the error class name and counts, never the error
 message (it can carry candidate data).

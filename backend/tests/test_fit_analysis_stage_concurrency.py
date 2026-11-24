@@ -25,7 +25,7 @@ from tests.helpers import api_reader, race, run
 SAVE_NOW = datetime(2030, 6, 1, 12, 10, tzinfo=UTC)
 WAIT = 10  # seconds: a failure becomes an error, never a hang
 SETTLE = 0.5  # how long "still waiting" is observed
-DECLARED_ONLY = Decimal("10.71")  # FastAPI declared: 0.75 / 7 (spec 004 §6)
+DECLARED_ONLY = Decimal("10.71")  # FastAPI declared: 0.75 / 7 (spec 004 §7.1)
 
 pytestmark = pytest.mark.usefixtures("clean_analysis_settings")
 

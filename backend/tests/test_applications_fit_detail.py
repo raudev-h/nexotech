@@ -1,7 +1,7 @@
 """``fit`` in the recruiter detail, ``/stage`` and ``/reject`` (T-BE-04.01 to 04.03).
 
 Spec 004 §7.3, §8.2, §8.3, §16; plan P-14, P-15, P-16, risk 1; CA-F3-02-02,
--03, -05, -12, CA-API-45, CA-API-48.
+-03, -05, -12, CA-API-45, CA-API-47.
 
 Demo opening: FastAPI and PostgreSQL required, Docker preferred. The fit cache
 columns are written straight on the row so each test fixes what the detail must
@@ -230,7 +230,7 @@ async def test_detail_fit_declared_requirement_has_no_evidence_to_link(
 async def test_detail_fit_evidence_is_cut_to_five_but_evidence_count_is_the_total(
     client, auth_headers, db_session, opening, skills
 ):
-    # spec 004 §8.2, §7.1 order · CA-F3-02-03, CA-API-48: the 5 kept are the first
+    # spec 004 §8.2, §7.1 order · CA-F3-02-03, CA-F3-02-08: the 5 kept are the first
     # by last_activity_at DESC with NULLs last. Rows 3 and 7 have no date.
     row = await add_application(db_session, opening.id, github_username="octocat")
     for n in (5, 2, 7, 0, 6, 3, 1, 4):  # inserted out of order on purpose
@@ -495,11 +495,11 @@ async def test_stage_and_reject_statements_do_not_grow_with_requirements_or_evid
     assert counts[0] == counts[1], counts
 
 
-# --- OpenAPI (CA-API-48) ----------------------------------------------------------------
+# --- OpenAPI (CA-API-47) ----------------------------------------------------------------
 
 
 def test_openapi_application_detail_declares_fit_as_nullable_fit_detail():
-    # spec 004 §8.2 · CA-API-48
+    # spec 004 §8.2 · CA-API-47
     schemas = app.openapi()["components"]["schemas"]
     fit = schemas["ApplicationDetail"]["properties"]["fit"]
     refs = [option.get("$ref") for option in fit["anyOf"]]
@@ -509,9 +509,11 @@ def test_openapi_application_detail_declares_fit_as_nullable_fit_detail():
 
 
 def test_openapi_declares_the_fit_models_with_their_fields():
-    # plan P-15 · CA-API-48
+    # plan P-15 · CA-API-47
     schemas = app.openapi()["components"]["schemas"]
     assert set(schemas["FitDetail"]["properties"]) == FIT_KEYS
+    for name in ("ApplicationSort", "EvidenceLevel", "MatchExplanation"):
+        assert name in schemas
     assert set(schemas["FitCount"]["properties"]) == {"covered", "total"}
     assert set(schemas["FitRequirement"]["properties"]) == REQUIREMENT_KEYS
     status = schemas["FitRequirement"]["properties"]["status"]

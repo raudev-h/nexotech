@@ -250,7 +250,9 @@ async def claim_for_relaunch(
     like ``claim_for_analysis`` (so ``analysis_attempts`` ends at 1). Returns the
     new ``analysis_started_at``, or ``None`` if the row is missing or not
     ``failed``. Does not commit."""
-    application = await get(session, application_id, for_update=True)
+    application = await get(
+        session, application_id, for_update=True, with_requirements=False
+    )
     if application is None or application.analysis_status != AnalysisStatus.FAILED:
         return None
     return await session.scalar(
@@ -360,7 +362,7 @@ async def replace_detected_evidence(
 async def lock_job_opening_applications(
     session: AsyncSession, job_opening_id: uuid.UUID
 ) -> list[Application]:
-    """Fresh, locked application rows of one opening (spec 004 §7.2, plan P-08).
+    """Fresh, locked application rows of one opening (spec 004 §7.2, plan P-10).
 
     One round trip: the ``FOR UPDATE`` SELECT returns the rows themselves, so
     the caller can assign the fit cache without another SELECT. Only

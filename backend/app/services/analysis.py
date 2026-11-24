@@ -524,7 +524,12 @@ async def relaunch(session: AsyncSession, raw_id: str) -> Application:
         session, application_id, datetime.now(UTC)
     )
     if started_at is None:
-        if await applications_repository.get(session, application_id) is None:
+        if (
+            await applications_repository.get(
+                session, application_id, with_requirements=False
+            )
+            is None
+        ):
             raise ApplicationNotFoundException()
         raise AnalysisNotRelaunchableException()
     await session.commit()
