@@ -38,7 +38,9 @@ ANALYSIS_SWEEP_BATCH = 20
 ClaimMode = Literal["created", "sweep"]
 
 
-def _with_detail_relations(*, with_requirements: bool = True) -> list[Any]:
+def _with_detail_relations(
+    *, with_requirements: bool = True, with_seniority: bool = False
+) -> list[Any]:
     """Job opening plus all the evidence (declared and detected) with its skill
     (spec 003 plan P-14); shared by the tracking and detail lookups.
 
@@ -58,11 +60,15 @@ def _with_detail_relations(*, with_requirements: bool = True) -> list[Any]:
     ``with_requirements`` adds the opening's requirements with their skill in one
     more statement (``selectinload``, spec 004 plan P-14): the detail needs them
     for ``fit``; the tracking does not (spec 004 §8.3) and passes ``False``.
+
+    ``with_seniority`` adds ``JobOpening.seniority_level`` to those columns, for
+    the one caller that reads it (the feedback draft); the rest keep it deferred.
     Read the result through ``_one_or_none``."""
+    opening_columns = [JobOpening.id, JobOpening.title, JobOpening.status]
+    if with_seniority:
+        opening_columns.append(JobOpening.seniority_level)
     options: list[Any] = [
-        joinedload(Application.job_opening).load_only(
-            JobOpening.id, JobOpening.title, JobOpening.status
-        ),
+        joinedload(Application.job_opening).load_only(*opening_columns),
         selectinload(Application.skill_evidence).joinedload(SkillEvidence.skill),
     ]
     if with_requirements:
@@ -118,10 +124,12 @@ async def get(
     *,
     for_update: bool = False,
     with_requirements: bool = True,
+    with_seniority: bool = False,
 ) -> Application | None:
     """Fresh copy with the job opening and all the evidence (plan P-14); the
     opening's requirements too unless ``with_requirements`` is ``False`` (callers
-    that answer the candidate, with no ``fit``).
+    that answer the candidate, with no ``fit``). ``with_seniority`` also loads
+    the opening's ``seniority_level`` (deferred otherwise).
 
     ``for_update`` locks only the application row (``of=Application``): the
     joined opening is not locked and the evidence is another SELECT.
@@ -129,7 +137,11 @@ async def get(
     statement = (
         select(Application)
         .where(Application.id == application_id)
-        .options(*_with_detail_relations(with_requirements=with_requirements))
+        .options(
+            *_with_detail_relations(
+                with_requirements=with_requirements, with_seniority=with_seniority
+            )
+        )
         .execution_options(populate_existing=True)
     )
     if for_update:

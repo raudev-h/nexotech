@@ -180,7 +180,7 @@ async def generate_draft(
     or an edit saved meanwhile wins and the new draft is discarded. Commits.
     """
     application = _check_can_generate(
-        await applications_repository.get(session, application_id),
+        await applications_repository.get(session, application_id, with_seniority=True),
         discard_edits=discard_edits,
     )
     opening = application.job_opening
