@@ -219,12 +219,12 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 6 · Relanzar
 
-- [ ] **T-BE-06.01 · Relanzar en el servicio**
+- [x] **T-BE-06.01 · Relanzar en el servicio**
   - RF: CA-F1-01-12, CA-F1-01-13; spec §6.4; plan P-06, §7.2.
   - Depende de: T-BE-04.01, T-BE-05.04.
   - Hecho cuando: `claim_for_relaunch` con `FOR UPDATE`: `failed` → `attempts = 0` y reclamo; otro estado → `409 analysis_not_relaunchable`; después del `commit`, `launch(id, mode=relaunch, started_at)`; la tarea comprueba antes de leer que el `started_at` sigue siendo el suyo; al terminar, las `detected` son las nuevas y las `declared` siguen.
 
-- [ ] **T-BE-06.02 · `POST /v1/recruiter/applications/{id}/analysis`** (contrato)
+- [x] **T-BE-06.02 · `POST /v1/recruiter/applications/{id}/analysis`** (contrato)
   - RF: CA-F1-01-12; CA-API-36.
   - Depende de: T-BE-06.01.
   - Hecho cuando: `202 ApplicationDetail` en `running`; inexistente o id no UUID → `404 application_not_found`; sin sesión → `401` (el test parametrizado de `401` sube en 1); ruta añadida a `contract.test.ts`.

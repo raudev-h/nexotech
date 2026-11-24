@@ -400,7 +400,8 @@ def recruiter_operations() -> list[tuple[str, str]]:
         for method in methods
     ]
     # + spec 002 §9.2 applications list, detail, stage change and reject (CA-API-32)
-    assert len(operations) == 11
+    # + spec 003 §6.4 relaunch of the analysis (CA-API-36)
+    assert len(operations) == 12
     return operations
 
 

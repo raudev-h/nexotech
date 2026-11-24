@@ -198,6 +198,32 @@ async def claim_for_analysis(
     )
 
 
+async def claim_for_relaunch(
+    session: AsyncSession, application_id: uuid.UUID, now: datetime
+) -> datetime | None:
+    """Manual relaunch (spec 003 §6.4, plan P-06): locks the row (``FOR UPDATE``)
+    and, only if it is ``failed``, restarts the attempts at 0 and claims it
+    like ``claim_for_analysis`` (so ``analysis_attempts`` ends at 1). Returns the
+    new ``analysis_started_at``, or ``None`` if the row is missing or not
+    ``failed``. Does not commit."""
+    application = await get(session, application_id, for_update=True)
+    if application is None or application.analysis_status != AnalysisStatus.FAILED:
+        return None
+    return await session.scalar(
+        update(Application)
+        .where(Application.id == application_id)
+        .values(
+            analysis_status=AnalysisStatus.RUNNING,
+            analysis_started_at=now,
+            analysis_finished_at=None,
+            analysis_error=None,
+            analysis_attempts=1,
+        )
+        .returning(Application.analysis_started_at)
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def fail_exhausted_stuck(session: AsyncSession, now: datetime) -> int:
     """Mark ``failed``/``unexpected_error`` the stuck analyses that already
     used all their starts (spec 003 §6.2). Returns how many. Does not commit."""

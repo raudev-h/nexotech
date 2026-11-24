@@ -11,13 +11,17 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.exceptions import (
+    AnalysisNotRelaunchableException,
+    ApplicationNotFoundException,
+)
 from app.core.ports import (
     GitHubReader,
     GitHubReadError,
     GitHubReadErrorKind,
     RepositoryInfo,
 )
-from app.models import SkillEvidence
+from app.models import Application, SkillEvidence
 from app.models.enums import (
     AnalysisError,
     AnalysisStatus,
@@ -26,7 +30,7 @@ from app.models.enums import (
 )
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
-from app.services import analysis_settings, applications
+from app.services import analysis_launcher, analysis_settings, applications
 from app.services.analysis_launcher import AnalysisLauncher
 from app.services.skill_detection import (
     MAX_FILE_BYTES,
@@ -80,6 +84,14 @@ async def run_analysis(
         if target is None or target[0] is None:
             logger.warning(
                 "analysis skipped: application not found (application=%s)",
+                application_id,
+            )
+            return
+        # A newer claim (a relaunch, a sweep) owns the analysis: read nothing
+        # (spec 003 §6.1, plan P-06).
+        if target[1] != AnalysisStatus.RUNNING or target[2] != started_at:
+            logger.info(
+                "analysis skipped: not the current run (application=%s)",
                 application_id,
             )
             return
@@ -484,3 +496,32 @@ async def _build_rows(
             skipped,
         )
     return rows
+
+
+async def relaunch(session: AsyncSession, raw_id: str) -> Application:
+    """Manual relaunch of a ``failed`` analysis (spec 003 §6.4, plan P-06).
+
+    Claims the row under lock, commits and only then launches the task with the
+    claimed ``started_at``. Not ``failed`` (or concurrently relaunched) is a 409.
+    A failure of the launcher is logged, not raised: the claim is saved (like
+    ``applications.create``) and the sweep recovers the row."""
+    try:
+        application_id = uuid.UUID(raw_id)
+    except ValueError:
+        # A malformed id is just an application that does not exist.
+        raise ApplicationNotFoundException() from None
+    started_at = await applications_repository.claim_for_relaunch(
+        session, application_id, datetime.now(UTC)
+    )
+    if started_at is None:
+        if await applications_repository.get(session, application_id) is None:
+            raise ApplicationNotFoundException()
+        raise AnalysisNotRelaunchableException()
+    await session.commit()
+    try:
+        analysis_launcher.get_analysis_launcher().launch(
+            application_id, "relaunch", started_at
+        )
+    except Exception:
+        logger.exception("relaunch launch failed for application %s", application_id)
+    return await applications.get_for_recruiter(session, raw_id)

@@ -37,7 +37,7 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
     expect(contract.info.version).not.toContain('mock')
   })
 
-  it('expone las seis operaciones de plan backend §6', () => {
+  it('expone las siete operaciones de plan backend §6 y spec 003', () => {
     const operations = Object.entries(paths).flatMap(([path, item]) =>
       Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
     )
@@ -50,6 +50,8 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
         'GET /v1/recruiter/applications/{application_id}',
         'POST /v1/recruiter/applications/{application_id}/stage',
         'POST /v1/recruiter/applications/{application_id}/reject',
+        // Spec 003: relanzar el análisis de un perfil fallido.
+        'POST /v1/recruiter/applications/{application_id}/analysis',
       ].sort(),
     )
   })
