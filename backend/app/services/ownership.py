@@ -6,6 +6,7 @@ is compared in memory: it is never stored nor logged, and the logs carry only
 the application id.
 """
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -19,6 +20,7 @@ from app.core.exceptions import (
 )
 from app.core.ports import GitHubReader, GitHubReadError
 from app.core.rate_limit import get_ownership_rate_limiter
+from app.integrations.code_hosts import get_verify_timeout_seconds
 from app.models import Application
 from app.models.enums import OwnershipCheckResult
 from app.repositories import applications as applications_repository
@@ -59,8 +61,10 @@ async def verify(
     if not limiter.acquire_attempt(key, now):
         raise TooManyOwnershipChecksException()
     try:  # 5
-        bio = await reader.get_bio(username)
-    except GitHubReadError:
+        # Same deadline as the account check of spec 002 (spec 003 §8.2).
+        async with asyncio.timeout(get_verify_timeout_seconds()):
+            bio = await reader.get_bio(username)
+    except (GitHubReadError, TimeoutError):
         logger.warning("ownership check unavailable for application %s", application_id)
         raise CodeHostUnavailableException() from None
     if bio is None:

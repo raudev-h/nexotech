@@ -6,6 +6,7 @@ the wiring tests, which use the real ``HttpGitHubReader`` on ``MockTransport``.
 """
 
 import re
+import time
 from datetime import UTC, datetime
 
 import httpx
@@ -201,6 +202,25 @@ async def test_verify_when_the_bio_cannot_be_read_returns_503(
     assert response.json()["code"] == "code_host_unavailable"
     assert response.headers["cache-control"] == "no-store"
     assert await saved_date(db_session, candidate["application_id"]) is None
+
+
+async def test_a_slow_bio_read_past_the_002_deadline_returns_503_and_counts(
+    client, reader, candidate, db_session, monkeypatch
+):
+    # spec 003 §8.2 step 5: the deadline is CODE_HOST_VERIFY_TIMEOUT_SECONDS
+    monkeypatch.setenv("CODE_HOST_VERIFY_TIMEOUT_SECONDS", "0.05")
+    reader.delay_seconds = 30
+    set_bio(reader, "never read")
+    started = time.monotonic()
+    response = await verify(client, candidate["tracking_token"])
+    assert time.monotonic() - started < 5
+    assert response.status_code == 503
+    assert response.json()["code"] == "code_host_unavailable"
+    assert await saved_date(db_session, candidate["application_id"]) is None
+    reader.delay_seconds = 0
+    for _ in range(4):
+        assert (await verify(client, candidate["tracking_token"])).status_code == 200
+    assert (await verify(client, candidate["tracking_token"])).status_code == 429
 
 
 # --- already verified: no call, no count ------------------------------------------
