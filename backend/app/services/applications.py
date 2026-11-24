@@ -251,11 +251,13 @@ async def on_application_created(application_id: uuid.UUID) -> None:
     carrying it bubble up: ``create`` logs the traceback (spec §12)."""
 
 
-async def on_analysis_completed(application_id: uuid.UUID) -> None:
-    """Extension point for F3: compute the score once the analysis is saved as
-    ``completed``. Does nothing yet. It must not raise with candidate data in the
-    message, nor let a DB error carrying it bubble up: ``run_analysis`` logs the
-    traceback (spec §4)."""
+async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) -> None:
+    """Extension point for F3: ``recompute_fit`` goes here. Does nothing yet.
+    ``save_analysis_result`` calls it inside the save transaction, before the
+    commit, with ``completed`` and ``failed`` outcomes; if it raises, the whole
+    save is rolled back (spec 003 §4, spec 004 Q-10). It must not raise with
+    candidate data in the message, nor let a DB error carrying it bubble up:
+    ``run_analysis`` logs the traceback (spec 003 §14)."""
 
 
 async def on_application_rejected(application_id: uuid.UUID) -> None:

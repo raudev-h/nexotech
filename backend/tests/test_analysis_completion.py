@@ -1,35 +1,38 @@
-"""Final INFO log and ``on_analysis_completed`` of ``run_analysis``
-(T-BE-03.06): spec 003 §4, §6.3, §14; CA-F1-01-02, 19, 20; plan P-04, §7.3, §8.
+"""Final INFO log and ``on_analysis_saved`` seen from ``run_analysis``
+(T-BE-03.06, T-BE-03.07): spec 003 v0.6 §4, §6.1, §6.3, §14; CA-F1-01-02, 19,
+20; plan P-04, §7.3, §8.
 
 The spec does not fix the format of the INFO line, so the fields are matched as
 ``<name><separator up to 3 chars><value>`` (``requests=11``, ``requests: 11``).
-The hook lives in ``app.services.applications`` (next to
-``on_application_created``) and ``run_analysis`` resolves it at call time, so
-patching it there is enough.
+The hook ``on_analysis_saved(session, application_id)`` lives in
+``app.services.applications`` and is resolved at call time, so patching it
+there is enough. It runs inside the save transaction: if it raises the whole
+save is rolled back and ``run_analysis`` does not re-raise.
 """
 
+import asyncio
 import logging
 import re
+import uuid
 from datetime import timedelta
 
 import httpx
 import pytest
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.ports import GitHubReadError, GitHubReadErrorKind
 from app.integrations.github import HttpGitHubReader
-from app.models import Application
-from app.models.enums import AnalysisError, AnalysisStatus
+from app.models import Application, SkillEvidence
+from app.models.enums import AnalysisError, AnalysisStatus, EvidenceSource
 from app.services.analysis import run_analysis
 from tests.helpers import (
     API,
     USERNAME,
     HookedReader,
-    api_expected,
     api_reader,
     blob,
     detected_rows,
-    key,
     logged,
     repo,
     run,
@@ -53,25 +56,29 @@ def err(kind: Kind, status: int | None = None) -> GitHubReadError:
 
 @pytest.fixture
 def hook_calls(monkeypatch, claimed_application):
-    """Replace ``on_analysis_completed`` by a recorder. Each entry is
-    ``(args, status seen from a brand new session)``."""
-    calls: list[tuple[tuple, AnalysisStatus | None]] = []
+    """Replace ``on_analysis_saved`` by a recorder. Each entry is
+    ``(application_id, status seen from a brand new session, status seen from
+    the session the hook received)``."""
+    calls: list[tuple[uuid.UUID, AnalysisStatus | None, AnalysisStatus | None]] = []
 
-    async def spy(*args):
-        async with claimed_application["factory"]() as session:
-            status = await session.scalar(
+    async def spy(session, application_id):
+        own = await session.scalar(
+            select(Application.analysis_status).where(Application.id == application_id)
+        )
+        async with claimed_application["factory"]() as other:
+            outside = await other.scalar(
                 select(Application.analysis_status).where(
                     Application.id == claimed_application["id"]
                 )
             )
-        calls.append((args, status))
+        calls.append((application_id, outside, own))
 
     install_hook(monkeypatch, spy)
     return calls
 
 
 def install_hook(monkeypatch, replacement):
-    monkeypatch.setattr("app.services.applications.on_analysis_completed", replacement)
+    monkeypatch.setattr("app.services.applications.on_analysis_saved", replacement)
 
 
 def final_info(caplog, application_id) -> str:
@@ -288,18 +295,21 @@ async def test_logs_of_the_end_of_the_analysis_carry_no_candidate_data(
         assert secret not in text, secret
 
 
-# --- on_analysis_completed ----------------------------------------------------
+# --- on_analysis_saved (inside the save transaction) -----------------------
 
 
-async def test_hook_is_called_once_with_the_id_after_the_commit(
+async def test_hook_is_called_once_with_the_id_before_the_commit(
     claimed_application, hook_calls
 ):
-    # CA-F1-01-02, spec §4: after saving a completed analysis
+    # CA-F1-01-02, spec §4: with the saved-but-not-committed completed analysis
     await run(claimed_application, api_reader())
 
-    assert [args for args, _ in hook_calls] == [(claimed_application["id"],)]
-    # seen from a new session inside the hook: the commit already happened
-    assert hook_calls[0][1] == AnalysisStatus.COMPLETED
+    assert [c[0] for c in hook_calls] == [claimed_application["id"]]
+    # from another connection inside the hook: still not committed
+    assert hook_calls[0][1] == AnalysisStatus.RUNNING
+    # from the save session: the new state is already there
+    assert hook_calls[0][2] == AnalysisStatus.COMPLETED
+    assert (await state(claimed_application))[0] == AnalysisStatus.COMPLETED
 
 
 async def test_hook_is_called_when_every_repository_was_skipped(
@@ -328,13 +338,15 @@ async def test_hook_is_called_when_every_repository_was_skipped(
     ],
     ids=["no_public_repos", "unexpected", "rate_limited", "network_error"],
 )
-async def test_hook_is_not_called_when_the_analysis_failed(
+async def test_hook_is_called_once_also_when_the_analysis_failed(
     claimed_application, hook_calls, responses
 ):
+    # spec 003 v0.6 §4: completed and failed
     await run(claimed_application, api_with(responses))
 
     assert (await state(claimed_application))[0] == AnalysisStatus.FAILED
-    assert hook_calls == []
+    assert [c[0] for c in hook_calls] == [claimed_application["id"]]
+    assert hook_calls[0][1:] == (AnalysisStatus.RUNNING, AnalysisStatus.FAILED)
 
 
 async def test_hook_is_not_called_when_the_save_is_discarded_by_fencing(
@@ -351,50 +363,104 @@ async def test_hook_is_not_called_when_the_save_is_discarded_by_fencing(
     assert hook_calls == []
 
 
-@pytest.mark.parametrize("exception", [RuntimeError, ValueError, OSError, KeyError])
-async def test_hook_failure_keeps_completed_and_is_logged_without_candidate_data(
-    claimed_application, caplog, monkeypatch, exception
+EXCEPTIONS = [RuntimeError, ValueError, OSError, KeyError, SQLAlchemyError]
+FAILING_READERS = {
+    "completed": api_reader,
+    "failed": lambda: HookedReader(responses={("list_repositories", USERNAME): []}),
+}
+
+
+@pytest.mark.parametrize("scenario", ["completed", "failed"])
+@pytest.mark.parametrize("exception", EXCEPTIONS)
+async def test_hook_failure_rolls_back_does_not_reraise_and_logs_only_the_id(
+    claimed_application, caplog, monkeypatch, exception, scenario
 ):
-    # CA-F1-01-20: any Exception, not only one family
+    # CA-F1-01-20 (v0.6): any Exception; the save is undone; spec §14
     caplog.set_level(logging.DEBUG)
     calls = []
 
-    async def failing(*args):
-        calls.append(args)
+    async def failing(session, application_id):
+        calls.append(application_id)
         raise exception("hook exploded")
 
     install_hook(monkeypatch, failing)
 
-    await run(claimed_application, api_reader())  # must not raise
+    await run(claimed_application, FAILING_READERS[scenario]())  # must not raise
 
     status, error, finished = await state(claimed_application)
-    assert (status, error) == (AnalysisStatus.COMPLETED, None)
-    assert finished is not None
-    assert calls == [(claimed_application["id"],)]
+    assert (status, error, finished) == (AnalysisStatus.RUNNING, None, None)
+    assert calls == [claimed_application["id"]]
+    assert await detected_rows(claimed_application) == []
     errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert len(errors) == 1
-    assert "on_analysis_completed" in errors[0].getMessage()
-    assert str(claimed_application["id"]) in logged(caplog)
+    assert str(claimed_application["id"]) in errors[0].getMessage()
     text = logged(caplog)
     for secret in SECRETS:
         assert secret not in text, secret
 
 
-async def test_hook_failure_keeps_the_evidence_and_the_final_info(
+@pytest.mark.parametrize("scenario", ["completed", "failed"])
+async def test_hook_failure_emits_the_final_info_with_saved_false(
+    claimed_application, caplog, monkeypatch, scenario
+):
+    caplog.set_level(logging.DEBUG)
+
+    async def failing(session, application_id):
+        raise RuntimeError("hook exploded")
+
+    install_hook(monkeypatch, failing)
+    await run(claimed_application, FAILING_READERS[scenario]())
+
+    text = final_info(caplog, claimed_application["id"])
+    assert has_field(text, "saved", "false"), text
+    assert has_field(text, "status", scenario), text
+    if scenario == "completed":
+        assert_counts(text, requests=7, repos=0, files=0)
+    else:
+        assert_counts(text, requests=2, repos=0, files=0)
+    assert (await state(claimed_application))[0] == AnalysisStatus.RUNNING
+
+
+async def test_commit_failure_logs_one_error_and_emits_info_with_saved_false(
+    claimed_application, caplog, monkeypatch
+):
+    # the failure happens in the commit itself: the hook adds an invalid row
+    # without flushing, so the IntegrityError comes out of ``commit``
+    caplog.set_level(logging.DEBUG)
+
+    async def adds_invalid_row(session, application_id):
+        session.add(
+            SkillEvidence(
+                application_id=uuid.uuid4(),
+                skill_id=uuid.uuid4(),
+                source=EvidenceSource.DECLARED,
+            )
+        )
+
+    install_hook(monkeypatch, adds_invalid_row)
+    await run(claimed_application, api_reader())
+
+    assert await state(claimed_application) == (AnalysisStatus.RUNNING, None, None)
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert str(claimed_application["id"]) in errors[0].getMessage()
+    assert has_field(final_info(caplog, claimed_application["id"]), "saved", "false")
+
+
+async def test_cancelled_error_from_the_hook_crosses_run_analysis_without_error_log(
     claimed_application, caplog, monkeypatch
 ):
     caplog.set_level(logging.DEBUG)
 
-    async def failing(*args):
-        raise RuntimeError("hook exploded")
+    async def cancelled(session, application_id):
+        raise asyncio.CancelledError
 
-    install_hook(monkeypatch, failing)
-    await run(claimed_application, api_reader())
+    install_hook(monkeypatch, cancelled)
+    with pytest.raises(asyncio.CancelledError):
+        await run(claimed_application, api_reader())
 
-    assert_counts(
-        final_info(caplog, claimed_application["id"]), requests=7, repos=0, files=0
-    )
-    assert key(await detected_rows(claimed_application)) == api_expected()
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
+    assert (await state(claimed_application))[0] == AnalysisStatus.RUNNING
 
 
 # --- production wiring: real reader over MockTransport ----------------------

@@ -63,7 +63,8 @@ async def run_analysis(
 
     ``timeout_seconds`` covers the whole GitHub read (not each request) and not
     the save; on expiry the analysis ends ``failed``/``network_error``. The
-    settings are read once, before any GitHub call (spec 003 §6.5, §10).
+    settings are read once, before any GitHub call (spec 003 §6.5, §10). A failure
+    while saving is not re-raised (ERROR log + final INFO with ``saved=False``).
     """
     started_monotonic = time.monotonic()
     reserve = analysis_settings.get_github_rate_limit_reserve()
@@ -98,9 +99,14 @@ async def run_analysis(
         language_min_share,
         timeout_seconds,
     )
-    saved = await save_analysis_result(
-        session_factory, application_id, started_at, outcome, datetime.now(UTC)
-    )
+    try:
+        saved = await save_analysis_result(
+            session_factory, application_id, started_at, outcome, datetime.now(UTC)
+        )
+    except Exception:
+        # Whole save rolled back (hook included); log only the id (spec 003 §14).
+        logger.exception("analysis save failed (application=%s)", application_id)
+        saved = False
     logger.info(
         "analysis finished (application=%s, duration_ms=%d, requests=%d, "
         "skipped_repositories=%d, skipped_files=%d, status=%s, error=%s, "
@@ -114,15 +120,6 @@ async def run_analysis(
         outcome.error.value if outcome.error else None,
         saved,
     )
-    if saved and outcome.status == AnalysisStatus.COMPLETED:
-        # Saved already: a failure in the hook must not undo or hide it (spec
-        # §4). Resolved at call time through the module, like the 002 hooks.
-        try:
-            await applications.on_analysis_completed(application_id)
-        except Exception:
-            logger.exception(
-                "on_analysis_completed failed for application %s", application_id
-            )
 
 
 class _AnalysisCut(Exception):
@@ -363,7 +360,11 @@ async def save_analysis_result(
     Locks the row, replaces the ``detected`` evidence (a ``failed`` outcome
     stores none) and sets status, error and ``analysis_finished_at`` in one
     commit. Returns ``False`` (nothing changed) if the run lost ownership. An
-    error while writing propagates and the session rolls back. Logs carry only
+    error while writing propagates and the session rolls back. After writing
+    and flushing, it calls ``applications.on_analysis_saved(session, id)``
+    inside the transaction, with the row still locked, for ``completed`` and
+    ``failed`` outcomes and never when the save is discarded; if the hook
+    raises, everything is rolled back and the error propagates. Logs carry only
     the application id (spec 003 §14).
 
     ``started_at`` must be timezone-aware (it comes from the ``RETURNING`` of
@@ -396,6 +397,9 @@ async def save_analysis_result(
         application.analysis_status = outcome.status
         application.analysis_error = outcome.error
         application.analysis_finished_at = now
+        await session.flush()
+        # Inside the transaction, resolved through the module (spec 003 §4).
+        await applications.on_analysis_saved(session, application_id)
         await session.commit()
     return True
 

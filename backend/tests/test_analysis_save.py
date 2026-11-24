@@ -1,5 +1,6 @@
-"""``save_analysis_result`` (T-BE-03.02): save with a check (fencing), spec 003
-§6.1 "Al guardar", §6.3, §14, CA-F1-01-17, plan P-08.
+"""``save_analysis_result`` (T-BE-03.02, T-BE-03.07): save with a check
+(fencing), spec 003 §6.1 "Al guardar", §6.3, §14, CA-F1-01-17, plan P-08; the
+``on_analysis_saved`` hook inside the transaction (spec 003 v0.6 §4).
 
 Shape chosen by the test (the plan does not fix it)::
 
@@ -20,7 +21,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import event, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Application, Skill, SkillEvidence
 from app.models.enums import AnalysisError, AnalysisStatus
@@ -409,3 +411,210 @@ async def test_unknown_skill_slug_is_skipped_and_logged_without_data(
     assert str(seeded["id"]) in logged(caplog)
     for secret in CANDIDATE_DATA:
         assert secret not in logged(caplog), secret
+
+
+# --- on_analysis_saved (T-BE-03.07, spec 003 v0.6 §4, §6.1) -----------------
+
+OLD_DETECTED = ("detected", "zq-owner/old", "old")
+
+
+@pytest.fixture
+def hook(monkeypatch):
+    """Recorder for ``on_analysis_saved``; ``hook.action`` is an optional async
+    callable ``(session, application_id)`` run inside the call."""
+
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+            self.action = None
+
+    recorder = Recorder()
+
+    async def spy(session, application_id):
+        recorder.calls.append((session, application_id))
+        if recorder.action is not None:
+            await recorder.action(session, application_id)
+
+    monkeypatch.setattr("app.services.applications.on_analysis_saved", spy)
+    return recorder
+
+
+async def _save(factory, seeded, outcome, started=T1):
+    return await save_analysis_result(factory, seeded["id"], started, outcome, SAVE_NOW)
+
+
+def _failed():
+    return AnalysisOutcome(
+        status=AnalysisStatus.FAILED, error=AnalysisError.NETWORK_ERROR
+    )
+
+
+def test_on_analysis_saved_exists_and_on_analysis_completed_is_gone():
+    from app.services import applications
+
+    assert callable(applications.on_analysis_saved)
+    assert not hasattr(applications, "on_analysis_completed")
+
+
+@pytest.mark.parametrize("make", [_completed, _failed], ids=["completed", "failed"])
+async def test_hook_is_called_once_with_the_save_session_before_the_commit(
+    committed_session_factory, seeded, hook, make
+):
+    # spec 003 v0.6 §4, §6.1: after writing, before the commit
+    outcome = make()
+    seen = {}
+
+    async def action(session, application_id):
+        seen["is_session"] = isinstance(session, AsyncSession)
+        seen["own"] = await _state_in(session, application_id)
+        seen["other"] = await _state(committed_session_factory, application_id)
+
+    hook.action = action
+    assert await _save(committed_session_factory, seeded, outcome) is True
+
+    assert [a for _, a in hook.calls] == [seeded["id"]]
+    assert seen["is_session"] is True
+    own_status, own_rows = seen["own"]
+    assert own_status == outcome.status
+    if make is _failed:
+        assert own_rows == [DECLARED]
+    else:
+        assert own_rows == sorted(
+            [DECLARED, ("detected", REPO, ""), ("detected", REPO, PATH)]
+        )
+    # another connection: nothing committed yet
+    other_state, other_rows = seen["other"]
+    assert other_state[0] == AnalysisStatus.RUNNING
+    assert other_state[2] is None
+    assert other_rows == sorted([DECLARED, OLD_DETECTED])
+    # and afterwards it is committed
+    final, _ = await _state(committed_session_factory, seeded["id"])
+    assert final[0] == outcome.status
+
+
+async def test_hook_does_not_add_commits(committed_session_factory, seeded, hook):
+    commits = []
+    session = committed_session_factory()
+    engine = session.bind
+    await session.close()
+    listener = lambda conn: commits.append(1)
+    event.listen(engine.sync_engine, "commit", listener)
+    try:
+        await _save(committed_session_factory, seeded, _completed())
+    finally:
+        event.remove(engine.sync_engine, "commit", listener)
+    assert len(hook.calls) == 1
+    assert len(commits) == 1
+
+
+async def test_hook_is_not_called_when_started_at_differs(
+    committed_session_factory, seeded, hook
+):
+    saved = await _save(
+        committed_session_factory, seeded, _completed(), T1 - timedelta(seconds=1)
+    )
+    assert saved is False
+    assert hook.calls == []
+
+
+async def test_hook_is_not_called_when_started_at_differs_by_a_microsecond(
+    committed_session_factory, seeded, hook
+):
+    saved = await _save(
+        committed_session_factory, seeded, _completed(), T1 + timedelta(microseconds=1)
+    )
+    assert saved is False
+    assert hook.calls == []
+
+
+@pytest.mark.parametrize(
+    "other_status", [AnalysisStatus.COMPLETED, AnalysisStatus.FAILED]
+)
+async def test_hook_is_not_called_when_status_is_not_running(
+    committed_session_factory, seeded, hook, other_status
+):
+    async with committed_session_factory() as session:
+        application = await session.get(Application, seeded["id"])
+        application.analysis_status = other_status
+        application.analysis_finished_at = T1 + timedelta(minutes=1)
+        if other_status == AnalysisStatus.FAILED:
+            application.analysis_error = AnalysisError.NETWORK_ERROR
+        await session.commit()
+    assert await _save(committed_session_factory, seeded, _failed()) is False
+    assert hook.calls == []
+
+
+async def test_hook_is_not_called_for_a_missing_application(
+    committed_session_factory, seeded, hook
+):
+    saved = await save_analysis_result(
+        committed_session_factory, uuid.uuid4(), T1, _completed(), SAVE_NOW
+    )
+    assert saved is False
+    assert hook.calls == []
+
+
+@pytest.mark.parametrize("make", [_completed, _failed], ids=["completed", "failed"])
+@pytest.mark.parametrize(
+    "exception", [RuntimeError, ValueError, OSError, KeyError, SQLAlchemyError]
+)
+async def test_hook_failure_rolls_everything_back_and_propagates(
+    committed_session_factory, seeded, hook, make, exception
+):
+    # spec 003 v0.6 §6.1: all or nothing, the hook is part of the transaction
+    before = await _state(committed_session_factory, seeded["id"])
+
+    async def failing(session, application_id):
+        raise exception("hook exploded")
+
+    hook.action = failing
+    with pytest.raises(exception):
+        await _save(committed_session_factory, seeded, make())
+
+    after = await _state(committed_session_factory, seeded["id"])
+    assert after == before
+    (status, started, finished, error, _attempts), rows = after
+    assert (status, started, finished, error) == (
+        AnalysisStatus.RUNNING,
+        T1,
+        None,
+        None,
+    )
+    assert rows == sorted([DECLARED, OLD_DETECTED])
+    assert len(hook.calls) == 1
+
+
+async def test_hook_failure_rolls_back_even_if_the_hook_flushed_more_writes(
+    committed_session_factory, seeded, hook
+):
+    # the hook may write in the same session; its writes die with the rollback
+    before = await _state(committed_session_factory, seeded["id"])
+
+    async def writes_then_fails(session, application_id):
+        application = await session.get(Application, application_id)
+        application.analysis_attempts += 5
+        await session.flush()
+        raise RuntimeError("hook exploded")
+
+    hook.action = writes_then_fails
+    with pytest.raises(RuntimeError):
+        await _save(committed_session_factory, seeded, _completed())
+    assert await _state(committed_session_factory, seeded["id"]) == before
+
+
+async def _state_in(session, application_id):
+    status = await session.scalar(
+        select(Application.analysis_status).where(Application.id == application_id)
+    )
+    rows = (
+        await session.scalars(
+            select(SkillEvidence).where(SkillEvidence.application_id == application_id)
+        )
+    ).all()
+    return (
+        status,
+        sorted(
+            (r.source.value, r.repository_full_name or "", r.file_path or "")
+            for r in rows
+        ),
+    )
