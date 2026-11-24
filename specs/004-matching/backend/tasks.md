@@ -69,8 +69,8 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
 
 - [ ] **T-BE-02.01 · `recompute_fit`**
   - RF: CA-F3-01-06, CA-F3-04-01, CA-F3-04-02; spec §7.2; plan P-06, P-07, §7.2.
-  - Depende de: T-BE-01.03.
-  - Hecho cuando: `repositories/applications.get_fit_inputs` carga requisitos y evidencias con su habilidad en dos consultas; `fit_scores.recompute_fit(session, application_id, *, now)` escribe `fit_score`, `covers_all_required_skills` y `fit_computed_at = now` sin hacer commit (tras un `rollback` del test, nada queda guardado); no cambia `stage`, `rejection_reasons`, `rejection_internal_note`, `feedback_text` ni `feedback_published_at` (comparación de columnas antes y después); `updated_at` cambia por `onupdate`; `fit_scores.thresholds()` lee los getters de `analysis_settings.py`.
+  - Depende de: T-BE-01.03, T-BE-05.01.
+  - Hecho cuando: `repositories/applications.get_fit_inputs` carga requisitos y evidencias con su habilidad en dos consultas (reutilizando las consultas de T-BE-05.01 si encajan); `fit_scores.recompute_fit(session, application_id, *, now)` escribe `fit_score`, `covers_all_required_skills` y `fit_computed_at = now` sin hacer commit (tras un `rollback` del test, nada queda guardado); no cambia `stage`, `rejection_reasons`, `rejection_internal_note`, `feedback_text` ni `feedback_published_at` (comparación de columnas antes y después); `updated_at` cambia por `onupdate`; usa `fit_scores.thresholds()` de T-BE-05.01.
 
 - [ ] **T-BE-02.02 · Puntuación al crear**
   - RF: CA-F3-01-05; spec §7.2; plan P-08.
@@ -118,15 +118,15 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
 
 ## Fase 5 · Comando de recálculo
 
-- [ ] **T-BE-05.01 · Recalcular una vacante**
+- [x] **T-BE-05.01 · Recalcular una vacante**
   - RF: CA-F3-01-07 (parte del servicio); spec §7.4; plan P-10, §7.2.
-  - Depende de: T-BE-02.01.
-  - Hecho cuando: `fit_scores.recompute_job_opening(session, job_opening_id, *, now)` bloquea las postulaciones de la vacante (`FOR UPDATE`), carga requisitos y evidencias de todas en dos consultas y escribe la caché de cada una, sin commit; da el mismo resultado que `recompute_fit` postulación a postulación (test comparativo con varias postulaciones).
+  - Depende de: T-BE-01.03. Se adelanta a la fase 2 para no tocar todavía los archivos que la 003 sigue cambiando (24 nov); por eso `fit_scores.thresholds()` nace aquí y T-BE-02.01 lo reutiliza.
+  - Hecho cuando: `fit_scores.thresholds()` construye `EvidenceThresholds` con los getters de `analysis_settings.py`; `fit_scores.recompute_job_opening(session, job_opening_id, *, now)` bloquea las postulaciones de la vacante (`FOR UPDATE`), carga requisitos y evidencias de todas en dos consultas y escribe la caché de cada una, sin commit; cada postulación queda con lo que da `calculate_fit` con sus requisitos y evidencias (test con varias postulaciones, entre ellas una sin evidencias); no toca las columnas de decisión (CA-F3-04-01).
 
 - [ ] **T-BE-05.02 · `app.scripts.recompute_fit_scores`**
   - RF: CA-F3-01-07, CA-F3-01-10, CA-F3-02-06; spec §7.4; plan P-10, §8.
   - Depende de: T-BE-05.01.
-  - Hecho cuando: el módulo, con el patrón de `create_recruiter.py`, recorre las vacantes con postulaciones con una transacción y un commit por vacante y `now` = `SELECT now()`; rellena los `fit_score` a `NULL`; dos ejecuciones seguidas dejan las mismas puntuaciones y, si una evidencia cruza el límite de actividad reciente entre ellas, la recalcula; si una vacante falla, registra su id y el tipo de error sin datos del candidato, sigue con las demás y termina con un log de recalculadas y fallidas; tests con `committed_session_factory`; el docstring dice cómo ejecutarlo (spec §7.4).
+  - Hecho cuando: el módulo, con el patrón de `create_recruiter.py`, recorre las vacantes con postulaciones con una transacción y un commit por vacante y `now` = `SELECT now()`; rellena los `fit_score` a `NULL`; dos ejecuciones seguidas dejan las mismas puntuaciones y, si una evidencia cruza el límite de actividad reciente entre ellas, la recalcula; si una vacante falla, registra su id y el tipo de error sin datos del candidato, sigue con las demás y termina con un log de recalculadas y fallidas; tests con `committed_session_factory`, incluido que `updated_at` cambia por `onupdate` (CA-F3-04-02, que no se puede observar dentro de una sola transacción de test); el docstring dice cómo ejecutarlo (spec §7.4).
 
 ## Fase 6 · Concurrencia, logs y cierre (espera a la 003 en `main`)
 

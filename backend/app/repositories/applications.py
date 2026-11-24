@@ -9,7 +9,7 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models import Application, SkillEvidence
+from app.models import Application, JobOpeningRequirement, SkillEvidence
 from app.models.enums import (
     AnalysisError,
     AnalysisStatus,
@@ -286,3 +286,60 @@ async def replace_detected_evidence(
     )
     session.add_all(rows)
     await session.flush()
+
+
+async def lock_job_opening_applications(
+    session: AsyncSession, job_opening_id: uuid.UUID
+) -> list[Application]:
+    """Fresh, locked application rows of one opening (spec 004 §7.2, plan P-08).
+
+    One round trip: the ``FOR UPDATE`` SELECT returns the rows themselves, so
+    the caller can assign the fit cache without another SELECT. Only
+    ``applications`` is locked (``of=Application``); it serializes the cache
+    recompute against the analysis save.
+
+    ``populate_existing`` resets relationships already loaded on those objects
+    (same as get_for_analysis_save), so callers should not rely on them
+    afterwards."""
+    result = await session.scalars(
+        select(Application)
+        .where(Application.job_opening_id == job_opening_id)
+        .order_by(Application.id)
+        .with_for_update(of=Application)
+        .execution_options(populate_existing=True)
+    )
+    return list(result.all())
+
+
+async def get_job_opening_fit_inputs(
+    session: AsyncSession,
+    job_opening_id: uuid.UUID,
+    application_ids: Sequence[uuid.UUID],
+) -> tuple[list[JobOpeningRequirement], dict[uuid.UUID, list[SkillEvidence]]]:
+    """Requirements of the opening and the evidence of the given applications,
+    each with its skill (spec 004 §7.2): two round trips whatever the number
+    of applications (``joinedload`` of the skill, no N+1).
+
+    Evidence is grouped by ``application_id``; applications without evidence
+    have no key. Without ``application_ids`` the evidence query is skipped."""
+    requirements = list(
+        (
+            await session.scalars(
+                select(JobOpeningRequirement)
+                .where(JobOpeningRequirement.job_opening_id == job_opening_id)
+                .options(joinedload(JobOpeningRequirement.skill))
+            )
+        )
+        .unique()
+        .all()
+    )
+    evidence_by_application: dict[uuid.UUID, list[SkillEvidence]] = {}
+    if application_ids:
+        rows = await session.scalars(
+            select(SkillEvidence)
+            .where(SkillEvidence.application_id.in_(application_ids))
+            .options(joinedload(SkillEvidence.skill))
+        )
+        for row in rows.unique():
+            evidence_by_application.setdefault(row.application_id, []).append(row)
+    return requirements, evidence_by_application
