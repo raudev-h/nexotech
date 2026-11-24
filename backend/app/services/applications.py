@@ -52,7 +52,6 @@ from app.services.fit import RequirementFit, calculate_fit
 from app.services.verified_profile import (
     MAX_EVIDENCE_LINKS,
     ProfileEvidence,
-    ProfileSkill,
     VerifiedProfile,
     build_verified_profile,
 )
@@ -162,20 +161,7 @@ def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
 
 def _profile_evidences(application: Application) -> list[ProfileEvidence]:
     """Domain rows of the profile. Needs ``skill_evidence`` with its skill loaded."""
-    return [
-        ProfileEvidence(
-            skill=ProfileSkill(
-                evidence.skill.slug, evidence.skill.name, evidence.skill.category
-            ),
-            source=evidence.source,
-            repository_full_name=evidence.repository_full_name,
-            repository_url=evidence.repository_url,
-            file_path=evidence.file_path,
-            evidence_url=evidence.evidence_url,
-            last_activity_at=evidence.last_activity_at,
-        )
-        for evidence in application.skill_evidence
-    ]
+    return [fit_scores.profile_evidence(row) for row in application.skill_evidence]
 
 
 def _build_profile(application: Application) -> VerifiedProfile:
@@ -371,8 +357,12 @@ async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) ->
     and ``failed`` outcomes; if it raises, the whole save is rolled back (spec
     003 §4, spec 004 Q-10). It must not raise with
     candidate data in the message, nor let a DB error carrying it bubble up:
-    ``run_analysis`` logs the traceback (spec 003 §14)."""
+    ``run_analysis`` logs the id, the exception type and the stack without the
+    message (plan 004 §8)."""
+    # Identity map hit: the save already loaded the row, so this is not a query.
     application = await session.get(Application, application_id)
+    if application is None:
+        raise ValueError("application not found")
     await fit_scores.recompute_fit(
         session, application_id, now=application.analysis_finished_at
     )

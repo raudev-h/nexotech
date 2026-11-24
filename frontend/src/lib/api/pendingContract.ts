@@ -76,6 +76,10 @@ export interface ApplicationFit {
 //
 // Opcionales a propósito: el backend todavía no los publica. `wire.ts` les da
 // un valor por defecto.
+//
+// El backend de la 004 ya los publica con otra forma (backend/plan.md §6.3):
+// hasta T-FE-101/102, los tipos de aquí sustituyen a los generados (`Omit`)
+// en lugar de intersectarse con ellos.
 // ---------------------------------------------------------------------------
 
 export type ApplicationCreated = Generated['ApplicationCreated']
@@ -85,12 +89,15 @@ export type ApplicationTracking = Generated['ApplicationTracking']
 /** §11.4: el seguimiento más el resultado; `null` si no se llamó a GitHub. */
 export type OwnershipVerificationResponse = Generated['OwnershipVerification']
 
-export type ApplicationSummary = Generated['ApplicationSummary'] & {
+export type ApplicationSummary = Omit<
+  Generated['ApplicationSummary'],
+  'fit_score' | 'covers_all_required_skills'
+> & {
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
 }
 
-export type ApplicationDetail = Generated['ApplicationDetail'] & {
+export type ApplicationDetail = Omit<Generated['ApplicationDetail'], 'fit'> & {
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
   fit?: ApplicationFit | null

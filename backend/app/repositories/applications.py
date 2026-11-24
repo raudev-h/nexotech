@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.models import (
     Application,
@@ -42,20 +42,28 @@ def _with_detail_relations(*, with_requirements: bool = True) -> list[Any]:
     """Job opening plus all the evidence (declared and detected) with its skill
     (spec 003 plan P-14); shared by the tracking and detail lookups.
 
+    Two statements, constant in the number of evidence rows: the application
+    with its opening (one row) and then the evidence with its skill
+    (``selectinload``). This is P-14's alternative, applied after measuring in
+    production: the detail had p95 328 ms (> RNF-BE-09, 300 ms) while Postgres
+    ran the single joined query in 0.16 ms. That join repeated the whole
+    application row (~1.9 KB) and the whole opening (~1.3 KB, with the
+    description) on each of the D + E evidence rows: ~80 KB with only 22 rows,
+    about 3 network round trips (TCP slow start) at ~63 ms each, instead of 1.
+    The opening is limited to the columns the schemas read (``id``, ``title``,
+    ``status``: ``TrackedJobOpening``). Do not read other opening columns
+    through this lookup: they are deferred (not loaded). ``selectinload`` is
+    its own SELECT, so ``FOR UPDATE OF applications`` never reaches it.
+
     ``with_requirements`` adds the opening's requirements with their skill in one
     more statement (``selectinload``, spec 004 plan P-14): the detail needs them
     for ``fit``; the tracking does not (spec 004 §8.3) and passes ``False``.
-
-    Opening and evidence are joined in one statement (each round trip costs ~63 ms in
-    production, T-BE-07.03). The repeated application columns are repeated per
-    row: at most ``max(1, D + E)`` with D <= 15 declared and E detected (no hard
-    cap: ~100-300 with 10 repos, tens in the demo). Measured in production; if
-    it goes over 300 ms, ``skill_evidence`` moves to ``selectinload`` (plan
-    P-14). Read the result through
-    ``_one_or_none`` (joined collections need ``unique()``)."""
+    Read the result through ``_one_or_none``."""
     options: list[Any] = [
-        joinedload(Application.job_opening),
-        joinedload(Application.skill_evidence).joinedload(SkillEvidence.skill),
+        joinedload(Application.job_opening).load_only(
+            JobOpening.id, JobOpening.title, JobOpening.status
+        ),
+        selectinload(Application.skill_evidence).joinedload(SkillEvidence.skill),
     ]
     if with_requirements:
         options.append(
@@ -116,7 +124,7 @@ async def get(
     that answer the candidate, with no ``fit``).
 
     ``for_update`` locks only the application row (``of=Application``): the
-    joined opening is not locked.
+    joined opening is not locked and the evidence is another SELECT.
     """
     statement = (
         select(Application)
@@ -261,7 +269,9 @@ async def claim_for_relaunch(
     like ``claim_for_analysis`` (so ``analysis_attempts`` ends at 1). Returns the
     new ``analysis_started_at``, or ``None`` if the row is missing or not
     ``failed``. Does not commit."""
-    application = await get(session, application_id, for_update=True)
+    application = await get(
+        session, application_id, for_update=True, with_requirements=False
+    )
     if application is None or application.analysis_status != AnalysisStatus.FAILED:
         return None
     return await session.scalar(
@@ -371,7 +381,7 @@ async def replace_detected_evidence(
 async def lock_job_opening_applications(
     session: AsyncSession, job_opening_id: uuid.UUID
 ) -> list[Application]:
-    """Fresh, locked application rows of one opening (spec 004 §7.2, plan P-08).
+    """Fresh, locked application rows of one opening (spec 004 §7.2, plan P-10).
 
     One round trip: the ``FOR UPDATE`` SELECT returns the rows themselves, so
     the caller can assign the fit cache without another SELECT. Only

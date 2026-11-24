@@ -385,11 +385,11 @@ async def test_repository_get_for_update_returns_none_for_an_unknown_id(db_sessi
 
 
 @pytest.mark.parametrize("for_update", [False, True])
-async def test_repository_get_runs_two_statements(
+async def test_repository_get_runs_three_statements(
     db_session, recruiter, skills, for_update
 ):
-    # T-BE-07.03: application, job opening and declared evidence with its skill
-    # in one joined query (each round trip costs ~63 ms in production).
+    # P-14 alternative (measured in production, spec 003 §21): application with
+    # its opening, then the evidence with its skill: 2 statements (+1, 004).
     opening = await create(db_session, recruiter, skills)
     application = await add_application(db_session, opening.id)
     db_session.add(declared(application, skills["fastapi"]))
@@ -401,8 +401,8 @@ async def test_repository_get_runs_two_statements(
             db_session, application.id, for_update=for_update
         )
     # spec 004 plan P-14: + 1 statement for the opening's requirements
-    assert len(statements) == 2
-    # The joined rows are deduplicated: one application, both skills once.
+    assert len(statements) == 3
+    # One application, both skills once.
     assert sorted(e.skill.slug for e in found.skill_evidence) == [
         "fastapi",
         "postgresql",
@@ -410,7 +410,7 @@ async def test_repository_get_runs_two_statements(
     assert found.job_opening.id == opening.id
 
 
-async def test_repository_tracking_lookup_runs_one_round_trip(
+async def test_repository_tracking_lookup_runs_two_statements(
     db_session, recruiter, skills
 ):
     opening = await create(db_session, recruiter, skills)
@@ -422,8 +422,59 @@ async def test_repository_tracking_lookup_runs_one_round_trip(
         found = await applications_repository.get_by_tracking_token_hash(
             db_session, application.tracking_token_hash
         )
-    assert len(statements) == 1
+    assert len(statements) == 2
     assert [e.skill.slug for e in found.skill_evidence] == ["fastapi"]
+
+
+async def test_repository_detail_statements_do_not_grow_with_the_evidence(
+    db_session, recruiter, skills
+):
+    # No N+1: 3 statements (2 of 003 P-14 + requirements) with 1, 20 and 100 rows.
+    opening = await create(db_session, recruiter, skills)
+    counts = []
+    for rows, email in (
+        (1, "a@example.com"),
+        (20, "b@example.com"),
+        (100, "c@example.com"),
+    ):
+        application = await add_application(db_session, opening.id, email)
+        db_session.add(declared(application, skills["fastapi"]))
+        for n in range(rows - 1):
+            evidence = detected(application, skills["python"])
+            evidence.repository_full_name = f"octocat/repo{n}"
+            evidence.repository_url = f"https://github.com/octocat/repo{n}"
+            evidence.evidence_url = f"https://github.com/octocat/repo{n}/a.txt"
+            db_session.add(evidence)
+        await db_session.flush()
+        db_session.expunge_all()
+        with count_statements(db_session) as statements:
+            found = await applications_repository.get(db_session, application.id)
+        assert len(found.skill_evidence) == rows
+        counts.append(len(statements))
+    assert counts == [3, 3, 3]
+
+
+async def test_repository_detail_does_not_select_the_opening_description(
+    db_session, recruiter, skills
+):
+    # The opening columns repeated per evidence row cost round trips (P-14).
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(db_session, opening.id)
+    db_session.add(declared(application, skills["fastapi"]))
+    await db_session.flush()
+    for lookup, argument in (
+        (applications_repository.get, application.id),
+        (
+            applications_repository.get_by_tracking_token_hash,
+            application.tracking_token_hash,
+        ),
+    ):
+        db_session.expunge_all()
+        with count_statements(db_session) as statements:
+            found = await lookup(db_session, argument)
+        assert "job_openings_1.description" not in statements[0]
+        assert "job_openings_1.title" in statements[0]
+        assert "description" in inspect(found.job_opening).unloaded
 
 
 async def test_verify_ownership_keeps_the_first_date(db_session, recruiter, skills):
