@@ -19,7 +19,9 @@ from app.core.ports import (
     AccountCheckOutcome,
     GitHubReadError,
     GitHubReadErrorKind,
+    LanguageShares,
     RepositoryInfo,
+    TreeEntry,
 )
 
 logger = logging.getLogger(__name__)
@@ -27,6 +29,7 @@ logger = logging.getLogger(__name__)
 GITHUB_API_URL = "https://api.github.com"
 GITHUB_ACCEPT_HEADER = "application/vnd.github+json"
 GITHUB_API_VERSION = "2022-11-28"
+GITHUB_RAW_ACCEPT_HEADER = "application/vnd.github.raw+json"
 GITHUB_USER_AGENT = "nexotech-backend"
 # Per-request deadline of the reader (spec 003 §10).
 GITHUB_READ_TIMEOUT_SECONDS = 10
@@ -40,9 +43,9 @@ def _is_rate_limited(response: httpx.Response) -> bool:
     )
 
 
-def _request_headers(token: str) -> dict[str, str]:
+def _request_headers(token: str, accept: str = GITHUB_ACCEPT_HEADER) -> dict[str, str]:
     return {
-        "Accept": GITHUB_ACCEPT_HEADER,
+        "Accept": accept,
         "X-GitHub-Api-Version": GITHUB_API_VERSION,
         "User-Agent": GITHUB_USER_AGENT,
         "Authorization": f"Bearer {token}",
@@ -187,8 +190,69 @@ def _remaining_from_rate_limit_json(body: object) -> int:
     return remaining
 
 
+_DOT_SEGMENTS = ("", ".", "..")
+
+
+def _reject_unsafe_segments(*segments: str) -> None:
+    """Refuse empty, ``.`` and ``..`` segments before any request is made.
+
+    HTTP clients collapse them, which would send the token to another path.
+    """
+    if any(segment in _DOT_SEGMENTS for segment in segments):
+        logger.warning("GitHub request refused: unsafe path segment")
+        raise GitHubReadError(GitHubReadErrorKind.REPOSITORY)
+
+
+def _repo_path(full_name: str) -> str:
+    """``/repos/{owner}/{repo}`` with each part quoted.
+
+    ``full_name`` must be exactly two non-empty parts, none of them ``.`` or
+    ``..``; otherwise ``GitHubReadError(REPOSITORY)`` is raised, with no request.
+    """
+    parts = full_name.split("/")
+    if len(parts) != 2:
+        _reject_unsafe_segments("")
+    _reject_unsafe_segments(*parts)
+    return f"/repos/{quote(parts[0], safe='')}/{quote(parts[1], safe='')}"
+
+
+def _byte_count(value: object) -> int:
+    if type(value) is not int or value < 0:
+        raise _MalformedResponseError("not a byte count")
+    return value
+
+
+def _language_shares(body: object) -> dict[str, float]:
+    """Convert ``{language: bytes}`` to ``{language: percent}``."""
+    if not isinstance(body, dict):
+        raise _MalformedResponseError("not an object")
+    counts = {str(name): _byte_count(count) for name, count in body.items()}
+    total = sum(counts.values())
+    if total == 0:
+        return dict.fromkeys(counts, 0.0)
+    return {name: count * 100 / total for name, count in counts.items()}
+
+
+def _tree_entry_from_json(item: object) -> TreeEntry:
+    if not isinstance(item, dict):
+        raise _MalformedResponseError("not an object")
+    path = _non_empty_str(item.get("path"))
+    kind = item.get("type")
+    if not isinstance(kind, str):
+        raise _MalformedResponseError("no type")
+    if kind != "blob":
+        return TreeEntry(path=path, is_file=False, size_bytes=None)
+    return TreeEntry(path=path, is_file=True, size_bytes=_byte_count(item.get("size")))
+
+
+def _tree_from_json(body: object) -> list[TreeEntry]:
+    if not isinstance(body, dict) or not isinstance(body.get("tree"), list):
+        raise _MalformedResponseError("no tree")
+    return [_tree_entry_from_json(item) for item in body["tree"]]
+
+
 class HttpGitHubReader:
-    """``GitHubReader`` over the GitHub REST API (listing and rate limit).
+    """``GitHubReader`` over the GitHub REST API (listing, rate limit, repo reads).
 
     Every failure is a ``GitHubReadError``; logs carry the HTTP status or the
     exception class only, never the user, repository, URL or token (spec §14).
@@ -227,6 +291,45 @@ class HttpGitHubReader:
             raise self._unexpected_body(response) from None
         return [repository for repository in repositories if repository is not None]
 
+    async def get_languages(self, full_name: str) -> LanguageShares:
+        response = await self._get(
+            f"{_repo_path(full_name)}/languages", repository_failures=True
+        )
+        try:
+            return _language_shares(response.json())
+        except (ValueError, _MalformedResponseError):
+            raise self._unexpected_body(response) from None
+
+    async def get_tree(self, full_name: str, branch: str) -> list[TreeEntry]:
+        repo_path = _repo_path(full_name)
+        _reject_unsafe_segments(branch)
+        response = await self._get(
+            f"{repo_path}/git/trees/{quote(branch, safe='')}",
+            params={"recursive": "1"},
+            repository_failures=True,
+        )
+        try:
+            return _tree_from_json(response.json())
+        except (ValueError, _MalformedResponseError):
+            raise self._unexpected_body(response) from None
+
+    async def get_file(self, full_name: str, branch: str, path: str) -> str | None:
+        repo_path = _repo_path(full_name)
+        segments = path.split("/")
+        _reject_unsafe_segments(*segments)
+        encoded_path = "/".join(quote(segment, safe="") for segment in segments)
+        response = await self._get(
+            f"{repo_path}/contents/{encoded_path}",
+            params={"ref": branch},
+            accept=GITHUB_RAW_ACCEPT_HEADER,
+            repository_failures=True,
+        )
+        try:
+            # Strict UTF-8 whatever charset the response declares.
+            return response.content.decode("utf-8")
+        except UnicodeDecodeError:
+            return None  # Not text: the service skips the file (spec 003 §6.3).
+
     def _unexpected_body(self, response: httpx.Response) -> GitHubReadError:
         logger.error("Unexpected GitHub response: HTTP %s", response.status_code)
         return GitHubReadError(
@@ -239,8 +342,13 @@ class HttpGitHubReader:
         *,
         params: dict[str, str] | None = None,
         not_found_ok: bool = False,
+        accept: str = GITHUB_ACCEPT_HEADER,
+        repository_failures: bool = False,
     ) -> httpx.Response:
-        """GET ``path``; return the 200 (or accepted 404), else raise."""
+        """GET ``path``; return the 200 (or accepted 404), else raise.
+
+        With ``repository_failures``, 404, 409 and any 3xx raise ``REPOSITORY``.
+        """
         # Read on every call and sent per request, never set on the shared client.
         token = os.environ.get("GITHUB_TOKEN", "").strip()
         if not token or not token.isascii():
@@ -253,7 +361,7 @@ class HttpGitHubReader:
             response = await self._client.get(
                 f"{GITHUB_API_URL}{path}",
                 params=params,
-                headers=_request_headers(token),
+                headers=_request_headers(token, accept),
                 timeout=GITHUB_READ_TIMEOUT_SECONDS,
             )
         except httpx.UnsupportedProtocol as exc:  # A bad URL, not a network failure.
@@ -271,6 +379,9 @@ class HttpGitHubReader:
         status = response.status_code
         if status == 200 or (status == 404 and not_found_ok):
             return response
+        if repository_failures and (status in (404, 409) or 300 <= status < 400):
+            logger.warning("GitHub repository not readable: HTTP %s", status)
+            raise GitHubReadError(GitHubReadErrorKind.REPOSITORY, status_code=status)
         raise GitHubReadError(self._classify_failure(response), status_code=status)
 
     def _remember_rate_limit(self, response: httpx.Response) -> None:

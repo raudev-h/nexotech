@@ -116,7 +116,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-02.01.
   - Hecho cuando: `HttpGitHubReader` en `integrations/github.py` sobre el cliente compartido; `GET /users/{u}/repos?type=owner&sort=pushed&per_page=100` con `timeout=10` → `RepositoryInfo`; `404` → `[]`; `GET /rate_limit` → restantes; cada respuesta expone `x-ratelimit-remaining`; con `MockTransport`: `401` → `token_rejected` + ERROR «GitHub rejected GITHUB_TOKEN», como en 002, límite agotado → `rate_limited`, `5xx`/timeout/red → `transient`, inesperado → `unexpected` con el código HTTP; el usuario va codificado con `quote(…, safe="")` y no aparece en el log; un repo con `pushed_at` o `default_branch` a `null` (p. ej. vacío) se descarta en el cliente, con un caso en su tabla de tests (revisión de T-BE-01.01).
 
-- [ ] **T-BE-02.03 · Lenguajes, árbol y archivo**
+- [x] **T-BE-02.03 · Lenguajes, árbol y archivo**
   - RF: CA-API-38 (repo vacío, redirección); CA-F1-01-05; plan P-13.
   - Depende de: T-BE-02.02.
   - Hecho cuando: `get_languages` pasa bytes a porcentaje; `get_tree` (`recursive=1`) devuelve rutas y tamaños y acepta `truncated`; `get_file` usa `Accept: application/vnd.github.raw+json`; `404`, `409` y `3xx` → `repository`; resto de clases como en 02.02; rutas codificadas por segmentos; ningún log con repo, ruta ni URL. El contenido se decodifica con `utf-8` (no `utf-8-sig`) y un `UnicodeDecodeError` cuenta como archivo no interpretable (se salta), no como `unexpected` (revisión de T-BE-01.04).
@@ -146,7 +146,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-03.03 · Orquestación feliz**
   - RF: CA-F1-01-02, CA-F1-01-04, CA-F1-02-06; spec §6.3; plan P-04, §7.3.
   - Depende de: T-BE-03.02, T-BE-02.01, T-BE-01.06.
-  - Hecho cuando: `run_analysis` con `FakeGitHubReader` y la base de test: reserva → listar → fijados → por repo lenguajes, árbol y como mucho 5 archivos → `detect_skills` con el catálogo cargado una vez → `completed` con evidencias; sin repos analizables o usuario inexistente → `failed` / `no_public_repos`; con 10 repos, como mucho 73 llamadas al doble (`rate_limit`, listado, fijados y 10 × 7); durante la ejecución el estado es `running` sin `finished_at`.
+  - Hecho cuando: `run_analysis` con `FakeGitHubReader` y la base de test: reserva → listar → fijados → por repo lenguajes, árbol y como mucho 5 archivos → `detect_skills` con el catálogo cargado una vez → `completed` con evidencias; sin repos analizables o usuario inexistente → `failed` / `no_public_repos`; con 10 repos, como mucho 73 llamadas al doble (`rate_limit`, listado, fijados y 10 × 7); durante la ejecución el estado es `running` sin `finished_at`; el servicio descarta un archivo cuyo texto supere `MAX_FILE_BYTES` en bytes UTF-8 antes de interpretarlo (el árbol y el archivo se piden en dos peticiones y el contenido pudo cambiar entre ambas; revisión de T-BE-02.03).
 
 - [ ] **T-BE-03.04 · Clases de fallo y reintento**
   - RF: CA-F1-01-05, 06, 07, 11; CA-F1-02-07, 08; spec §6.3.
