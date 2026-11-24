@@ -1,5 +1,6 @@
 import { http } from 'msw'
 import { API_URL } from '../../lib/api'
+import { containsHtmlTag } from '../../features/job-postings/jobPostingValidation'
 import type { components as ApplicationComponents } from '../../lib/api/applications.mock.gen'
 import type { components } from '../../lib/api/types.gen'
 import type {
@@ -165,7 +166,13 @@ function readPagination(params: URLSearchParams): { page: number; pageSize: numb
 }
 
 // ---------------------------------------------------------------------------
-// 002 · Postulaciones sobre el contrato SIMULADO (D-FE-33)
+// 002 · Postulaciones, alineadas con el backend real (T-FE-27.04)
+//
+// Orden de comprobaciones y motivos de `fields` de
+// `backend/app/services/applications.py` y `app/schemas/applications.py`.
+// Desde la spec v0.5 solo hay cuenta de GitHub: `gitlab_username` es un campo
+// desconocido (`extra="forbid"`). Los campos de 003 y 004 se tipan con el mock
+// (superconjunto aditivo del contrato real) hasta que el backend los publique.
 // ---------------------------------------------------------------------------
 
 type AppSchemas = ApplicationComponents['schemas']
@@ -185,8 +192,17 @@ const REJECTION_REASONS: readonly string[] = [
   'other',
 ]
 const MAX_DECLARED_SKILLS = 15
-const GITHUB_PATTERN = /^[A-Za-z0-9-]{1,39}$/
-const GITLAB_PATTERN = /^[A-Za-z0-9_.-]{2,255}$/
+const GITHUB_PATTERN = /^[A-Za-z0-9-]+$/
+const GITHUB_MAX_LENGTH = 39
+const INTERNAL_NOTE_MAX_LENGTH = 2000
+const CREATE_FIELDS = [
+  'candidate_name',
+  'candidate_email',
+  'github_username',
+  'declared_skill_ids',
+  'preferred_language',
+  'repo_analysis_consent',
+] as const
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
@@ -206,25 +222,48 @@ async function readBody<T>(request: Request): Promise<Partial<T>> {
   }
 }
 
-function blankToNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+/**
+ * Como el `GitHubUsername` del backend: solo `""` pasa a `null`. El usuario no
+ * se recorta; un espacio lo rechaza el patrón.
+ */
+function githubOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null
 }
 
-/** Paso 1 de plan backend §7.3: lo que Pydantic rechazaría con `validation_error`. */
+/** `extra="forbid"`: cada campo que el esquema no declara da `extra_forbidden`. */
+function extraFields(body: object, allowed: readonly string[]): Record<string, string[]> {
+  return Object.fromEntries(
+    Object.keys(body)
+      .filter((key) => !allowed.includes(key))
+      .map((key) => [key, ['extra_forbidden']]),
+  )
+}
+
+/**
+ * Un `422` de Pydantic: `html_not_allowed` si algún campo lo lleva (como
+ * `_from_request_validation` del backend) y `validation_error` si no.
+ */
+function invalidBody(fields: Record<string, string[]>): Response | null {
+  if (Object.keys(fields).length === 0) return null
+  const html = Object.values(fields).some((codes) => codes.includes('html_not_allowed'))
+  return errorResponse(html ? 'html_not_allowed' : 'validation_error', 422, fields)
+}
+
+/** Paso 1 de plan backend §7.3: lo que Pydantic rechazaría con `422`. */
 function validateApplicationBody(
   body: Partial<AppSchemas['ApplicationCreate']>,
 ): Record<string, string[]> {
-  const fields: Record<string, string[]> = {}
+  const fields = extraFields(body, CREATE_FIELDS)
   const name = typeof body.candidate_name === 'string' ? body.candidate_name.trim() : ''
   const email = typeof body.candidate_email === 'string' ? body.candidate_email.trim() : ''
-  const github = blankToNull(body.github_username)
-  const gitlab = blankToNull(body.gitlab_username)
+  const github = githubOrNull(body.github_username)
 
   if (name.length === 0) fields.candidate_name = ['string_too_short']
   else if (name.length > 100) fields.candidate_name = ['string_too_long']
+  else if (containsHtmlTag(name)) fields.candidate_name = ['html_not_allowed']
   if (!EMAIL_PATTERN.test(email) || email.length > 254) fields.candidate_email = ['value_error']
-  if (github && !GITHUB_PATTERN.test(github)) fields.github_username = ['string_pattern_mismatch']
-  if (gitlab && !GITLAB_PATTERN.test(gitlab)) fields.gitlab_username = ['string_pattern_mismatch']
+  if (github && github.length > GITHUB_MAX_LENGTH) fields.github_username = ['string_too_long']
+  else if (github && !GITHUB_PATTERN.test(github)) fields.github_username = ['string_pattern_mismatch']
   if (body.preferred_language !== 'es' && body.preferred_language !== 'en') {
     fields.preferred_language = ['enum']
   }
@@ -235,27 +274,30 @@ function validateApplicationBody(
   return fields
 }
 
-/** Paso 6: todos los motivos a la vez (spec §10.3). */
+/**
+ * Paso 6: todos los motivos a la vez (spec §10.3). Como `_load_declared_skills`:
+ * con más de 15 no se consulta el catálogo, así que no hay `unknown_skill`.
+ */
 function declaredSkillErrors(ids: string[]): Record<string, string[]> | null {
-  if (ids.length > MAX_DECLARED_SKILLS) {
-    return { declared_skill_ids: ['too_many_declared_skills'] }
-  }
+  const reasons: string[] = []
+  if (ids.length > MAX_DECLARED_SKILLS) reasons.push('too_many_declared_skills')
+  if (new Set(ids).size !== ids.length) reasons.push('duplicate_skill')
+  const unknown =
+    ids.length > MAX_DECLARED_SKILLS
+      ? []
+      : [...new Set(ids.filter((id) => !MOCK_SKILLS.some((skill) => skill.id === id)))]
+  if (unknown.length > 0) reasons.push('unknown_skill')
 
-  const reasons = new Set<string>()
-  if (new Set(ids).size !== ids.length) reasons.add('duplicate_skill')
-  const unknown = [...new Set(ids.filter((id) => !MOCK_SKILLS.some((skill) => skill.id === id)))]
-  if (unknown.length > 0) reasons.add('unknown_skill')
-
-  if (reasons.size === 0) return null
+  if (reasons.length === 0) return null
   return {
-    declared_skill_ids: [...reasons],
     ...(unknown.length > 0 ? { unknown_skill_ids: unknown } : {}),
+    declared_skill_ids: reasons,
   }
 }
 
 type AccountOutcome = 'valid' | 'user_not_found' | 'account_is_organization' | 'unavailable'
 
-/** Simula la comprobación de GitHub y GitLab con los usuarios de `MOCK_CODE_HOST_USERNAMES`. */
+/** Simula la comprobación de GitHub con los usuarios de `MOCK_CODE_HOST_USERNAMES`. */
 function verifyAccount(username: string): AccountOutcome {
   switch (username.toLowerCase()) {
     case MOCK_CODE_HOST_USERNAMES.userNotFound:
@@ -269,23 +311,14 @@ function verifyAccount(username: string): AccountOutcome {
   }
 }
 
-/** Paso 8: `422` si alguna cuenta es inválida; `503` si solo falla la disponibilidad (spec §6.4). */
-function accountErrors(github: string | null, gitlab: string | null): Response | null {
-  const fields: Record<string, string[]> = {}
-  for (const [field, username] of [
-    ['github_username', github],
-    ['gitlab_username', gitlab],
-  ] as const) {
-    if (!username) continue
-    const outcome = verifyAccount(username)
-    if (outcome !== 'valid') fields[field] = [outcome]
-  }
+/** Paso 8: `422` si la cuenta no existe o es una organización; `503` si no se pudo comprobar (spec §6.4). */
+function accountErrors(github: string | null): Response | null {
+  if (!github) return null
+  const outcome = verifyAccount(github)
+  if (outcome === 'valid') return null
 
-  const outcomes = Object.values(fields).flat()
-  if (outcomes.length === 0) return null
-  if (outcomes.every((outcome) => outcome === 'unavailable')) {
-    return errorResponse('code_host_unavailable', 503, fields)
-  }
+  const fields = { github_username: [outcome] }
+  if (outcome === 'unavailable') return errorResponse('code_host_unavailable', 503, fields)
   return errorResponse('invalid_code_host_accounts', 422, fields)
 }
 
@@ -294,7 +327,7 @@ function syntheticTrackingToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
 }
 
-function profileAccount(provider: 'github' | 'gitlab', username: string) {
+function profileAccount(provider: 'github', username: string) {
   return {
     provider,
     username,
@@ -310,7 +343,7 @@ function declaredSkillsOf(application: MockApplication): AppSchemas['DeclaredSki
   })
 }
 
-function applicationJobOpening(jobOpeningId: string): AppSchemas['ApplicationJobOpening'] {
+function applicationJobOpening(jobOpeningId: string): AppSchemas['TrackedJobOpening'] {
   const detail = getMockJobPostingDetail(jobOpeningId)
   return { id: jobOpeningId, title: detail?.title ?? '', status: detail?.status ?? 'closed' }
 }
@@ -407,7 +440,6 @@ function toWireApplicationSummary(
     created_at: application.createdAt,
     stage: application.stage,
     github_username: application.githubUsername,
-    gitlab_username: application.gitlabUsername,
     analysis_status: application.analysisStatus,
     fit_score: application.fit?.score ?? null,
     covers_all_required_skills: application.fit?.coversAllRequiredSkills ?? null,
@@ -483,10 +515,8 @@ const applicationHandlers = [
   http.post(`${V1}/job-openings/:id/applications`, async ({ request, params }) => {
     const body = await readBody<AppSchemas['ApplicationCreate']>(request)
 
-    const invalid = validateApplicationBody(body)
-    if (Object.keys(invalid).length > 0) {
-      return errorResponse('validation_error', 422, invalid)
-    }
+    const invalid = invalidBody(validateApplicationBody(body))
+    if (invalid) return invalid
 
     const jobOpeningId = String(params.id)
     const jobOpening = getMockJobPostingDetail(jobOpeningId)
@@ -497,10 +527,9 @@ const applicationHandlers = [
       return errorResponse('job_opening_not_accepting_applications', 409)
     }
 
-    const github = blankToNull(body.github_username)
-    const gitlab = blankToNull(body.gitlab_username)
+    const github = githubOrNull(body.github_username)
     const skillIds = body.declared_skill_ids ?? []
-    const hasAccount = github !== null || gitlab !== null
+    const hasAccount = github !== null
 
     if (!hasAccount && skillIds.length === 0) {
       return errorResponse('application_requires_evidence_source', 422)
@@ -517,7 +546,7 @@ const applicationHandlers = [
     const skillErrors = declaredSkillErrors(skillIds)
     if (skillErrors) return errorResponse('invalid_declared_skills', 422, skillErrors)
 
-    const accountFailure = accountErrors(github, gitlab)
+    const accountFailure = accountErrors(github)
     if (accountFailure) return accountFailure
 
     const now = new Date().toISOString()
@@ -527,7 +556,6 @@ const applicationHandlers = [
       candidateName: String(body.candidate_name).trim(),
       candidateEmail: email,
       githubUsername: github,
-      gitlabUsername: gitlab,
       repoAnalysisConsent: hasAccount,
       preferredLanguage: body.preferred_language as AppSchemas['PreferredLanguage'],
       stage: 'received',
@@ -542,10 +570,7 @@ const applicationHandlers = [
       analysisError: null,
       analysisFinishedAt: null,
       verifiedProfile: {
-        accounts: [
-          ...(github ? [profileAccount('github', github)] : []),
-          ...(gitlab ? [profileAccount('gitlab', gitlab)] : []),
-        ],
+        accounts: github ? [profileAccount('github', github)] : [],
         detectedSkills: [],
         declaredOnlySkills: [],
       },
@@ -606,9 +631,10 @@ const applicationHandlers = [
     const query = new URL(request.url).searchParams
     const pagination = readPagination(query)
     const stage = query.get('stage')
-    if (!pagination || (stage !== null && !(APPLICATION_STAGES as string[]).includes(stage))) {
-      return errorResponse('validation_error', 422)
+    if (stage !== null && !(APPLICATION_STAGES as string[]).includes(stage)) {
+      return errorResponse('validation_error', 422, { stage: ['enum'] })
     }
+    if (!pagination) return errorResponse('validation_error', 422)
 
     const fitQuery = readFitQuery(query)
     if (fitQuery instanceof Response) return fitQuery
@@ -646,11 +672,14 @@ const applicationHandlers = [
     if (denied) return denied
 
     const body = await readBody<AppSchemas['StageChangeRequest']>(request)
+    const fields = extraFields(body, ['stage'])
     if (typeof body.stage !== 'string' || !ADVANCE_STAGES.includes(body.stage)) {
-      return errorResponse('validation_error', 422, { stage: ['literal_error'] })
+      fields.stage = ['literal_error']
     }
+    const invalid = invalidBody(fields)
+    if (invalid) return invalid
 
-    return applicationResult(advanceMockApplication(String(params.id), body.stage))
+    return applicationResult(advanceMockApplication(String(params.id), body.stage as ApplicationStage))
   }),
 
   http.post(`${RECRUITER_APPLICATIONS}/:id/reject`, async ({ request, params }) => {
@@ -661,15 +690,16 @@ const applicationHandlers = [
     const reasons: unknown[] = Array.isArray(body.reasons) ? body.reasons : []
     const note = typeof body.internal_note === 'string' ? body.internal_note.trim() : ''
 
+    const fields = extraFields(body, ['reasons', 'internal_note'])
     if (!Array.isArray(body.reasons) || reasons.some((reason) => !REJECTION_REASONS.includes(String(reason)))) {
-      return errorResponse('validation_error', 422, { reasons: ['enum'] })
+      fields.reasons = ['enum']
+    } else if (new Set(reasons).size !== reasons.length) {
+      fields.reasons = ['duplicate_value']
     }
-    if (new Set(reasons).size !== reasons.length) {
-      return errorResponse('validation_error', 422, { reasons: ['duplicate_value'] })
-    }
-    if (note.length > 2000) {
-      return errorResponse('validation_error', 422, { internal_note: ['string_too_long'] })
-    }
+    if (note.length > INTERNAL_NOTE_MAX_LENGTH) fields.internal_note = ['string_too_long']
+    else if (containsHtmlTag(note)) fields.internal_note = ['html_not_allowed']
+    const invalid = invalidBody(fields)
+    if (invalid) return invalid
     // P-06: la regla del cuerpo va antes de leer la postulación.
     if (reasons.length === 0) {
       return errorResponse('rejection_reason_required', 422)

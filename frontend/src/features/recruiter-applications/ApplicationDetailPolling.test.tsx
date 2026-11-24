@@ -42,7 +42,6 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
     candidate_name: 'Nora Polling',
     candidate_email: 'nora@example.com',
     github_username: 'nora-dev',
-    gitlab_username: null,
     repo_analysis_consent: true,
     preferred_language: 'es',
     stage: 'received',

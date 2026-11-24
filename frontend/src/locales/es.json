@@ -58,10 +58,10 @@
     "network": "No se pudo conectar con el servidor.",
     "unknown": "Ocurrió un error inesperado.",
     "sessionExpired": "Tu sesión ha caducado.",
-    "applicationRequiresEvidenceSource": "Añade al menos una cuenta de GitHub o GitLab o una habilidad declarada.",
+    "applicationRequiresEvidenceSource": "Añade una cuenta de GitHub o al menos una habilidad declarada.",
     "repoAnalysisConsentRequired": "Para analizar tus repositorios necesitamos tu consentimiento.",
     "invalidDeclaredSkills": "Revisa las habilidades declaradas.",
-    "invalidCodeHostAccounts": "Revisa las cuentas de GitHub o GitLab.",
+    "invalidCodeHostAccounts": "Revisa la cuenta de GitHub.",
     "codeHostUnavailable": "No pudimos comprobar tus cuentas ahora. Tus datos se conservan: inténtalo de nuevo en unos minutos.",
     "applicationAlreadyExists": "Ya hay una postulación con este email para esta vacante. Si perdiste el enlace de seguimiento, no se puede recuperar.",
     "jobOpeningNotAcceptingApplications": "Esta vacante ya no acepta postulaciones.",
@@ -229,7 +229,6 @@
       "candidateName": "Nombre completo",
       "candidateEmail": "Email",
       "githubUsername": "Usuario de GitHub",
-      "gitlabUsername": "Usuario de GitLab",
       "accountsHelp": "Opcional. Comprobaremos que la cuenta existe; solo leeremos lo que ya es público.",
       "declaredSkills": "Habilidades que dominas",
       "declaredSkillsHelp": "Opcional si indicas una cuenta. Puedes elegir hasta 15.",
@@ -244,12 +243,12 @@
     },
     "consent": {
       "label": "Acepto que se analicen mis repositorios públicos para esta postulación.",
-      "help": "Es obligatorio si indicas una cuenta de GitHub o GitLab."
+      "help": "Es obligatorio si indicas una cuenta de GitHub."
     },
     "submit": "Enviar postulación",
     "submitting": "Enviando…",
     "validation": {
-      "requiresEvidenceSource": "Indica al menos una cuenta de GitHub o GitLab, o una habilidad.",
+      "requiresEvidenceSource": "Indica una cuenta de GitHub o al menos una habilidad.",
       "consentRequired": "Para usar tu cuenta tienes que aceptar el análisis de tus repositorios públicos.",
       "nameRequired": "Escribe tu nombre.",
       "nameTooLong": "El nombre no puede superar los 100 caracteres.",
@@ -311,8 +310,7 @@
     },
     "accountsTitle": "Cuentas",
     "provider": {
-      "github": "GitHub",
-      "gitlab": "GitLab"
+      "github": "GitHub"
     },
     "ownershipVerifiedAtLabel": "Verificada el",
     "detectedSkillsTitle": "Habilidades detectadas",
@@ -413,7 +411,6 @@
       "candidate": "Candidato",
       "email": "Email",
       "githubUsername": "GitHub",
-      "gitlabUsername": "GitLab",
       "noAccount": "No indicada",
       "repoAnalysisConsent": "Análisis de repositorios",
       "verifiedProfileTitle": "Perfil verificado",
@@ -456,6 +453,7 @@
       "confirm": "Descartar",
       "rejecting": "Descartando…",
       "reasonRequired": "Elige al menos un motivo.",
+      "duplicateReason": "Has marcado un motivo dos veces. Revisa la selección.",
       "noteTooLong": "La nota no puede superar los 2000 caracteres."
     },
     "transitions": {

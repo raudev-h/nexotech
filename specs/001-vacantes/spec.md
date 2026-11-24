@@ -30,7 +30,7 @@ Esta feature deja montadas tres piezas que usan todas las demás: la autenticaci
 ## 3. Fuera del alcance
 
 - Flujo de postulaciones (spec 002), perfil verificado (F1), matching (F3), retroalimentación (F6) y mini-reto (F2). La vista pública puede mostrar el botón de postular, pero el endpoint es de la spec 002. Las postulaciones se declaran como dependencia futura.
-- Recalcular F3 al cambiar requisitos: se deja el punto de extensión `on_requirements_changed(job_opening_id)`, que hoy no hace nada.
+- Recalcular F3 al cambiar requisitos: se deja el punto de extensión `on_requirements_changed(job_opening_id)`, que hoy no hace nada. F3 no llega a necesitarlo (spec 004, Q-04): los requisitos solo se editan en `draft`, y una vacante en `draft` no tiene postulaciones.
 - Registro público de reclutadores y recuperación de contraseña.
 - Desactivación de cuentas desde la interfaz; se gestiona con el script de cuentas.
 - Edición del catálogo de habilidades desde la interfaz o la API.
@@ -113,7 +113,7 @@ Prefijo **`/v1`**: el frontend llama a `/api/v1/…` y el proxy de Vite (que qui
 | `GET /v1/recruiter/job-openings` | Todas las vacantes de la empresa, en cualquier estado, por `updated_at DESC, id DESC`. Filtro opcional `status`. Paginado | RF-B-04 |
 | `POST /v1/recruiter/job-openings` | Crea la vacante en `draft`. `created_by_recruiter_id` = reclutador de la sesión. `201` con el detalle | RF-B-03 |
 | `GET /v1/recruiter/job-openings/{id}` | Detalle en cualquier estado | RF-B-11 |
-| `PATCH /v1/recruiter/job-openings/{id}` | Edición parcial: aplica solo los campos presentes, según el estado (sección 6). Si llegan `requirements`, reemplazan el conjunto completo y se llama a `on_requirements_changed`. Un cuerpo vacío responde `422` | RF-B-03 |
+| `PATCH /v1/recruiter/job-openings/{id}` | Edición parcial: aplica solo los campos presentes, según el estado (sección 6). Si llegan `requirements`, reemplazan el conjunto completo y se llama a `on_requirements_changed`, que no hace nada: solo ocurre en `draft`, sin postulaciones que recalcular (spec 004, Q-04). Un cuerpo vacío responde `422` | RF-B-03 |
 | `DELETE /v1/recruiter/job-openings/{id}` | Elimina un borrador (`204`) | RF-B-04 |
 | `POST /v1/recruiter/job-openings/{id}/publish` | `draft` → `published`; fija `published_at` | RF-B-04 |
 | `POST /v1/recruiter/job-openings/{id}/close` | `published` → `closed`; fija `closed_at`. Las postulaciones se conservan | RF-B-04 |

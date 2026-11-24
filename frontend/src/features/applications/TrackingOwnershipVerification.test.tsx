@@ -94,14 +94,11 @@ describe('bloque de verificación (T-FE-45, CA-F1-06-01, CA-F1-06-09, CA-F1-06-1
 })
 
 describe('resultados parciales por cuenta (T-FE-46, CA-F1-06-03, CA-F1-06-05)', () => {
-  it('verified en GitHub y code_not_found en GitLab: cada mensaje junto a su cuenta', async () => {
+  it('code_not_found en GitHub: el mensaje aparece junto a la cuenta', async () => {
     respondTracking(
       trackingWire({
         verified_profile: candidateProfileWire({
-          accounts: [
-            { provider: 'github', ownership_status: 'not_verified' },
-            { provider: 'gitlab', ownership_status: 'not_verified' },
-          ],
+          accounts: [{ provider: 'github', ownership_status: 'not_verified' }],
         }),
       }),
     )
@@ -109,16 +106,10 @@ describe('resultados parciales por cuenta (T-FE-46, CA-F1-06-03, CA-F1-06-05)', 
       http.post(VERIFY_URL, () =>
         HttpResponse.json(
           verificationWire(
-            [
-              { provider: 'github', result: 'verified' },
-              { provider: 'gitlab', result: 'code_not_found' },
-            ],
+            [{ provider: 'github', result: 'code_not_found' }],
             {
               verified_profile: candidateProfileWire({
-                accounts: [
-                  { provider: 'github', ownership_status: 'verified' },
-                  { provider: 'gitlab', ownership_status: 'not_verified' },
-                ],
+                accounts: [{ provider: 'github', ownership_status: 'not_verified' }],
               }),
             },
           ),
@@ -131,13 +122,10 @@ describe('resultados parciales por cuenta (T-FE-46, CA-F1-06-03, CA-F1-06-05)', 
     await screen.findByTestId('ownership-code')
     await user.click(verifyButton())
 
-    await screen.findByText(text('ownershipVerification.check.verified'))
+    await screen.findByText(text('ownershipVerification.check.code_not_found'))
     const github = within(accountRow('GitHub'))
-    expect(github.getByText(text('ownershipVerification.status.verified'))).toBeInTheDocument()
-    expect(github.getByText(text('ownershipVerification.check.verified'))).toBeInTheDocument()
-    const gitlab = within(accountRow('GitLab'))
-    expect(gitlab.getByText(text('ownershipVerification.status.notVerified'))).toBeInTheDocument()
-    expect(gitlab.getByText(text('ownershipVerification.check.code_not_found'))).toBeInTheDocument()
+    expect(github.getByText(text('ownershipVerification.status.notVerified'))).toBeInTheDocument()
+    expect(github.getByText(text('ownershipVerification.check.code_not_found'))).toBeInTheDocument()
   })
 
   it('con todas verificadas, verificar seis veces no llama al proveedor ni da 429', async () => {
@@ -146,7 +134,6 @@ describe('resultados parciales por cuenta (T-FE-46, CA-F1-06-03, CA-F1-06-05)', 
       id: '20000000-0000-4000-8000-0000000000f1',
       trackingToken: 'all-verified-token',
       githubUsername: 'verified-dev',
-      gitlabUsername: null,
       analysisStatus: 'completed',
       verifiedProfile: {
         accounts: [

@@ -65,7 +65,6 @@ const OWNERSHIP_STATUS_KEYS = {
 
 const CODE_HOST_PROVIDER_KEYS = {
   github: 'verifiedProfile.provider.github',
-  gitlab: 'verifiedProfile.provider.gitlab',
 } as const satisfies Record<CodeHostProvider, TranslationKey>
 
 export function analysisStatusKey(status: AnalysisStatus): TranslationKey {

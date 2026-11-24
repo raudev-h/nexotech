@@ -86,7 +86,6 @@ class EvidenceSource(StrEnum):
 
 class CodeHostingProvider(StrEnum):
     GITHUB = "github"
-    GITLAB = "gitlab"
 
 
 def string_enum(enum_class: type[StrEnum], name: str) -> SAEnum:

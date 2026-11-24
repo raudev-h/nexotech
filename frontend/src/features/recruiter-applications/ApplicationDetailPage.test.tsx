@@ -82,9 +82,6 @@ describe('ApplicationDetailPage', () => {
     expect(screen.getByText('Data analyst', { exact: false })).toBeInTheDocument()
     expect(fieldValue('recruiterApplications.detail.email')).toHaveTextContent(LAURA.candidateEmail)
     expect(fieldValue('recruiterApplications.detail.githubUsername')).toHaveTextContent('laura-dev')
-    expect(fieldValue('recruiterApplications.detail.gitlabUsername')).toHaveTextContent(
-      label('recruiterApplications.detail.noAccount'),
-    )
     expect(fieldValue('recruiterApplications.detail.repoAnalysisConsent')).toHaveTextContent(
       label('recruiterApplications.detail.consentGiven'),
     )
@@ -110,6 +107,12 @@ describe('ApplicationDetailPage', () => {
       formatDate('es', LAURA.updatedAt),
     )
     expect(document.title).toContain(LAURA.candidateName)
+  })
+
+  it('T-FE-27.03 el detalle ya no tiene fila de GitLab', async () => {
+    await openDetail(LAURA.id)
+
+    expect(screen.queryByText(/gitlab/i)).not.toBeInTheDocument()
   })
 
   it('T-FE-25.01 enlaza de vuelta al listado de su vacante', async () => {
@@ -286,7 +289,7 @@ describe('ApplicationDetailPage', () => {
     )
   })
 
-  it('T-FE-25.05 con 409 recarga el detalle en su sitio y avisa', async () => {
+  it('T-FE-25.05 CA-B-09-05 con 409 (otro reclutador la movió antes) recarga el detalle en su sitio y avisa', async () => {
     const user = userEvent.setup()
     // Otra persona la mueve a entrevista justo antes.
     server.use(
@@ -320,6 +323,55 @@ describe('ApplicationDetailPage', () => {
     expect(advanceButtons().map((button) => button.textContent)).toEqual([
       label('recruiterApplications.actions.advanceTo.offer'),
     ])
+  })
+
+  it('T-FE-26.01 HTML en la nota interna muestra html_not_allowed en el diálogo y conserva lo escrito', async () => {
+    const user = userEvent.setup()
+    await openDetail(LAURA.id)
+
+    await user.click(screen.getByRole('button', { name: label('recruiterApplications.actions.reject') }))
+    const dialog = await screen.findByRole('dialog', { name: label('recruiterApplications.rejectDialog.title') })
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: label('recruiterApplications.rejectionReasons.other') }),
+    )
+    const note = within(dialog).getByRole('textbox', {
+      name: label('recruiterApplications.rejectDialog.internalNote'),
+    })
+    await user.type(note, 'Ver <script>x</script>')
+    await user.click(
+      within(dialog).getByRole('button', { name: label('recruiterApplications.rejectDialog.confirm') }),
+    )
+
+    expect(await within(dialog).findByText(label('errors.htmlNotAllowed'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(label('errors.unknown'))).not.toBeInTheDocument()
+    expect(note).toHaveValue('Ver <script>x</script>')
+    expect(getMockApplication(LAURA.id)?.stage).toBe('received')
+  })
+
+  it('T-FE-26.01 duplicate_value en reasons muestra su propio texto en el diálogo', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post(REJECT_URL, () =>
+        HttpResponse.json(
+          { code: 'validation_error', message: 'Invalid input', fields: { reasons: ['duplicate_value'] } },
+          { status: 422 },
+        ),
+      ),
+    )
+    await openDetail(LAURA.id)
+
+    await user.click(screen.getByRole('button', { name: label('recruiterApplications.actions.reject') }))
+    const dialog = await screen.findByRole('dialog', { name: label('recruiterApplications.rejectDialog.title') })
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: label('recruiterApplications.rejectionReasons.other') }),
+    )
+    await user.click(
+      within(dialog).getByRole('button', { name: label('recruiterApplications.rejectDialog.confirm') }),
+    )
+
+    expect(
+      await within(dialog).findByText(label('recruiterApplications.rejectDialog.duplicateReason')),
+    ).toBeInTheDocument()
   })
 
   it('T-FE-25.08 en una vacante cerrada se puede avanzar y descartar igual', async () => {
@@ -394,7 +446,6 @@ describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-
       ...LAURA,
       id,
       candidateEmail: 'laura51@example.com',
-      gitlabUsername: 'laura.gl',
       trackingToken: 'mock-tracking-51-000000000000000000000000000000051',
       verifiedProfile: {
         ...LAURA.verifiedProfile,
@@ -405,7 +456,6 @@ describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-
             ownershipStatus: 'verified',
             ownershipVerifiedAt: '2026-11-19T08:00:00.000Z',
           },
-          { provider: 'gitlab', username: 'laura.gl', ownershipStatus: 'not_verified', ownershipVerifiedAt: null },
         ],
       },
     })
@@ -418,8 +468,7 @@ describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-
     const accountItems = within(accounts).getAllByRole('listitem')
     expect(accountItems[0]).toHaveTextContent('laura-dev')
     expect(accountItems[0]).toHaveTextContent(label('ownershipVerification.status.verified'))
-    expect(accountItems[1]).toHaveTextContent('laura.gl')
-    expect(accountItems[1]).toHaveTextContent(label('ownershipVerification.status.notVerified'))
+    expect(accountItems).toHaveLength(1)
 
     const detected = within(region).getByRole('region', { name: label('verifiedProfile.detectedSkillsTitle') })
     expect(detected).toHaveTextContent('Python')
@@ -786,7 +835,6 @@ function serveListWith(summary: MockApplication) {
             created_at: summary.createdAt,
             stage: summary.stage,
             github_username: summary.githubUsername,
-            gitlab_username: summary.gitlabUsername,
             analysis_status: summary.analysisStatus,
             fit_score: summary.fit?.score ?? null,
             covers_all_required_skills: summary.fit?.coversAllRequiredSkills ?? null,

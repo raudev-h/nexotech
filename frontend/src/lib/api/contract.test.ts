@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 import { describe, expect, it } from 'vitest'
 import contract from '../../../openapi/openapi.json'
 
@@ -20,13 +23,19 @@ function properties(name: string): string[] {
 describe('contrato real de /openapi.json (T-FE-13.01)', () => {
   it('expone las rutas del backend con el prefijo /v1', () => {
     expect(Object.keys(paths).filter((path) => path.startsWith('/v1')).sort()).toEqual([
+      '/v1/applications/tracking',
       '/v1/auth/login',
       '/v1/auth/logout',
       '/v1/auth/session',
       '/v1/job-openings',
       '/v1/job-openings/{job_opening_id}',
+      '/v1/job-openings/{job_opening_id}/applications',
+      '/v1/recruiter/applications/{application_id}',
+      '/v1/recruiter/applications/{application_id}/reject',
+      '/v1/recruiter/applications/{application_id}/stage',
       '/v1/recruiter/job-openings',
       '/v1/recruiter/job-openings/{job_opening_id}',
+      '/v1/recruiter/job-openings/{job_opening_id}/applications',
       '/v1/recruiter/job-openings/{job_opening_id}/close',
       '/v1/recruiter/job-openings/{job_opening_id}/publish',
       '/v1/skills',
@@ -130,5 +139,29 @@ describe('contrato real de /openapi.json (T-FE-13.01)', () => {
     const all = Object.keys(paths).join(' ')
     expect(all).not.toContain('register')
     expect(all).not.toContain('refresh')
+  })
+
+  it('T-FE-27.01 types.gen.ts tiene los esquemas de 002 generados del contrato real', () => {
+    const generated = readFileSync(resolve(cwd(), 'src/lib/api/types.gen.ts'), 'utf8')
+    for (const name of [
+      'ApplicationCreate',
+      'ApplicationCreated',
+      'ApplicationTracking',
+      'ApplicationSummary',
+      'ApplicationDetail',
+      'Page_ApplicationSummary_',
+      'StageChangeRequest',
+      'RejectRequest',
+      'TrackedJobOpening',
+      'JobOpeningRef',
+      'DeclaredSkill',
+      'ApplicationStage',
+      'CandidateVisibleStage',
+      'RejectionReason',
+      'PreferredLanguage',
+    ]) {
+      expect(schemas[name], name).toBeDefined()
+      expect(generated, name).toContain(`        ${name}: `)
+    }
   })
 })

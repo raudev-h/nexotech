@@ -717,8 +717,7 @@
         "type": "string",
         "title": "CodeHostProvider",
         "enum": [
-          "github",
-          "gitlab"
+          "github"
         ]
       },
       "AnalysisStatus": {
@@ -1109,18 +1108,6 @@
             ],
             "title": "Github Username"
           },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9_.-]{2,255}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
-          },
           "declared_skill_ids": {
             "type": "array",
             "items": {
@@ -1185,7 +1172,7 @@
         "title": "ApplicationTracking",
         "properties": {
           "job_opening": {
-            "$ref": "#/components/schemas/ApplicationJobOpening"
+            "$ref": "#/components/schemas/TrackedJobOpening"
           },
           "applied_at": {
             "type": "string",
@@ -1274,17 +1261,6 @@
             ],
             "title": "Github Username"
           },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
-          },
           "analysis_status": {
             "$ref": "#/components/schemas/AnalysisStatus"
           },
@@ -1319,7 +1295,6 @@
           "created_at",
           "stage",
           "github_username",
-          "gitlab_username",
           "analysis_status",
           "fit_score",
           "covers_all_required_skills"
@@ -1335,7 +1310,7 @@
             "title": "Id"
           },
           "job_opening": {
-            "$ref": "#/components/schemas/ApplicationJobOpening"
+            "$ref": "#/components/schemas/TrackedJobOpening"
           },
           "candidate_name": {
             "type": "string",
@@ -1356,17 +1331,6 @@
               }
             ],
             "title": "Github Username"
-          },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
           },
           "repo_analysis_consent": {
             "type": "boolean",
@@ -1484,7 +1448,6 @@
           "candidate_name",
           "candidate_email",
           "github_username",
-          "gitlab_username",
           "repo_analysis_consent",
           "preferred_language",
           "stage",
@@ -1601,9 +1564,9 @@
           "title"
         ]
       },
-      "ApplicationJobOpening": {
+      "TrackedJobOpening": {
         "type": "object",
-        "title": "ApplicationJobOpening",
+        "title": "TrackedJobOpening",
         "properties": {
           "id": {
             "type": "string",

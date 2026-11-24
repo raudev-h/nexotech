@@ -34,7 +34,6 @@ function newPendingApplication(overrides: Partial<MockApplication> = {}): MockAp
     id: '20000000-0000-4000-8000-0000000000a1',
     candidateEmail: 'sim@example.com',
     githubUsername: 'verified-dev',
-    gitlabUsername: null,
     trackingToken: 'mock-tracking-simulation-000000000000000000000000a1',
     declaredSkillIds: [skillId('react'), skillId('aws')],
     analysisStatus: 'pending',

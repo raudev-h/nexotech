@@ -28,12 +28,6 @@ const PANEL_PROFILE: AppSchemas['VerifiedProfileRecruiter'] = {
       ownership_status: 'verified',
       ownership_verified_at: OWNERSHIP_VERIFIED_AT,
     },
-    {
-      provider: 'gitlab',
-      username: 'laura-gl',
-      ownership_status: 'not_verified',
-      ownership_verified_at: null,
-    },
   ],
   detected_skills: [
     {
@@ -132,9 +126,7 @@ describe('VerifiedProfileView · candidato (T-FE-39)', () => {
 
       expect(screen.getByText('Python')).toBeInTheDocument()
       expect(text).not.toContain('laura-dev')
-      expect(text).not.toContain('laura-gl')
       expect(text).not.toContain('github.com')
-      expect(text).not.toContain('gitlab.com')
       expect(text).not.toContain(OWNERSHIP_VERIFIED_AT)
       expect(text).not.toContain(formatDate(locale, OWNERSHIP_VERIFIED_AT))
       expect(screen.queryAllByRole('link')).toHaveLength(0)
@@ -216,9 +208,7 @@ describe('VerifiedProfileView · reclutador (T-FE-40)', () => {
     renderRecruiter()
 
     expect(screen.getByText('laura-dev')).toBeInTheDocument()
-    expect(screen.getByText('laura-gl')).toBeInTheDocument()
     expect(screen.getByText(translate('es', 'ownershipVerification.status.verified'))).toBeInTheDocument()
-    expect(screen.getByText(translate('es', 'ownershipVerification.status.notVerified'))).toBeInTheDocument()
     expect(screen.getByText(formatDate('es', OWNERSHIP_VERIFIED_AT))).toBeInTheDocument()
   })
 

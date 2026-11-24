@@ -153,7 +153,7 @@ export interface components {
          * CodeHostProvider
          * @enum {string}
          */
-        CodeHostProvider: "github" | "gitlab";
+        CodeHostProvider: "github";
         /**
          * AnalysisStatus
          * @enum {string}
@@ -281,8 +281,6 @@ export interface components {
             candidate_email: string;
             /** Github Username */
             github_username?: string | null;
-            /** Gitlab Username */
-            gitlab_username?: string | null;
             /**
              * Declared Skill Ids
              * @default []
@@ -310,7 +308,7 @@ export interface components {
         };
         /** ApplicationTracking */
         ApplicationTracking: {
-            job_opening: components["schemas"]["ApplicationJobOpening"];
+            job_opening: components["schemas"]["TrackedJobOpening"];
             /**
              * Applied At
              * Format: date-time
@@ -343,8 +341,6 @@ export interface components {
             stage: components["schemas"]["ApplicationStage"];
             /** Github Username */
             github_username: string | null;
-            /** Gitlab Username */
-            gitlab_username: string | null;
             analysis_status: components["schemas"]["AnalysisStatus"];
             /** Fit Score */
             fit_score: number | null;
@@ -358,7 +354,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            job_opening: components["schemas"]["ApplicationJobOpening"];
+            job_opening: components["schemas"]["TrackedJobOpening"];
             /** Candidate Name */
             candidate_name: string;
             /**
@@ -368,8 +364,6 @@ export interface components {
             candidate_email: string;
             /** Github Username */
             github_username: string | null;
-            /** Gitlab Username */
-            gitlab_username: string | null;
             /** Repo Analysis Consent */
             repo_analysis_consent: boolean;
             preferred_language: components["schemas"]["PreferredLanguage"];
@@ -442,8 +436,8 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** ApplicationJobOpening */
-        ApplicationJobOpening: {
+        /** TrackedJobOpening */
+        TrackedJobOpening: {
             /**
              * Id
              * Format: uuid

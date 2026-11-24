@@ -8,7 +8,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AuthenticationRequiredException
+from app.core.ports import CodeHostVerifier
 from app.db.session import get_session
+from app.integrations.code_hosts import HttpCodeHostVerifier
 from app.models import Recruiter
 from app.services import auth as auth_service
 from app.services.auth import AuthenticatedSession
@@ -72,3 +74,10 @@ async def get_current_recruiter(current: CurrentSessionDep) -> Recruiter:
 
 
 CurrentRecruiterDep = Annotated[Recruiter, Depends(get_current_recruiter)]
+
+
+def get_code_host_verifier() -> CodeHostVerifier:
+    return HttpCodeHostVerifier()
+
+
+CodeHostVerifierDep = Annotated[CodeHostVerifier, Depends(get_code_host_verifier)]

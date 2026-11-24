@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.application import Application
 from app.models.enums import CodeHostingProvider, EvidenceSource, string_enum
+from app.models.skill import Skill
 
 
 class SkillEvidence(Base):
@@ -80,3 +81,4 @@ class SkillEvidence(Base):
     application: Mapped[Application] = relationship(
         back_populates="skill_evidence", lazy="raise"
     )
+    skill: Mapped[Skill] = relationship(lazy="raise")
