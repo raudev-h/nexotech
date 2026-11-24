@@ -36,6 +36,9 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   application_not_found: 404,
   invalid_stage_transition: 409,
   rejection_reason_required: 422,
+  feedback_already_published: 409,
+  feedback_has_edits: 409,
+  application_not_rejected: 409,
 }
 
 /** Texto interno del backend: nunca debe llegar a la pantalla (CA-10-06). */
@@ -44,8 +47,8 @@ function internalMessage(code: string): string {
 }
 
 describe('mapeo de todos los errores (T-FE-12.01, CA-10-06)', () => {
-  it('cubre los 24 code del contrato (11 de 001, 10 de 002 y 3 de 003) más network, unknown y sessionExpired (T-FE-33)', () => {
-    expect(API_ERROR_CODES).toHaveLength(24)
+  it('cubre los 27 code del contrato (11 de 001, 10 de 002, 3 de 003 y 3 de 005) más network, unknown y sessionExpired (T-FE-33, T-FE-104)', () => {
+    expect(API_ERROR_CODES).toHaveLength(27)
     expect([...ERROR_MESSAGE_CODES].sort()).toEqual(
       [...API_ERROR_CODES, 'network', 'unknown', 'sessionExpired'].sort(),
     )
@@ -72,6 +75,14 @@ describe('mapeo de todos los errores (T-FE-12.01, CA-10-06)', () => {
     ['application_has_no_accounts', 'errors.applicationHasNoAccounts'],
     ['too_many_ownership_checks', 'errors.tooManyOwnershipChecks'],
   ] as const)('el código nuevo %s usa su clave propia (T-FE-33)', (code, key) => {
+    expect(errorMessageKey(code)).toBe(key)
+  })
+
+  it.each([
+    ['feedback_already_published', 'errors.feedbackAlreadyPublished'],
+    ['feedback_has_edits', 'errors.feedbackHasEdits'],
+    ['application_not_rejected', 'errors.applicationNotRejected'],
+  ] as const)('T-FE-104 el código de F6 %s usa su clave propia', (code, key) => {
     expect(errorMessageKey(code)).toBe(key)
   })
 

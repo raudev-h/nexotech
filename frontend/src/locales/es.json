@@ -70,7 +70,10 @@
     "rejectionReasonRequired": "Elige al menos un motivo de descarte.",
     "analysisNotRelaunchable": "El análisis ya no se puede relanzar. Vuelve a cargar el detalle.",
     "applicationHasNoAccounts": "Esta postulación no tiene cuentas que verificar.",
-    "tooManyOwnershipChecks": "Has alcanzado el límite de comprobaciones. Espera 10 minutos."
+    "tooManyOwnershipChecks": "Has alcanzado el límite de comprobaciones. Espera 10 minutos.",
+    "feedbackAlreadyPublished": "Esta retroalimentación ya se publicó y no se puede cambiar. Hemos cargado la versión publicada.",
+    "feedbackHasEdits": "El borrador tiene cambios guardados. Si lo regeneras, se perderán.",
+    "applicationNotRejected": "Esta postulación ya no está descartada. Hemos cargado su estado actual."
   },
   "validation": {
     "emailInvalid": "Introduce un email válido.",
@@ -295,11 +298,15 @@
     "stageDescriptions": {
       "received": "Hemos recibido tu postulación. Aún no la ha revisado nadie del equipo.",
       "in_review": "El equipo de selección está revisando tu postulación.",
-      "rejected": "El proceso ha terminado para esta vacante. Te hemos dejado una explicación."
+      "rejected": "El proceso ha terminado para esta vacante. Más abajo tienes la retroalimentación del equipo."
     },
     "invalidLinkTitle": "Enlace no válido",
     "invalidLink": "Este enlace de seguimiento no es válido. Comprueba que lo has copiado completo.",
-    "analysisTitle": "Análisis de tus repositorios"
+    "analysisTitle": "Análisis de tus repositorios",
+    "feedback": {
+      "title": "Retroalimentación del equipo",
+      "publishedOn": "Publicada el {{date}}"
+    }
   },
   "verifiedProfile": {
     "noEvidence": "Sin evidencia",
@@ -451,7 +458,7 @@
       "internalNote": "Nota interna (opcional)",
       "internalNoteHelp": "Solo la ve el equipo. Máximo 2000 caracteres.",
       "confirm": "Descartar",
-      "rejecting": "Descartando…",
+      "rejecting": "Descartando y preparando el borrador…",
       "reasonRequired": "Elige al menos un motivo.",
       "duplicateReason": "Has marcado un motivo dos veces. Revisa la selección.",
       "noteTooLong": "La nota no puede superar los 2000 caracteres."
@@ -500,5 +507,54 @@
     "emptyFilteredState": "Ninguna postulación coincide con los filtros. Quítalos para ver todas.",
     "errorState": "No hemos podido cargar las postulaciones.",
     "retry": "Reintentar"
+  },
+  "feedback": {
+    "title": "Retroalimentación al candidato",
+    "draftHint": "Es un borrador. El candidato no lo verá hasta que lo publiques.",
+    "generatedAt": "Borrador preparado el {{date}}",
+    "generationFailed": "No se pudo preparar el borrador. Puedes generarlo de nuevo o escribirlo tú.",
+    "notices": {
+      "fallback": {
+        "no_llm_configured": "Borrador hecho con la plantilla: el asistente de redacción no está configurado. Revísalo antes de publicar.",
+        "llm_error": "Borrador hecho con la plantilla: el asistente de redacción falló. Revísalo antes de publicar.",
+        "llm_timeout": "Borrador hecho con la plantilla: el asistente de redacción tardó demasiado. Revísalo antes de publicar.",
+        "output_rejected": "Borrador hecho con la plantilla: la propuesta del asistente no superó las comprobaciones. Revísalo antes de publicar."
+      },
+      "withoutAnalysis": "El borrador se preparó sin el análisis de repositorios, que aún no estaba listo.",
+      "learningPathShortened": "La ruta de aprendizaje se ha acortado para que el texto sea claro."
+    },
+    "editorLabel": "Texto para el candidato",
+    "counter": "{{count}} / {{max}}",
+    "issues": {
+      "empty": "Escribe la retroalimentación antes de guardar o publicar.",
+      "tooLong": "El texto no puede superar los 8000 caracteres.",
+      "nullCharacter": "El texto contiene un carácter no válido. Bórralo y vuelve a intentarlo."
+    },
+    "actions": {
+      "generate": "Generar borrador",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "publish": "Publicar",
+      "publishing": "Publicando…",
+      "regenerate": "Regenerar",
+      "generating": "Generando…"
+    },
+    "publishDialog": {
+      "title": "Publicar retroalimentación",
+      "description": "El candidato podrá leer este texto en su enlace de seguimiento.",
+      "irreversible": "Una vez publicada, la retroalimentación no se podrá editar.",
+      "confirm": "Publicar"
+    },
+    "discardEditsDialog": {
+      "title": "Descartar tus cambios",
+      "description": "Al regenerar el borrador se perderán los cambios que has hecho en el texto.",
+      "confirm": "Descartar y regenerar"
+    },
+    "saved": "Borrador guardado.",
+    "published": "Retroalimentación publicada.",
+    "regenerated": "Borrador regenerado.",
+    "publishedOn": "Publicada el {{date}}",
+    "publishedReadOnly": "Ya está publicada y el candidato puede leerla. No se puede editar.",
+    "overdueBadge": "Retroalimentación pendiente"
   }
 }

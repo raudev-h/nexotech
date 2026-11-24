@@ -2,8 +2,9 @@ import type { components } from './types.gen'
 
 /**
  * Esquemas que el frontend ya usa pero que el `/openapi.json` del backend
- * todavía no expone: el encaje de la spec 004 (§8). Los de la spec 003 ya los
- * publica el backend y aquí solo se renombran.
+ * todavía no expone: el perfil verificado y la verificación de propiedad de la
+ * spec 003 (§11, v0.4), el encaje de la spec 004 (§8) y la retroalimentación
+ * de la spec 005 (plan frontend 005 §3).
  *
  * Se escriben a mano, en `snake_case`, tal como los define la spec, y se
  * mezclan con `types.gen.ts` en `wire.ts`. No es un contrato simulado
@@ -72,7 +73,98 @@ export interface ApplicationFit {
 }
 
 // ---------------------------------------------------------------------------
-// Campos que 004 añade a los esquemas de postulación (spec 004 §8)
+// 005 · Retroalimentación al candidato descartado (plan frontend 005 §3)
+//
+// PROPUESTA del frontend (T-FE-113): no hay `backend/plan.md` de la 005 y las
+// rutas pueden cambiar (plan §9, riesgo 1). Se sustituye por `types.gen.ts`
+// en T-FE-139 a T-FE-141.
+// ---------------------------------------------------------------------------
+
+export type FeedbackSource = 'llm' | 'template'
+export type FeedbackFallbackReason =
+  | 'no_llm_configured'
+  | 'llm_error'
+  | 'llm_timeout'
+  | 'output_rejected'
+
+/** Bloque `feedback` del detalle (spec 005 §6, "Datos que añade la 005"). Sin la nota interna. */
+export interface RecruiterFeedback {
+  text: string | null
+  source: FeedbackSource | null
+  fallback_reason: FeedbackFallbackReason | null
+  generated_without_analysis: boolean
+  learning_path_shortened: boolean
+  generated_at: string | null
+  edited: boolean
+  published_at: string | null
+}
+
+/** Lo único que recibe el seguimiento del candidato (RF-F6-04.10). */
+export interface PublishedFeedback {
+  text: string
+  published_at: string
+}
+
+export interface SaveFeedbackRequest {
+  text: string
+}
+
+export interface PublishFeedbackRequest {
+  text: string
+}
+
+export interface GenerateFeedbackRequest {
+  discard_edits: boolean
+}
+
+/**
+ * Rutas de F6 que el `/openapi.json` real aún no expone. Las tres responden el
+ * `ApplicationDetail` completo (D-FE-58). Errores de la spec 005 §10.
+ */
+export const PENDING_FEEDBACK_OPERATIONS = {
+  save: {
+    method: 'PUT',
+    path: '/v1/recruiter/applications/{application_id}/feedback',
+    body: 'SaveFeedbackRequest',
+    response: 'ApplicationDetail',
+    errors: {
+      409: ['feedback_already_published', 'application_not_rejected'],
+      422: ['validation_error', 'html_not_allowed'],
+    },
+  },
+  generate: {
+    method: 'POST',
+    path: '/v1/recruiter/applications/{application_id}/feedback/generate',
+    body: 'GenerateFeedbackRequest',
+    response: 'ApplicationDetail',
+    errors: {
+      409: ['feedback_already_published', 'feedback_has_edits', 'application_not_rejected'],
+      422: ['validation_error'],
+    },
+  },
+  publish: {
+    method: 'POST',
+    path: '/v1/recruiter/applications/{application_id}/feedback/publish',
+    body: 'PublishFeedbackRequest',
+    response: 'ApplicationDetail',
+    errors: {
+      409: ['feedback_already_published', 'application_not_rejected'],
+      422: ['validation_error', 'html_not_allowed'],
+    },
+  },
+} as const satisfies Record<
+  string,
+  {
+    method: 'PUT' | 'POST'
+    path: string
+    body: keyof PendingSchemas
+    response: keyof PendingSchemas
+    errors: Partial<Record<409 | 422, readonly string[]>>
+  }
+>
+
+// ---------------------------------------------------------------------------
+// Campos que 003, 004 y 005 añaden a los esquemas de 002 (spec 003 §11.3)
 //
 // Opcionales a propósito: el backend todavía no los publica. `wire.ts` les da
 // un valor por defecto.
@@ -80,7 +172,13 @@ export interface ApplicationFit {
 
 export type ApplicationCreated = Generated['ApplicationCreated']
 
-export type ApplicationTracking = Generated['ApplicationTracking']
+export type ApplicationTracking = Generated['ApplicationTracking'] & {
+  analysis_status?: AnalysisStatus
+  analysis_error?: AnalysisError | null
+  ownership_challenge_code?: string | null
+  verified_profile?: VerifiedProfileCandidate
+  feedback?: PublishedFeedback | null
+}
 
 /** §11.4: el seguimiento más el resultado; `null` si no se llamó a GitHub. */
 export type OwnershipVerificationResponse = Generated['OwnershipVerification']
@@ -88,12 +186,15 @@ export type OwnershipVerificationResponse = Generated['OwnershipVerification']
 export type ApplicationSummary = Generated['ApplicationSummary'] & {
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
+  feedback_overdue?: boolean
 }
 
 export type ApplicationDetail = Generated['ApplicationDetail'] & {
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
   fit?: ApplicationFit | null
+  feedback_overdue?: boolean
+  feedback?: RecruiterFeedback | null
 }
 
 export interface ApplicationPage extends Omit<Generated['Page_ApplicationSummary_'], 'items'> {
@@ -121,6 +222,13 @@ export interface PendingSchemas {
   FitCoverageCount: FitCoverageCount
   FitRequirement: FitRequirement
   ApplicationFit: ApplicationFit
+  FeedbackSource: FeedbackSource
+  FeedbackFallbackReason: FeedbackFallbackReason
+  RecruiterFeedback: RecruiterFeedback
+  PublishedFeedback: PublishedFeedback
+  SaveFeedbackRequest: SaveFeedbackRequest
+  PublishFeedbackRequest: PublishFeedbackRequest
+  GenerateFeedbackRequest: GenerateFeedbackRequest
   ApplicationCreated: ApplicationCreated
   ApplicationTracking: ApplicationTracking
   ApplicationSummary: ApplicationSummary
