@@ -152,6 +152,33 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
     ])
   })
 
+  it('el perfil del recruiter lleva usuario, fecha de verificación y enlaces (spec 003 §11.1)', () => {
+    expect(properties('RecruiterVerifiedProfile')).toEqual([
+      'account',
+      'declared_only_skills',
+      'detected_skills',
+    ])
+    expect(properties('RecruiterAccount')).toEqual([
+      'ownership_status',
+      'ownership_verified_at',
+      'username',
+    ])
+    expect(properties('RecruiterDetectedSkill')).toEqual([
+      'evidence',
+      'evidence_level',
+      'last_activity_at',
+      'repository_count',
+      'skill',
+      'verified_evidence_level',
+    ])
+    expect(properties('EvidenceItem')).toEqual([
+      'evidence_url',
+      'file_path',
+      'repository_full_name',
+      'repository_url',
+    ])
+  })
+
   it('el listado no lleva el email; el detalle sí', () => {
     expect(properties('ApplicationSummary')).toEqual([
       'analysis_status',
