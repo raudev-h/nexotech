@@ -1,5 +1,5 @@
-"""Queries on job openings. Requirements and their skills are always loaded
-with ``selectinload`` (never one query per job opening, RNF-BE-09)."""
+"""Queries on job openings. When requirements and their skills are loaded, it
+is always with ``selectinload`` (never one query per job opening, RNF-BE-09)."""
 
 import uuid
 from collections.abc import Sequence
