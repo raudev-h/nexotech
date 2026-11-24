@@ -8,6 +8,7 @@ import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import { useAuth } from '../auth/useAuth'
+import { FeedbackOverdueBadge } from '../feedback/FeedbackOverdueBadge'
 import { CoversRequiredBadge } from '../fit/CoversRequiredBadge'
 import { FitScore } from '../fit/FitScore'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
@@ -359,7 +360,11 @@ export function ApplicationListPage() {
                       <time dateTime={application.createdAt}>{formatDate(application.createdAt)}</time>
                     </td>
                     <td data-label={t('recruiterApplications.columns.stage')} className="px-4 py-3">
-                      <StageBadge stage={application.stage} />
+                      {/* F6 · la marca va bajo la etapa, sin columna nueva (D-FE-64, RNF-FE-03). */}
+                      <span className="flex flex-col items-start gap-1">
+                        <StageBadge stage={application.stage} />
+                        <FeedbackOverdueBadge overdue={application.feedbackOverdue} />
+                      </span>
                     </td>
                     <td data-label={t('recruiterApplications.columns.accounts')} className="px-4 py-3 text-sm text-fg">
                       <Accounts application={application} />

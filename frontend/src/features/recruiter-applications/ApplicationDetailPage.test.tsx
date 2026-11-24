@@ -106,7 +106,9 @@ describe('ApplicationDetailPage', () => {
     expect(fieldValue('recruiterApplications.detail.updatedAt')).toHaveTextContent(
       formatDate('es', LAURA.updatedAt),
     )
-    expect(document.title).toContain(LAURA.candidateName)
+    // El título lo pone un efecto pasivo: con la suite cargada puede llegar
+    // un instante después de pintar el encabezado.
+    await waitFor(() => expect(document.title).toContain(LAURA.candidateName))
   })
 
   it('T-FE-27.03 el detalle ya no tiene fila de GitLab', async () => {

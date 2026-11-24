@@ -182,12 +182,12 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 ## Fase 4 · Integración en el panel
 
-- [ ] **T-FE-126 · Marca de pendiente en el listado**
+- [x] **T-FE-126 · Marca de pendiente en el listado**
   - RF: RF-F6-05.1, .3 (CA-F6-05-01, CA-F6-05-03).
   - Depende de: T-FE-114, T-FE-116, T-FE-119.
   - Hecho cuando: los tests `CA-F6-05-01` y `CA-F6-05-03` de `ApplicationListPage` comprueban que la fila con `feedbackOverdue = true` muestra la marca en la celda de etapa, también en una vacante cerrada, y que las filas con `false` no la muestran. A 360 px no aparece scroll horizontal.
 
-- [ ] **T-FE-127 · Sección de F6 en el detalle y borrador tras descartar**
+- [x] **T-FE-127 · Sección de F6 en el detalle y borrador tras descartar**
   - RF: RF-F6-02.1, .10 (CA-F6-02-01, CA-F6-02-09), RF-F6-05.1.
   - Depende de: T-FE-115, T-FE-116, T-FE-125.
   - Hecho cuando: `ApplicationDetailPage` monta `FeedbackSection` solo con `stage = rejected` y muestra `FeedbackOverdueBadge` junto a `StageBadge`. Los tests comprueban lo siguiente:
@@ -195,7 +195,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - `CA-F6-02-09`: con `totalFailure`, la etapa es "Descartada" y se ve el modo de fallo;
     - el diálogo de descarte muestra el nuevo texto de espera mientras dura la petición.
 
-- [ ] **T-FE-128 · Guardar desde el detalle**
+- [x] **T-FE-128 · Guardar desde el detalle**
   - RF: RF-F6-04.1, .2, RF-F6-02.11 (CA-F6-04-01, CA-F6-04-02, CA-F6-02-10). D-FE-58.
   - Depende de: T-FE-117, T-FE-127.
   - Hecho cuando: los tests comprueban lo siguiente:
@@ -203,7 +203,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - `CA-F6-02-10`: en el modo de fallo, guardar un texto propio pasa a `draft`;
     - `CA-F6-04-02`: un `422 html_not_allowed` deja el error visible y el texto escrito intacto.
 
-- [ ] **T-FE-129 · Publicar desde el detalle**
+- [x] **T-FE-129 · Publicar desde el detalle**
   - RF: RF-F6-04.4, .5, .6, .12 (CA-F6-04-05, CA-F6-04-06, CA-F6-04-12). D-FE-59, D-FE-67.
   - Depende de: T-FE-117, T-FE-123, T-FE-127.
   - Hecho cuando: los tests comprueban lo siguiente:
@@ -212,7 +212,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - Confirmar envía `/publish` con el texto local sin guardar y pinta la vista publicada sin avisos;
     - un doble clic en Confirmar envía una única petición.
 
-- [ ] **T-FE-130 · Generar y regenerar desde el detalle** ⚠️
+- [x] **T-FE-130 · Generar y regenerar desde el detalle** ⚠️
   - RF: RF-F6-02.20, .21 (CA-F6-02-15, CA-F6-02-16). D-FE-61. Pendiente del riesgo 2 del plan (fallo total al regenerar).
   - Depende de: T-FE-118, T-FE-123, T-FE-127.
   - Hecho cuando: los tests comprueban lo siguiente:
@@ -221,7 +221,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - `CA-F6-02-16`, con cambios locales: el diálogo aparece antes de la primera petición;
     - si `/generate` responde `503`, se muestra el error y el editor no cambia (lo que supone el plan).
 
-- [ ] **T-FE-131 · Conflictos `409` en el detalle**
+- [x] **T-FE-131 · Conflictos `409` en el detalle**
   - RF: RF-F6-02.23, RF-F6-04.6 (CA-F6-02-18, CA-F6-04-06). D-FE-58.
   - Depende de: T-FE-129, T-FE-130.
   - Hecho cuando: `feedback_already_published` y `application_not_rejected` recargan el detalle en su sitio. Los tests comprueban lo siguiente:
@@ -229,7 +229,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - `CA-F6-04-06`: guardar sobre una retroalimentación publicada recarga y muestra la vista publicada;
     - una postulación que deja de estar descartada pierde la sección.
 
-- [ ] **T-FE-132 · El sondeo no pisa el editor**
+- [x] **T-FE-132 · El sondeo no pisa el editor**
   - RF: RF-F6-04.1, RF-F6-02.22. D-FE-62, D-FE-67.
   - Depende de: T-FE-127.
   - Hecho cuando: un test comprueba dos cosas sobre un borrador generado sin F1:
