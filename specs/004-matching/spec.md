@@ -7,6 +7,8 @@ Estado: **borrador** (pasa a *aprobada* cuando los dos la aprueben en el MR; con
 
 La v0.3 (24 nov, Raúl) alinea la spec con la 003, que ya tiene código en el MR !36: la 004 reutiliza el `evidence_level` de la 003 en lugar de implementar el suyo (Q-03 revisada, §6); la puntuación usa `evidence_level` y no `verified_evidence_level` (Q-09); `recompute_fit` se llama dentro de la transacción que guarda el análisis, también cuando falla (Q-10, §7.2); la marca de puntuación provisional usa el `analysis_status` que publica la 003 y la 004 se integra después de ella (Q-07 revisada); los criterios de API pasan a `CA-API-43` en adelante, porque la 003 usa del 36 al 42; se quita GitLab, que salió del MVP el 23 nov, y el campo `provider` de las evidencias, como en la 003; y se retira la exigencia de que el perfil de la 003 use `fit_computed_at` (§13).
 
+Ajuste del 24 nov tras la revisión final del backend (T-BE-06.04): el último desempate de las evidencias es `repository_url` y `evidence_url`, no `id`, porque la evidencia del perfil de la 003 no lo expone (plan P-04, §7.1, CA-F3-02-02). El orden visible no cambia.
+
 ## 1. Objetivo
 
 La reclutadora abre las postulaciones de una vacante y las ve ordenadas por encaje. En cada una ve, requisito por requisito, si el candidato lo cumple, con qué evidencia (enlaces al código) y qué le falta. Puede filtrar la lista para ver solo a quienes tienen código detectado para todos los obligatorios. La puntuación ordena, pero no decide: la etapa la sigue cambiando ella.
@@ -94,7 +96,7 @@ La 004 usa `evidence_level` de la spec 003 (§9), en `app/services/verified_prof
 
 **Orden determinista:**
 - Requisitos: primero los `required` y después los `preferred`; dentro de cada grupo, por `slug` de la habilidad (minúsculas y guiones, sin ambigüedad de tildes ni colación). `name` es solo el texto visible. Se elimina el desempate por `slug`, que era inalcanzable porque `skills.name` es único (M-35).
-- Evidencias de un requisito: `last_activity_at` descendente con los `NULL` al final, después `repository_full_name`, después `file_path` con los `NULL` primero y, por último, `id` ascendente. Con estos criterios el orden es total; se retira la afirmación de que la fila de lenguaje siempre va antes que los archivos, que solo se cumple si comparten fecha (M-11).
+- Evidencias de un requisito: `last_activity_at` descendente con los `NULL` al final, después `repository_full_name`, después `file_path` con los `NULL` primero y, por último, `repository_url` y `evidence_url` ascendentes (la evidencia del perfil verificado de la 003 no expone `id`; dentro de un requisito, `repository_url` con `file_path` es única, así que el resultado es el mismo). Con estos criterios el orden es total; se retira la afirmación de que la fila de lenguaje siempre va antes que los archivos, que solo se cumple si comparten fecha (M-11).
 
 Las evidencias de habilidades que la vacante no pide se ignoran. El orden de las listas de entrada no cambia el resultado.
 
@@ -277,7 +279,7 @@ Cada criterio tiene al menos un test con su id en el nombre o en el docstring (c
 **Por qué:** un número solo no dice nada; la tesis es que la reclutadora vea qué está probado, dónde y qué falta.
 
 - CA-F3-02-01 · La función `calculate_fit` debe asignar `met`, `partial`, `declared` o `no_evidence` a cada requisito según la tabla de §7.1, y los recuentos de obligatorios y deseables cubiertos según la regla de cobertura.
-- CA-F3-02-02 · El detalle de la postulación debe incluir `fit` con los requisitos ordenados por `slug` (§7.1), las evidencias ordenadas por `last_activity_at`, `repository_full_name`, `file_path` e `id`, con `evidence_count` por requisito y como máximo 5 enlaces.
+- CA-F3-02-02 · El detalle de la postulación debe incluir `fit` con los requisitos ordenados por `slug` (§7.1), las evidencias ordenadas por `last_activity_at`, `repository_full_name`, `file_path`, `repository_url` y `evidence_url`, con `evidence_count` por requisito y como máximo 5 enlaces.
 - CA-F3-02-03 · Con los mismos umbrales, el `fit` del detalle debe calcularse con `reference_time = fit_computed_at`: aunque pase el tiempo, sus estados deben corresponder a la puntuación guardada.
 - CA-F3-02-04 · La interfaz debe mostrar "Sin evidencia" para `no_evidence` y "Declarada, sin verificar" para `declared`, en los dos idiomas, y ningún texto de la interfaz debe decir que el candidato "no sabe" o "no tiene" una habilidad.
 - CA-F3-02-05 · Si `fit` es `null`, entonces el detalle debe mostrar el resto de la postulación sin error.
