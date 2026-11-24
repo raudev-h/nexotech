@@ -1,14 +1,15 @@
-"""Saving the result of a repository analysis (spec 003 §6.1 "Al guardar",
-§6.3, §14, plan P-08)."""
+"""Running and saving a repository analysis (spec 003 §6.1, §6.2, §6.3, §7,
+§10, §14, plan P-04, P-06, P-08)."""
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.ports import GitHubReader, GitHubReadError, RepositoryInfo
 from app.models import SkillEvidence
 from app.models.enums import (
     AnalysisError,
@@ -18,7 +19,16 @@ from app.models.enums import (
 )
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
-from app.services.skill_detection import DetectedEvidence
+from app.services import analysis_settings
+from app.services.skill_detection import (
+    MAX_FILE_BYTES,
+    CatalogSkill,
+    DetectedEvidence,
+    RepositoryContent,
+    detect_skills,
+    select_files_to_read,
+    select_repositories,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +38,97 @@ class AnalysisOutcome:
     status: AnalysisStatus
     error: AnalysisError | None = None
     evidence: Sequence[DetectedEvidence] = ()
+
+
+async def run_analysis(
+    application_id: uuid.UUID,
+    started_at: datetime,
+    reader: GitHubReader,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Analyse the candidate's public repositories and save the outcome.
+
+    The database is used in short sessions only: one to read the username and
+    the catalog (before talking to GitHub) and one to save. No session is open
+    while waiting for the reader (spec 003 §6.2). Logs never carry candidate
+    data (§14).
+    """
+    async with session_factory() as session:
+        target = await applications_repository.get_analysis_target(
+            session, application_id
+        )
+        # A running analysis always has a username (table CHECK), so a
+        # missing one only means the row is gone.
+        if target is None or target[0] is None:
+            logger.warning(
+                "analysis skipped: application not found (application=%s)",
+                application_id,
+            )
+            return
+        username = target[0]
+        catalog = [
+            CatalogSkill(slug=skill.slug, aliases=tuple(skill.detection_aliases))
+            for skill in await skills_repository.list_ordered(session)
+        ]
+
+    selected = await _select_repositories(reader, username)
+    if not selected:
+        outcome = AnalysisOutcome(AnalysisStatus.FAILED, AnalysisError.NO_PUBLIC_REPOS)
+    else:
+        contents = [await _read_repository(reader, item) for item in selected]
+        evidence = detect_skills(
+            contents, catalog, analysis_settings.get_evidence_language_min_share()
+        )
+        outcome = AnalysisOutcome(AnalysisStatus.COMPLETED, evidence=evidence)
+    await save_analysis_result(
+        session_factory, application_id, started_at, outcome, datetime.now(UTC)
+    )
+
+
+async def _call_with_retry[T](call: Callable[[], Awaitable[T]]) -> T:
+    """Single entry point of every GitHub request. T-BE-03.04 adds retries,
+    the failure classes, the request counters and the deadline here."""
+    return await call()
+
+
+async def _select_repositories(
+    reader: GitHubReader, username: str
+) -> list[RepositoryInfo]:
+    """Repositories to analyse (spec 003 §7.1). An empty listing skips the
+    pinned request: there is nothing to select."""
+    await _call_with_retry(reader.rate_limit_remaining)
+    listed = await _call_with_retry(lambda: reader.list_repositories(username))
+    if not listed:
+        return []
+    try:
+        pinned = await _call_with_retry(
+            lambda: reader.list_pinned_repositories(username)
+        )
+    except GitHubReadError:
+        pinned = []  # T-BE-03.04 logs it and classifies the failure.
+    return select_repositories(
+        listed, pinned, username, analysis_settings.get_analysis_max_repositories()
+    )
+
+
+async def _read_repository(
+    reader: GitHubReader, repository: RepositoryInfo
+) -> RepositoryContent:
+    full_name = repository.full_name
+    branch = repository.default_branch
+    languages = await _call_with_retry(lambda: reader.get_languages(full_name))
+    tree = await _call_with_retry(lambda: reader.get_tree(full_name, branch))
+    files: dict[str, str] = {}
+    for path in select_files_to_read(tree):
+        text = await _call_with_retry(
+            lambda path=path: reader.get_file(full_name, branch, path)
+        )
+        # The limit is in UTF-8 bytes; a bigger file is dropped unparsed.
+        if text is not None and len(text.encode()) <= MAX_FILE_BYTES:
+            files[path] = text
+    return RepositoryContent(
+        repository=repository, languages=languages, tree=tuple(tree), files=files
+    )
 
 
 async def save_analysis_result(

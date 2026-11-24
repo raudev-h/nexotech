@@ -191,6 +191,23 @@ async def get_for_analysis_save(
     )
 
 
+async def get_analysis_target(
+    session: AsyncSession, application_id: uuid.UUID
+) -> tuple[str | None, AnalysisStatus, datetime | None] | None:
+    """``(github_username, analysis_status, analysis_started_at)`` or ``None``
+    if the row does not exist. Columns only: no entity, no relationships."""
+    row = (
+        await session.execute(
+            select(
+                Application.github_username,
+                Application.analysis_status,
+                Application.analysis_started_at,
+            ).where(Application.id == application_id)
+        )
+    ).one_or_none()
+    return None if row is None else (row[0], row[1], row[2])
+
+
 async def replace_detected_evidence(
     session: AsyncSession,
     application_id: uuid.UUID,
