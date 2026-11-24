@@ -282,7 +282,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: todas las anteriores.
   - Hecho cuando: las rutas nuevas declaran modelo y `ErrorResponse`; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de campos, esquemas y códigos (plan §6 y §9) para el plan del frontend.
 
-- [ ] **T-BE-10.02 · Revisión final**
+- [x] **T-BE-10.02 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25.
   - Depende de: T-BE-10.01.
   - Hecho cuando: `.env.example` al día; `/security-review` y un code-reviewer sobre el diff completo contra `main` sin blockers; filas de `rf.md` §10 cerradas y añadidas (spec §19) y `data-model.md` §3.5, §5 y §6 al día, en un commit `docs:` aparte.
@@ -290,7 +290,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-10.03 · Rendimiento en producción**
   - RF: RNF-BE-09, RNF-BE-10, RNF-BE-11; spec §21; plan §14 (riesgos 2 y 5).
   - Depende de: despliegue de la rama.
-  - Hecho cuando: con el seed en producción, el log de §6.3 muestra análisis de 10 repos en ≤ 60 s y ≤ 150 peticiones; detalle y seguimiento ≤ 300 ms y crear ≤ 2 s en el p95 (`Server-Timing`); evidencia anotada aquí.
+  - Hecho cuando: con el seed en producción, el log de §6.3 muestra análisis de 10 repos en ≤ 60 s y ≤ 150 peticiones; detalle y seguimiento ≤ 300 ms y crear ≤ 2 s en el p95 (`Server-Timing`), también con una postulación sintética de unas 300 evidencias (la consulta del detalle es un solo JOIN con todas las evidencias: si pasa de 300 ms, `selectinload` para `skill_evidence`, alternativa de P-14; revisión final, 24 nov); evidencia anotada aquí.
 
 ## Cobertura
 
