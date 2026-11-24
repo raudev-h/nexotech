@@ -304,6 +304,8 @@
       "postgres",
       "psycopg",
       "psycopg2",
+      "psycopg2-binary",
+      "psycopg-binary",
       "asyncpg"
     ],
     "learning_resources": [
