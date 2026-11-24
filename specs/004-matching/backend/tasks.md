@@ -145,10 +145,11 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
   - Depende de: T-BE-03.02, T-BE-04.02.
   - Hecho cuando: `/openapi.json` declara `ApplicationSort`, `EvidenceLevel`, `MatchExplanation`, `fit` y sus modelos; el contrato versionado coincide y `frontend-contract` pasa; Aniel tiene la lista de parámetros, campos y esquemas (plan §6) para el plan del frontend.
 
-- [ ] **T-BE-06.04 · Revisión final**
+- [x] **T-BE-06.04 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25; plan §15.
   - Depende de: T-BE-06.03.
   - Hecho cuando: `/security-review` y un code-reviewer sobre el diff completo contra `main` sin blockers; filas de `rf.md` §10 cerradas y la migración en `data-model.md` §5, en un commit `docs:` aparte.
+  - Hecha el 24 nov 2026: revisión de seguridad sin hallazgos y code-reviewer APPROVE sin blockers (nits aplicados). `rf.md` §10 ya quedó así con !41 y la migración se anotó en `data-model.md` §5 dentro del commit del índice (`f338588`), no en uno `docs:` aparte; no se reescribe el historial. Pendiente para el MR de docs: el último desempate de las evidencias es la URL y no el `id` (plan P-04 frente a spec §7.1 y CA-F3-02-02).
 
 - [ ] **T-BE-06.05 · Rendimiento en producción y recálculo inicial**
   - RF: RNF-BE-09, RNF-BE-10, CA-F3-02-12, CA-F3-03-08; spec §7.4, §16; plan §14 (riesgos 1 y 2).
