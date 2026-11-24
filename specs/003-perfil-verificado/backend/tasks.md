@@ -111,10 +111,10 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-01.01.
   - Hecho cuando: `core/ports.py` define el `Protocol` con `rate_limit_remaining`, `list_repositories`, `list_pinned_repositories`, `get_languages`, `get_tree`, `get_file` y `get_bio`, y `GitHubReadError(kind)` con `repository`, `transient`, `rate_limited`, `token_rejected` y `unexpected` (el `404` del usuario no es error: el listado devuelve `[]` y la bio `None`, spec §6.3 H-10); `tests/fakes.py` define `FakeGitHubReader` con respuestas y errores por llamada, retraso opcional, `remaining` por respuesta y registro de llamadas; test del doble.
 
-- [ ] **T-BE-02.02 · Listado y `rate_limit`**
+- [x] **T-BE-02.02 · Listado y `rate_limit`**
   - RF: CA-API-38 (listado); CA-F1-01-07, CA-F1-01-08; plan P-13, P-16.
   - Depende de: T-BE-02.01.
-  - Hecho cuando: `HttpGitHubReader` en `integrations/github.py` sobre el cliente compartido; `GET /users/{u}/repos?type=owner&sort=pushed&per_page=100` con `timeout=10` → `RepositoryInfo`; `404` → `[]`; `GET /rate_limit` → restantes; cada respuesta expone `x-ratelimit-remaining`; con `MockTransport`: `401` → `token_rejected` + ERROR "GITHUB_TOKEN rechazado", límite agotado → `rate_limited`, `5xx`/timeout/red → `transient`, inesperado → `unexpected` con el código HTTP; el usuario va codificado con `quote(…, safe="")` y no aparece en el log; un repo con `pushed_at` o `default_branch` a `null` (p. ej. vacío) se descarta en el cliente, con un caso en su tabla de tests (revisión de T-BE-01.01).
+  - Hecho cuando: `HttpGitHubReader` en `integrations/github.py` sobre el cliente compartido; `GET /users/{u}/repos?type=owner&sort=pushed&per_page=100` con `timeout=10` → `RepositoryInfo`; `404` → `[]`; `GET /rate_limit` → restantes; cada respuesta expone `x-ratelimit-remaining`; con `MockTransport`: `401` → `token_rejected` + ERROR «GitHub rejected GITHUB_TOKEN», como en 002, límite agotado → `rate_limited`, `5xx`/timeout/red → `transient`, inesperado → `unexpected` con el código HTTP; el usuario va codificado con `quote(…, safe="")` y no aparece en el log; un repo con `pushed_at` o `default_branch` a `null` (p. ej. vacío) se descarta en el cliente, con un caso en su tabla de tests (revisión de T-BE-01.01).
 
 - [ ] **T-BE-02.03 · Lenguajes, árbol y archivo**
   - RF: CA-API-38 (repo vacío, redirección); CA-F1-01-05; plan P-13.

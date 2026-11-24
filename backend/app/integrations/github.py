@@ -9,11 +9,18 @@ the response body (spec §6.3, §12).
 
 import logging
 import os
+from datetime import UTC, datetime
 from urllib.parse import quote
 
 import httpx
 
-from app.core.ports import AccountCheck, AccountCheckOutcome
+from app.core.ports import (
+    AccountCheck,
+    AccountCheckOutcome,
+    GitHubReadError,
+    GitHubReadErrorKind,
+    RepositoryInfo,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +28,8 @@ GITHUB_API_URL = "https://api.github.com"
 GITHUB_ACCEPT_HEADER = "application/vnd.github+json"
 GITHUB_API_VERSION = "2022-11-28"
 GITHUB_USER_AGENT = "nexotech-backend"
+# Per-request deadline of the reader (spec 003 §10).
+GITHUB_READ_TIMEOUT_SECONDS = 10
 
 
 def _is_rate_limited(response: httpx.Response) -> bool:
@@ -29,6 +38,15 @@ def _is_rate_limited(response: httpx.Response) -> bool:
         response.headers.get("x-ratelimit-remaining") == "0"
         or "retry-after" in response.headers
     )
+
+
+def _request_headers(token: str) -> dict[str, str]:
+    return {
+        "Accept": GITHUB_ACCEPT_HEADER,
+        "X-GitHub-Api-Version": GITHUB_API_VERSION,
+        "User-Agent": GITHUB_USER_AGENT,
+        "Authorization": f"Bearer {token}",
+    }
 
 
 def _check_from_ok_body(response: httpx.Response) -> AccountCheck:
@@ -66,12 +84,7 @@ async def verify_user(client: httpx.AsyncClient, username: str) -> AccountCheck:
         )
         return AccountCheck(AccountCheckOutcome.UNAVAILABLE)
 
-    headers = {
-        "Accept": GITHUB_ACCEPT_HEADER,
-        "X-GitHub-Api-Version": GITHUB_API_VERSION,
-        "User-Agent": GITHUB_USER_AGENT,
-        "Authorization": f"Bearer {token}",
-    }
+    headers = _request_headers(token)
     # Callers validate the username format; quoting it as well keeps "../" or
     # "?" from changing the GitHub path the token is sent to.
     url = f"{GITHUB_API_URL}/users/{quote(username, safe='')}"
@@ -101,3 +114,182 @@ async def verify_user(client: httpx.AsyncClient, username: str) -> AccountCheck:
         case _:
             logger.error("Unexpected GitHub response: HTTP %s", status)
     return AccountCheck(AccountCheckOutcome.UNAVAILABLE)
+
+
+# --- Reader (spec 003 §6.3, §6.5, plan P-01, P-13, P-16) ----------------------
+
+
+class _MalformedResponseError(Exception):
+    """A GitHub answer is not shaped as the reader expects."""
+
+
+def _parse_datetime_utc(value: object) -> datetime:
+    """Parse an ISO 8601 string into an aware UTC datetime (naive means UTC)."""
+    if not isinstance(value, str):
+        raise _MalformedResponseError("not a string")
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+def _non_empty_str(value: object) -> str:
+    if not isinstance(value, str) or not value:
+        raise _MalformedResponseError("not a non-empty string")
+    return value
+
+
+def _bool(value: object) -> bool:
+    if not isinstance(value, bool):
+        raise _MalformedResponseError("not a bool")
+    return value
+
+
+def _repository_from_json(item: object) -> RepositoryInfo | None:
+    """Map one repo of the listing; ``None`` for an empty repo (spec 003 §7.1).
+
+    Raises ``_MalformedResponseError`` when the item is not shaped as expected.
+    """
+    if not isinstance(item, dict):
+        raise _MalformedResponseError("not an object")
+    owner = item.get("owner")
+    if not isinstance(owner, dict):
+        raise _MalformedResponseError("no owner")
+    full_name = _non_empty_str(item.get("full_name"))
+    url = _non_empty_str(item.get("html_url"))
+    owner_login = _non_empty_str(owner.get("login"))
+    is_fork = _bool(item.get("fork"))
+    is_archived = _bool(item.get("archived"))
+    # An empty repository has no push and no default branch yet.
+    if "pushed_at" not in item or "default_branch" not in item:
+        raise _MalformedResponseError("missing key")
+    if item["pushed_at"] is None or item["default_branch"] is None:
+        return None
+    return RepositoryInfo(
+        full_name=full_name,
+        url=url,
+        default_branch=_non_empty_str(item["default_branch"]),
+        last_activity_at=_parse_datetime_utc(item["pushed_at"]),
+        is_fork=is_fork,
+        is_archived=is_archived,
+        owner=owner_login,
+    )
+
+
+def _remaining_from_rate_limit_json(body: object) -> int:
+    """Read ``resources.core.remaining``; ``_MalformedResponseError`` if it is not a count."""
+    try:
+        remaining = body["resources"]["core"]["remaining"]  # type: ignore[index]
+    except (KeyError, TypeError):
+        raise _MalformedResponseError("no remaining") from None
+    if type(remaining) is not int or remaining < 0:
+        raise _MalformedResponseError("remaining is not a count")
+    return remaining
+
+
+class HttpGitHubReader:
+    """``GitHubReader`` over the GitHub REST API (listing and rate limit).
+
+    Every failure is a ``GitHubReadError``; logs carry the HTTP status or the
+    exception class only, never the user, repository, URL or token (spec §14).
+    """
+
+    def __init__(self, client: httpx.AsyncClient) -> None:
+        self._client = client
+        self._last_rate_limit_remaining: int | None = None
+
+    @property
+    def last_rate_limit_remaining(self) -> int | None:
+        return self._last_rate_limit_remaining
+
+    async def rate_limit_remaining(self) -> int:
+        response = await self._get("/rate_limit")
+        try:
+            return _remaining_from_rate_limit_json(response.json())
+        except (ValueError, _MalformedResponseError):
+            raise self._unexpected_body(response) from None
+
+    async def list_repositories(self, username: str) -> list[RepositoryInfo]:
+        # Quoting keeps "../" or "?" from changing the path the token goes to.
+        response = await self._get(
+            f"/users/{quote(username, safe='')}/repos",
+            params={"type": "owner", "sort": "pushed", "per_page": "100"},
+            not_found_ok=True,
+        )
+        if response.status_code == 404:
+            return []  # Unknown user: not an error (spec 003 §6.3).
+        try:
+            body = response.json()
+            if not isinstance(body, list):
+                raise _MalformedResponseError("not a list")
+            repositories = [_repository_from_json(item) for item in body]
+        except (ValueError, _MalformedResponseError):
+            raise self._unexpected_body(response) from None
+        return [repository for repository in repositories if repository is not None]
+
+    def _unexpected_body(self, response: httpx.Response) -> GitHubReadError:
+        logger.error("Unexpected GitHub response: HTTP %s", response.status_code)
+        return GitHubReadError(
+            GitHubReadErrorKind.UNEXPECTED, status_code=response.status_code
+        )
+
+    async def _get(
+        self,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        not_found_ok: bool = False,
+    ) -> httpx.Response:
+        """GET ``path``; return the 200 (or accepted 404), else raise."""
+        # Read on every call and sent per request, never set on the shared client.
+        token = os.environ.get("GITHUB_TOKEN", "").strip()
+        if not token or not token.isascii():
+            logger.error(
+                "GITHUB_TOKEN is not set or is not a valid token: GitHub cannot be read"
+            )
+            raise GitHubReadError(GitHubReadErrorKind.TOKEN_REJECTED)
+
+        try:
+            response = await self._client.get(
+                f"{GITHUB_API_URL}{path}",
+                params=params,
+                headers=_request_headers(token),
+                timeout=GITHUB_READ_TIMEOUT_SECONDS,
+            )
+        except httpx.UnsupportedProtocol as exc:  # A bad URL, not a network failure.
+            logger.error("Unexpected GitHub failure: %s", type(exc).__name__)
+            raise GitHubReadError(GitHubReadErrorKind.UNEXPECTED) from None
+        except httpx.TransportError as exc:
+            logger.warning("GitHub request failed: %s", type(exc).__name__)
+            raise GitHubReadError(GitHubReadErrorKind.TRANSIENT) from None
+        except Exception as exc:  # noqa: BLE001 - Redirect loops, decoding, bad URL, etc.
+            # The text can include the URL or the token: log the class only.
+            logger.error("Unexpected GitHub failure: %s", type(exc).__name__)
+            raise GitHubReadError(GitHubReadErrorKind.UNEXPECTED) from None
+
+        self._remember_rate_limit(response)
+        status = response.status_code
+        if status == 200 or (status == 404 and not_found_ok):
+            return response
+        raise GitHubReadError(self._classify_failure(response), status_code=status)
+
+    def _remember_rate_limit(self, response: httpx.Response) -> None:
+        value = response.headers.get("x-ratelimit-remaining", "")
+        # A missing or odd header keeps the previous value.
+        if value.isascii() and value.isdigit():
+            self._last_rate_limit_remaining = int(value)
+
+    @staticmethod
+    def _classify_failure(response: httpx.Response) -> GitHubReadErrorKind:
+        status = response.status_code
+        if status == 401:
+            logger.error("GitHub rejected GITHUB_TOKEN: HTTP %s", status)
+            return GitHubReadErrorKind.TOKEN_REJECTED
+        if status in (403, 429) and _is_rate_limited(response):
+            logger.warning("GitHub rate limit exhausted: HTTP %s", status)
+            return GitHubReadErrorKind.RATE_LIMITED
+        if status >= 500:
+            logger.warning("GitHub server error: HTTP %s", status)
+            return GitHubReadErrorKind.TRANSIENT
+        logger.error("Unexpected GitHub response: HTTP %s", status)
+        return GitHubReadErrorKind.UNEXPECTED
