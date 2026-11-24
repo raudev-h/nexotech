@@ -1,5 +1,5 @@
 import { request } from '../../lib/api/client'
-import type { components } from '../../lib/api/types.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import {
   fromWireApplicationDetail,
   fromWireApplicationPage,

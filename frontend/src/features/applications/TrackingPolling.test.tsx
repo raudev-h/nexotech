@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { translate } from '../i18n/i18n'
 import { TrackingPage } from './TrackingPage'
@@ -32,7 +32,7 @@ function bodyForStatus(): AppSchemas['ApplicationTracking'] {
         analysis_status: analysisStatus,
         verified_profile: {
           ...emptyProfileWire(),
-          accounts: [{ provider: 'github', ownership_status: 'not_verified' }],
+          account: { ownership_status: 'not_verified' },
         },
       })
 }

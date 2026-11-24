@@ -440,25 +440,20 @@ function watchRelaunchRequests() {
 const SERVER_MESSAGE = 'Internal server text that must never be shown'
 
 describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-09)', () => {
-  it('con completed muestra cuentas, niveles, pruebas y las declaradas aparte', async () => {
+  it('con completed muestra la cuenta de GitHub, niveles, pruebas y las declaradas aparte', async () => {
     const id = '20000000-0000-4000-8000-000000000051'
     addMockApplication({
       ...LAURA,
       id,
       candidateEmail: 'laura51@example.com',
-      gitlabUsername: 'laura.gl',
       trackingToken: 'mock-tracking-51-000000000000000000000000000000051',
       verifiedProfile: {
         ...LAURA.verifiedProfile,
-        accounts: [
-          {
-            provider: 'github',
-            username: 'laura-dev',
-            ownershipStatus: 'verified',
-            ownershipVerifiedAt: '2026-11-19T08:00:00.000Z',
-          },
-          { provider: 'gitlab', username: 'laura.gl', ownershipStatus: 'not_verified', ownershipVerifiedAt: null },
-        ],
+        account: {
+          username: 'laura-dev',
+          ownershipStatus: 'verified',
+          ownershipVerifiedAt: '2026-11-19T08:00:00.000Z',
+        },
       },
     })
     await openDetail(id)
@@ -467,11 +462,10 @@ describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-
     expect(within(region).getByText(label('analysis.status.completed'))).toBeInTheDocument()
 
     const accounts = within(region).getByRole('region', { name: label('verifiedProfile.accountsTitle') })
-    const accountItems = within(accounts).getAllByRole('listitem')
-    expect(accountItems[0]).toHaveTextContent('laura-dev')
-    expect(accountItems[0]).toHaveTextContent(label('ownershipVerification.status.verified'))
-    expect(accountItems[1]).toHaveTextContent('laura.gl')
-    expect(accountItems[1]).toHaveTextContent(label('ownershipVerification.status.notVerified'))
+    expect(accounts).toHaveTextContent('GitHub')
+    expect(accounts).toHaveTextContent('laura-dev')
+    expect(accounts).toHaveTextContent(label('ownershipVerification.status.verified'))
+    expect(accounts).not.toHaveTextContent(/gitlab/i)
 
     const detected = within(region).getByRole('region', { name: label('verifiedProfile.detectedSkillsTitle') })
     expect(detected).toHaveTextContent('Python')
@@ -503,7 +497,7 @@ describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-
       trackingToken: `mock-tracking-${suffix}-00000000000000000000000000000`,
       analysisStatus: status,
       analysisError: error,
-      verifiedProfile: { accounts: LAURA.verifiedProfile.accounts, detectedSkills: [], declaredOnlySkills: [] },
+      verifiedProfile: { account: LAURA.verifiedProfile.account, detectedSkills: [], declaredOnlySkills: [] },
     })
     await openDetail(id)
     const region = profileRegion()
@@ -838,7 +832,6 @@ function serveListWith(summary: MockApplication) {
             created_at: summary.createdAt,
             stage: summary.stage,
             github_username: summary.githubUsername,
-            gitlab_username: summary.gitlabUsername,
             analysis_status: summary.analysisStatus,
             fit_score: summary.fit?.score ?? null,
             covers_all_required_skills: summary.fit?.coversAllRequiredSkills ?? null,

@@ -10,7 +10,6 @@ import { skillCategoryKey } from '../skills/skillCategoryLabels'
 import { AnalysisStatusBadge } from './AnalysisStatusBadge'
 import { EvidenceLinkList } from './EvidenceLinkList'
 import {
-  codeHostProviderKey,
   evidenceLevelKey,
   ownershipStatusKey,
   type AnalysisError,
@@ -152,26 +151,27 @@ function DeclaredOnlySkills({ skills }: { skills: VerifiedProfileCandidate['decl
   )
 }
 
-function RecruiterAccounts({ accounts }: { accounts: VerifiedProfileRecruiter['accounts'] }) {
+/** Desde la spec 003 v0.4 hay como mucho una cuenta, la de GitHub. */
+function RecruiterAccount({
+  account,
+}: {
+  account: NonNullable<VerifiedProfileRecruiter['account']>
+}) {
   const { t, formatDate } = useTranslation()
   return (
-    <ul className="flex flex-col gap-2">
-      {accounts.map((account) => (
-        <li key={account.provider} className="flex flex-wrap items-center gap-2 text-sm text-fg">
-          <span className="font-medium">{t(codeHostProviderKey(account.provider))}</span>
-          <span className="font-mono">{account.username}</span>
-          <span className={`font-semibold ${OWNERSHIP_CLASSES[account.ownershipStatus]}`}>
-            {t(ownershipStatusKey(account.ownershipStatus))}
-          </span>
-          {account.ownershipVerifiedAt ? (
-            <span className="text-fg-muted">
-              <span className="sr-only">{t('verifiedProfile.ownershipVerifiedAtLabel')}: </span>
-              <time dateTime={account.ownershipVerifiedAt}>{formatDate(account.ownershipVerifiedAt)}</time>
-            </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
+      <span className="font-medium">{t('verifiedProfile.provider.github')}</span>
+      <span className="font-mono">{account.username}</span>
+      <span className={`font-semibold ${OWNERSHIP_CLASSES[account.ownershipStatus]}`}>
+        {t(ownershipStatusKey(account.ownershipStatus))}
+      </span>
+      {account.ownershipVerifiedAt ? (
+        <span className="text-fg-muted">
+          <span className="sr-only">{t('verifiedProfile.ownershipVerifiedAtLabel')}: </span>
+          <time dateTime={account.ownershipVerifiedAt}>{formatDate(account.ownershipVerifiedAt)}</time>
+        </span>
+      ) : null}
+    </p>
   )
 }
 
@@ -194,9 +194,9 @@ export function VerifiedProfileView(props: VerifiedProfileViewProps) {
         <>
           {/* El estado de cada cuenta del candidato lo pinta el bloque de
               verificación del seguimiento (spec §16): aquí no se repite. */}
-          {variant === 'recruiter' && profile.accounts.length > 0 ? (
+          {variant === 'recruiter' && profile.account ? (
             <ProfileSection title={t('verifiedProfile.accountsTitle')}>
-              <RecruiterAccounts accounts={profile.accounts} />
+              <RecruiterAccount account={profile.account} />
             </ProfileSection>
           ) : null}
           {profile.detectedSkills.length > 0 ? (

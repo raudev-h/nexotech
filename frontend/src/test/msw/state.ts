@@ -5,7 +5,6 @@ import type {
   ApplicationStage,
   FitRequirement,
   CandidateVisibleStage,
-  CodeHostProvider,
   EvidenceLevel,
   JobPostingDetail,
   OwnershipCheck,
@@ -486,15 +485,9 @@ function profileSkill(slug: string): VerifiedProfileSkill {
   return { slug: skill.slug, name: skill.name, category: skill.category }
 }
 
-function profileEvidence(
-  provider: CodeHostProvider,
-  repositoryFullName: string,
-  filePath: string,
-) {
-  const host = provider === 'github' ? 'https://github.com' : 'https://gitlab.com'
-  const repositoryUrl = `${host}/${repositoryFullName}`
+function profileEvidence(repositoryFullName: string, filePath: string) {
+  const repositoryUrl = `https://github.com/${repositoryFullName}`
   return {
-    provider,
     repositoryFullName,
     repositoryUrl,
     filePath,
@@ -502,19 +495,19 @@ function profileEvidence(
   }
 }
 
+/** La cuenta de GitHub: desde la spec 003 v0.4 hay como mucho una. */
 function profileAccount(
-  provider: CodeHostProvider,
   username: string,
   ownershipStatus: OwnershipStatus = 'not_verified',
   ownershipVerifiedAt: string | null = null,
 ) {
-  return { provider, username, ownershipStatus, ownershipVerifiedAt }
+  return { username, ownershipStatus, ownershipVerifiedAt }
 }
 
 function emptyProfile(
-  accounts: VerifiedProfileRecruiter['accounts'] = [],
+  account: VerifiedProfileRecruiter['account'] = null,
 ): VerifiedProfileRecruiter {
-  return { accounts, detectedSkills: [], declaredOnlySkills: [] }
+  return { account, detectedSkills: [], declaredOnlySkills: [] }
 }
 
 function detectedSkill(
@@ -596,14 +589,14 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisError: null,
     analysisFinishedAt: '2026-11-18T10:01:00.000Z',
     verifiedProfile: {
-      accounts: [profileAccount('github', 'laura-dev')],
+      account: profileAccount('laura-dev'),
       detectedSkills: [
         detectedSkill('python', 'strong', 'weak', 3, '2026-10-02T12:00:00.000Z', [
-          profileEvidence('github', 'laura-dev/api', 'pyproject.toml'),
-          profileEvidence('github', 'laura-dev/worker', 'requirements.txt'),
+          profileEvidence('laura-dev/api', 'pyproject.toml'),
+          profileEvidence('laura-dev/worker', 'requirements.txt'),
         ]),
         detectedSkill('postgresql', 'weak', 'weak', 1, '2026-09-12T12:00:00.000Z', [
-          profileEvidence('github', 'laura-dev/api', 'migrations/0001.sql'),
+          profileEvidence('laura-dev/api', 'migrations/0001.sql'),
         ]),
       ],
       declaredOnlySkills: [profileSkill('docker')],
@@ -616,7 +609,7 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
         repositoryCount: 1,
         lastActivityAt: '2026-09-12T12:00:00.000Z',
         evidenceCount: 1,
-        evidence: [profileEvidence('github', 'laura-dev/api', 'migrations/0001.sql')],
+        evidence: [profileEvidence('laura-dev/api', 'migrations/0001.sql')],
       }),
       fitRequirement('docker', 'preferred', 'declared'),
     ),
@@ -640,7 +633,7 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisStatus: 'running',
     analysisError: null,
     analysisFinishedAt: null,
-    verifiedProfile: emptyProfile([profileAccount('gitlab', 'marco.gl')]),
+    verifiedProfile: emptyProfile(profileAccount('marco-dev')),
     // Análisis en curso y nada declarado: 0 provisional (marca de §10.1).
     fit: dataAnalystFit(
       0,
@@ -669,14 +662,14 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisError: null,
     analysisFinishedAt: '2026-11-16T10:01:30.000Z',
     verifiedProfile: {
-      accounts: [profileAccount('github', 'sofia-g')],
+      account: profileAccount('sofia-g'),
       detectedSkills: [
         detectedSkill('react', 'strong', 'strong', 4, '2026-11-01T12:00:00.000Z', [
-          profileEvidence('github', 'sofia-g/dashboard', 'package.json'),
-          profileEvidence('github', 'sofia-g/landing', 'src/App.tsx'),
+          profileEvidence('sofia-g/dashboard', 'package.json'),
+          profileEvidence('sofia-g/landing', 'src/App.tsx'),
         ]),
         detectedSkill('javascript', 'weak', 'weak', 1, '2026-08-20T12:00:00.000Z', [
-          profileEvidence('github', 'sofia-g/landing', 'src/main.tsx'),
+          profileEvidence('sofia-g/landing', 'src/main.tsx'),
         ]),
       ],
       declaredOnlySkills: [profileSkill('docker')],
@@ -709,7 +702,7 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisError: null,
     analysisFinishedAt: null,
     verifiedProfile: {
-      accounts: [],
+      account: null,
       detectedSkills: [],
       declaredOnlySkills: [profileSkill('javascript')],
     },
@@ -739,10 +732,7 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisStatus: 'failed',
     analysisError: 'rate_limited',
     analysisFinishedAt: '2026-09-20T10:02:00.000Z',
-    verifiedProfile: emptyProfile([
-      profileAccount('github', 'elena-m'),
-      profileAccount('gitlab', 'elena.m'),
-    ]),
+    verifiedProfile: emptyProfile(profileAccount('elena-m')),
     // Sin calcular (CA-F3-02-05): el listado la pone al final con best_fit.
     fit: null,
   },
@@ -893,62 +883,50 @@ function ownershipResult(username: string): OwnershipCheckResult {
 }
 
 export type MockOwnershipOutcome =
-  | { status: 'ok'; checks: OwnershipCheck[] }
+  /** `check` es `null` si la cuenta ya estaba verificada y no se llamó a GitHub. */
+  | { status: 'ok'; check: OwnershipCheck | null }
   | { status: 'no_accounts' }
   | { status: 'rate_limited' }
   | { status: 'unavailable' }
 
 /**
  * Simula `POST /tracking/ownership-verification` (spec §8.2): primero el
- * límite, después una llamada por cuenta sin verificar y se guardan las
- * verificadas aunque otra falle. El resultado se decide por el usuario.
+ * límite, después una llamada a GitHub si la cuenta no está verificada. El
+ * resultado se decide por el usuario.
  */
 export function verifyMockOwnership(application: MockApplication): MockOwnershipOutcome {
-  if (application.verifiedProfile.accounts.length === 0) {
+  const account = application.verifiedProfile.account
+  if (!account) {
     return { status: 'no_accounts' }
   }
-
-  const pending = application.verifiedProfile.accounts.filter(
-    (account) => account.ownershipStatus === 'not_verified',
-  )
-  if (pending.length === 0) {
-    return { status: 'ok', checks: [] }
+  if (account.ownershipStatus === 'verified') {
+    return { status: 'ok', check: null }
   }
 
   const used = ownershipChecksUsed.get(application.id) ?? 0
-  if (used + pending.length > MOCK_OWNERSHIP_CHECK_LIMIT) {
+  if (used + 1 > MOCK_OWNERSHIP_CHECK_LIMIT) {
     return { status: 'rate_limited' }
   }
-  ownershipChecksUsed.set(application.id, used + pending.length)
+  ownershipChecksUsed.set(application.id, used + 1)
 
-  const checks: OwnershipCheck[] = pending.map((account) => ({
-    provider: account.provider,
-    result: ownershipResult(account.username),
-  }))
-
-  if (checks.every((check) => check.result === 'unavailable')) {
+  const check: OwnershipCheck = { result: ownershipResult(account.username) }
+  if (check.result === 'unavailable') {
     return { status: 'unavailable' }
   }
 
-  const verifiedProviders = new Set(
-    checks.filter((check) => check.result === 'verified').map((check) => check.provider),
-  )
-  const now = new Date().toISOString()
+  if (check.result === 'verified') {
+    const now = new Date().toISOString()
+    replaceMockApplication({
+      ...application,
+      updatedAt: now,
+      verifiedProfile: {
+        ...application.verifiedProfile,
+        account: { ...account, ownershipStatus: 'verified', ownershipVerifiedAt: now },
+      },
+    })
+  }
 
-  replaceMockApplication({
-    ...application,
-    updatedAt: now,
-    verifiedProfile: {
-      ...application.verifiedProfile,
-      accounts: application.verifiedProfile.accounts.map((account) =>
-        account.ownershipStatus === 'not_verified' && verifiedProviders.has(account.provider)
-          ? { ...account, ownershipStatus: 'verified', ownershipVerifiedAt: now }
-          : account,
-      ),
-    },
-  })
-
-  return { status: 'ok', checks }
+  return { status: 'ok', check }
 }
 
 /** Solo un análisis `failed` se relanza (spec §6.4); el resto da `409`. */
@@ -1013,20 +991,20 @@ function isInProgress(application: MockApplication): boolean {
 /**
  * Termina un análisis `pending`/`running` como lo haría el worker: detecta
  * las declaradas que sabe reconocer (o Python si no hay ninguna), con una
- * prueba por cuenta. El nivel con cuentas verificadas es fuerte solo si hay
- * alguna cuenta verificada (spec §6, CA-F1-03-04).
+ * prueba de la cuenta. El nivel verificado es fuerte solo si la cuenta está
+ * verificada (spec §6, CA-F1-03-04).
  */
 export function completeMockAnalysis(applicationId: string): MockApplication | undefined {
   const current = getMockApplication(applicationId)
   if (!current || !isInProgress(current)) return undefined
 
-  const accounts = current.verifiedProfile.accounts
+  const account = current.verifiedProfile.account
   const declared = current.declaredSkillIds
     .map((id) => MOCK_SKILLS.find((skill) => skill.id === id))
     .filter((skill): skill is Skill => skill !== undefined)
   const detectable = declared.filter((skill) => skill.slug in DETECTABLE_SKILL_FILES)
   const detectedSlugs = detectable.length > 0 ? detectable.map((skill) => skill.slug) : ['python']
-  const anyVerified = accounts.some((account) => account.ownershipStatus === 'verified')
+  const verified = account?.ownershipStatus === 'verified'
   const now = new Date().toISOString()
 
   analysisStartedAt.delete(applicationId)
@@ -1037,17 +1015,17 @@ export function completeMockAnalysis(applicationId: string): MockApplication | u
     analysisFinishedAt: now,
     updatedAt: now,
     verifiedProfile: {
-      accounts,
+      account,
       detectedSkills: detectedSlugs.map((slug) =>
         detectedSkill(
           slug,
           'strong',
-          anyVerified ? 'strong' : 'weak',
-          accounts.length,
+          verified ? 'strong' : 'weak',
+          account ? 1 : 0,
           now,
-          accounts.map((account) =>
-            profileEvidence(account.provider, `${account.username}/portfolio`, DETECTABLE_SKILL_FILES[slug]),
-          ),
+          account
+            ? [profileEvidence(`${account.username}/portfolio`, DETECTABLE_SKILL_FILES[slug])]
+            : [],
         ),
       ),
       declaredOnlySkills: declared

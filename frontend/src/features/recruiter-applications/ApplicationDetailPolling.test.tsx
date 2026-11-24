@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouterProvider } from '../../app/RouterProvider'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { AuthContext, type AuthContextValue } from '../auth/authContext'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { translate } from '../i18n/i18n'
@@ -42,7 +42,6 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
     candidate_name: 'Nora Polling',
     candidate_email: 'nora@example.com',
     github_username: 'nora-dev',
-    gitlab_username: null,
     repo_analysis_consent: true,
     preferred_language: 'es',
     stage: 'received',
@@ -55,9 +54,7 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
     analysis_error: null,
     analysis_finished_at: completed ? '2026-11-20T10:01:00Z' : null,
     verified_profile: {
-      accounts: [
-        { provider: 'github', username: 'nora-dev', ownership_status: 'not_verified', ownership_verified_at: null },
-      ],
+      account: { username: 'nora-dev', ownership_status: 'not_verified', ownership_verified_at: null },
       detected_skills: [],
       declared_only_skills: [],
     },

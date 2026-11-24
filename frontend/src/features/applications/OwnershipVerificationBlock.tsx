@@ -4,18 +4,15 @@ import { FormError } from '../../components/ui/FormError'
 import type { OwnershipCheck, VerifiedProfileAccountCandidate } from '../../lib/api/wire'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
-import {
-  codeHostProviderKey,
-  ownershipCheckKey,
-  ownershipStatusKey,
-} from '../verified-profile/analysisLabels'
+import { ownershipCheckKey, ownershipStatusKey } from '../verified-profile/analysisLabels'
 import { OwnershipCodeCopy } from './OwnershipCodeCopy'
 
 interface OwnershipVerificationBlockProps {
   code: string
-  accounts: readonly VerifiedProfileAccountCandidate[]
-  /** Resultado de la última comprobación, por proveedor; vacío si no se llamó. */
-  checks: readonly OwnershipCheck[]
+  /** La cuenta de GitHub: desde la spec 003 v0.4 hay como mucho una. */
+  account: VerifiedProfileAccountCandidate | null
+  /** Resultado de la última comprobación; `null` si no se llamó a GitHub. */
+  check: OwnershipCheck | null
   submitting: boolean
   /** `429`: el botón queda deshabilitado; no hay reintento automático (D-FE-36). */
   rateLimited: boolean
@@ -31,13 +28,13 @@ const NOTICE_KEYS = [
 
 /**
  * Bloque de verificación de propiedad del seguimiento (spec §16): el código
- * con su copia, los avisos, el estado y el resultado de cada cuenta, y el
+ * con su copia, los avisos, el estado y el resultado de la cuenta, y el
  * botón «verificar». La verificación es explícita: nunca se dispara sola.
  */
 export function OwnershipVerificationBlock({
   code,
-  accounts,
-  checks,
+  account,
+  check,
   submitting,
   rateLimited,
   errorKey,
@@ -63,20 +60,15 @@ export function OwnershipVerificationBlock({
         ))}
       </ul>
 
-      <ul className="flex flex-col gap-2">
-        {accounts.map((account) => {
-          const check = checks.find((item) => item.provider === account.provider)
-          return (
-            <li key={account.provider} className="flex flex-wrap items-center gap-2 text-sm text-fg">
-              <span className="font-medium">{t(codeHostProviderKey(account.provider))}</span>
-              <span className="font-semibold">{t(ownershipStatusKey(account.ownershipStatus))}</span>
-              {check ? (
-                <span className="text-fg-muted">{t(ownershipCheckKey(check.result))}</span>
-              ) : null}
-            </li>
-          )
-        })}
-      </ul>
+      {account ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
+          <span className="font-medium">{t('verifiedProfile.provider.github')}</span>
+          <span className="font-semibold">{t(ownershipStatusKey(account.ownershipStatus))}</span>
+          {check ? (
+            <span className="text-fg-muted">{t(ownershipCheckKey(check.result))}</span>
+          ) : null}
+        </p>
+      ) : null}
 
       {errorKey ? <FormError>{t(errorKey)}</FormError> : null}
 

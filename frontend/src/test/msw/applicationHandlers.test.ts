@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { components } from '../../lib/api/types.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { API_URL } from '../../lib/api'
 import {
   addMockApplication,
@@ -17,7 +17,7 @@ import { FIT_A, FIT_B, FIT_C } from './fitFixtures'
 
 /**
  * Handlers MSW de 002 alineados con el backend real (T-FE-27.04). Las
- * respuestas se tipan con `types.gen.ts`, así que un cambio del contrato rompe
+ * respuestas se tipan con `types.gen.ts` y `pendingContract.ts` (003 v0.4), así que un cambio del contrato rompe
  * el build de estos tests. El orden de comprobaciones y los motivos de
  * `fields` siguen `backend/app/services/applications.py` y sus tests.
  */
@@ -120,7 +120,7 @@ describe('handlers MSW: crear postulación (T-FE-20.05)', () => {
     expect(getMockApplication(created.application_id)).toMatchObject({
       analysisStatus: 'pending',
       verifiedProfile: {
-        accounts: [{ provider: 'github', username: 'nora-dev', ownershipStatus: 'not_verified' }],
+        account: { username: 'nora-dev', ownershipStatus: 'not_verified' },
       },
     })
   })
@@ -350,17 +350,15 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
     }
   })
 
-  it('sin cuentas responde 409 application_has_no_accounts', async () => {
-    const withoutAccounts = MOCK_APPLICATIONS.find(
-      (item) => item.verifiedProfile.accounts.length === 0,
-    )
+  it('sin cuenta responde 409 application_has_no_accounts', async () => {
+    const withoutAccounts = MOCK_APPLICATIONS.find((item) => item.verifiedProfile.account === null)
     const response = await verifyOwnership(withoutAccounts?.trackingToken)
 
     expect(response.status).toBe(409)
     expect((await errorOf(response)).code).toBe('application_has_no_accounts')
   })
 
-  it('guarda la cuenta verificada y devuelve ownership_check por proveedor', async () => {
+  it('guarda la cuenta verificada y devuelve ownership_check', async () => {
     const created = (await (
       await apply(
         applicationBody({
@@ -375,16 +373,48 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
-    expect(body.ownership_check).toEqual([{ provider: 'github', result: 'verified' }])
-    expect(body.verified_profile.accounts).toEqual([
-      { provider: 'github', ownership_status: 'verified' },
-    ])
+    expect(body.ownership_check).toEqual({ result: 'verified' })
+    expect(body.verified_profile.account).toEqual({ ownership_status: 'verified' })
     expect(
-      getMockApplication(created.application_id)?.verifiedProfile.accounts[0].ownershipStatus,
+      getMockApplication(created.application_id)?.verifiedProfile.account?.ownershipStatus,
     ).toBe('verified')
   })
 
-  it('si todas las comprobaciones fallan por disponibilidad responde 503', async () => {
+  it('con la cuenta ya verificada ownership_check es null y verificar seis veces no da 429', async () => {
+    const created = (await (
+      await apply(
+        applicationBody({
+          github_username: MOCK_CODE_HOST_USERNAMES.verified,
+          repo_analysis_consent: true,
+        }),
+      )
+    ).json()) as Schemas['ApplicationCreated']
+    expect((await verifyOwnership(created.tracking_token)).status).toBe(200)
+
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const response = await verifyOwnership(created.tracking_token)
+      const body = (await response.json()) as Schemas['OwnershipVerificationResponse']
+
+      expect(response.status).toBe(200)
+      expect(body.ownership_check).toBeNull()
+      expect(body.verified_profile.account).toEqual({ ownership_status: 'verified' })
+    }
+  })
+
+  it('code_not_found deja la cuenta not_verified', async () => {
+    const created = (await (
+      await apply(applicationBody({ github_username: 'nora-dev', repo_analysis_consent: true }))
+    ).json()) as Schemas['ApplicationCreated']
+
+    const response = await verifyOwnership(created.tracking_token)
+    const body = (await response.json()) as Schemas['OwnershipVerificationResponse']
+
+    expect(response.status).toBe(200)
+    expect(body.ownership_check).toEqual({ result: 'code_not_found' })
+    expect(body.verified_profile.account).toEqual({ ownership_status: 'not_verified' })
+  })
+
+  it('si GitHub no está disponible responde 503', async () => {
     const now = new Date().toISOString()
     const unavailable: MockApplication = {
       id: crypto.randomUUID(),
@@ -392,7 +422,6 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
       candidateName: 'Host Down',
       candidateEmail: 'host-down@example.com',
       githubUsername: MOCK_CODE_HOST_USERNAMES.unavailable,
-      gitlabUsername: null,
       repoAnalysisConsent: true,
       preferredLanguage: 'es',
       stage: 'received',
@@ -407,14 +436,11 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
       analysisError: null,
       analysisFinishedAt: null,
       verifiedProfile: {
-        accounts: [
-          {
-            provider: 'github',
-            username: MOCK_CODE_HOST_USERNAMES.unavailable,
-            ownershipStatus: 'not_verified',
-            ownershipVerifiedAt: null,
-          },
-        ],
+        account: {
+          username: MOCK_CODE_HOST_USERNAMES.unavailable,
+          ownershipStatus: 'not_verified',
+          ownershipVerifiedAt: null,
+        },
         detectedSkills: [],
         declaredOnlySkills: [],
       },

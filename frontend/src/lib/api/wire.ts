@@ -1,4 +1,5 @@
 import type { components } from './types.gen'
+import type { ApiSchemas } from './pendingContract'
 
 /**
  * Frontera con el contrato real (`openapi/openapi.json`, T-FE-13.02).
@@ -204,11 +205,12 @@ export function fromWireFieldKey(key: string): string {
 // ---------------------------------------------------------------------------
 // 002 · Postulaciones
 //
-// Tipos del contrato real (`types.gen.ts`, T-FE-27.03). Desde la spec v0.5 la
-// única cuenta es la de GitHub: GitLab salió del MVP y del contrato.
+// Tipos del contrato real (`types.gen.ts`, T-FE-27.03) más los campos de 003 y
+// 004 que el backend aún no publica (`pendingContract.ts`). Desde la spec 002
+// v0.5 y la 003 v0.4 la única cuenta es la de GitHub: sin GitLab ni `provider`.
 // ---------------------------------------------------------------------------
 
-type AppSchemas = Schemas
+type AppSchemas = ApiSchemas
 
 export type ApplicationStage = AppSchemas['ApplicationStage']
 export type CandidateVisibleStage = AppSchemas['CandidateVisibleStage']
@@ -218,7 +220,6 @@ export type PreferredLanguage = AppSchemas['PreferredLanguage']
 export type AdvanceStage = AppSchemas['StageChangeRequest']['stage']
 export type DeclaredSkill = AppSchemas['DeclaredSkill']
 
-export type CodeHostProvider = AppSchemas['CodeHostProvider']
 export type AnalysisStatus = AppSchemas['AnalysisStatus']
 export type AnalysisError = AppSchemas['AnalysisError']
 export type OwnershipStatus = AppSchemas['OwnershipStatus']
@@ -235,7 +236,6 @@ export interface VerifiedProfileSkill {
 export type DeclaredOnlySkill = VerifiedProfileSkill
 
 export interface SkillEvidence {
-  provider: CodeHostProvider
   repositoryFullName: string
   repositoryUrl: string
   filePath: string
@@ -255,7 +255,6 @@ export interface DetectedSkillRecruiter extends DetectedSkillCandidate {
 }
 
 export interface VerifiedProfileAccountCandidate {
-  provider: CodeHostProvider
   ownershipStatus: OwnershipStatus
 }
 
@@ -265,19 +264,18 @@ export interface VerifiedProfileAccountRecruiter extends VerifiedProfileAccountC
 }
 
 export interface VerifiedProfileCandidate {
-  accounts: VerifiedProfileAccountCandidate[]
+  account: VerifiedProfileAccountCandidate | null
   detectedSkills: DetectedSkillCandidate[]
   declaredOnlySkills: DeclaredOnlySkill[]
 }
 
 export interface VerifiedProfileRecruiter {
-  accounts: VerifiedProfileAccountRecruiter[]
+  account: VerifiedProfileAccountRecruiter | null
   detectedSkills: DetectedSkillRecruiter[]
   declaredOnlySkills: DeclaredOnlySkill[]
 }
 
 export interface OwnershipCheck {
-  provider: CodeHostProvider
   result: OwnershipCheckResult
 }
 
@@ -316,7 +314,8 @@ export interface ApplicationTracking {
 }
 
 export interface OwnershipVerificationResponse extends ApplicationTracking {
-  ownershipCheck: OwnershipCheck[]
+  /** `null` si no se llamó a GitHub (spec 003 §11.4). */
+  ownershipCheck: OwnershipCheck | null
 }
 
 // ---------------------------------------------------------------------------
@@ -362,7 +361,6 @@ export interface ApplicationSummary {
   createdAt: string
   stage: ApplicationStage
   githubUsername: string | null
-  gitlabUsername: string | null
   analysisStatus: AnalysisStatus
   fitScore: number | null
   coversAllRequiredSkills: boolean | null
@@ -439,7 +437,6 @@ function fromWireProfileSkill(
 
 function fromWireEvidence(evidence: AppSchemas['SkillEvidence']): SkillEvidence {
   return {
-    provider: evidence.provider,
     repositoryFullName: evidence.repository_full_name,
     repositoryUrl: evidence.repository_url,
     filePath: evidence.file_path,
@@ -455,10 +452,7 @@ export function fromWireVerifiedProfileCandidate(
   profile: AppSchemas['VerifiedProfileCandidate'],
 ): VerifiedProfileCandidate {
   return {
-    accounts: profile.accounts.map((account) => ({
-      provider: account.provider,
-      ownershipStatus: account.ownership_status,
-    })),
+    account: profile.account ? { ownershipStatus: profile.account.ownership_status } : null,
     detectedSkills: profile.detected_skills.map((detected) => ({
       skill: fromWireProfileSkill(detected.skill),
       evidenceLevel: detected.evidence_level,
@@ -474,12 +468,13 @@ export function fromWireVerifiedProfileRecruiter(
   profile: AppSchemas['VerifiedProfileRecruiter'],
 ): VerifiedProfileRecruiter {
   return {
-    accounts: profile.accounts.map((account) => ({
-      provider: account.provider,
-      username: account.username,
-      ownershipStatus: account.ownership_status,
-      ownershipVerifiedAt: account.ownership_verified_at ?? null,
-    })),
+    account: profile.account
+      ? {
+          username: profile.account.username,
+          ownershipStatus: profile.account.ownership_status,
+          ownershipVerifiedAt: profile.account.ownership_verified_at ?? null,
+        }
+      : null,
     detectedSkills: profile.detected_skills.map((detected) => ({
       skill: fromWireProfileSkill(detected.skill),
       evidenceLevel: detected.evidence_level,
@@ -492,8 +487,10 @@ export function fromWireVerifiedProfileRecruiter(
   }
 }
 
-export function fromWireOwnershipCheck(check: AppSchemas['OwnershipCheck']): OwnershipCheck {
-  return { provider: check.provider, result: check.result }
+export function fromWireOwnershipCheck(
+  check: AppSchemas['OwnershipCheck'] | null | undefined,
+): OwnershipCheck | null {
+  return check ? { result: check.result } : null
 }
 
 function fromWireApplicationJobOpening(
@@ -526,7 +523,7 @@ export function fromWireOwnershipVerification(
 ): OwnershipVerificationResponse {
   return {
     ...fromWireTrackingBase(response),
-    ownershipCheck: response.ownership_check.map(fromWireOwnershipCheck),
+    ownershipCheck: fromWireOwnershipCheck(response.ownership_check),
   }
 }
 
@@ -539,7 +536,6 @@ export function fromWireApplicationSummary(
     createdAt: summary.created_at,
     stage: summary.stage,
     githubUsername: summary.github_username ?? null,
-    gitlabUsername: summary.gitlab_username ?? null,
     analysisStatus: summary.analysis_status,
     fitScore: summary.fit_score ?? null,
     coversAllRequiredSkills: summary.covers_all_required_skills ?? null,

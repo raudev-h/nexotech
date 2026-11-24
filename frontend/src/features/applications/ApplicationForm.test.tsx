@@ -511,9 +511,11 @@ describe('avisos del análisis y consentimiento (T-FE-32, CA-F1-06-12, RF-B-07)'
       screen.getByText(text('ownershipVerification.application.personalReposNotice', 'en')),
     ).toBeInTheDocument()
 
+    // spec 003 v0.4: GitLab salió del MVP, no hay campo de usuario de GitLab.
+    expect(screen.queryByLabelText(/gitlab/i)).not.toBeInTheDocument()
     await user.type(
-      screen.getByLabelText(text('applications.fields.gitlabUsername', 'en')),
-      'nora.gl',
+      screen.getByLabelText(text('applications.fields.githubUsername', 'en')),
+      'nora-dev',
     )
     expect(fields.consent('en')).toHaveAccessibleName(
       text('ownershipVerification.application.consentLabel', 'en'),

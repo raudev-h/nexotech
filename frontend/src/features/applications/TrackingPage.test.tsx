@@ -38,7 +38,7 @@ function tracking(stage: string, declaredSkills: { slug: string; name: string }[
     analysis_status: 'pending',
     analysis_error: null,
     ownership_challenge_code: null,
-    verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
+    verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
   }
 }
 
@@ -275,7 +275,6 @@ describe('el seguimiento no muestra nada de F3 (T-FE-97, RF-B-08)', () => {
           unverified_evidence_count: 0,
           evidence: [
             {
-              provider: 'github',
               repository_full_name: 'laura-dev/fastapi-1',
               repository_url: 'https://github.com/laura-dev/fastapi-1',
               file_path: 'pyproject.toml',

@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import {
   fromWireVerifiedProfileCandidate,
   fromWireVerifiedProfileRecruiter,
@@ -21,20 +21,11 @@ const LAST_ACTIVITY_AT = '2026-10-02T12:00:00Z'
 
 /** Cuerpo completo del panel (spec §11.1), tal como lo devolvería la API. */
 const PANEL_PROFILE: AppSchemas['VerifiedProfileRecruiter'] = {
-  accounts: [
-    {
-      provider: 'github',
-      username: 'laura-dev',
-      ownership_status: 'verified',
-      ownership_verified_at: OWNERSHIP_VERIFIED_AT,
-    },
-    {
-      provider: 'gitlab',
-      username: 'laura-gl',
-      ownership_status: 'not_verified',
-      ownership_verified_at: null,
-    },
-  ],
+  account: {
+    username: 'laura-dev',
+    ownership_status: 'verified',
+    ownership_verified_at: OWNERSHIP_VERIFIED_AT,
+  },
   detected_skills: [
     {
       skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -44,14 +35,12 @@ const PANEL_PROFILE: AppSchemas['VerifiedProfileRecruiter'] = {
       last_activity_at: LAST_ACTIVITY_AT,
       evidence: [
         {
-          provider: 'github',
           repository_full_name: 'laura-dev/api',
           repository_url: 'https://github.com/laura-dev/api',
           file_path: 'pyproject.toml',
           evidence_url: 'https://github.com/laura-dev/api/blob/main/pyproject.toml',
         },
         {
-          provider: 'github',
           repository_full_name: 'laura-dev/worker',
           repository_url: 'https://github.com/laura-dev/worker',
           file_path: 'requirements.txt',
@@ -67,7 +56,6 @@ const PANEL_PROFILE: AppSchemas['VerifiedProfileRecruiter'] = {
       last_activity_at: LAST_ACTIVITY_AT,
       evidence: [
         {
-          provider: 'github',
           repository_full_name: 'laura-dev/api',
           repository_url: 'https://github.com/laura-dev/api',
           file_path: 'app/main.py',
@@ -132,7 +120,6 @@ describe('VerifiedProfileView · candidato (T-FE-39)', () => {
 
       expect(screen.getByText('Python')).toBeInTheDocument()
       expect(text).not.toContain('laura-dev')
-      expect(text).not.toContain('laura-gl')
       expect(text).not.toContain('github.com')
       expect(text).not.toContain('gitlab.com')
       expect(text).not.toContain(OWNERSHIP_VERIFIED_AT)
@@ -166,9 +153,9 @@ describe('VerifiedProfileView · candidato (T-FE-39)', () => {
     ])
   })
 
-  it('sin cuentas pinta las declaradas y el estado, no un estado vacío (CA-F1-04-05)', () => {
+  it('sin cuenta pinta las declaradas y el estado, no un estado vacío (CA-F1-04-05)', () => {
     const empty: VerifiedProfileCandidate = {
-      accounts: [],
+      account: null,
       detectedSkills: [],
       declaredOnlySkills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
     }
@@ -212,14 +199,27 @@ describe('VerifiedProfileView · candidato (T-FE-39)', () => {
 })
 
 describe('VerifiedProfileView · reclutador (T-FE-40)', () => {
-  it('muestra cada cuenta con su usuario, estado y fecha de verificación (CA-F1-06-09)', () => {
+  it('muestra la cuenta de GitHub con su usuario, estado y fecha de verificación (CA-F1-06-09)', () => {
     renderRecruiter()
 
+    expect(screen.getByText('GitHub')).toBeInTheDocument()
     expect(screen.getByText('laura-dev')).toBeInTheDocument()
-    expect(screen.getByText('laura-gl')).toBeInTheDocument()
     expect(screen.getByText(translate('es', 'ownershipVerification.status.verified'))).toBeInTheDocument()
-    expect(screen.getByText(translate('es', 'ownershipVerification.status.notVerified'))).toBeInTheDocument()
+    expect(screen.queryByText(translate('es', 'ownershipVerification.status.notVerified'))).not.toBeInTheDocument()
     expect(screen.getByText(formatDate('es', OWNERSHIP_VERIFIED_AT))).toBeInTheDocument()
+    expect(screen.queryByText(/gitlab/i)).not.toBeInTheDocument()
+  })
+
+  it('con la cuenta sin verificar muestra su estado y ninguna fecha de verificación (CA-F1-06-09)', () => {
+    const base = fromWireVerifiedProfileRecruiter(PANEL_PROFILE)
+    renderRecruiter('es', {
+      ...base,
+      account: { username: 'laura-dev', ownershipStatus: 'not_verified', ownershipVerifiedAt: null },
+    })
+
+    expect(screen.getByText('laura-dev')).toBeInTheDocument()
+    expect(screen.getByText(translate('es', 'ownershipVerification.status.notVerified'))).toBeInTheDocument()
+    expect(screen.queryByText(formatDate('es', OWNERSHIP_VERIFIED_AT))).not.toBeInTheDocument()
   })
 
   it('muestra los dos niveles y marca la dependencia solo si difieren (CA-F1-04-08)', () => {
@@ -278,14 +278,13 @@ describe('VerifiedProfileView · reclutador (T-FE-40)', () => {
   it('con 6 pruebas de una habilidad muestra como máximo 5 (CA-F1-04-01)', () => {
     const base = fromWireVerifiedProfileRecruiter(PANEL_PROFILE)
     const sixEvidence: SkillEvidence[] = [1, 2, 3, 4, 5, 6].map((index) => ({
-      provider: 'github',
       repositoryFullName: `laura-dev/repo-${index}`,
       repositoryUrl: `https://github.com/laura-dev/repo-${index}`,
       filePath: `file-${index}.toml`,
       evidenceUrl: `https://github.com/laura-dev/repo-${index}/blob/main/file-${index}.toml`,
     }))
     const withSix: VerifiedProfileRecruiter = {
-      accounts: [],
+      account: null,
       detectedSkills: [{ ...base.detectedSkills[0], evidence: sixEvidence }],
       declaredOnlySkills: [],
     }

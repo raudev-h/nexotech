@@ -1,7 +1,7 @@
 import { http } from 'msw'
 import { API_URL } from '../../lib/api'
 import { containsHtmlTag } from '../../features/job-postings/jobPostingValidation'
-import type { components } from '../../lib/api/types.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import type {
   ApplicationFit,
   ApplicationStage,
@@ -325,9 +325,8 @@ function syntheticTrackingToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
 }
 
-function profileAccount(provider: 'github' | 'gitlab', username: string) {
+function profileAccount(username: string) {
   return {
-    provider,
     username,
     ownershipStatus: 'not_verified' as const,
     ownershipVerifiedAt: null,
@@ -354,7 +353,6 @@ function toWireProfileSkill(
 
 function toWireEvidence(evidence: SkillEvidence): AppSchemas['SkillEvidence'] {
   return {
-    provider: evidence.provider,
     repository_full_name: evidence.repositoryFullName,
     repository_url: evidence.repositoryUrl,
     file_path: evidence.filePath,
@@ -367,10 +365,7 @@ function toWireVerifiedProfileCandidate(
   profile: VerifiedProfileRecruiter,
 ): AppSchemas['VerifiedProfileCandidate'] {
   return {
-    accounts: profile.accounts.map((account) => ({
-      provider: account.provider,
-      ownership_status: account.ownershipStatus,
-    })),
+    account: profile.account ? { ownership_status: profile.account.ownershipStatus } : null,
     detected_skills: profile.detectedSkills.map((detected) => ({
       skill: toWireProfileSkill(detected.skill),
       evidence_level: detected.evidenceLevel,
@@ -386,12 +381,13 @@ function toWireVerifiedProfileRecruiter(
   profile: VerifiedProfileRecruiter,
 ): AppSchemas['VerifiedProfileRecruiter'] {
   return {
-    accounts: profile.accounts.map((account) => ({
-      provider: account.provider,
-      username: account.username,
-      ownership_status: account.ownershipStatus,
-      ownership_verified_at: account.ownershipVerifiedAt,
-    })),
+    account: profile.account
+      ? {
+          username: profile.account.username,
+          ownership_status: profile.account.ownershipStatus,
+          ownership_verified_at: profile.account.ownershipVerifiedAt,
+        }
+      : null,
     detected_skills: profile.detectedSkills.map((detected) => ({
       skill: toWireProfileSkill(detected.skill),
       evidence_level: detected.evidenceLevel,
@@ -438,7 +434,6 @@ function toWireApplicationSummary(
     created_at: application.createdAt,
     stage: application.stage,
     github_username: application.githubUsername,
-    gitlab_username: application.gitlabUsername,
     analysis_status: application.analysisStatus,
     fit_score: application.fit?.score ?? null,
     covers_all_required_skills: application.fit?.coversAllRequiredSkills ?? null,
@@ -569,10 +564,7 @@ const applicationHandlers = [
       analysisError: null,
       analysisFinishedAt: null,
       verifiedProfile: {
-        accounts: [
-          ...(github ? [profileAccount('github', github)] : []),
-          ...(gitlab ? [profileAccount('gitlab', gitlab)] : []),
-        ],
+        account: github ? profileAccount(github) : null,
         detectedSkills: [],
         declaredOnlySkills: [],
       },
@@ -621,7 +613,7 @@ const applicationHandlers = [
     const updated = getMockApplication(application.id) ?? application
     const response: AppSchemas['OwnershipVerificationResponse'] = {
       ...toWireApplicationTracking(updated),
-      ownership_check: outcome.checks,
+      ownership_check: outcome.check,
     }
     return noStore(response, 200)
   }),

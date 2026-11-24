@@ -40,14 +40,6 @@ import { reachableStages, skipsStages } from './stageTransitions'
 /** Errores tras los que lo mostrado puede estar desfasado: se recarga en su sitio (D-FE-28). */
 const RELOAD_ON_ERROR = new Set(['invalid_stage_transition', 'application_not_found'])
 
-const ACTION_ERROR_CODES = [
-  'invalid_stage_transition',
-  'application_not_found',
-  'rejection_reason_required',
-  'validation_error',
-  'service_unavailable',
-  'network',
-] as const satisfies readonly ErrorMessageCode[]
 const RELAUNCH_ERROR_CODES = [
   'analysis_not_relaunchable',
   'service_unavailable',

@@ -80,7 +80,6 @@ function serveMany(total = 25) {
     created_at: new Date(Date.UTC(2026, 10, 30 - index)).toISOString(),
     stage: index % 5 === 0 ? 'interview' : 'received',
     github_username: null,
-    gitlab_username: null,
     analysis_status: 'pending',
   }))
   server.use(

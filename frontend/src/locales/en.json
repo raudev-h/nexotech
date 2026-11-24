@@ -310,8 +310,7 @@
     },
     "accountsTitle": "Accounts",
     "provider": {
-      "github": "GitHub",
-      "gitlab": "GitLab"
+      "github": "GitHub"
     },
     "ownershipVerifiedAtLabel": "Verified on",
     "detectedSkillsTitle": "Detected skills",

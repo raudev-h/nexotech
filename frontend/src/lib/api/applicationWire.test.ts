@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { components } from './types.gen'
+import type { ApiComponents as components } from './pendingContract'
 import {
   fromWireApplicationCreated,
   fromWireApplicationDetail,
@@ -27,14 +27,11 @@ const baseRequest: ApplicationCreateRequest = {
 }
 
 const wireProfile: Schemas['VerifiedProfileRecruiter'] = {
-  accounts: [
-    {
-      provider: 'github',
-      username: 'laura-dev',
-      ownership_status: 'verified',
-      ownership_verified_at: '2026-11-18T10:02:00Z',
-    },
-  ],
+  account: {
+    username: 'laura-dev',
+    ownership_status: 'verified',
+    ownership_verified_at: '2026-11-18T10:02:00Z',
+  },
   detected_skills: [
     {
       skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -44,7 +41,6 @@ const wireProfile: Schemas['VerifiedProfileRecruiter'] = {
       last_activity_at: '2026-10-02T12:00:00Z',
       evidence: [
         {
-          provider: 'github',
           repository_full_name: 'laura-dev/api',
           repository_url: 'https://github.com/laura-dev/api',
           file_path: 'pyproject.toml',
@@ -62,7 +58,6 @@ const wireSummary: Schemas['ApplicationSummary'] = {
   created_at: '2026-11-18T09:00:00Z',
   stage: 'interview',
   github_username: 'laura-dev',
-  gitlab_username: null,
   analysis_status: 'completed',
   fit_score: null,
   covers_all_required_skills: null,
@@ -217,7 +212,7 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       analysis_error: null,
       ownership_challenge_code: '7f3a-9c0d-a2',
       verified_profile: {
-        accounts: [{ provider: 'github', ownership_status: 'verified' }],
+        account: { ownership_status: 'verified' },
         detected_skills: [
           {
             skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -240,7 +235,7 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       analysisError: null,
       ownershipChallengeCode: '7f3a-9c0d-a2',
       verifiedProfile: {
-        accounts: [{ provider: 'github', ownershipStatus: 'verified' }],
+        account: { ownershipStatus: 'verified' },
         detectedSkills: [
           {
             skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -265,7 +260,7 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       analysis_status: 'failed',
       analysis_error: 'rate_limited',
       ownership_challenge_code: null,
-      verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
+      verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
     })
     expect(tracking.analysisStatus).toBe('failed')
     expect(tracking.analysisError).toBe('rate_limited')
@@ -281,14 +276,14 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       analysis_error: null,
       ownership_challenge_code: '7f3a-9c0d-a2',
       verified_profile: {
-        accounts: [{ provider: 'github', ownership_status: 'verified' }],
+        account: { ownership_status: 'verified' },
         detected_skills: [],
         declared_only_skills: [],
       },
-      ownership_check: [{ provider: 'github', result: 'verified' }],
+      ownership_check: { result: 'verified' },
     })
-    expect(response.ownershipCheck).toEqual([{ provider: 'github', result: 'verified' }])
-    expect(response.verifiedProfile.accounts[0].ownershipStatus).toBe('verified')
+    expect(response.ownershipCheck).toEqual({ result: 'verified' })
+    expect(response.verifiedProfile.account?.ownershipStatus).toBe('verified')
   })
 })
 
@@ -300,7 +295,6 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       createdAt: '2026-11-18T09:00:00Z',
       stage: 'interview',
       githubUsername: 'laura-dev',
-      gitlabUsername: null,
       analysisStatus: 'completed',
       fitScore: null,
       coversAllRequiredSkills: null,
@@ -329,14 +323,11 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       coversAllRequiredSkills: null,
       fit: null,
       verifiedProfile: {
-        accounts: [
-          {
-            provider: 'github',
-            username: 'laura-dev',
-            ownershipStatus: 'verified',
-            ownershipVerifiedAt: '2026-11-18T10:02:00Z',
-          },
-        ],
+        account: {
+          username: 'laura-dev',
+          ownershipStatus: 'verified',
+          ownershipVerifiedAt: '2026-11-18T10:02:00Z',
+        },
         detectedSkills: [
           {
             skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -346,7 +337,6 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
             lastActivityAt: '2026-10-02T12:00:00Z',
             evidence: [
               {
-                provider: 'github',
                 repositoryFullName: 'laura-dev/api',
                 repositoryUrl: 'https://github.com/laura-dev/api',
                 filePath: 'pyproject.toml',
@@ -405,7 +395,6 @@ const wireFit: Schemas['ApplicationFit'] = {
       unverified_evidence_count: 0,
       evidence: [
         {
-          provider: 'github',
           repository_full_name: 'laura-dev/tasks-api',
           repository_url: 'https://github.com/laura-dev/tasks-api',
           file_path: 'pyproject.toml',
@@ -473,7 +462,6 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
           unverifiedEvidenceCount: 0,
           evidence: [
             {
-              provider: 'github',
               repositoryFullName: 'laura-dev/tasks-api',
               repositoryUrl: 'https://github.com/laura-dev/tasks-api',
               filePath: 'pyproject.toml',
@@ -508,7 +496,7 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
       analysis_status: 'completed',
       analysis_error: null,
       ownership_challenge_code: null,
-      verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
+      verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
       ...({ fit_score: 67.86, covers_all_required_skills: true, fit: wireFit } as object),
     } as Schemas['ApplicationTracking'])
 
