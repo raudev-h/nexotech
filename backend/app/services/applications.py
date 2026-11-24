@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -313,6 +314,9 @@ async def reject(
     application.stage = ApplicationStage.REJECTED
     application.rejection_reasons = [reason.value for reason in body.reasons]
     application.rejection_internal_note = body.internal_note
+    # Database clock, like ``updated_at``: the overdue mark compares it with
+    # the database ``now()`` (spec 005 §5, RF-F6-05).
+    application.rejected_at = func.now()
     application_id = application.id
     await session.commit()
     # The rejection is already saved: a failure in the hook must not become a
