@@ -2,7 +2,9 @@
 
 import asyncio
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 from app.core.ports import (
     AccountCheck,
@@ -11,6 +13,7 @@ from app.core.ports import (
     RepositoryInfo,
     TreeEntry,
 )
+from app.services.analysis_launcher import LaunchMode
 
 
 class FakeCodeHostVerifier:
@@ -140,3 +143,25 @@ class FakeGitHubReader:
 
     async def get_bio(self, username: str) -> str | None:
         return await self._respond("get_bio", username)
+
+
+class RecordingLauncher:
+    """Stand-in for ``AnalysisLauncher`` in the whole suite (plan 003 P-05).
+
+    Only notes ``(application_id, mode, started_at)`` in ``launched``: no task
+    is created, so nothing survives the end of a test.
+    """
+
+    def __init__(self) -> None:
+        self.launched: list[tuple[UUID, LaunchMode, datetime | None]] = []
+
+    def launch(
+        self,
+        application_id: UUID,
+        mode: LaunchMode,
+        started_at: datetime | None = None,
+    ) -> None:
+        self.launched.append((application_id, mode, started_at))
+
+    async def shutdown(self) -> None:
+        return None

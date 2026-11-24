@@ -525,3 +525,16 @@ class HttpGitHubReader:
             return GitHubReadErrorKind.TRANSIENT
         logger.error("Unexpected GitHub response: HTTP %s", status)
         return GitHubReadErrorKind.UNEXPECTED
+
+
+def new_github_reader(client: httpx.AsyncClient | None = None) -> HttpGitHubReader:
+    """A new reader per use: each one keeps its own ``last_rate_limit_remaining``.
+
+    Wraps the process-wide HTTP client unless one is given.
+    """
+    if client is None:
+        # Imported here: code_hosts imports this module at load time.
+        from app.integrations.code_hosts import get_http_client
+
+        client = get_http_client()
+    return HttpGitHubReader(client)

@@ -170,7 +170,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 4 · Lanzador y barrido
 
-- [ ] **T-BE-04.01 · `AnalysisLauncher`**
+- [x] **T-BE-04.01 · `AnalysisLauncher`**
   - RF: CA-F1-01-18; spec §6.2; plan P-05.
   - Depende de: T-BE-03.06.
   - Hecho cuando: `Semaphore(3)`, `set` de tareas vivas, `launch(id, mode, started_at=None)` y `shutdown()` que cancela y espera; con 4 tareas que esperan un `asyncio.Event`, la cuarta no reclama hasta que acaba una; `get_analysis_launcher` con `lru_cache`; fixture `autouse` con `RecordingLauncher` en `tests/fakes.py`.

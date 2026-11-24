@@ -43,8 +43,9 @@ from app.models import Recruiter, Skill
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.seed.loader import load_catalog, seed_catalog
+from app.services import analysis_launcher
 from app.services import recruiters as recruiters_service
-from tests.fakes import FakeCodeHostVerifier
+from tests.fakes import FakeCodeHostVerifier, RecordingLauncher
 from tests.helpers import (
     SQLALCHEMY_LOGGERS,
     T0,
@@ -269,6 +270,21 @@ def debug_logging(caplog) -> dict[str, int]:
 def reset_login_rate_limiter() -> Iterator[None]:
     yield
     login_rate_limiter.clear()
+
+
+@pytest.fixture(autouse=True)
+def recording_launcher() -> Iterator[RecordingLauncher]:
+    """No test starts a real analysis task (plan 003 P-05): the code under test
+    must get the launcher through ``analysis_launcher.get_analysis_launcher()``.
+
+    Uses its own ``MonkeyPatch`` and not the ``monkeypatch`` fixture: an autouse
+    fixture requesting that one would make every test's patches live until after
+    the fixtures that set up earlier than the test's own (teardown order).
+    """
+    launcher = RecordingLauncher()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(analysis_launcher, "get_analysis_launcher", lambda: launcher)
+        yield launcher
 
 
 RECRUITER_PASSWORD = "correct-horse-battery"

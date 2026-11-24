@@ -11,7 +11,7 @@ from app.core.exceptions import AuthenticationRequiredException
 from app.core.ports import CodeHostVerifier, GitHubReader
 from app.db.session import get_session
 from app.integrations.code_hosts import HttpCodeHostVerifier, get_http_client
-from app.integrations.github import HttpGitHubReader
+from app.integrations.github import new_github_reader
 from app.models import Recruiter
 from app.services import auth as auth_service
 from app.services.auth import AuthenticatedSession
@@ -85,8 +85,7 @@ CodeHostVerifierDep = Annotated[CodeHostVerifier, Depends(get_code_host_verifier
 
 
 def get_github_reader() -> GitHubReader:
-    # A new reader per use: each one keeps its own last_rate_limit_remaining.
-    return HttpGitHubReader(get_http_client())
+    return new_github_reader(get_http_client())
 
 
 GitHubReaderDep = Annotated[GitHubReader, Depends(get_github_reader)]
