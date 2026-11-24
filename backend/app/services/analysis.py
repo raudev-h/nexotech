@@ -347,6 +347,25 @@ async def _read_repository(
     )
 
 
+async def sweep_stuck_analyses(session: AsyncSession, now: datetime) -> list[uuid.UUID]:
+    """One sweep pass (spec 003 §6.2, plan P-07): in one transaction, mark
+    ``failed`` the stuck analyses that used all their starts and return the ids
+    (oldest first, at most 20) of the ones that can be reclaimed. The caller
+    claims and launches them. Logs only counts (§14).
+
+    Does not call ``on_analysis_saved``: a stuck row has no detected evidence
+    (a ``failed`` save leaves ``[]`` and only ``completed`` stores any), so
+    there is nothing to recompute. And if the hook failed every time, calling
+    it here would roll the pass back on each run, which is exactly why the row
+    reached the cap."""
+    exhausted = await applications_repository.fail_exhausted_stuck(session, now)
+    stuck_ids = await applications_repository.list_stuck_ids(session, now)
+    await session.commit()
+    if exhausted:
+        logger.warning("analysis sweep: marked failed (count=%d)", exhausted)
+    return stuck_ids
+
+
 async def save_analysis_result(
     session_factory: async_sessionmaker[AsyncSession],
     application_id: uuid.UUID,

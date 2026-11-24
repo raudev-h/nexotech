@@ -14,6 +14,7 @@ from sqlalchemy import event, select, update
 from app.core.ports import RepositoryInfo, TreeEntry
 from app.models import Application, JobOpening, Recruiter, Skill, SkillEvidence
 from app.models.enums import (
+    AnalysisError,
     AnalysisStatus,
     ApplicationStage,
     CodeHostingProvider,
@@ -142,6 +143,41 @@ async def add_application(
                 source=EvidenceSource.DECLARED,
             )
         )
+    await db_session.flush()
+    return application
+
+
+async def add_analysis_application(
+    db_session,
+    recruiter,
+    skills,
+    *,
+    status: AnalysisStatus = AnalysisStatus.PENDING,
+    created_at: datetime | None = None,
+    started_at: datetime | None = None,
+    attempts: int = 0,
+    github_username: str | None = "lucia-dev",
+    opening=None,
+) -> Application:
+    """Application with the analysis columns set directly (claim and sweep
+    tests). Uses ``opening`` or creates one; each call gets its own email.
+    Finished statuses get a ``analysis_finished_at`` of 2030-06-01 11:00 UTC."""
+    opening = opening or await create(db_session, recruiter, skills)
+    application = await add_application(
+        db_session,
+        opening.id,
+        email=f"{uuid.uuid4().hex[:12]}@example.com",
+        github_username=github_username,
+        created_at=created_at,
+    )
+    application.analysis_status = status
+    application.analysis_started_at = started_at
+    application.analysis_attempts = attempts
+    # ck_applications_analysis_error_only_when_failed
+    if status == AnalysisStatus.FAILED:
+        application.analysis_error = AnalysisError.NETWORK_ERROR
+    if status in (AnalysisStatus.COMPLETED, AnalysisStatus.FAILED):
+        application.analysis_finished_at = datetime(2030, 6, 1, 11, 0, tzinfo=UTC)
     await db_session.flush()
     return application
 

@@ -10,42 +10,12 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.models.enums import AnalysisError, AnalysisStatus
+from app.models.enums import AnalysisStatus
 from app.repositories import applications as applications_repository
-from tests.helpers import add_application, create
+from tests.helpers import add_analysis_application
 
 NOW = datetime(2030, 6, 1, 12, 0, tzinfo=UTC)
 STUCK_AFTER = timedelta(minutes=5)
-
-
-async def _application(
-    db_session,
-    recruiter,
-    skills,
-    *,
-    status: AnalysisStatus = AnalysisStatus.PENDING,
-    created_at: datetime | None = None,
-    started_at: datetime | None = None,
-    attempts: int = 0,
-    github_username: str | None = "lucia-dev",
-):
-    opening = await create(db_session, recruiter, skills)
-    application = await add_application(
-        db_session,
-        opening.id,
-        github_username=github_username,
-        created_at=created_at,
-    )
-    application.analysis_status = status
-    application.analysis_started_at = started_at
-    application.analysis_attempts = attempts
-    # ck_applications_analysis_error_only_when_failed
-    if status == AnalysisStatus.FAILED:
-        application.analysis_error = AnalysisError.NETWORK_ERROR
-    if status in (AnalysisStatus.COMPLETED, AnalysisStatus.FAILED):
-        application.analysis_finished_at = NOW - timedelta(hours=1)
-    await db_session.flush()
-    return application
 
 
 def _snapshot(application):
@@ -62,7 +32,7 @@ async def test_claim_created_reserves_a_pending_application(
     db_session, recruiter, skills
 ):
     # spec 003 §6.1, plan P-06
-    application = await _application(db_session, recruiter, skills)
+    application = await add_analysis_application(db_session, recruiter, skills)
     started_at = await applications_repository.claim_for_analysis(
         db_session, application.id, "created", NOW
     )
@@ -79,7 +49,7 @@ async def test_claim_created_uses_the_now_passed_by_the_caller(
     db_session, recruiter, skills
 ):
     # plan §7.2: signature claim_for_analysis(id, mode, now)
-    application = await _application(db_session, recruiter, skills)
+    application = await add_analysis_application(db_session, recruiter, skills)
     other = NOW + timedelta(days=3, seconds=7)
     assert await applications_repository.claim_for_analysis(
         db_session, application.id, "created", other
@@ -92,7 +62,9 @@ async def test_claim_created_adds_one_to_the_existing_attempts(
     db_session, recruiter, skills
 ):
     # spec 003 §6.2: attempts counts the starts
-    application = await _application(db_session, recruiter, skills, attempts=2)
+    application = await add_analysis_application(
+        db_session, recruiter, skills, attempts=2
+    )
     assert await applications_repository.claim_for_analysis(
         db_session, application.id, "created", NOW
     )
@@ -113,7 +85,7 @@ async def test_claim_created_on_a_non_pending_application_returns_none_and_chang
     db_session, recruiter, skills, status
 ):
     # spec 003 §6.1: created requires pending
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -141,7 +113,7 @@ async def test_second_created_claim_of_the_same_row_returns_none(
     db_session, recruiter, skills
 ):
     # spec 003 §6.2: the second task finds it already claimed
-    application = await _application(db_session, recruiter, skills)
+    application = await add_analysis_application(db_session, recruiter, skills)
     assert (
         await applications_repository.claim_for_analysis(
             db_session, application.id, "created", NOW
@@ -164,7 +136,7 @@ async def test_claim_sweep_reclaims_a_stuck_running_application(
     db_session, recruiter, skills
 ):
     # spec 003 §6.2: running with analysis_started_at older than 5 minutes
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -190,7 +162,7 @@ async def test_claim_sweep_reclaims_a_stuck_pending_application(
     db_session, recruiter, skills
 ):
     # spec 003 §6.2: pending with created_at older than 5 minutes
-    application = await _application(
+    application = await add_analysis_application(
         db_session, recruiter, skills, created_at=NOW - timedelta(minutes=6)
     )
     assert (
@@ -211,7 +183,7 @@ async def test_claim_sweep_clears_finished_at_and_error_left_on_a_stuck_row(
     # spec 003 §6.1: reclaiming clears finished_at and error. The CHECK only
     # allows an error on failed rows, so a running row with a leftover
     # finished_at is the reachable case.
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -231,7 +203,7 @@ async def test_claim_sweep_clears_finished_at_and_error_left_on_a_stuck_row(
 async def test_claim_sweep_ignores_a_recent_running_application(
     db_session, recruiter, skills
 ):
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -254,7 +226,7 @@ async def test_claim_sweep_judges_a_running_row_by_started_at_not_created_at(
     db_session, recruiter, skills
 ):
     # plan §7.2: the running condition uses started_at
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -273,7 +245,7 @@ async def test_claim_sweep_judges_a_running_row_by_started_at_not_created_at(
 async def test_claim_sweep_ignores_a_recent_pending_application(
     db_session, recruiter, skills
 ):
-    application = await _application(
+    application = await add_analysis_application(
         db_session, recruiter, skills, created_at=NOW - timedelta(minutes=4)
     )
     assert (
@@ -294,7 +266,7 @@ async def test_claim_sweep_ignores_a_recent_pending_application(
 async def test_claim_sweep_ignores_finished_or_not_applicable_applications_even_if_old(
     db_session, recruiter, skills, status
 ):
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -322,7 +294,7 @@ async def test_claim_sweep_running_exactly_five_minutes_old_is_not_stuck(
     db_session, recruiter, skills
 ):
     # plan §7.2: strict `<`, "more than 5 minutes" (spec 003 §6.2)
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -340,7 +312,7 @@ async def test_claim_sweep_running_exactly_five_minutes_old_is_not_stuck(
 async def test_claim_sweep_running_just_over_five_minutes_old_is_stuck(
     db_session, recruiter, skills
 ):
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -358,7 +330,7 @@ async def test_claim_sweep_running_just_over_five_minutes_old_is_stuck(
 async def test_claim_sweep_pending_exactly_five_minutes_old_is_not_stuck(
     db_session, recruiter, skills
 ):
-    application = await _application(
+    application = await add_analysis_application(
         db_session, recruiter, skills, created_at=NOW - STUCK_AFTER
     )
     assert (
@@ -372,7 +344,7 @@ async def test_claim_sweep_pending_exactly_five_minutes_old_is_not_stuck(
 async def test_claim_sweep_pending_just_over_five_minutes_old_is_stuck(
     db_session, recruiter, skills
 ):
-    application = await _application(
+    application = await add_analysis_application(
         db_session,
         recruiter,
         skills,
@@ -390,7 +362,7 @@ async def test_claim_sweep_twice_returns_none_the_second_time(
     db_session, recruiter, skills
 ):
     # the first claim leaves a fresh started_at, so it is no longer stuck
-    application = await _application(
+    application = await add_analysis_application(
         db_session, recruiter, skills, created_at=NOW - timedelta(minutes=30)
     )
     assert (
@@ -420,11 +392,77 @@ async def test_claim_of_an_unknown_id_returns_none(db_session, mode):
 async def test_claim_only_touches_the_requested_application(
     db_session, recruiter, skills
 ):
-    first = await _application(db_session, recruiter, skills)
-    second = await _application(db_session, recruiter, skills)
+    first = await add_analysis_application(db_session, recruiter, skills)
+    second = await add_analysis_application(db_session, recruiter, skills)
     assert await applications_repository.claim_for_analysis(
         db_session, first.id, "created", NOW
     )
     await db_session.refresh(second)
     assert second.analysis_status == AnalysisStatus.PENDING
     assert second.analysis_attempts == 0
+
+
+@pytest.mark.parametrize("kind", ["running", "pending"])
+@pytest.mark.parametrize("attempts", [3, 4])
+async def test_claim_sweep_with_3_or_more_attempts_returns_none_and_changes_nothing(
+    db_session, recruiter, skills, kind, attempts
+):
+    # spec 003 §6.2 cap; T-BE-03.01 review: a row waiting in the semaphore for
+    # over 5 minutes must not pass the cap
+    if kind == "running":
+        application = await add_analysis_application(
+            db_session,
+            recruiter,
+            skills,
+            status=AnalysisStatus.RUNNING,
+            started_at=NOW - timedelta(minutes=10),
+            attempts=attempts,
+        )
+    else:
+        application = await add_analysis_application(
+            db_session,
+            recruiter,
+            skills,
+            created_at=NOW - timedelta(minutes=10),
+            attempts=attempts,
+        )
+    before = _snapshot(application)
+    assert (
+        await applications_repository.claim_for_analysis(
+            db_session, application.id, "sweep", NOW
+        )
+        is None
+    )
+    await db_session.refresh(application)
+    assert _snapshot(application) == before
+
+
+@pytest.mark.parametrize("kind", ["running", "pending"])
+async def test_claim_sweep_with_2_attempts_reclaims_and_reaches_3(
+    db_session, recruiter, skills, kind
+):
+    if kind == "running":
+        application = await add_analysis_application(
+            db_session,
+            recruiter,
+            skills,
+            status=AnalysisStatus.RUNNING,
+            started_at=NOW - timedelta(minutes=10),
+            attempts=2,
+        )
+    else:
+        application = await add_analysis_application(
+            db_session,
+            recruiter,
+            skills,
+            created_at=NOW - timedelta(minutes=10),
+            attempts=2,
+        )
+    assert (
+        await applications_repository.claim_for_analysis(
+            db_session, application.id, "sweep", NOW
+        )
+        == NOW
+    )
+    await db_session.refresh(application)
+    assert application.analysis_attempts == 3

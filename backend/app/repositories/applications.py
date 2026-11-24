@@ -10,11 +10,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models import Application, SkillEvidence
-from app.models.enums import AnalysisStatus, ApplicationStage, EvidenceSource
+from app.models.enums import (
+    AnalysisError,
+    AnalysisStatus,
+    ApplicationStage,
+    EvidenceSource,
+)
 
 # An analysis with no progress for this long is stuck (spec 003 §6.2); the
 # sweep reuses it.
 ANALYSIS_STUCK_AFTER = timedelta(minutes=5)
+
+# Cap of analysis starts (spec 003 §6.2): a stuck analysis that already started
+# this many times is marked ``failed`` instead of being reclaimed.
+ANALYSIS_MAX_ATTEMPTS = 3
+
+# Stuck analyses returned per sweep pass (spec 003 §6.2): avoids a flood after
+# a long outage.
+ANALYSIS_SWEEP_BATCH = 20
 
 ClaimMode = Literal["created", "sweep"]
 
@@ -128,6 +141,22 @@ async def list_for_job_opening(
     return [], total or 0
 
 
+def _stuck_condition(now: datetime) -> Any:
+    """``running`` since before the threshold, or ``pending`` since creation
+    (strict ``<``); shared by the claim and the sweep (spec 003 §6.2)."""
+    threshold = now - ANALYSIS_STUCK_AFTER
+    return or_(
+        and_(
+            Application.analysis_status == AnalysisStatus.RUNNING,
+            Application.analysis_started_at < threshold,
+        ),
+        and_(
+            Application.analysis_status == AnalysisStatus.PENDING,
+            Application.created_at < threshold,
+        ),
+    )
+
+
 async def claim_for_analysis(
     session: AsyncSession,
     application_id: uuid.UUID,
@@ -138,8 +167,8 @@ async def claim_for_analysis(
     (plan P-06, §7.2): atomic, so of several concurrent claims only one gets
     the row.
 
-    ``created`` needs ``pending``; ``sweep`` needs a stuck analysis (``running``
-    since before the threshold, or ``pending`` since creation; strict ``<``).
+    ``created`` needs ``pending``; ``sweep`` needs a stuck analysis (see
+    ``_stuck_condition``) with fewer than ``ANALYSIS_MAX_ATTEMPTS`` starts.
     ``now`` is the caller's, not the database's. Returns the new
     ``analysis_started_at``, or ``None`` if the condition did not hold. Does
     not commit.
@@ -151,16 +180,9 @@ async def claim_for_analysis(
     if mode == "created":
         condition = Application.analysis_status == AnalysisStatus.PENDING
     else:
-        threshold = now - ANALYSIS_STUCK_AFTER
-        condition = or_(
-            and_(
-                Application.analysis_status == AnalysisStatus.RUNNING,
-                Application.analysis_started_at < threshold,
-            ),
-            and_(
-                Application.analysis_status == AnalysisStatus.PENDING,
-                Application.created_at < threshold,
-            ),
+        condition = and_(
+            _stuck_condition(now),
+            Application.analysis_attempts < ANALYSIS_MAX_ATTEMPTS,
         )
     return await session.scalar(
         update(Application)
@@ -175,6 +197,42 @@ async def claim_for_analysis(
         .returning(Application.analysis_started_at)
         .execution_options(synchronize_session=False)
     )
+
+
+async def fail_exhausted_stuck(session: AsyncSession, now: datetime) -> int:
+    """Mark ``failed``/``unexpected_error`` the stuck analyses that already
+    used all their starts (spec 003 §6.2). Returns how many. Does not commit."""
+    result = await session.execute(
+        update(Application)
+        .where(
+            _stuck_condition(now),
+            Application.analysis_attempts >= ANALYSIS_MAX_ATTEMPTS,
+        )
+        .values(
+            analysis_status=AnalysisStatus.FAILED,
+            analysis_error=AnalysisError.UNEXPECTED_ERROR,
+            analysis_finished_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount  # type: ignore[attr-defined]
+
+
+async def list_stuck_ids(
+    session: AsyncSession, now: datetime, limit: int = ANALYSIS_SWEEP_BATCH
+) -> list[uuid.UUID]:
+    """Oldest stuck analyses that can still be reclaimed (fewer than
+    ``ANALYSIS_MAX_ATTEMPTS`` starts), at most ``limit``."""
+    result = await session.scalars(
+        select(Application.id)
+        .where(
+            _stuck_condition(now),
+            Application.analysis_attempts < ANALYSIS_MAX_ATTEMPTS,
+        )
+        .order_by(Application.created_at, Application.id)
+        .limit(limit)
+    )
+    return list(result)
 
 
 async def get_for_analysis_save(

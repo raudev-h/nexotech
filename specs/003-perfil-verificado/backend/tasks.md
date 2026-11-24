@@ -180,7 +180,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-04.01.
   - Hecho cuando: llama a `launch(id, mode=created)`; el `201` de crear con cuenta registra el id en `RecordingLauncher` y sin cuenta no; la respuesta no espera al análisis.
 
-- [ ] **T-BE-04.03 · `sweep_stuck_analyses`**
+- [x] **T-BE-04.03 · `sweep_stuck_analyses`**
   - RF: CA-F1-01-15; spec §6.2; plan P-07, §7.2.
   - Depende de: T-BE-03.01.
   - Hecho cuando: en una transacción, `fail_exhausted_stuck` pasa a `failed` / `unexpected_error` los atascados con `analysis_attempts >= 3` y `list_stuck_ids` devuelve hasta 20 con menos intentos (`running` > 5 min o `pending` creado > 5 min); los no atascados no salen; el modo `sweep` de `claim_for_analysis` también exige `analysis_attempts < 3` (un análisis esperando en el semáforo más de 5 min no debe superar el tope; revisión de T-BE-03.01); tests con fechas retrasadas.
