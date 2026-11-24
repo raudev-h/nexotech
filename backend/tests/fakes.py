@@ -1,8 +1,19 @@
 """Test doubles for the external ports (T-BE-01.01, spec 002-postulaciones §6.1)."""
 
 import asyncio
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
+from uuid import UUID
 
-from app.core.ports import AccountCheck, AccountCheckOutcome
+from app.core.ports import (
+    AccountCheck,
+    AccountCheckOutcome,
+    LanguageShares,
+    RepositoryInfo,
+    TreeEntry,
+)
+from app.services.analysis_launcher import LaunchMode
 
 
 class FakeCodeHostVerifier:
@@ -37,3 +48,120 @@ class FakeCodeHostVerifier:
             username,
             AccountCheck(AccountCheckOutcome.VALID, canonical_username=username),
         )
+
+
+# A response key is the method name followed by its arguments (plan 003 §10).
+CallKey = tuple[Any, ...]
+
+_DEFAULT_RESPONSES: dict[str, Any] = {
+    "rate_limit_remaining": 5000,
+    "list_repositories": [],
+    "list_pinned_repositories": [],
+    "get_languages": {},
+    "get_tree": [],
+    "get_file": "",
+    "get_bio": "",
+}
+
+
+class FakeGitHubReader:
+    """In-memory ``GitHubReader``: never touches GitHub (plan 003 P-01, §10).
+
+    - ``responses``: key -> value, or a ``GitHubReadError`` (any exception) that is raised.
+      The key is the method name plus its arguments, e.g.
+      ``("get_tree", "octocat/app", "main")``.
+    - ``sequences``: key -> outcomes consumed one per call, in order; the last
+      one repeats. A sequence wins over ``responses`` for the same key.
+    - Unconfigured calls return a default (empty list, empty dict, ``""``,
+      5000 remaining).
+    - ``remaining``: key -> ``x-ratelimit-remaining`` of that response (also
+      when it raises). Other responses use ``default_remaining``.
+      Does not apply to ``rate_limit_remaining``, which sets
+      ``last_rate_limit_remaining`` with its own value.
+    - ``delay_seconds`` delays every response (for the 60 s deadline test).
+    - ``calls`` records every call in order, before the delay.
+    """
+
+    def __init__(
+        self,
+        *,
+        responses: dict[CallKey, Any] | None = None,
+        sequences: dict[CallKey, Sequence[Any]] | None = None,
+        remaining: dict[CallKey, int] | None = None,
+        default_remaining: int = 4000,
+        delay_seconds: float = 0,
+    ) -> None:
+        for key, seq in (sequences or {}).items():
+            if not seq:
+                raise ValueError(f"empty sequence for {key}")
+        self.responses = responses or {}
+        self.sequences = {key: list(seq) for key, seq in (sequences or {}).items()}
+        self.remaining = remaining or {}
+        self.default_remaining = default_remaining
+        self.delay_seconds = delay_seconds
+        self.calls: list[tuple[str, tuple]] = []
+        self._last_remaining: int | None = None
+
+    @property
+    def last_rate_limit_remaining(self) -> int | None:
+        return self._last_remaining
+
+    async def _respond(self, method: str, *args: Any) -> Any:
+        key = (method, *args)
+        self.calls.append((method, args))
+        if self.delay_seconds:
+            await asyncio.sleep(self.delay_seconds)
+        self._last_remaining = self.remaining.get(key, self.default_remaining)
+        if key in self.sequences:
+            queue = self.sequences[key]
+            outcome = queue.pop(0) if len(queue) > 1 else queue[0]
+        else:
+            outcome = self.responses.get(key, _DEFAULT_RESPONSES[method])
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    async def rate_limit_remaining(self) -> int:
+        value = await self._respond("rate_limit_remaining")
+        self._last_remaining = value
+        return value
+
+    async def list_repositories(self, username: str) -> list[RepositoryInfo]:
+        return await self._respond("list_repositories", username)
+
+    async def list_pinned_repositories(self, username: str) -> list[RepositoryInfo]:
+        return await self._respond("list_pinned_repositories", username)
+
+    async def get_languages(self, full_name: str) -> LanguageShares:
+        return await self._respond("get_languages", full_name)
+
+    async def get_tree(self, full_name: str, branch: str) -> list[TreeEntry]:
+        return await self._respond("get_tree", full_name, branch)
+
+    async def get_file(self, full_name: str, branch: str, path: str) -> str | None:
+        return await self._respond("get_file", full_name, branch, path)
+
+    async def get_bio(self, username: str) -> str | None:
+        return await self._respond("get_bio", username)
+
+
+class RecordingLauncher:
+    """Stand-in for ``AnalysisLauncher`` in the whole suite (plan 003 P-05).
+
+    Only notes ``(application_id, mode, started_at)`` in ``launched``: no task
+    is created, so nothing survives the end of a test.
+    """
+
+    def __init__(self) -> None:
+        self.launched: list[tuple[UUID, LaunchMode, datetime | None]] = []
+
+    def launch(
+        self,
+        application_id: UUID,
+        mode: LaunchMode,
+        started_at: datetime | None = None,
+    ) -> None:
+        self.launched.append((application_id, mode, started_at))
+
+    async def shutdown(self) -> None:
+        return None

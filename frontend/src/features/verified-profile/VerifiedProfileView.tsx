@@ -81,7 +81,9 @@ function DetectedSkillCard({
           {t(evidenceLevelKey(detected.evidenceLevel))}
         </SkillMeta>
         <SkillMeta term={t('verifiedProfile.verifiedEvidenceLevelLabel')}>
-          {t(evidenceLevelKey(detected.verifiedEvidenceLevel))}
+          {detected.verifiedEvidenceLevel
+            ? t(evidenceLevelKey(detected.verifiedEvidenceLevel))
+            : t('verifiedProfile.noEvidence')}
         </SkillMeta>
         <SkillMeta term={t('verifiedProfile.repositoryCountLabel')}>
           {formatNumber(detected.repositoryCount)}

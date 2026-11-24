@@ -10,11 +10,19 @@ teardown and cannot be combined with ``db_session`` (or the fixtures built on
 it: ``client``, ``recruiter``, ``skills``, ``auth_headers``).
 
 Locally, put ``TEST_DATABASE_URL`` in the root ``.env`` (see ``.env.example``).
-VS Code loads it for the test explorer; from a terminal::
+When the environment does not set it, this file reads only that variable from
+the root ``.env`` (nothing else, so a developer's settings never leak into the
+tests). From a terminal::
 
-    uv run --env-file ../.env pytest
+    uv run pytest            # whole suite, one process
+    uv run pytest -n auto    # whole suite in parallel (pytest-xdist)
+
+With ``-n``, each worker uses its own database, created when missing: the name
+gets the worker id before the suffix (``nexotech_test`` -> ``nexotech_gw0_test``).
+The role needs ``CREATEDB`` for that.
 """
 
+import asyncio
 import logging
 import os
 import uuid
@@ -25,7 +33,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -35,25 +43,92 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from app.api.dependencies import get_code_host_verifier
-from app.core.rate_limit import login_rate_limiter
+from app.core.rate_limit import get_ownership_rate_limiter, login_rate_limiter
 from app.db.base import Base
 from app.db.session import build_engine, get_database_url, get_session
 from app.main import app
-from app.models import Recruiter
+from app.models import Recruiter, Skill
+from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.seed.loader import load_catalog, seed_catalog
+from app.services import analysis_launcher
 from app.services import recruiters as recruiters_service
-from tests.fakes import FakeCodeHostVerifier
-from tests.helpers import SQLALCHEMY_LOGGERS, seed_published_opening
+from tests.fakes import FakeCodeHostVerifier, RecordingLauncher
+from tests.helpers import (
+    SQLALCHEMY_LOGGERS,
+    T0,
+    USERNAME,
+    add_application,
+    published_opening,
+    seed_published_opening,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 TEST_DATABASE_SUFFIX = "_test"
 TEST_DATABASE_URL_VAR = "TEST_DATABASE_URL"
 
+ROOT_ENV_FILE = BACKEND_DIR.parent / ".env"
+
+
+def _test_database_url_from_root_env() -> str | None:
+    """``TEST_DATABASE_URL`` from the root ``.env``; the rest of it is ignored."""
+    if not ROOT_ENV_FILE.is_file():
+        return None
+    for line in ROOT_ENV_FILE.read_text(encoding="utf-8").splitlines():
+        name, sep, value = line.strip().partition("=")
+        if sep and name.strip() == TEST_DATABASE_URL_VAR:
+            return value.strip().strip("'\"") or None
+    return None
+
+
+def _worker_database_url(url: str, worker: str) -> str:
+    """``.../nexotech_test`` -> ``.../nexotech_gw0_test`` for xdist worker gw0."""
+    parsed = make_url(url)
+    name = (parsed.database or "").removesuffix(TEST_DATABASE_SUFFIX)
+    return parsed.set(
+        database=f"{name}_{worker}{TEST_DATABASE_SUFFIX}"
+    ).render_as_string(hide_password=False)
+
+
+if not os.environ.get(TEST_DATABASE_URL_VAR):
+    _from_file = _test_database_url_from_root_env()
+    if _from_file:
+        os.environ[TEST_DATABASE_URL_VAR] = _from_file
+
+XDIST_WORKER = os.environ.get("PYTEST_XDIST_WORKER")
+
 # The app and Alembic read DATABASE_URL; point it to the test database before
 # any engine is created, so a dev DATABASE_URL in the environment is ignored.
 if os.environ.get(TEST_DATABASE_URL_VAR):
     os.environ["DATABASE_URL"] = os.environ[TEST_DATABASE_URL_VAR]
+if XDIST_WORKER and os.environ.get("DATABASE_URL"):
+    os.environ["DATABASE_URL"] = _worker_database_url(
+        os.environ["DATABASE_URL"], XDIST_WORKER
+    )
+
+
+async def _create_database_if_missing(url: str) -> None:
+    """Creates the worker's database through the ``postgres`` maintenance one."""
+    import asyncpg  # the app's driver; only xdist runs need it here
+
+    parsed = make_url(url)
+    connection = await asyncpg.connect(
+        user=parsed.username,
+        password=parsed.password,
+        host=parsed.host,
+        port=parsed.port,
+        database="postgres",
+    )
+    try:
+        exists = await connection.fetchval(
+            "SELECT 1 FROM pg_database WHERE datname = $1", parsed.database
+        )
+        if not exists:
+            # Identifiers cannot be bound; the name was checked to end in _test
+            # and is the configured one plus the xdist worker id.
+            await connection.execute(f'CREATE DATABASE "{parsed.database}"')
+    finally:
+        await connection.close()
 
 
 @pytest.fixture(scope="session")
@@ -75,6 +150,8 @@ def test_database_url() -> str:
             f"Refusing to run database tests against '{database_name}': "
             f"the database name must end in '{TEST_DATABASE_SUFFIX}'"
         )
+    if XDIST_WORKER:
+        asyncio.run(_create_database_if_missing(url))
     return url
 
 
@@ -263,6 +340,28 @@ def reset_login_rate_limiter() -> Iterator[None]:
     login_rate_limiter.clear()
 
 
+@pytest.fixture(autouse=True)
+def reset_ownership_rate_limiter() -> Iterator[None]:
+    """Plan 003 P-10: the ownership limiter is process-wide, like the login one."""
+    yield
+    get_ownership_rate_limiter().clear()
+
+
+@pytest.fixture(autouse=True)
+def recording_launcher() -> Iterator[RecordingLauncher]:
+    """No test starts a real analysis task (plan 003 P-05): the code under test
+    must get the launcher through ``analysis_launcher.get_analysis_launcher()``.
+
+    Uses its own ``MonkeyPatch`` and not the ``monkeypatch`` fixture: an autouse
+    fixture requesting that one would make every test's patches live until after
+    the fixtures that set up earlier than the test's own (teardown order).
+    """
+    launcher = RecordingLauncher()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(analysis_launcher, "get_analysis_launcher", lambda: launcher)
+        yield launcher
+
+
 RECRUITER_PASSWORD = "correct-horse-battery"
 
 
@@ -295,3 +394,55 @@ async def skills(db_session: AsyncSession) -> dict[str, uuid.UUID]:
         db_session, [skill.slug for skill in catalog]
     )
     return {slug: skill.id for slug, skill in found.items()}
+
+
+@pytest.fixture(autouse=True)
+def clean_analysis_settings() -> Iterator[None]:
+    """Analysis settings come from the environment: a developer's ``.env`` must
+    not change the expectations. Autouse: any API test (tracking builds the profile
+    from these thresholds) reads them. Tests that set a value with
+    ``monkeypatch.setenv`` run after this fixture, so they still win.
+
+    Own ``MonkeyPatch``, not the ``monkeypatch`` fixture, for the teardown-order
+    reason given in ``recording_launcher``.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        for name in (
+            "ANALYSIS_MAX_REPOSITORIES",
+            "EVIDENCE_STRONG_MIN_REPOSITORIES",
+            "EVIDENCE_RECENT_ACTIVITY_MONTHS",
+            "EVIDENCE_LANGUAGE_MIN_SHARE",
+            "GITHUB_RATE_LIMIT_RESERVE",
+        ):
+            patch.delenv(name, raising=False)
+        yield
+
+
+@pytest.fixture
+async def claimed_application(committed_session_factory):
+    """Committed application with a GitHub account, claimed for real."""
+    async with committed_session_factory() as session:
+        recruiter = await recruiters_service.create_or_update(
+            session,
+            email="ana@example.com",
+            full_name="Ana Pérez",
+            password=RECRUITER_PASSWORD,
+        )
+        await seed_catalog(session, load_catalog())
+        ids = {s.slug: s.id for s in (await session.scalars(select(Skill))).all()}
+        opening = await published_opening(session, recruiter, ids)
+        application = await add_application(
+            session,
+            opening.id,
+            github_username=USERNAME,
+            declared_skill_ids=[ids["fastapi"]],
+        )
+        started = await applications_repository.claim_for_analysis(
+            session, application.id, "created", T0
+        )
+        await session.commit()
+    return {
+        "id": application.id,
+        "started": started,
+        "factory": committed_session_factory,
+    }

@@ -4,22 +4,29 @@ import asyncio
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import event, select
+from sqlalchemy import event, select, update
 
+from app.core.ports import RepositoryInfo, TreeEntry
 from app.models import Application, JobOpening, Recruiter, Skill, SkillEvidence
 from app.models.enums import (
+    AnalysisError,
     AnalysisStatus,
     ApplicationStage,
+    CodeHostingProvider,
     EvidenceSource,
     PreferredLanguage,
 )
+from app.repositories import applications as applications_repository
 from app.schemas.job_openings import JobOpeningCreate
 from app.seed.loader import load_catalog, seed_catalog
 from app.services import job_openings as job_openings_service
+from app.services.analysis import run_analysis
+from tests.fakes import FakeGitHubReader
 
 DESCRIPTION = "Buscamos backend Python para APIs con FastAPI.\nRemoto, equipo pequeño."
 
@@ -140,6 +147,41 @@ async def add_application(
     return application
 
 
+async def add_analysis_application(
+    db_session,
+    recruiter,
+    skills,
+    *,
+    status: AnalysisStatus = AnalysisStatus.PENDING,
+    created_at: datetime | None = None,
+    started_at: datetime | None = None,
+    attempts: int = 0,
+    github_username: str | None = "lucia-dev",
+    opening=None,
+) -> Application:
+    """Application with the analysis columns set directly (claim and sweep
+    tests). Uses ``opening`` or creates one; each call gets its own email.
+    Finished statuses get a ``analysis_finished_at`` of 2030-06-01 11:00 UTC."""
+    opening = opening or await create(db_session, recruiter, skills)
+    application = await add_application(
+        db_session,
+        opening.id,
+        email=f"{uuid.uuid4().hex[:12]}@example.com",
+        github_username=github_username,
+        created_at=created_at,
+    )
+    application.analysis_status = status
+    application.analysis_started_at = started_at
+    application.analysis_attempts = attempts
+    # ck_applications_analysis_error_only_when_failed
+    if status == AnalysisStatus.FAILED:
+        application.analysis_error = AnalysisError.NETWORK_ERROR
+    if status in (AnalysisStatus.COMPLETED, AnalysisStatus.FAILED):
+        application.analysis_finished_at = datetime(2030, 6, 1, 11, 0, tzinfo=UTC)
+    await db_session.flush()
+    return application
+
+
 @contextmanager
 def count_statements(session) -> Iterator[list[str]]:
     """Collect every SQL statement sent to the database inside the ``with``."""
@@ -172,6 +214,11 @@ DETAIL_KEYS = {
     "rejection_internal_note",
     "created_at",
     "updated_at",
+    # spec 003 §11.3
+    "analysis_status",
+    "analysis_error",
+    "analysis_finished_at",
+    "verified_profile",
 }
 
 
@@ -194,3 +241,241 @@ def logged(caplog) -> str:
         parts.append(str(record.args))
         parts.append(str(record.exc_text or ""))
     return "\n".join(parts).lower()
+
+
+# Relative to now so the 12-month "recent activity" window never expires (spec 003 §9).
+RECENT_ACTIVITY = datetime.now(UTC).replace(microsecond=0) - timedelta(days=10)
+
+
+def detected(application_id, skill_id, repo="zq-owner/zq-repo", path="req.txt"):
+    """Detected ``SkillEvidence`` row (the CHECK needs provider and urls)."""
+    return SkillEvidence(
+        application_id=application_id,
+        skill_id=skill_id,
+        source=EvidenceSource.DETECTED,
+        provider=CodeHostingProvider.GITHUB,
+        repository_full_name=repo,
+        repository_url=f"https://github.com/{repo}",
+        file_path=path,
+        evidence_url=f"https://github.com/{repo}/blob/main/{path}",
+        last_activity_at=RECENT_ACTIVITY,
+    )
+
+
+# --- run_analysis (shared by the test_analysis_* modules) ---------------------
+
+USERNAME = "zq-lucia-dev"
+T0 = datetime(2030, 6, 1, 12, 0, 0, 123456, tzinfo=UTC)
+PUSHED = datetime(2030, 5, 1, 9, 30, tzinfo=UTC)
+
+
+class HookedReader(FakeGitHubReader):
+    """``FakeGitHubReader`` that awaits ``hook(method, args)`` on every call."""
+
+    def __init__(self, *args, hook=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hook = hook
+
+    async def _respond(self, method, *args):
+        if self.hook is not None:
+            await self.hook(method, args)
+        return await super()._respond(method, *args)
+
+
+def repo(name, *, owner=USERNAME, pushed=PUSHED, branch="main", **extra):
+    return RepositoryInfo(
+        full_name=f"{owner}/{name}",
+        url=f"https://github.com/{owner}/{name}",
+        default_branch=branch,
+        last_activity_at=pushed,
+        is_fork=extra.get("is_fork", False),
+        is_archived=extra.get("is_archived", False),
+        owner=owner,
+    )
+
+
+def blob(path, size=10):
+    return TreeEntry(path=path, is_file=True, size_bytes=size)
+
+
+async def run(claimed_application, reader):
+    await run_analysis(
+        claimed_application["id"],
+        claimed_application["started"],
+        reader,
+        claimed_application["factory"],
+    )
+
+
+async def state(claimed_application):
+    async with claimed_application["factory"]() as session:
+        application = await session.scalar(
+            select(Application)
+            .where(Application.id == claimed_application["id"])
+            .execution_options(populate_existing=True)
+        )
+        return (
+            application.analysis_status,
+            application.analysis_error,
+            application.analysis_finished_at,
+        )
+
+
+async def detected_rows(claimed_application):
+    """(slug, repo, path, url, last_activity) of the detected evidence."""
+    async with claimed_application["factory"]() as session:
+        rows = (
+            await session.execute(
+                select(
+                    Skill.slug,
+                    SkillEvidence.repository_full_name,
+                    SkillEvidence.file_path,
+                    SkillEvidence.evidence_url,
+                    SkillEvidence.last_activity_at,
+                )
+                .join(Skill, Skill.id == SkillEvidence.skill_id)
+                .where(
+                    SkillEvidence.application_id == claimed_application["id"],
+                    SkillEvidence.source == EvidenceSource.DETECTED,
+                )
+            )
+        ).all()
+    return sorted(
+        (tuple(r) for r in rows),
+        key=lambda r: (r[0], r[1], r[2] is not None, r[2] or ""),
+    )
+
+
+async def declared_slugs(claimed_application):
+    async with claimed_application["factory"]() as session:
+        return (
+            await session.scalars(
+                select(Skill.slug)
+                .join(SkillEvidence, Skill.id == SkillEvidence.skill_id)
+                .where(
+                    SkillEvidence.application_id == claimed_application["id"],
+                    SkillEvidence.source == EvidenceSource.DECLARED,
+                )
+            )
+        ).all()
+
+
+async def reclaim(claimed_application, minutes=1):
+    """Put the application back to ``pending`` and claim it again."""
+    async with claimed_application["factory"]() as session:
+        await session.execute(
+            update(Application)
+            .where(Application.id == claimed_application["id"])
+            .values(
+                analysis_status=AnalysisStatus.PENDING,
+                analysis_started_at=None,
+                analysis_finished_at=None,
+                analysis_error=None,
+                analysis_attempts=0,
+            )
+        )
+        started = await applications_repository.claim_for_analysis(
+            session,
+            claimed_application["id"],
+            "created",
+            T0 + timedelta(minutes=minutes),
+        )
+        await session.commit()
+    return {**claimed_application, "started": started}
+
+
+API = repo("api")
+API_TREE = [
+    blob("requirements.txt"),
+    blob("backend/pyproject.toml"),
+    blob("Dockerfile"),
+    TreeEntry(path="backend", is_file=False, size_bytes=None),
+]
+
+
+def api_reader(**kwargs):
+    return HookedReader(
+        responses={
+            ("list_repositories", USERNAME): [API],
+            ("get_languages", API.full_name): {"Python": 80.0, "Dockerfile": 20.0},
+            ("get_tree", API.full_name, "main"): API_TREE,
+            ("get_file", API.full_name, "main", "requirements.txt"): (
+                "fastapi[standard]>=0.1\n"
+            ),
+        },
+        **kwargs,
+    )
+
+
+def api_expected(last=PUSHED):
+    base = "https://github.com/zq-lucia-dev/api"
+    return sorted(
+        [
+            (
+                "docker",
+                API.full_name,
+                "Dockerfile",
+                f"{base}/blob/main/Dockerfile",
+                last,
+            ),
+            (
+                "fastapi",
+                API.full_name,
+                "requirements.txt",
+                f"{base}/blob/main/requirements.txt",
+                last,
+            ),
+            ("python", API.full_name, None, base, last),
+            (
+                "python",
+                API.full_name,
+                "backend/pyproject.toml",
+                f"{base}/blob/main/backend/pyproject.toml",
+                last,
+            ),
+            (
+                "python",
+                API.full_name,
+                "requirements.txt",
+                f"{base}/blob/main/requirements.txt",
+                last,
+            ),
+        ],
+        key=lambda r: (r[0], r[2] is not None, r[2] or ""),
+    )
+
+
+def key(rows):
+    return sorted(rows, key=lambda r: (r[0], r[2] or "", r[1]))
+
+
+EMAIL = "Lucia@Example.com"
+NAME = "Lucía Gómez"
+
+
+@dataclass(frozen=True)
+class OpeningRef:
+    id: uuid.UUID
+    title: str
+
+
+def url(job_opening_id) -> str:
+    return f"/v1/job-openings/{job_opening_id}/applications"
+
+
+def body(**overrides) -> dict:
+    data = {
+        "candidate_name": NAME,
+        "candidate_email": EMAIL,
+        "preferred_language": "es",
+        "github_username": "octocat",
+        "repo_analysis_consent": True,
+    }
+    return data | overrides
+
+
+async def stored(db_session, job_opening_id=None) -> list[Application]:
+    query = select(Application)
+    if job_opening_id is not None:
+        query = query.where(Application.job_opening_id == job_opening_id)
+    return list((await db_session.scalars(query)).all())

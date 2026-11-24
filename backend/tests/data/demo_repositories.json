@@ -1,0 +1,1128 @@
+{
+  "source": "pinned repositories of the demo accounts (C-04)",
+  "captured_at": "2026-11-23",
+  "how_to_regenerate": "With GITHUB_TOKEN, for each demo account (raudev-h, printaniel): pinned repos via GraphQL user.pinnedItems(first: 6, types: REPOSITORY); per repo, REST /languages converted to percentages, /git/trees/<default branch>?recursive=1 filtered to root, first-level and .github/workflows/ paths, and the raw content of the files that select_files_to_read picks. Nothing else is stored.",
+  "repositories": [
+    {
+      "repository": {
+        "full_name": "raudev-h/E-commerce-API",
+        "url": "https://github.com/raudev-h/E-commerce-API",
+        "default_branch": "main",
+        "last_activity_at": "2026-10-11T20:19:30Z",
+        "is_fork": false,
+        "is_archived": false,
+        "owner": "raudev-h"
+      },
+      "languages": {
+        "JavaScript": 54.08,
+        "Python": 45.2,
+        "Mako": 0.36,
+        "CSS": 0.19,
+        "HTML": 0.18
+      },
+      "tree": [
+        {
+          "path": ".gitignore",
+          "is_file": true,
+          "size_bytes": 79
+        },
+        {
+          "path": ".vscode",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": ".vscode/settings.json",
+          "is_file": true,
+          "size_bytes": 147
+        },
+        {
+          "path": "README.md",
+          "is_file": true,
+          "size_bytes": 5508
+        },
+        {
+          "path": "alembic.ini",
+          "is_file": true,
+          "size_bytes": 5023
+        },
+        {
+          "path": "alembic",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "alembic/README",
+          "is_file": true,
+          "size_bytes": 38
+        },
+        {
+          "path": "alembic/env.py",
+          "is_file": true,
+          "size_bytes": 2649
+        },
+        {
+          "path": "alembic/script.py.mako",
+          "is_file": true,
+          "size_bytes": 704
+        },
+        {
+          "path": "alembic/versions",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "core",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "core/__init__.py",
+          "is_file": true,
+          "size_bytes": 81
+        },
+        {
+          "path": "core/config.py",
+          "is_file": true,
+          "size_bytes": 524
+        },
+        {
+          "path": "core/database.py",
+          "is_file": true,
+          "size_bytes": 745
+        },
+        {
+          "path": "core/exceptions.py",
+          "is_file": true,
+          "size_bytes": 178
+        },
+        {
+          "path": "core/security.py",
+          "is_file": true,
+          "size_bytes": 2304
+        },
+        {
+          "path": "frontend",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "frontend/.claude",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "frontend/.env.example",
+          "is_file": true,
+          "size_bytes": 114
+        },
+        {
+          "path": "frontend/index.html",
+          "is_file": true,
+          "size_bytes": 356
+        },
+        {
+          "path": "frontend/package-lock.json",
+          "is_file": true,
+          "size_bytes": 109943
+        },
+        {
+          "path": "frontend/package.json",
+          "is_file": true,
+          "size_bytes": 500
+        },
+        {
+          "path": "frontend/postcss.config.js",
+          "is_file": true,
+          "size_bytes": 80
+        },
+        {
+          "path": "frontend/src",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "frontend/tailwind.config.js",
+          "is_file": true,
+          "size_bytes": 382
+        },
+        {
+          "path": "frontend/vercel.json",
+          "is_file": true,
+          "size_bytes": 72
+        },
+        {
+          "path": "frontend/vite.config.js",
+          "is_file": true,
+          "size_bytes": 133
+        },
+        {
+          "path": "main.py",
+          "is_file": true,
+          "size_bytes": 1371
+        },
+        {
+          "path": "models",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "models/__init__.py",
+          "is_file": true,
+          "size_bytes": 213
+        },
+        {
+          "path": "models/cart.py",
+          "is_file": true,
+          "size_bytes": 772
+        },
+        {
+          "path": "models/cart_item.py",
+          "is_file": true,
+          "size_bytes": 942
+        },
+        {
+          "path": "models/category.py",
+          "is_file": true,
+          "size_bytes": 529
+        },
+        {
+          "path": "models/order.py",
+          "is_file": true,
+          "size_bytes": 1185
+        },
+        {
+          "path": "models/order_item.py",
+          "is_file": true,
+          "size_bytes": 880
+        },
+        {
+          "path": "models/product.py",
+          "is_file": true,
+          "size_bytes": 1172
+        },
+        {
+          "path": "models/user.py",
+          "is_file": true,
+          "size_bytes": 993
+        },
+        {
+          "path": "pytest.ini",
+          "is_file": true,
+          "size_bytes": 74
+        },
+        {
+          "path": "repositories",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "repositories/report_repository.py",
+          "is_file": true,
+          "size_bytes": 2508
+        },
+        {
+          "path": "requirements.txt",
+          "is_file": true,
+          "size_bytes": 1097
+        },
+        {
+          "path": "routers",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "routers/auth.py",
+          "is_file": true,
+          "size_bytes": 1387
+        },
+        {
+          "path": "routers/cart_item.py",
+          "is_file": true,
+          "size_bytes": 1850
+        },
+        {
+          "path": "routers/category.py",
+          "is_file": true,
+          "size_bytes": 1597
+        },
+        {
+          "path": "routers/order.py",
+          "is_file": true,
+          "size_bytes": 1392
+        },
+        {
+          "path": "routers/product.py",
+          "is_file": true,
+          "size_bytes": 1734
+        },
+        {
+          "path": "routers/report.py",
+          "is_file": true,
+          "size_bytes": 1619
+        },
+        {
+          "path": "routers/upload.py",
+          "is_file": true,
+          "size_bytes": 934
+        },
+        {
+          "path": "routers/user.py",
+          "is_file": true,
+          "size_bytes": 1368
+        },
+        {
+          "path": "schemas",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "schemas/__init__.py",
+          "is_file": true,
+          "size_bytes": 590
+        },
+        {
+          "path": "schemas/cart_item.py",
+          "is_file": true,
+          "size_bytes": 629
+        },
+        {
+          "path": "schemas/category.py",
+          "is_file": true,
+          "size_bytes": 548
+        },
+        {
+          "path": "schemas/order.py",
+          "is_file": true,
+          "size_bytes": 394
+        },
+        {
+          "path": "schemas/order_item.py",
+          "is_file": true,
+          "size_bytes": 310
+        },
+        {
+          "path": "schemas/product.py",
+          "is_file": true,
+          "size_bytes": 1004
+        },
+        {
+          "path": "schemas/report.py",
+          "is_file": true,
+          "size_bytes": 1002
+        },
+        {
+          "path": "schemas/token.py",
+          "is_file": true,
+          "size_bytes": 106
+        },
+        {
+          "path": "schemas/user.py",
+          "is_file": true,
+          "size_bytes": 1523
+        },
+        {
+          "path": "services",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "services/cart_item_service.py",
+          "is_file": true,
+          "size_bytes": 4416
+        },
+        {
+          "path": "services/category_service.py",
+          "is_file": true,
+          "size_bytes": 1761
+        },
+        {
+          "path": "services/order_service.py",
+          "is_file": true,
+          "size_bytes": 3762
+        },
+        {
+          "path": "services/product_service.py",
+          "is_file": true,
+          "size_bytes": 2339
+        },
+        {
+          "path": "services/report_service.py",
+          "is_file": true,
+          "size_bytes": 3487
+        },
+        {
+          "path": "services/user_service.py",
+          "is_file": true,
+          "size_bytes": 2343
+        },
+        {
+          "path": "tests",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "tests/__init__.py",
+          "is_file": true,
+          "size_bytes": 0
+        },
+        {
+          "path": "tests/conftest.py",
+          "is_file": true,
+          "size_bytes": 7494
+        },
+        {
+          "path": "tests/test_auth.py",
+          "is_file": true,
+          "size_bytes": 1075
+        },
+        {
+          "path": "tests/test_category.py",
+          "is_file": true,
+          "size_bytes": 2301
+        },
+        {
+          "path": "tests/test_order.py",
+          "is_file": true,
+          "size_bytes": 4504
+        },
+        {
+          "path": "tests/test_product.py",
+          "is_file": true,
+          "size_bytes": 3937
+        },
+        {
+          "path": "tests/test_report.py",
+          "is_file": true,
+          "size_bytes": 8031
+        },
+        {
+          "path": "tests/test_user.py",
+          "is_file": true,
+          "size_bytes": 1679
+        }
+      ],
+      "files": {
+        "requirements.txt": "alembic==1.18.4\nannotated-doc==0.0.4\nannotated-types==0.7.0\nanyio==4.12.1\nargon2-cffi==25.1.0\nargon2-cffi-bindings==25.1.0\nasyncpg==0.31.0\ncertifi==2026.2.25\ncffi==2.0.0\nclick==8.3.1\ncolorama==0.4.6\ndnspython==2.8.0\nemail-validator==2.3.0\nfastapi==0.133.1\nfastapi-cli==0.0.24\nfastapi-cloud-cli==0.14.0\nfastar==0.8.0\ngreenlet==3.3.2\nh11==0.16.0\nhttpcore==1.0.9\nhttptools==0.7.1\nhttpx==0.28.1\nidna==3.11\niniconfig==2.3.0\nitsdangerous==2.2.0\nJinja2==3.1.6\nMako==1.3.10\nmarkdown-it-py==4.0.0\nMarkupSafe==3.0.3\nmdurl==0.1.2\npackaging==26.0\npluggy==1.6.0\npsycopg2-binary==2.9.11\npwdlib==0.3.0\npycparser==3.0\npydantic==2.12.5\npydantic-extra-types==2.11.0\npydantic-settings==2.13.1\npydantic_core==2.41.5\nPygments==2.19.2\nPyJWT==2.12.1\npytest==9.0.2\npytest-asyncio==1.3.0\npython-dotenv==1.2.1\npython-multipart==0.0.22\nPyYAML==6.0.3\nrich==14.3.3\nrich-toolkit==0.19.7\nrignore==0.7.6\nsentry-sdk==2.53.0\nshellingham==1.5.4\nSQLAlchemy==2.0.47\nstarlette==0.52.1\ntyper==0.24.1\ntyping-inspection==0.4.2\ntyping_extensions==4.15.0\nurllib3==2.6.3\nuvicorn==0.41.0\nwatchfiles==1.1.1\nwebsockets==16.0\ncloudinary==1.44.1\n",
+        "frontend/package.json": "{\n  \"name\": \"ecommerce-frontend\",\n  \"private\": true,\n  \"version\": \"0.1.0\",\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"axios\": \"^1.7.2\",\n    \"react\": \"^18.3.1\",\n    \"react-dom\": \"^18.3.1\",\n    \"react-router-dom\": \"^6.23.1\"\n  },\n  \"devDependencies\": {\n    \"@vitejs/plugin-react\": \"^4.3.1\",\n    \"autoprefixer\": \"^10.4.19\",\n    \"postcss\": \"^8.4.38\",\n    \"tailwindcss\": \"^3.4.4\",\n    \"vite\": \"^6.3.5\"\n  }\n}\n"
+      }
+    },
+    {
+      "repository": {
+        "full_name": "raudev-h/links-website",
+        "url": "https://github.com/raudev-h/links-website",
+        "default_branch": "main",
+        "last_activity_at": "2025-08-24T18:04:11Z",
+        "is_fork": false,
+        "is_archived": false,
+        "owner": "raudev-h"
+      },
+      "languages": {
+        "Python": 98.45,
+        "C++": 0.83,
+        "C": 0.22,
+        "JavaScript": 0.16,
+        "PowerShell": 0.08,
+        "Mako": 0.08,
+        "Cython": 0.07,
+        "Jinja": 0.06,
+        "CSS": 0.03,
+        "Assembly": 0.01,
+        "Batchfile": 0.0
+      },
+      "tree": [
+        {
+          "path": ".gitignore",
+          "is_file": true,
+          "size_bytes": 58
+        },
+        {
+          "path": ".idea",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": ".idea/.gitignore",
+          "is_file": true,
+          "size_bytes": 176
+        },
+        {
+          "path": ".idea/inspectionProfiles",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": ".idea/misc.xml",
+          "is_file": true,
+          "size_bytes": 200
+        },
+        {
+          "path": ".idea/modules.xml",
+          "is_file": true,
+          "size_bytes": 274
+        },
+        {
+          "path": ".idea/vcs.xml",
+          "is_file": true,
+          "size_bytes": 167
+        },
+        {
+          "path": ".idea/web_project.iml",
+          "is_file": true,
+          "size_bytes": 400
+        },
+        {
+          "path": "README.md",
+          "is_file": true,
+          "size_bytes": 2863
+        },
+        {
+          "path": "assets",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "assets/favicon.ico",
+          "is_file": true,
+          "size_bytes": 4286
+        },
+        {
+          "path": "assets/fonts.css",
+          "is_file": true,
+          "size_bytes": 0
+        },
+        {
+          "path": "assets/hero.png",
+          "is_file": true,
+          "size_bytes": 2951246
+        },
+        {
+          "path": "assets/logo.png",
+          "is_file": true,
+          "size_bytes": 57561
+        },
+        {
+          "path": "assets/python.png",
+          "is_file": true,
+          "size_bytes": 423583
+        },
+        {
+          "path": "requirements.txt",
+          "is_file": true,
+          "size_bytes": 14
+        },
+        {
+          "path": "rxconfig.py",
+          "is_file": true,
+          "size_bytes": 225
+        },
+        {
+          "path": "venv",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "venv/Include",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "venv/Lib",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "venv/Scripts",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "venv/pyvenv.cfg",
+          "is_file": true,
+          "size_bytes": 458
+        },
+        {
+          "path": "web_project",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "web_project/__init__.py",
+          "is_file": true,
+          "size_bytes": 0
+        },
+        {
+          "path": "web_project/components",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "web_project/styles",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "web_project/views",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "web_project/web_project.py",
+          "is_file": true,
+          "size_bytes": 1065
+        }
+      ],
+      "files": {
+        "requirements.txt": "\nreflex==0.8.6"
+      }
+    },
+    {
+      "repository": {
+        "full_name": "raudev-h/Data-Structure-The-Game",
+        "url": "https://github.com/raudev-h/Data-Structure-The-Game",
+        "default_branch": "main",
+        "last_activity_at": "2026-01-12T13:22:33Z",
+        "is_fork": false,
+        "is_archived": false,
+        "owner": "raudev-h"
+      },
+      "languages": {},
+      "tree": [
+        {
+          "path": ".gitignore",
+          "is_file": true,
+          "size_bytes": 6
+        },
+        {
+          "path": "Guide.md",
+          "is_file": true,
+          "size_bytes": 1125
+        },
+        {
+          "path": "README.md",
+          "is_file": true,
+          "size_bytes": 746
+        },
+        {
+          "path": "graph-dominion",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "graph-dominion/lib",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "graph-dominion/src",
+          "is_file": false,
+          "size_bytes": null
+        }
+      ],
+      "files": {}
+    },
+    {
+      "repository": {
+        "full_name": "raudev-h/Library-System",
+        "url": "https://github.com/raudev-h/Library-System",
+        "default_branch": "main",
+        "last_activity_at": "2026-05-05T03:28:29Z",
+        "is_fork": false,
+        "is_archived": false,
+        "owner": "raudev-h"
+      },
+      "languages": {
+        "JavaScript": 50.78,
+        "Python": 27.07,
+        "CSS": 21.84,
+        "HTML": 0.31
+      },
+      "tree": [
+        {
+          "path": ".gitignore",
+          "is_file": true,
+          "size_bytes": 65
+        },
+        {
+          "path": "CLAUDE.md",
+          "is_file": true,
+          "size_bytes": 5648
+        },
+        {
+          "path": "README.md",
+          "is_file": true,
+          "size_bytes": 7412
+        },
+        {
+          "path": "conftest.py",
+          "is_file": true,
+          "size_bytes": 67
+        },
+        {
+          "path": "exceptions",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "exceptions/__init__.py",
+          "is_file": true,
+          "size_bytes": 81
+        },
+        {
+          "path": "exceptions/exceptions.py",
+          "is_file": true,
+          "size_bytes": 442
+        },
+        {
+          "path": "frontend",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "frontend/.gitignore",
+          "is_file": true,
+          "size_bytes": 253
+        },
+        {
+          "path": "frontend/README.md",
+          "is_file": true,
+          "size_bytes": 1027
+        },
+        {
+          "path": "frontend/eslint.config.js",
+          "is_file": true,
+          "size_bytes": 758
+        },
+        {
+          "path": "frontend/index.html",
+          "is_file": true,
+          "size_bytes": 360
+        },
+        {
+          "path": "frontend/package-lock.json",
+          "is_file": true,
+          "size_bytes": 102099
+        },
+        {
+          "path": "frontend/package.json",
+          "is_file": true,
+          "size_bytes": 663
+        },
+        {
+          "path": "frontend/public",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "frontend/src",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "frontend/vite.config.js",
+          "is_file": true,
+          "size_bytes": 161
+        },
+        {
+          "path": "main.py",
+          "is_file": true,
+          "size_bytes": 1135
+        },
+        {
+          "path": "pytest.ini",
+          "is_file": true,
+          "size_bytes": 25
+        },
+        {
+          "path": "routers",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "routers/author.py",
+          "is_file": true,
+          "size_bytes": 1514
+        },
+        {
+          "path": "routers/book.py",
+          "is_file": true,
+          "size_bytes": 1431
+        },
+        {
+          "path": "routers/loan.py",
+          "is_file": true,
+          "size_bytes": 1295
+        },
+        {
+          "path": "routers/user.py",
+          "is_file": true,
+          "size_bytes": 1497
+        },
+        {
+          "path": "schemas",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "schemas/__init__.py",
+          "is_file": true,
+          "size_bytes": 248
+        },
+        {
+          "path": "schemas/author.py",
+          "is_file": true,
+          "size_bytes": 1257
+        },
+        {
+          "path": "schemas/book.py",
+          "is_file": true,
+          "size_bytes": 1160
+        },
+        {
+          "path": "schemas/loan.py",
+          "is_file": true,
+          "size_bytes": 361
+        },
+        {
+          "path": "schemas/user.py",
+          "is_file": true,
+          "size_bytes": 1390
+        },
+        {
+          "path": "schemas/validators.py",
+          "is_file": true,
+          "size_bytes": 647
+        },
+        {
+          "path": "services",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "services/author_services.py",
+          "is_file": true,
+          "size_bytes": 2421
+        },
+        {
+          "path": "services/book_author_service.py",
+          "is_file": true,
+          "size_bytes": 695
+        },
+        {
+          "path": "services/book_service.py",
+          "is_file": true,
+          "size_bytes": 2589
+        },
+        {
+          "path": "services/loan_service.py",
+          "is_file": true,
+          "size_bytes": 3467
+        },
+        {
+          "path": "services/user_service.py",
+          "is_file": true,
+          "size_bytes": 2083
+        },
+        {
+          "path": "test",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "test/test_loan.py",
+          "is_file": true,
+          "size_bytes": 6046
+        },
+        {
+          "path": "test/test_user.py",
+          "is_file": true,
+          "size_bytes": 1347
+        }
+      ],
+      "files": {
+        "frontend/package.json": "{\n  \"name\": \"frontend\",\n  \"private\": true,\n  \"version\": \"0.0.0\",\n  \"type\": \"module\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"vite build\",\n    \"lint\": \"eslint .\",\n    \"preview\": \"vite preview\"\n  },\n  \"dependencies\": {\n    \"axios\": \"^1.13.6\",\n    \"react\": \"^19.2.4\",\n    \"react-dom\": \"^19.2.4\",\n    \"react-router-dom\": \"^7.13.1\"\n  },\n  \"devDependencies\": {\n    \"@eslint/js\": \"^9.39.4\",\n    \"@types/react\": \"^19.2.14\",\n    \"@types/react-dom\": \"^19.2.3\",\n    \"@vitejs/plugin-react\": \"^6.0.1\",\n    \"eslint\": \"^9.39.4\",\n    \"eslint-plugin-react-hooks\": \"^7.0.1\",\n    \"eslint-plugin-react-refresh\": \"^0.5.2\",\n    \"globals\": \"^17.4.0\",\n    \"vite\": \"^8.0.1\"\n  }\n}\n"
+      }
+    },
+    {
+      "repository": {
+        "full_name": "raudev-h/Proyecto-DPOO",
+        "url": "https://github.com/raudev-h/Proyecto-DPOO",
+        "default_branch": "main",
+        "last_activity_at": "2025-07-19T14:52:16Z",
+        "is_fork": false,
+        "is_archived": false,
+        "owner": "raudev-h"
+      },
+      "languages": {
+        "Java": 100.0
+      },
+      "tree": [
+        {
+          "path": ".classpath",
+          "is_file": true,
+          "size_bytes": 627
+        },
+        {
+          "path": ".gitignore",
+          "is_file": true,
+          "size_bytes": 7
+        },
+        {
+          "path": ".metadata",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": ".metadata/.lock",
+          "is_file": true,
+          "size_bytes": 0
+        },
+        {
+          "path": ".metadata/.log",
+          "is_file": true,
+          "size_bytes": 95292
+        },
+        {
+          "path": ".metadata/.mylyn",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": ".metadata/.plugins",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": ".metadata/version.ini",
+          "is_file": true,
+          "size_bytes": 26
+        },
+        {
+          "path": ".project",
+          "is_file": true,
+          "size_bytes": 675
+        },
+        {
+          "path": ".settings",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": ".settings/org.eclipse.core.resources.prefs",
+          "is_file": true,
+          "size_bytes": 255
+        },
+        {
+          "path": ".settings/org.eclipse.jdt.core.prefs",
+          "is_file": true,
+          "size_bytes": 587
+        },
+        {
+          "path": ".settings/org.jboss.ide.eclipse.as.core.prefs",
+          "is_file": true,
+          "size_bytes": 138
+        },
+        {
+          "path": "README.md",
+          "is_file": true,
+          "size_bytes": 364
+        },
+        {
+          "path": "RemoteSystemsTempFiles",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "RemoteSystemsTempFiles/.project",
+          "is_file": true,
+          "size_bytes": 277
+        },
+        {
+          "path": "docs",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "docs/Diagrama de clases UML.uxf",
+          "is_file": true,
+          "size_bytes": 13797
+        },
+        {
+          "path": "docs/Dudas.txt",
+          "is_file": true,
+          "size_bytes": 196
+        },
+        {
+          "path": "lib",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "lib/JTattoo-1.6.11.jar",
+          "is_file": true,
+          "size_bytes": 1205099
+        },
+        {
+          "path": "lib/flatlaf-demo-3.6.jar",
+          "is_file": true,
+          "size_bytes": 5839046
+        },
+        {
+          "path": "lib/flatlaf-theme-editor-3.6.jar",
+          "is_file": true,
+          "size_bytes": 6835198
+        },
+        {
+          "path": "lib/jcommon-1.0.23.jar",
+          "is_file": true,
+          "size_bytes": 330246
+        },
+        {
+          "path": "lib/jfreechart-1.0.19.jar",
+          "is_file": true,
+          "size_bytes": 1570157
+        },
+        {
+          "path": "src",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "src/auxiliares",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "src/excepciones",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "src/imagenes",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "src/interfaz",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "src/logica",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "src/prueba",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "src/runner",
+          "is_file": false,
+          "size_bytes": null
+        }
+      ],
+      "files": {}
+    },
+    {
+      "repository": {
+        "full_name": "raudev-h/liga-futbol-BD",
+        "url": "https://github.com/raudev-h/liga-futbol-BD",
+        "default_branch": "main",
+        "last_activity_at": "2026-06-14T15:53:04Z",
+        "is_fork": false,
+        "is_archived": false,
+        "owner": "raudev-h"
+      },
+      "languages": {},
+      "tree": [
+        {
+          "path": ".gitignore",
+          "is_file": true,
+          "size_bytes": 4628
+        },
+        {
+          "path": "README.md",
+          "is_file": true,
+          "size_bytes": 49
+        }
+      ],
+      "files": {}
+    },
+    {
+      "repository": {
+        "full_name": "printaniel/restaurante-pedidos-api",
+        "url": "https://github.com/printaniel/restaurante-pedidos-api",
+        "default_branch": "main",
+        "last_activity_at": "2026-08-25T14:52:46Z",
+        "is_fork": false,
+        "is_archived": false,
+        "owner": "printaniel"
+      },
+      "languages": {
+        "Python": 100.0
+      },
+      "tree": [
+        {
+          "path": "DER",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "DER/.$DER_gestion_sucursal.drawio.bkp",
+          "is_file": true,
+          "size_bytes": 12977
+        },
+        {
+          "path": "DER/DER_gestion_sucursal.drawio",
+          "is_file": true,
+          "size_bytes": 16348
+        },
+        {
+          "path": "README.md",
+          "is_file": true,
+          "size_bytes": 7074
+        },
+        {
+          "path": "Restaurante",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "Restaurante/Restaurante",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "Restaurante/db.sqlite3",
+          "is_file": true,
+          "size_bytes": 212992
+        },
+        {
+          "path": "Restaurante/gestion_sucursal",
+          "is_file": false,
+          "size_bytes": null
+        },
+        {
+          "path": "Restaurante/manage.py",
+          "is_file": true,
+          "size_bytes": 667
+        },
+        {
+          "path": "Restaurante/pytest.ini",
+          "is_file": true,
+          "size_bytes": 89
+        },
+        {
+          "path": "Restaurante/requirements.txt",
+          "is_file": true,
+          "size_bytes": 361
+        }
+      ],
+      "files": {
+        "Restaurante/requirements.txt": "asgiref==3.12.1\ncolorama==0.4.6\ncoverage==7.15.4\nDjango==6.1\ndjango-cors-headers==4.9.0\ndjangorestframework==3.18.0\ndjangorestframework_simplejwt==5.5.1\niniconfig==2.3.0\npackaging==26.3\npluggy==1.6.0\npsycopg2-binary==2.9.12\nPygments==2.21.0\nPyJWT==2.13.0\npytest==9.1.1\npytest-cov==7.1.0\npytest-django==4.14.0\npython-decouple==3.8\nsqlparse==0.6.0\ntzdata==2026.3\n"
+      }
+    }
+  ]
+}

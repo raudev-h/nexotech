@@ -88,6 +88,23 @@ class CodeHostingProvider(StrEnum):
     GITHUB = "github"
 
 
+class EvidenceLevel(StrEnum):
+    STRONG = "strong"
+    WEAK = "weak"
+
+
+class OwnershipStatus(StrEnum):
+    VERIFIED = "verified"
+    NOT_VERIFIED = "not_verified"
+
+
+class OwnershipCheckResult(StrEnum):
+    VERIFIED = "verified"
+    CODE_NOT_FOUND = "code_not_found"
+    USER_NOT_FOUND = "user_not_found"
+    UNAVAILABLE = "unavailable"
+
+
 def string_enum(enum_class: type[StrEnum], name: str) -> SAEnum:
     """VARCHAR column restricted by a CHECK constraint named ``ck_<table>_<name>``."""
     return SAEnum(

@@ -238,14 +238,16 @@ export type DeclaredOnlySkill = VerifiedProfileSkill
 export interface SkillEvidence {
   repositoryFullName: string
   repositoryUrl: string
-  filePath: string
+  /** `null` si la prueba es un lenguaje (spec 003 §7). */
+  filePath: string | null
   evidenceUrl: string
 }
 
 export interface DetectedSkillCandidate {
   skill: VerifiedProfileSkill
   evidenceLevel: EvidenceLevel
-  verifiedEvidenceLevel: EvidenceLevel
+  /** `null` mientras la cuenta no esté verificada (CA-F1-03-04). */
+  verifiedEvidenceLevel: EvidenceLevel | null
   repositoryCount: number
   lastActivityAt: string | null
 }

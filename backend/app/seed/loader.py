@@ -8,13 +8,24 @@ import logging
 from collections.abc import Mapping
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Recruiter
-from app.models.enums import RequirementType, SeniorityLevel, WorkMode
+from app.core.security import hash_session_token, new_session_token
+from app.models import Application, Recruiter, SkillEvidence
+from app.models.enums import (
+    AnalysisStatus,
+    ApplicationStage,
+    EvidenceSource,
+    PreferredLanguage,
+    RequirementType,
+    SeniorityLevel,
+    WorkMode,
+)
+from app.repositories import applications as applications_repository
 from app.repositories import job_openings as job_openings_repository
 from app.repositories import skills as skills_repository
+from app.schemas.applications import GitHubUsername
 from app.schemas.auth import RecruiterAccount
 from app.schemas.job_openings import JobOpeningCreate, RequirementIn
 from app.schemas.skills import SkillCatalogSeed, SkillSeed
@@ -114,3 +125,116 @@ async def seed_demo_job_opening(
     job_opening = await job_openings_service.create(session, data, recruiter)
     await job_openings_service.publish(session, str(job_opening.id))
     return True
+
+
+SEED_DEMO_GITHUB_USERNAME = "SEED_DEMO_GITHUB_USERNAME"
+SEED_FRONTEND_URL = "SEED_FRONTEND_URL"
+DEFAULT_FRONTEND_URL = "https://nexotech-3ii.pages.dev"
+_github_username_adapter = TypeAdapter(GitHubUsername)
+
+# Synthetic candidates (spec 003 §13.2; RNF-BE-31): invented names, reserved
+# example domains, distinct declared skills. Nothing of third parties.
+# The account candidate declares Docker: the demo repos have no proof of it,
+# so it shows in declared_only_skills (spec 003 CA-F1-02-11).
+DEMO_ACCOUNT_CANDIDATE = ("Demo Cuenta", "demo.cuenta@example.com", ("docker",))
+DEMO_DECLARED_CANDIDATES = (
+    ("Demo Alba", "demo.alba@example.com", ("python", "fastapi", "postgresql")),
+    ("Demo Bruno", "demo.bruno@example.org", ("javascript", "react", "docker")),
+    ("Demo Carla", "demo.carla@example.net", ("java", "spring-boot", "mysql")),
+)
+
+
+async def seed_demo_applications(
+    session: AsyncSession, environ: Mapping[str, str]
+) -> int:
+    """Demo applications on the demo opening (spec 003 §13.2).
+
+    Created in ``pending`` (the production sweep analyses them, §6.2) and never
+    verified. Prints one tracking link per new application with ``print()``: the
+    token must not go through logging. Returns how many were created.
+    """
+    raw_username = (environ.get(SEED_DEMO_GITHUB_USERNAME) or "").strip()
+    username = ""
+    if raw_username:
+        try:
+            username = _github_username_adapter.validate_python(raw_username) or ""
+        except ValidationError:
+            # Never log the value, only the variable name.
+            logger.warning(
+                "%s is not a valid GitHub username: treated as unset",
+                SEED_DEMO_GITHUB_USERNAME,
+            )
+    frontend_url = (environ.get(SEED_FRONTEND_URL) or "").strip().rstrip(
+        "/"
+    ) or DEFAULT_FRONTEND_URL
+    job_opening_id = await job_openings_repository.get_id_by_title(
+        session, DEMO_JOB_OPENING_TITLE
+    )
+    if job_opening_id is None:
+        logger.warning("No demo job opening: the demo applications were not created")
+        return 0
+    if not username and not raw_username:
+        logger.warning(
+            "%s is not set: only the applications with declared skills were created",
+            SEED_DEMO_GITHUB_USERNAME,
+        )
+
+    slugs = {
+        slug
+        for *_, skill_slugs in (*DEMO_DECLARED_CANDIDATES, DEMO_ACCOUNT_CANDIDATE)
+        for slug in skill_slugs
+    }
+    skills = await skills_repository.get_by_slugs(session, slugs)
+    candidates: list[tuple[str, str, str | None, tuple[str, ...]]] = [
+        (name, email, None, skill_slugs)
+        for name, email, skill_slugs in DEMO_DECLARED_CANDIDATES
+    ]
+    if username:
+        name, email, skill_slugs = DEMO_ACCOUNT_CANDIDATE
+        candidates.append((name, email, username, skill_slugs))
+
+    present = await applications_repository.existing_emails(
+        session, job_opening_id, [email for _, email, _, _ in candidates]
+    )
+    tokens: list[str] = []
+    skipped = 0
+    for name, email, github_username, skill_slugs in candidates:
+        if email in present:
+            skipped += 1
+            continue
+        token = new_session_token()
+        await applications_repository.add(
+            session,
+            Application(
+                job_opening_id=job_opening_id,
+                candidate_name=name,
+                candidate_email=email,
+                github_username=github_username,
+                repo_analysis_consent=github_username is not None,
+                preferred_language=PreferredLanguage.ES,
+                stage=ApplicationStage.RECEIVED,
+                tracking_token_hash=hash_session_token(token),
+                analysis_status=(
+                    AnalysisStatus.NOT_APPLICABLE
+                    if github_username is None
+                    else AnalysisStatus.PENDING
+                ),
+                skill_evidence=[
+                    SkillEvidence(
+                        skill_id=skills[slug].id, source=EvidenceSource.DECLARED
+                    )
+                    for slug in skill_slugs
+                ],
+            ),
+        )
+        tokens.append(token)
+    await session.commit()
+    if skipped:
+        logger.warning(
+            "%d demo applications already existed: their tracking links cannot "
+            "be recovered",
+            skipped,
+        )
+    for token in tokens:
+        print(f"{frontend_url}/tracking#{token}")
+    return len(tokens)

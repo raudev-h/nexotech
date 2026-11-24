@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -10,15 +11,33 @@ from app.core.exceptions import register_exception_handlers
 from app.core.openapi import install_openapi
 from app.core.timing import ServerTimingMiddleware
 from app.cors import configure_cors_from_env
-from app.db.session import dispose_engine
+from app.db.session import dispose_engine, get_sessionmaker
 from app.integrations.code_hosts import close_http_client
+from app.services import analysis as analysis_service
+from app.services import analysis_launcher, analysis_settings
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    yield
-    await close_http_client()
-    await dispose_engine()
+    # An invalid analysis setting aborts startup (spec 003 §10.1, plan P-07).
+    analysis_settings.validate_analysis_settings()
+    launcher = analysis_launcher.get_analysis_launcher()
+    sweep_task = asyncio.create_task(
+        analysis_service.run_sweep_loop(get_sessionmaker(), launcher)
+    )
+    try:
+        yield
+    finally:
+        try:
+            # Order matters: stop the loop first so nothing launches after the drain.
+            sweep_task.cancel()
+            await asyncio.gather(sweep_task, return_exceptions=True)
+            await launcher.shutdown()
+        finally:
+            try:
+                await close_http_client()
+            finally:
+                await dispose_engine()
 
 
 app = FastAPI(title="NEXOTECH API", lifespan=lifespan)

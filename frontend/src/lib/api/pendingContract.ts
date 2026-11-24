@@ -2,8 +2,8 @@ import type { components } from './types.gen'
 
 /**
  * Esquemas que el frontend ya usa pero que el `/openapi.json` del backend
- * todavía no expone: el perfil verificado y la verificación de propiedad de la
- * spec 003 (§11, v0.4) y el encaje de la spec 004 (§8).
+ * todavía no expone: el encaje de la spec 004 (§8). Los de la spec 003 ya los
+ * publica el backend y aquí solo se renombran.
  *
  * Se escriben a mano, en `snake_case`, tal como los define la spec, y se
  * mezclan con `types.gen.ts` en `wire.ts`. No es un contrato simulado
@@ -19,66 +19,25 @@ type Generated = components['schemas']
 
 // ---------------------------------------------------------------------------
 // 003 · Perfil verificado (spec 003 §11)
+//
+// El backend ya publica estos esquemas: son alias de `types.gen.ts` con los
+// nombres que usa el frontend, para no tocar a quien los importa.
 // ---------------------------------------------------------------------------
 
-export type AnalysisStatus = 'pending' | 'running' | 'completed' | 'failed' | 'not_applicable'
-export type AnalysisError = 'no_public_repos' | 'rate_limited' | 'network_error' | 'unexpected_error'
-export type OwnershipStatus = 'verified' | 'not_verified'
-export type OwnershipCheckResult = 'verified' | 'code_not_found' | 'user_not_found' | 'unavailable'
-export type EvidenceLevel = 'strong' | 'weak'
-
-export interface VerifiedProfileSkillRef {
-  slug: string
-  name: string
-  category: Generated['SkillCategory']
-}
-
-/** §11.1: sin `provider` desde la v0.4. */
-export interface SkillEvidence {
-  repository_full_name: string
-  repository_url: string
-  file_path: string
-  evidence_url: string
-}
-
-export interface DetectedSkillCandidate {
-  skill: VerifiedProfileSkillRef
-  evidence_level: EvidenceLevel
-  verified_evidence_level: EvidenceLevel
-  repository_count: number
-  last_activity_at: string | null
-}
-
-export interface DetectedSkillRecruiter extends DetectedSkillCandidate {
-  evidence: SkillEvidence[]
-}
-
-/** §11.2: el candidato no recibe usuario ni fecha de verificación. */
-export interface VerifiedProfileAccountCandidate {
-  ownership_status: OwnershipStatus
-}
-
-export interface VerifiedProfileAccountRecruiter extends VerifiedProfileAccountCandidate {
-  username: string
-  ownership_verified_at: string | null
-}
-
-/** Siempre con esta forma, nunca `null` (H-21). Sin cuenta: `account: null`. */
-export interface VerifiedProfileCandidate {
-  account: VerifiedProfileAccountCandidate | null
-  detected_skills: DetectedSkillCandidate[]
-  declared_only_skills: VerifiedProfileSkillRef[]
-}
-
-export interface VerifiedProfileRecruiter {
-  account: VerifiedProfileAccountRecruiter | null
-  detected_skills: DetectedSkillRecruiter[]
-  declared_only_skills: VerifiedProfileSkillRef[]
-}
-
-export interface OwnershipCheck {
-  result: OwnershipCheckResult
-}
+export type AnalysisStatus = Generated['AnalysisStatus']
+export type AnalysisError = Generated['AnalysisError']
+export type OwnershipStatus = Generated['OwnershipStatus']
+export type OwnershipCheckResult = Generated['OwnershipCheckResult']
+export type EvidenceLevel = Generated['EvidenceLevel']
+export type VerifiedProfileSkillRef = Generated['ProfileSkill']
+export type SkillEvidence = Generated['EvidenceItem']
+export type DetectedSkillCandidate = Generated['CandidateDetectedSkill']
+export type DetectedSkillRecruiter = Generated['RecruiterDetectedSkill']
+export type VerifiedProfileAccountCandidate = Generated['CandidateAccount']
+export type VerifiedProfileAccountRecruiter = Generated['RecruiterAccount']
+export type VerifiedProfileCandidate = Generated['CandidateVerifiedProfile']
+export type VerifiedProfileRecruiter = Generated['RecruiterVerifiedProfile']
+export type OwnershipCheck = Generated['OwnershipCheck']
 
 // ---------------------------------------------------------------------------
 // 004 · Matching explicable (spec 004 §8)
@@ -113,40 +72,25 @@ export interface ApplicationFit {
 }
 
 // ---------------------------------------------------------------------------
-// Campos que 003 y 004 añaden a los esquemas de 002 (spec 003 §11.3)
+// Campos que 004 añade a los esquemas de postulación (spec 004 §8)
 //
-// Opcionales a propósito: el backend real todavía responde con la forma de
-// 002, sin ellos. `wire.ts` les da un valor por defecto; si se leyeran como
-// obligatorios, un `analysis_status` ausente tumba el listado del panel.
+// Opcionales a propósito: el backend todavía no los publica. `wire.ts` les da
+// un valor por defecto.
 // ---------------------------------------------------------------------------
 
-export type ApplicationCreated = Generated['ApplicationCreated'] & {
-  ownership_challenge_code?: string | null
-}
+export type ApplicationCreated = Generated['ApplicationCreated']
 
-export type ApplicationTracking = Generated['ApplicationTracking'] & {
-  analysis_status?: AnalysisStatus
-  analysis_error?: AnalysisError | null
-  ownership_challenge_code?: string | null
-  verified_profile?: VerifiedProfileCandidate
-}
+export type ApplicationTracking = Generated['ApplicationTracking']
 
 /** §11.4: el seguimiento más el resultado; `null` si no se llamó a GitHub. */
-export type OwnershipVerificationResponse = ApplicationTracking & {
-  ownership_check: OwnershipCheck | null
-}
+export type OwnershipVerificationResponse = Generated['OwnershipVerification']
 
 export type ApplicationSummary = Generated['ApplicationSummary'] & {
-  analysis_status?: AnalysisStatus
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
 }
 
 export type ApplicationDetail = Generated['ApplicationDetail'] & {
-  analysis_status?: AnalysisStatus
-  analysis_error?: AnalysisError | null
-  analysis_finished_at?: string | null
-  verified_profile?: VerifiedProfileRecruiter
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
   fit?: ApplicationFit | null

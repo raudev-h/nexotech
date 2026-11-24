@@ -240,6 +240,48 @@ describe('VerifiedProfileView · reclutador (T-FE-40)', () => {
     }
   })
 
+  it('con la cuenta sin verificar el nivel verificado llega null y se pinta sin evidencia (CA-F1-03-04)', () => {
+    const profile = fromWireVerifiedProfileRecruiter({
+      ...PANEL_PROFILE,
+      account: { username: 'laura-dev', ownership_status: 'not_verified', ownership_verified_at: null },
+      detected_skills: PANEL_PROFILE.detected_skills.map((skill) => ({
+        ...skill,
+        verified_evidence_level: null,
+      })),
+    })
+    renderRecruiter('es', profile)
+
+    const python = within(cardOf('Python'))
+    expect(python.getByText(translate('es', 'verifiedProfile.evidenceLevel.strong'))).toBeInTheDocument()
+    expect(python.getByText(translate('es', 'verifiedProfile.noEvidence'))).toBeInTheDocument()
+    expect(python.getByText(translate('es', 'verifiedProfile.dependsOnUnverified'))).toBeInTheDocument()
+    expect(screen.getAllByText(translate('es', 'verifiedProfile.dependsOnUnverified'))).toHaveLength(3)
+  })
+
+  it('una prueba de lenguaje llega sin file_path y se pinta solo con el repo', () => {
+    const profile = fromWireVerifiedProfileRecruiter({
+      ...PANEL_PROFILE,
+      detected_skills: [
+        {
+          ...PANEL_PROFILE.detected_skills[0],
+          evidence: [
+            {
+              repository_full_name: 'laura-dev/api',
+              repository_url: 'https://github.com/laura-dev/api',
+              file_path: null,
+              evidence_url: 'https://github.com/laura-dev/api',
+            },
+          ],
+        },
+      ],
+    })
+    renderRecruiter('es', profile)
+
+    expect(within(cardOf('Python')).getByRole('link', { name: /laura-dev\/api/ })).toHaveTextContent(
+      /^laura-dev\/api$/,
+    )
+  })
+
   it('muestra el número de repos y la última actividad con el idioma activo (CA-F1-04-01)', () => {
     renderRecruiter()
 
