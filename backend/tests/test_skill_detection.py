@@ -1,16 +1,23 @@
 """Pure skill-detection logic (plan 003 P-02, spec 003 §7). No network, no database."""
 
+import dataclasses
+import random
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.core.ports import RepositoryInfo, TreeEntry
 from app.services.skill_detection import (
+    CatalogSkill,
+    DetectedEvidence,
+    RepositoryContent,
+    detect_skills,
     normalize_package,
     parse_compose_images,
     parse_package_json,
     parse_pyproject,
     parse_requirements,
+    path_matches_alias,
     select_files_to_read,
     select_repositories,
 )
@@ -912,3 +919,598 @@ def test_parse_pyproject_drops_empty_poetry_key():
     # spec 003 §7.3 (decision: empty normalized names are dropped)
     text = '[tool.poetry.dependencies]\n"" = "1"\nflask = "1"\n'
     assert parse_pyproject(text) == {"flask"}
+
+
+# --- path_matches_alias: spec 003 §7.3 (T-BE-01.05) ---
+
+
+@pytest.mark.parametrize(
+    ("path", "alias", "expected"),
+    [
+        # Form `nombre`: last segment, case-insensitive.
+        ("Dockerfile", "dockerfile", True),  # CA-F1-02-03
+        ("backend/Dockerfile", "dockerfile", True),  # CA-F1-02-05
+        ("backend/DOCKERFILE", "dockerfile", True),
+        ("backend/Dockerfile.dev", "dockerfile", False),
+        ("backend/Dockerfile/readme", "dockerfile", False),
+        ("MyDockerfile", "dockerfile", False),
+        ("docker-compose.yml", "docker-compose.yml", True),
+        ("docker-compose.yml", "docker", False),
+        # An alias that is also a package token is a `nombre` too (§7.3).
+        ("fastapi", "fastapi", True),
+        ("fastapi.py", "fastapi", False),
+        # Form `*.ext`: extension, case-insensitive.
+        ("App.csproj", "*.csproj", True),
+        ("src/App.csproj", "*.csproj", True),
+        ("src/App.CSPROJ", "*.csproj", True),
+        ("src/app.csproj.bak", "*.csproj", False),
+        ("src/csproj", "*.csproj", False),
+        ("src/appcsproj", "*.csproj", False),
+        ("a.tar.py", "*.py", True),
+        ("script.pyc", "*.py", False),
+        # Form `carpeta/`: any file under it counted from the root.
+        ("src/main.py", "src/", True),
+        ("SRC/main.py", "src/", True),
+        ("src/main.py", "SRC/", True),
+        ("srcx/main.py", "src/", False),
+        ("xsrc/main.py", "src/", False),
+        ("x/src/main.py", "src/", False),
+        ("src", "src/", False),
+        (".github/workflows/ci.yml", ".github/workflows/", True),
+        (".GitHub/Workflows/CI.yml", ".github/workflows/", True),
+        (".github/workflows/ci/x.yml", ".github/workflows/", False),
+        (".github/ci.yml", ".github/workflows/", False),
+        (".github/workflowsx/ci.yml", ".github/workflows/", False),
+        # Only root or first-level paths, plus `.github/workflows/`.
+        ("a/b/Dockerfile", "dockerfile", False),
+        ("a/b/App.csproj", "*.csproj", False),
+        ("src/app/main.py", "src/", False),
+        (".github/workflows/ci.yml", "ci.yml", True),
+        (".github/other/ci.yml", "ci.yml", False),
+        ("a/b/ci.yml", "ci.yml", False),
+    ],
+)
+def test_path_matches_alias_table(path, alias, expected):
+    # CA-F1-02-03, CA-F1-02-05, spec 003 §7.3
+    assert path_matches_alias(path, alias) is expected
+
+
+# --- detect_skills: spec 003 §7.2 to §7.5 (T-BE-01.06) ---
+# CatalogSkill, RepositoryContent and DetectedEvidence live in skill_detection.py.
+
+
+def tentry(path, size=10):
+    return TreeEntry(path=path, is_file=True, size_bytes=size)
+
+
+def tdir(path):
+    return TreeEntry(path=path, is_file=False, size_bytes=None)
+
+
+def content(name="r", *, languages=None, tree=(), files=None, days=0, **repo_kwargs):
+    info = repo(name, days=days)
+    if repo_kwargs:
+        info = dataclasses.replace(info, **repo_kwargs)
+    return RepositoryContent(
+        repository=info,
+        languages=languages or {},
+        tree=tuple(tree),
+        files=files or {},
+    )
+
+
+def cat(**skills):
+    """cat(python=["python"]) -> [CatalogSkill("python", ("python",))]."""
+    return [CatalogSkill(slug, tuple(aliases)) for slug, aliases in skills.items()]
+
+
+def detect(repos, catalog, share=10):
+    return detect_skills(repos, catalog, share)
+
+
+def triples(result):
+    return [(e.skill_slug, e.repository_full_name, e.file_path) for e in result]
+
+
+def test_detect_skills_language_at_threshold_gives_evidence_without_path():
+    # CA-F1-02-01, spec 003 §7.2, §7.4
+    r = content(languages={"Python": 10.0}, days=3)
+    result = detect([r], cat(python=["python"]))
+    assert result == [
+        DetectedEvidence(
+            skill_slug="python",
+            repository_full_name="ana/r",
+            repository_url="https://github.com/ana/r",
+            file_path=None,
+            evidence_url="https://github.com/ana/r",
+            last_activity_at=r.repository.last_activity_at,
+        )
+    ]
+
+
+def test_detect_skills_language_below_threshold_gives_nothing():
+    # CA-F1-02-01, spec 003 §7.2
+    r = content(languages={"Python": 9.99, "Shell": 0.0})
+    assert detect([r], cat(python=["python"], linux=["shell"])) == []
+
+
+def test_detect_skills_language_threshold_is_the_parameter():
+    # CA-F1-02-01, spec 003 §7.2 (EVIDENCE_LANGUAGE_MIN_SHARE)
+    r = content(languages={"Python": 9.99})
+    assert triples(detect([r], cat(python=["python"]), share=5)) == [
+        ("python", "ana/r", None)
+    ]
+    r = content(languages={"Python": 40.0})
+    assert detect([r], cat(python=["python"]), share=41) == []
+
+
+def test_detect_skills_language_name_is_lowercased_and_exact():
+    # CA-F1-02-04, spec 003 §7.2, §7.3
+    r = content(languages={"C#": 50.0, "JavaScript": 40.0, "TypeScript": 10.0})
+    catalog = cat(csharp=["c#"], java=["java"], js=["javascript"], ts=["type"])
+    assert triples(detect([r], catalog)) == [
+        ("csharp", "ana/r", None),
+        ("js", "ana/r", None),
+    ]
+
+
+@pytest.mark.parametrize("name", ["Dockerfile", "dockerfile", "DOCKERFILE"])
+def test_detect_skills_dockerfile_language_does_not_count(name):
+    # spec 003 §7.2: Docker is detected by the file, not as a language
+    r = content(languages={name: 60.0})
+    assert detect([r], cat(docker=["dockerfile"])) == []
+
+
+def test_detect_skills_dockerfile_in_tree_still_gives_docker_when_language_reported():
+    # spec 003 §7.2, §7.3
+    r = content(languages={"Dockerfile": 60.0}, tree=[tentry("Dockerfile")])
+    result = detect([r], cat(docker=["dockerfile"]))
+    assert triples(result) == [("docker", "ana/r", "Dockerfile")]
+
+
+def test_detect_skills_tree_name_alias_gives_evidence_with_path():
+    # CA-F1-02-03, spec 003 §7.3, §7.4
+    r = content(tree=[tentry("backend/Dockerfile"), tentry("README.md")])
+    result = detect([r], cat(docker=["dockerfile"]))
+    assert triples(result) == [("docker", "ana/r", "backend/Dockerfile")]
+    assert (
+        result[0].evidence_url
+        == "https://github.com/ana/r/blob/main/backend/Dockerfile"
+    )
+    assert result[0].repository_url == "https://github.com/ana/r"
+    assert result[0].last_activity_at == r.repository.last_activity_at
+
+
+def test_detect_skills_tree_extension_alias():
+    # CA-F1-02-03, spec 003 §7.3
+    r = content(tree=[tentry("src/App.CSPROJ"), tentry("src/app.csproj.bak")])
+    assert triples(detect([r], cat(dotnet=["*.csproj"]))) == [
+        ("dotnet", "ana/r", "src/App.CSPROJ")
+    ]
+
+
+def test_detect_skills_tree_folder_alias_one_evidence_per_file():
+    # CA-F1-02-03, spec 003 §7.3
+    r = content(
+        tree=[
+            tentry(".github/workflows/ci.yml"),
+            tentry(".github/workflows/cd.yml"),
+            tentry(".github/README.md"),
+        ]
+    )
+    result = detect([r], cat(actions=[".github/workflows/"]))
+    assert triples(result) == [
+        ("actions", "ana/r", ".github/workflows/cd.yml"),
+        ("actions", "ana/r", ".github/workflows/ci.yml"),
+    ]
+
+
+def test_detect_skills_tree_folders_and_deep_paths_are_ignored():
+    # CA-F1-02-05, spec 003 §7.2, §7.3
+    r = content(tree=[tdir("Dockerfile"), tentry("a/b/Dockerfile"), tdir("src")])
+    assert detect([r], cat(docker=["dockerfile"], src=["src/"])) == []
+
+
+def test_detect_skills_tree_name_is_exact_not_substring():
+    # CA-F1-02-05, spec 003 §7.3
+    r = content(tree=[tentry("Dockerfile.dev"), tentry("docker-compose.yml")])
+    assert detect([r], cat(docker=["dockerfile"])) == []
+
+
+def test_detect_skills_alias_that_is_a_package_token_matches_a_file_with_that_name():
+    # spec 003 §7.3: `fastapi` is also a `nombre` alias
+    r = content(tree=[tentry("FastAPI")])
+    assert triples(detect([r], cat(fastapi=["fastapi"]))) == [
+        ("fastapi", "ana/r", "FastAPI")
+    ]
+
+
+def test_detect_skills_requirements_packages_match_aliases_exactly():
+    # CA-F1-02-02, CA-F1-02-05, spec 003 §7.3
+    text = "  FastAPI[standard]>=0.1  \nexpress-validator==1\nsqlalchemy_utils\n# django\n-r x.txt\n"
+    r = content(files={"requirements.txt": text})
+    catalog = cat(
+        fastapi=["fastapi"],
+        express=["express"],
+        sqlalchemy=["sqlalchemy"],
+        django=["django"],
+    )
+    assert triples(detect([r], catalog)) == [("fastapi", "ana/r", "requirements.txt")]
+
+
+def test_detect_skills_requirements_in_subfolder_and_any_case_name():
+    # spec 003 §7.2: names compared case-insensitively
+    r = content(files={"backend/Requirements.TXT": "fastapi\n"})
+    result = detect([r], cat(fastapi=["fastapi"]))
+    assert triples(result) == [("fastapi", "ana/r", "backend/Requirements.TXT")]
+
+
+def test_detect_skills_pyproject_packages():
+    # CA-F1-02-02, spec 003 §7.2
+    text = '[project]\ndependencies = ["fastapi>=0.1", "sqlalchemy"]\n'
+    r = content(files={"pyproject.toml": text})
+    result = detect([r], cat(fastapi=["fastapi"], sqlalchemy=["sqlalchemy"]))
+    assert triples(result) == [
+        ("fastapi", "ana/r", "pyproject.toml"),
+        ("sqlalchemy", "ana/r", "pyproject.toml"),
+    ]
+
+
+def test_detect_skills_package_json_dependencies():
+    # CA-F1-02-02, CA-F1-02-05, spec 003 §7.2
+    text = '{"dependencies": {"react": "1"}, "devDependencies": {"express-validator": "1"}}'
+    r = content(files={"frontend/package.json": text})
+    result = detect([r], cat(react=["react"], express=["express"]))
+    assert triples(result) == [("react", "ana/r", "frontend/package.json")]
+
+
+@pytest.mark.parametrize(
+    "name", ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"]
+)
+def test_detect_skills_compose_images(name):
+    # CA-F1-02-04, spec 003 §7.2, §7.3
+    text = "services:\n  db:\n    image: docker.io/library/postgres:17\n  c:\n    image: postgres-exporter\n"
+    r = content(files={name: text})
+    result = detect([r], cat(postgresql=["postgres"]))
+    assert triples(result) == [("postgresql", "ana/r", name)]
+
+
+def test_detect_skills_uninterpretable_file_is_skipped_and_others_continue():
+    # CA-F1-02-07, spec 003 §7.3
+    r = content(
+        files={
+            "package.json": "{not json",
+            "pyproject.toml": "[project\n",
+            "requirements.txt": "fastapi\n",
+            "backend/package.json": "",
+            "web/package.json": "[]",
+        }
+    )
+    result = detect([r], cat(fastapi=["fastapi"], react=["react"]))
+    assert triples(result) == [("fastapi", "ana/r", "requirements.txt")]
+
+
+def test_detect_skills_empty_inputs_give_empty_list():
+    # falsy values: empty repos, tree, files, languages and catalog
+    assert detect([], cat(python=["python"])) == []
+    assert detect([content()], cat(python=["python"])) == []
+    assert (
+        detect([content(languages={"Python": 90.0}, tree=[tentry("a.py")])], []) == []
+    )
+    assert detect([content(files={"requirements.txt": ""})], cat(x=["x"])) == []
+
+
+def test_detect_skills_files_not_in_the_closed_set_are_not_read():
+    # spec 003 §7.2
+    r = content(files={"README.md": "image: postgres\n", "notes.txt": "fastapi\n"})
+    assert detect([r], cat(postgres=["postgres"], fastapi=["fastapi"])) == []
+
+
+def test_detect_skills_tokens_outside_catalog_are_ignored():
+    # CA-F1-02-05, spec 003 §7.3
+    r = content(languages={"Python": 90.0}, files={"requirements.txt": "left-pad\n"})
+    assert detect([r], cat(rust=["rust"])) == []
+
+
+# Links to the file: spec 003 §7.4, CA-F1-02-09
+
+
+def test_detect_skills_evidence_url_encodes_path_segments_and_keeps_slashes():
+    # CA-F1-02-09
+    r = content(tree=[tentry("my dir/App.csproj")], default_branch="feature/x")
+    result = detect([r], cat(dotnet=["*.csproj"]))
+    assert result[0].evidence_url == (
+        "https://github.com/ana/r/blob/feature/x/my%20dir/App.csproj"
+    )
+    assert result[0].file_path == "my dir/App.csproj"
+
+
+def test_detect_skills_evidence_url_encodes_special_characters_per_segment():
+    # CA-F1-02-09
+    r = content(tree=[tentry("a#b?/c%d ñ.csproj")], default_branch="rel#1/v 2")
+    result = detect([r], cat(dotnet=["*.csproj"]))
+    assert result[0].evidence_url == (
+        "https://github.com/ana/r/blob/rel%231/v%202/a%23b%3F/c%25d%20%C3%B1.csproj"
+    )
+
+
+def test_detect_skills_evidence_url_for_a_read_file_uses_its_path():
+    # CA-F1-02-09
+    r = content(
+        files={"my dir/package.json": '{"dependencies": {"react": "1"}}'},
+        default_branch="feature/x",
+    )
+    result = detect([r], cat(react=["react"]))
+    assert result[0].evidence_url == (
+        "https://github.com/ana/r/blob/feature/x/my%20dir/package.json"
+    )
+
+
+def test_detect_skills_language_evidence_url_is_the_repository():
+    # CA-F1-02-01, spec 003 §7.4
+    r = content(languages={"Python": 50.0}, default_branch="feature/x")
+    assert (
+        detect([r], cat(python=["python"]))[0].evidence_url
+        == "https://github.com/ana/r"
+    )
+
+
+# Duplicates: spec 003 §7.4
+
+
+def test_detect_skills_several_aliases_of_one_skill_on_one_file_give_one_evidence():
+    # spec 003 §7.4
+    r = content(
+        tree=[tentry("package.json")],
+        files={"package.json": '{"dependencies": {"react": "1"}}'},
+    )
+    result = detect([r], cat(react=["package.json", "*.json", "react", "react"]))
+    assert triples(result) == [("react", "ana/r", "package.json")]
+
+
+def test_detect_skills_repeated_tree_entry_and_repeated_package_give_one_evidence():
+    # spec 003 §7.4
+    r = content(
+        tree=[tentry("Dockerfile"), tentry("Dockerfile")],
+        files={"requirements.txt": "fastapi\nfastapi==1\nFastAPI\n"},
+    )
+    result = detect([r], cat(docker=["dockerfile"], fastapi=["fastapi"]))
+    assert triples(result) == [
+        ("docker", "ana/r", "Dockerfile"),
+        ("fastapi", "ana/r", "requirements.txt"),
+    ]
+
+
+def test_detect_skills_same_skill_in_different_files_or_language_gives_several_evidences():
+    # spec 003 §7.4: the unit is (skill, repo, file_path)
+    r = content(
+        languages={"Python": 50.0},
+        files={"requirements.txt": "fastapi\n", "back/requirements.txt": "fastapi\n"},
+    )
+    result = detect([r], cat(fastapi=["fastapi", "python"]))
+    assert triples(result) == [
+        ("fastapi", "ana/r", None),
+        ("fastapi", "ana/r", "back/requirements.txt"),
+        ("fastapi", "ana/r", "requirements.txt"),
+    ]
+
+
+# Column sizes: spec 003 §7.4 (255 / 500 / 500 / 1000)
+
+
+def test_detect_skills_full_name_over_255_is_skipped_at_255_kept():
+    # CA-F1-02-08, spec 003 §7.4
+    ok = "a/" + "r" * 253
+    long = "a/" + "r" * 254
+    repos = [
+        content(
+            languages={"Python": 50.0}, full_name=ok, url="https://github.com/x/ok"
+        ),
+        content(
+            languages={"Python": 50.0}, full_name=long, url="https://github.com/x/long"
+        ),
+    ]
+    assert len(ok) == 255
+    assert triples(detect(repos, cat(python=["python"]))) == [("python", ok, None)]
+
+
+def test_detect_skills_repository_url_over_500_is_skipped_at_500_kept():
+    # CA-F1-02-08, spec 003 §7.4
+    base = "https://github.com/ana/"
+    ok = content("ok", languages={"Python": 50.0}, url=base + "u" * (500 - len(base)))
+    long = content(
+        "long", languages={"Python": 50.0}, url=base + "u" * (501 - len(base))
+    )
+    result = detect([ok, long], cat(python=["python"]))
+    assert triples(result) == [("python", "ana/ok", None)]
+
+
+def test_detect_skills_file_path_over_500_is_skipped_others_of_same_repo_continue():
+    # CA-F1-02-08, spec 003 §7.4
+    ok = "a" * 493 + ".csproj"
+    long = "a" * 494 + ".csproj"
+    assert len(ok) == 500
+    r = content(
+        languages={"Python": 50.0},
+        tree=[tentry(ok), tentry(long), tentry("Dockerfile")],
+    )
+    result = detect(
+        [r], cat(dotnet=["*.csproj"], python=["python"], docker=["dockerfile"])
+    )
+    assert triples(result) == [
+        ("docker", "ana/r", "Dockerfile"),
+        ("dotnet", "ana/r", ok),
+        ("python", "ana/r", None),
+    ]
+
+
+def test_detect_skills_evidence_url_over_1000_is_skipped_at_1000_kept():
+    # CA-F1-02-08, spec 003 §7.4
+    path = "a" * 493 + ".csproj"
+    prefix = "https://github.com/ana/" + "u" * 466  # + "/blob/main/" + 500 = 1000
+    url = prefix
+    assert len(url) + len("/blob/main/") + len(path) == 1000
+    ok = content("r", languages={"Python": 50.0}, tree=[tentry(path)], url=url)
+    result = detect([ok], cat(dotnet=["*.csproj"], python=["python"]))
+    assert triples(result) == [("dotnet", "ana/r", path), ("python", "ana/r", None)]
+    longer = content(
+        "r", languages={"Python": 50.0}, tree=[tentry(path)], url=url + "u"
+    )
+    result = detect([longer], cat(dotnet=["*.csproj"], python=["python"]))
+    assert triples(result) == [("python", "ana/r", None)]
+
+
+def test_detect_skills_encoded_url_length_counts_not_the_raw_path():
+    # CA-F1-02-08, CA-F1-02-09: 400 chars of "ñ" are 400 in the column but 2400 encoded
+    path = "ñ" * 393 + ".csproj"
+    r = content(languages={"Python": 50.0}, tree=[tentry(path)])
+    result = detect([r], cat(dotnet=["*.csproj"], python=["python"]))
+    assert triples(result) == [("python", "ana/r", None)]
+
+
+# Determinism: spec 003 §7.5, CA-F1-02-10
+
+
+def test_detect_skills_output_is_sorted_by_skill_repo_and_path_with_none_first():
+    # CA-F1-02-10
+    r1 = content("b", languages={"Python": 50.0}, tree=[tentry("x/Dockerfile")])
+    r2 = content("a", languages={"Python": 50.0}, tree=[tentry("Dockerfile")])
+    catalog = cat(python=["python"], docker=["dockerfile"])
+    assert triples(detect([r1, r2], catalog)) == [
+        ("docker", "ana/a", "Dockerfile"),
+        ("docker", "ana/b", "x/Dockerfile"),
+        ("python", "ana/a", None),
+        ("python", "ana/b", None),
+    ]
+
+
+def test_detect_skills_same_skill_none_path_sorts_before_paths():
+    # CA-F1-02-10
+    r = content(languages={"Python": 50.0}, tree=[tentry("a.py"), tentry("b.py")])
+    result = detect([r], cat(python=["python", "*.py"]))
+    assert [e.file_path for e in result] == [None, "a.py", "b.py"]
+
+
+def test_detect_skills_same_input_in_another_order_gives_the_same_output():
+    # CA-F1-02-10, spec 003 §7.5
+    repos = [
+        content(
+            f"r{i}",
+            languages={"Python": 50.0, "Go": 20.0},
+            tree=[tentry("Dockerfile"), tentry(f"s{i}/App.csproj"), tentry("z/ci.yml")],
+            files={
+                "requirements.txt": "fastapi\nsqlalchemy\nredis\n",
+                "package.json": '{"dependencies": {"react": "1", "vue": "1"}}',
+                "compose.yml": "image: postgres:17\nimage: redis\n",
+            },
+            days=i,
+        )
+        for i in range(5)
+    ]
+    catalog = cat(
+        python=["python"],
+        go=["go"],
+        docker=["dockerfile", "compose.yml"],
+        dotnet=["*.csproj"],
+        fastapi=["fastapi"],
+        sqlalchemy=["sqlalchemy"],
+        redis=["redis"],
+        react=["react"],
+        vue=["vue"],
+        postgresql=["postgres"],
+    )
+    expected = detect(repos, catalog)
+    assert expected
+    rng = random.Random(7)
+    for _ in range(10):
+        shuffled_repos = repos[:]
+        rng.shuffle(shuffled_repos)
+        shuffled_catalog = catalog[:]
+        rng.shuffle(shuffled_catalog)
+        shuffled_repos = [
+            dataclasses.replace(
+                r,
+                tree=tuple(rng.sample(r.tree, len(r.tree))),
+                files=dict(rng.sample(list(r.files.items()), len(r.files))),
+            )
+            for r in shuffled_repos
+        ]
+        assert detect(shuffled_repos, shuffled_catalog) == expected
+
+
+# Combined case
+
+
+def test_detect_skills_combined_several_repos_and_sources():
+    # CA-F1-02-01 to 05, 08, 09, 10
+    api = content(
+        "api",
+        languages={"Python": 70.0, "Dockerfile": 20.0, "Shell": 3.0},
+        tree=[
+            tentry("Dockerfile"),
+            tentry("backend/pyproject.toml"),
+            tentry(".github/workflows/ci.yml"),
+            tdir("backend"),
+        ],
+        files={
+            "backend/pyproject.toml": '[project]\ndependencies = ["fastapi[standard]>=0.1", "express-validator"]',
+            "compose.yaml": "services:\n  db:\n    image: 'postgres:17'\n",
+        },
+        days=1,
+        default_branch="release/1",
+    )
+    web = content(
+        "web my",
+        languages={"TypeScript": 90.0},
+        tree=[tentry("App.CSPROJ"), tentry("deep/er/Dockerfile")],
+        files={
+            "package.json": '{"dependencies": {"react": "1", "express-validator": "1"}}'
+        },
+        days=9,
+    )
+    catalog = cat(
+        python=["python"],
+        docker=["dockerfile"],
+        fastapi=["fastapi"],
+        express=["express"],
+        postgresql=["postgres"],
+        actions=[".github/workflows/"],
+        react=["react"],
+        typescript=["typescript"],
+        dotnet=["*.csproj"],
+        linux=["shell"],
+    )
+    result = detect([web, api], catalog)
+    assert triples(result) == [
+        ("actions", "ana/api", ".github/workflows/ci.yml"),
+        ("docker", "ana/api", "Dockerfile"),
+        ("dotnet", "ana/web my", "App.CSPROJ"),
+        ("fastapi", "ana/api", "backend/pyproject.toml"),
+        ("postgresql", "ana/api", "compose.yaml"),
+        ("python", "ana/api", None),
+        ("react", "ana/web my", "package.json"),
+        ("typescript", "ana/web my", None),
+    ]
+    by = {(e.skill_slug, e.repository_full_name): e for e in result}
+    assert by[("fastapi", "ana/api")].evidence_url == (
+        "https://github.com/ana/api/blob/release/1/backend/pyproject.toml"
+    )
+    assert by[("python", "ana/api")].evidence_url == "https://github.com/ana/api"
+    assert (
+        by[("react", "ana/web my")].last_activity_at == web.repository.last_activity_at
+    )
+    assert (
+        by[("fastapi", "ana/api")].last_activity_at == api.repository.last_activity_at
+    )
+
+
+def test_length_constants_match_the_evidence_columns():
+    # spec 003 §7.4: the service does not import the ORM, only this test does
+    from app.models.skill_evidence import SkillEvidence
+    from app.services import skill_detection as sd
+
+    columns = SkillEvidence.__table__.c
+    assert sd.MAX_FULL_NAME_LENGTH == columns.repository_full_name.type.length
+    assert sd.MAX_REPOSITORY_URL_LENGTH == columns.repository_url.type.length
+    assert sd.MAX_FILE_PATH_LENGTH == columns.file_path.type.length
+    assert sd.MAX_EVIDENCE_URL_LENGTH == columns.evidence_url.type.length

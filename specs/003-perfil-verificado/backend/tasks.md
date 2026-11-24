@@ -79,12 +79,12 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: —.
   - Hecho cuando: `normalize_package` corta en el primer `[ < > = ! ~ ; @` (salvo el `@` inicial) o espacio, pasa `_` a `-` y a minúsculas; analizadores de `requirements.txt` (ignora líneas con `-` o `#` inicial, corta en `#`), `pyproject.toml` (`[project] dependencies`, `optional-dependencies`, `[dependency-groups]` solo cadenas, `[tool.poetry.*dependencies]`), `package.json` (claves de `dependencies`, `devDependencies`, `peerDependencies`) y compose (`image:` línea a línea, sin comillas, salta `$`, nombre tras la última `/` y antes de `:` o `@`); TOML/JSON inválido o `RecursionError` → "no interpretable" sin excepción; tabla de casos por analizador.
 
-- [ ] **T-BE-01.05 · Coincidencia de rutas con alias**
+- [x] **T-BE-01.05 · Coincidencia de rutas con alias**
   - RF: CA-F1-02-03, CA-F1-02-05 (primer nivel); spec §7.3.
   - Depende de: T-BE-01.01.
   - Hecho cuando: `nombre` coincide con el nombre del archivo en minúsculas, `*.ext` con la extensión, `carpeta/` con cualquier archivo bajo esa carpeta desde la raíz; solo rutas de la raíz o de primer nivel, más `.github/workflows/`; tabla de casos; compara el nombre de archivo y la carpeta sin distinguir mayúsculas, con la misma comparación que `select_files_to_read` (revisión de T-BE-01.03).
 
-- [ ] **T-BE-01.06 · `detect_skills` y la evidencia**
+- [x] **T-BE-01.06 · `detect_skills` y la evidencia**
   - RF: RF-F1-02 (CA-F1-02-01 a 05, 08, 09, 10); spec §7.2 a §7.4.
   - Depende de: T-BE-01.02 a T-BE-01.05.
   - Hecho cuando: con lenguajes (umbral `EVIDENCE_LANGUAGE_MIN_SHARE` como parámetro), rutas, contenidos leídos y el catálogo, devuelve evidencias `(skill, repo, file_path | None, evidence_url, last_activity_at)` sin duplicados (misma habilidad, repo y archivo); el enlace al archivo es `…/blob/<rama>/<ruta>` codificado por segmentos (rama con `/`, ruta con espacios) y el del lenguaje es el repo; una prueba que no cabe en su columna (255/500/1000) se salta; coincidencias exactas, nunca subcadenas; misma entrada → misma salida; el lenguaje `Dockerfile` que informa GitHub no cuenta como lenguaje (spec §7.2), aunque `dockerfile` sea alias de `docker` (que se detecta por el archivo). Ordena las evidencias (los analizadores devuelven `set`) para que el resultado no dependa de `PYTHONHASHSEED` (CA-F1-02-10; revisión de T-BE-01.04).

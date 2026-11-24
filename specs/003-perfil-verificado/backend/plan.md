@@ -218,6 +218,8 @@ No detectables, aparecen como "sin evidencia": `git` (no deja rastro legible) y 
 
 Decisiones de T-BE-01.04: líneas URL/VCS de requirements sin trato especial; `python` de Poetry se devuelve; cuentan también `[tool.poetry.group.<g>.dependencies]`; solo cuentan líneas que empiezan por `image:` (no `- image:` ni comentadas) y se quita el comentario final ` #…`; claves de package.json con recorte y minúsculas; en listas de dependencias se ignoran los no-cadena y los nombres vacíos (un tipo de sección inesperado da `None`); un BOM inicial se quita.
 
+Decisiones de T-BE-01.05 y 01.06: cuentan los archivos de la raíz, de primer nivel y los de `.github/workflows/` (profundidad como máximo 1, o 2 bajo esa carpeta); `files` no se vuelve a comprobar en profundidad ni en tamaño (eso ya lo hizo `select_files_to_read`); el repo se salta entero si su `full_name` o su URL no caben en la columna; la salida se ordena por `skill_slug`, `repository_full_name` y `file_path`, con `None` primero; el árbol se filtra una vez por repo antes del bucle de alias, por rendimiento (árboles de 100.000 entradas).
+
 ## 8. Seguridad y privacidad
 
 | Qué | Cómo | Requisito |

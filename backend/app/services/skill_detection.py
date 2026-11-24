@@ -3,8 +3,11 @@
 import json
 import re
 import tomllib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 from app.core.ports import RepositoryInfo, TreeEntry
 
@@ -259,3 +262,193 @@ def parse_compose_images(text: str) -> set[str]:
         if name:
             images.add(name.lower())
     return images
+
+
+# Column sizes of ``skill_evidence``; they must match ``models/skill_evidence.py``.
+MAX_FULL_NAME_LENGTH = 255
+MAX_REPOSITORY_URL_LENGTH = 500
+MAX_FILE_PATH_LENGTH = 500
+MAX_EVIDENCE_URL_LENGTH = 1000
+
+# Spec 003 §7.3: the only second-level folder whose files are looked at.
+_WORKFLOWS_FOLDER = ".github/workflows/"
+# Spec 003 §7.2: GitHub reports Docker as a language, but Docker is detected by file.
+_IGNORED_LANGUAGES = frozenset({"dockerfile"})
+
+
+@dataclass(frozen=True)
+class CatalogSkill:
+    """A catalog skill with its aliases (spec 003 §7.3)."""
+
+    slug: str
+    aliases: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RepositoryContent:
+    """Everything read from one repository, input of ``detect_skills``.
+
+    ``languages`` maps the language name to its percentage; ``files`` maps the
+    path of each file read to its text.
+    """
+
+    repository: RepositoryInfo
+    languages: Mapping[str, float]
+    tree: tuple[TreeEntry, ...]
+    files: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class DetectedEvidence:
+    """One piece of proof of a skill in a repository (spec 003 §7.4)."""
+
+    skill_slug: str
+    repository_full_name: str
+    repository_url: str
+    file_path: str | None
+    evidence_url: str
+    last_activity_at: datetime
+
+
+def _is_searchable_depth(folded_path: str) -> bool:
+    """Whether a case-folded path is at the root, one level deep or in workflows."""
+    slashes = folded_path.count("/")
+    if slashes <= 1:
+        return True
+    return slashes == 2 and folded_path.startswith(_WORKFLOWS_FOLDER)
+
+
+def _folded_path_matches(folded_path: str, pattern: str) -> bool:
+    """Match a case-folded path against a case-folded alias (depth not checked)."""
+    if pattern.endswith("/"):
+        return folded_path.startswith(pattern)
+    name = folded_path.rsplit("/", 1)[-1]
+    if pattern.startswith("*."):
+        return name.endswith(pattern[1:])
+    return name == pattern
+
+
+def path_matches_alias(path: str, alias: str) -> bool:
+    """Whether a tree path matches a catalog alias (spec 003 §7.3).
+
+    ``nombre`` matches the file name, ``*.ext`` the extension and ``carpeta/``
+    any file under that folder from the root, all case-insensitive. Only paths
+    at the root or one level deep count, plus ``.github/workflows/``.
+    """
+    folded = path.casefold()
+    if not _is_searchable_depth(folded):
+        return False
+    return _folded_path_matches(folded, alias.casefold())
+
+
+def _tokens_of_file(path: str, text: str) -> set[str]:
+    """Package or image names of a file read; empty if not interpretable."""
+    name = path.rsplit("/", 1)[-1].casefold()
+    if name not in FILES_TO_READ:
+        return set()
+    if name == "requirements.txt":
+        return parse_requirements(text)
+    if name == "pyproject.toml":
+        return parse_pyproject(text) or set()
+    if name == "package.json":
+        return parse_package_json(text) or set()
+    return parse_compose_images(text)
+
+
+def _file_url(repository: RepositoryInfo, path: str) -> str:
+    branch = "/".join(
+        quote(part, safe="") for part in repository.default_branch.split("/")
+    )
+    file = "/".join(quote(part, safe="") for part in path.split("/"))
+    return f"{repository.url}/blob/{branch}/{file}"
+
+
+def _add_evidence(
+    repository: RepositoryInfo,
+    slug: str,
+    file_path: str | None,
+    found: set[tuple[str, str, str | None]],
+    evidences: list[DetectedEvidence],
+) -> None:
+    """Append one evidence unless duplicated or not fitting its columns."""
+    key = (slug, repository.full_name, file_path)
+    if key in found:
+        return
+    if file_path is None:
+        url = repository.url
+    elif len(file_path) > MAX_FILE_PATH_LENGTH:
+        return
+    else:
+        url = _file_url(repository, file_path)
+    if len(url) > MAX_EVIDENCE_URL_LENGTH:
+        return
+    found.add(key)
+    evidences.append(
+        DetectedEvidence(
+            skill_slug=slug,
+            repository_full_name=repository.full_name,
+            repository_url=repository.url,
+            file_path=file_path,
+            evidence_url=url,
+            last_activity_at=repository.last_activity_at,
+        )
+    )
+
+
+def detect_skills(
+    repositories: Sequence[RepositoryContent],
+    catalog: Sequence[CatalogSkill],
+    language_min_share: float,
+) -> list[DetectedEvidence]:
+    """Detect skills from languages, tree paths and file contents (spec 003 §7.2-§7.5).
+
+    Matches are exact, never substrings. Evidence is unique per
+    (skill, repository, file) and one that does not fit its column is skipped.
+    The result is sorted by skill, repository and path (no path first).
+    """
+    found: set[tuple[str, str, str | None]] = set()
+    evidences: list[DetectedEvidence] = []
+
+    for content in repositories:
+        repository = content.repository
+        if (
+            len(repository.full_name) > MAX_FULL_NAME_LENGTH
+            or len(repository.url) > MAX_REPOSITORY_URL_LENGTH
+        ):
+            continue
+
+        languages = {
+            name.casefold()
+            for name, share in content.languages.items()
+            if share >= language_min_share and name.casefold() not in _IGNORED_LANGUAGES
+        }
+        tokens_by_file = {
+            path: _tokens_of_file(path, text) for path, text in content.files.items()
+        }
+        candidates = [
+            (folded, entry.path)
+            for entry in content.tree
+            if entry.is_file and _is_searchable_depth(folded := entry.path.casefold())
+        ]
+
+        for skill in catalog:
+            for alias in skill.aliases:
+                folded = alias.casefold()
+                if folded in languages:
+                    _add_evidence(repository, skill.slug, None, found, evidences)
+                for folded_path, path in candidates:
+                    if _folded_path_matches(folded_path, folded):
+                        _add_evidence(repository, skill.slug, path, found, evidences)
+                for path, tokens in tokens_by_file.items():
+                    if folded in tokens:
+                        _add_evidence(repository, skill.slug, path, found, evidences)
+
+    evidences.sort(
+        key=lambda e: (
+            e.skill_slug,
+            e.repository_full_name,
+            e.file_path is not None,
+            e.file_path or "",
+        )
+    )
+    return evidences
