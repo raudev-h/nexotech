@@ -5,7 +5,7 @@ Lo que se comprueba a mano antes de la entrega, de la defensa y de cada ensayo d
 ## Infraestructura
 
 - [ ] El proyecto de Supabase está activo y `/health/db` responde `200` (RNF-BE-30).
-- [ ] `GITHUB_TOKEN` está configurado en FastAPI Cloud: `smoke-prod` no lo detecta (spec 002 §6.6).
+- [x] `GITHUB_TOKEN` está configurado en FastAPI Cloud: `smoke-prod` no lo detecta (spec 002 §6.6).
 
 ## Demo de F1 (spec 003 §15)
 

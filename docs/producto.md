@@ -26,7 +26,7 @@ El MVP tiene tres funcionalidades diferenciadoras sobre una base mínima de ATS:
 
 |---|---|---|
 
-| **F1** | Perfil verificado desde GitHub/GitLab | El CV dice "sé FastAPI"; el perfil lo demuestra con enlaces al código |
+| **F1** | Perfil verificado desde GitHub | El CV dice "sé FastAPI"; el perfil lo demuestra con enlaces al código |
 
 | **F3** | Matching explicable | El reclutador ve por qué encaja cada candidato y qué le falta, no un porcentaje opaco |
 
@@ -73,7 +73,7 @@ El mini-reto técnico (**F2**) queda fuera hasta que F1, F3 y F6 estén terminad
 El MVP incluye:
 
 - La base mínima de ATS: vacantes y postulaciones, con landing pública, panel de reclutador y cuentas creadas por el equipo.
-- **F1** · Perfil verificado desde GitHub/GitLab.
+- **F1** · Perfil verificado desde GitHub.
 - **F3** · Matching explicable.
 - **F6** · Retroalimentación al candidato descartado.
 - La interfaz bilingüe en español e inglés.
@@ -84,5 +84,6 @@ Los requisitos concretos de cada feature viven en su `spec.md`. Este documento n
 
 - **F2** · Mini-reto técnico, hasta que F1, F3 y F6 estén terminadas.
 - El registro público de reclutadores y la recuperación de contraseña.
+- Las cuentas de GitLab en la postulación y en el perfil verificado (decisión del 23 nov; `specs/000-mvp/rf.md` §10).
 - Cualquier requisito que no aparezca en el recorrido de la demo.
 - Las extensiones "preparadas" para el futuro (abstracciones, flags o tablas) que nadie pidió (constitución, principio II).

@@ -1,0 +1,95 @@
+"""Recruiter panel: applications of a job opening, the detail of one and its
+stage change and rejection. Every route needs a session."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query
+
+from app.api.dependencies import PaginationDep, SessionDep, get_current_recruiter
+from app.models.enums import ApplicationStage
+from app.schemas.applications import (
+    ApplicationDetail,
+    ApplicationSummary,
+    RejectRequest,
+    StageChangeRequest,
+)
+from app.schemas.common import Page, error_responses
+from app.services import applications as applications_service
+
+router = APIRouter(
+    prefix="/recruiter",
+    tags=["recruiter applications"],
+    dependencies=[Depends(get_current_recruiter)],
+)
+
+JobOpeningId = Annotated[str, Path(description="Job opening id (UUID)")]
+ApplicationId = Annotated[str, Path(description="Application id (UUID)")]
+
+
+@router.get(
+    "/job-openings/{job_opening_id}/applications",
+    responses=error_responses(401, 404, 422, 503),
+)
+async def list_applications(
+    job_opening_id: JobOpeningId,
+    session: SessionDep,
+    pagination: PaginationDep,
+    stage: Annotated[ApplicationStage | None, Query()] = None,
+) -> Page[ApplicationSummary]:
+    """Applications of a job opening, newest first, any stage (RF-B-09)."""
+    items, total = await applications_service.list_for_job_opening(
+        session,
+        job_opening_id,
+        offset=pagination.offset,
+        limit=pagination.page_size,
+        stage=stage,
+    )
+    return Page[ApplicationSummary](
+        items=[ApplicationSummary.from_model(item) for item in items],
+        total=total,
+        page=pagination.page,
+        page_size=pagination.page_size,
+    )
+
+
+@router.get(
+    "/applications/{application_id}",
+    responses=error_responses(401, 404, 503),
+)
+async def get_application(
+    application_id: ApplicationId,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Detail of an application, whatever its opening status (RF-B-09)."""
+    application = await applications_service.get_for_recruiter(session, application_id)
+    return ApplicationDetail.from_model(application)
+
+
+@router.post(
+    "/applications/{application_id}/stage",
+    responses=error_responses(401, 404, 409, 422, 503),
+)
+async def change_application_stage(
+    application_id: ApplicationId,
+    body: StageChangeRequest,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Moves the application forward; skipping stages is allowed (RF-B-09, RF-F3-04)."""
+    application = await applications_service.change_stage(
+        session, application_id, ApplicationStage(body.stage)
+    )
+    return ApplicationDetail.from_model(application)
+
+
+@router.post(
+    "/applications/{application_id}/reject",
+    responses=error_responses(401, 404, 409, 422, 503),
+)
+async def reject_application(
+    application_id: ApplicationId,
+    body: RejectRequest,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01)."""
+    application = await applications_service.reject(session, application_id, body)
+    return ApplicationDetail.from_model(application)

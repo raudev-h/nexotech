@@ -303,7 +303,9 @@ async def test_invalid_level_filter_is_validation_error(client):
 async def test_rnf_be_29_password_and_token_never_reach_the_logs(
     client, recruiter, caplog
 ):
-    with caplog.at_level(logging.DEBUG):
+    # The records come from httpx's request lines; app/integrations/code_hosts.py
+    # (spec 002) raises that logger to WARNING, so lower it back for this test.
+    with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, "httpx"):
         login = await client.post(
             "/v1/auth/login",
             json={"email": recruiter.email, "password": RECRUITER_PASSWORD},

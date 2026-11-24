@@ -26,7 +26,9 @@ from app.models.enums import (
     RejectionReason,
     string_enum,
 )
+from app.models.job_opening import JobOpening
 
+UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT = "uq_applications_job_opening_id_candidate_email"
 _REJECTION_REASON_VALUES = ", ".join(f"'{reason.value}'" for reason in RejectionReason)
 
 
@@ -44,7 +46,7 @@ class Application(TimestampMixin, Base):
         UniqueConstraint(
             "job_opening_id",
             "candidate_email",
-            name="uq_applications_job_opening_id_candidate_email",
+            name=UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT,
         ),
         CheckConstraint(
             "candidate_email = lower(candidate_email)", name="email_is_lowercase"
@@ -55,14 +57,12 @@ class Application(TimestampMixin, Base):
         ),
         # RF-B-07: analysing public repos requires explicit consent.
         CheckConstraint(
-            "(github_username IS NULL AND gitlab_username IS NULL) "
-            "OR repo_analysis_consent",
+            "github_username IS NULL OR repo_analysis_consent",
             name="accounts_require_consent",
         ),
         # RF-F1-01: "not applicable" exactly when no account was given.
         CheckConstraint(
-            "(github_username IS NULL AND gitlab_username IS NULL) "
-            "= (analysis_status = 'not_applicable')",
+            "(github_username IS NULL) = (analysis_status = 'not_applicable')",
             name="analysis_not_applicable_without_accounts",
         ),
         CheckConstraint(
@@ -106,7 +106,6 @@ class Application(TimestampMixin, Base):
     candidate_name: Mapped[str] = mapped_column(String(100))
     candidate_email: Mapped[str] = mapped_column(String(254))
     github_username: Mapped[str | None] = mapped_column(String(39))
-    gitlab_username: Mapped[str | None] = mapped_column(String(255))
     repo_analysis_consent: Mapped[bool] = mapped_column(
         Boolean, server_default=text("false")
     )
@@ -150,6 +149,7 @@ class Application(TimestampMixin, Base):
         DateTime(timezone=True)
     )
 
+    job_opening: Mapped[JobOpening] = relationship(lazy="raise")
     skill_evidence: Mapped[list["SkillEvidence"]] = relationship(  # noqa: F821
         back_populates="application",
         cascade="all, delete-orphan",
