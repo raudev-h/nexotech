@@ -9,7 +9,7 @@ Fuente: `specs/005-retroalimentacion/spec.md` (v0.3) y su revisión QA (`archive
 
 Sigue los patrones de 002, 003 y 004 (`specs/00N-*/backend/plan.md`) y cita el precedente en cada decisión. El contrato de la sección 6 adopta el que propone `specs/005-retroalimentacion/frontend/plan.md` §3, sin cambios de rutas ni de forma.
 
-**Rama:** `feat/005-retroalimentacion-backend`, sacada de `main` (`90055b9`, con la spec 005 y la 003 integradas), worktree `../nexotech-005-backend`. El código usa lo que añade la 004 (`calculate_fit`, `MatchExplanation`, `on_analysis_saved` y el comando de recálculo), que aún no está en `main`: antes de la fase 1, la rama se rebasa sobre `main` con la 004 integrada o, para adelantar, sobre `feat/004-matching-backend` (comprobación C-01).
+**Rama:** `feat/005-retroalimentacion-backend`, sacada de `main` (`90055b9`, con la spec 005 y la 003 integradas), worktree `../nexotech-005-backend`. El 24 nov se fusionó `feat/004-matching-backend` (`42e1da3`, hasta T-BE-02.04 de la 004; merge `b332fe3`) para tener `calculate_fit`, `fit_scores`, `on_analysis_saved` y el comando de recálculo. En el conflicto de `specs/004-matching/spec.md` se tomó la v0.3 de Raúl (la de la rama de la 004 y de !41), no la de `main`, que es anterior. Cuando la 004 cierre su fase 6 o entre en `main`, se vuelve a fusionar (C-01).
 
 ## 1. Alcance
 
@@ -77,7 +77,7 @@ Lo que la spec deja al plan. Cada fila dice si es algo nuevo frente a la spec y,
 
 | ID | Qué | Cómo | Si falla |
 |---|---|---|---|
-| C-01 | La 004 en la base de la rama | `git log` de `main` o de `feat/004-matching-backend`: `calculate_fit`, `MatchExplanation`, `on_analysis_saved` con `recompute_fit` y `app/scripts/recompute_fit_scores.py` | La fase 0 no la necesita; las fases 1 a 5 esperan, o la rama se rebasa sobre `feat/004-matching-backend` |
+| C-01 | La 004 al día | Antes de las fases 3 y 5: `git log feat/004-matching-backend` o `main`. Lo que la 004 añada después de `42e1da3` (su fase 6) se fusiona | Si la 004 cambia `services/applications.py` o `repositories/applications.py`, resolver al fusionar; la fase 5 de este plan espera a la 004 en `main` |
 | C-02 | Proveedor LLM (D-01, R-23) — **al terminar la feature** (decidido 24 nov) | Si alguien fuera de Cuba puede pagar DeepSeek: clave y `curl` a `/chat/completions` con `response_format` JSON. Si no, un modelo gratuito de NVIDIA con el mismo `curl` (comprobar que devuelve JSON y su límite de peticiones). La llamada sale de FastAPI Cloud y no lleva datos personales (P-04). Se anota en `docs/decisions.md` | Sin ninguno, la demo va solo con la plantilla (spec §12, punto 5). El código no cambia |
 | C-04 | Postulaciones ya descartadas en producción | `SELECT count(*) FROM applications WHERE stage = 'rejected'` | Solo informa: la migración les rellena `rejected_at` con `updated_at` (spec §6) y quedan sin borrador hasta que alguien pulse **Generar** |
 
