@@ -250,3 +250,33 @@ describe('el encaje se actualiza con el sondeo del análisis (T-FE-94, CA-F3-02-
     expect(fitRegion()).not.toHaveTextContent(translate('es', 'fit.notComputed'))
   })
 })
+
+describe('el sondeo no cambia la etapa (T-FE-96, RF-F3-04)', () => {
+  it('RF-F3-04 un ciclo de sondeo que completa el encaje no pide /stage ni /reject', async () => {
+    fitScore = 25
+    await renderDetail()
+    const advanceLabels = () =>
+      screen
+        .queryAllByRole('button')
+        .filter((button) => /^Pasar a /.test(button.textContent ?? ''))
+        .map((button) => button.textContent)
+    // Los de la 002 para `received`: las etapas posteriores y descartar.
+    const expected = (['in_review', 'interview', 'offer'] as const).map((stage) =>
+      translate('es', `recruiterApplications.actions.advanceTo.${stage}`),
+    )
+    expect(advanceLabels()).toEqual(expected)
+
+    await flush(5_000)
+    analysisStatus = 'completed'
+    fitScore = 67.86
+    await flush(5_000)
+    await flush(20_000)
+
+    expect(screen.getByRole('region', { name: translate('es', 'recruiterApplications.detail.fitTitle') })).toHaveTextContent('67')
+    expect(calls.length).toBeGreaterThan(1)
+    expect(calls.every((call) => call.method === 'GET')).toBe(true)
+    expect(calls.filter((call) => /\/(stage|reject)$/.test(call.url))).toEqual([])
+    expect(advanceLabels()).toEqual(expected)
+    expect(screen.getByRole('button', { name: translate('es', 'recruiterApplications.actions.reject') })).toBeInTheDocument()
+  })
+})
