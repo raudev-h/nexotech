@@ -1,13 +1,22 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Field } from '../components/ui/Field'
 import { FormError } from '../components/ui/FormError'
+import { saveSession } from '../features/auth/authStorage'
 import { translate, type TranslationKey } from '../features/i18n/i18n'
 import { I18nProvider } from '../features/i18n/I18nProvider'
 import { JobPostingForm } from '../features/job-postings/JobPostingForm'
 import type { ApiFailure } from '../lib/api/errors'
-import { MOCK_CREDENTIALS } from '../test/msw/state'
+import {
+  getMockApplication,
+  MOCK_APPLICATIONS,
+  MOCK_CREDENTIALS,
+  MOCK_PUBLISHED_JOB_OPENING_ID,
+  MOCK_RECRUITER_ID,
+  MOCK_TOKEN,
+  publishMockFeedback,
+} from '../test/msw/state'
 import App from './App'
 
 function label(key: TranslationKey): string {
@@ -224,5 +233,151 @@ describe('foco, aria-live y teclado (T-FE-12.02, RNF-FE-05, CA-10-06)', () => {
         }))
       }
     })
+  })
+})
+
+/**
+ * Accesibilidad de F6 (T-FE-137, RNF-FE-05, RF-F6-04.5): la sección del
+ * detalle en sus tres modos, la retroalimentación del seguimiento, el foco tras
+ * publicar y la marca de pendiente y los avisos como texto, no solo color.
+ */
+describe('accesibilidad de F6 (T-FE-137, RNF-FE-05)', () => {
+  const IVAN = MOCK_APPLICATIONS[3] // rejected, borrador sin publicar, pendiente
+
+  afterEach(() => {
+    window.history.replaceState({}, '', '/')
+  })
+
+  function signIn() {
+    saveSession({
+      token: MOCK_TOKEN,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      recruiter: { id: MOCK_RECRUITER_ID, email: MOCK_CREDENTIALS.email },
+    })
+  }
+
+  async function openDetail() {
+    signIn()
+    window.history.replaceState({}, '', `/panel/applications/${IVAN.id}`)
+    render(<App />)
+    return screen.findByRole('heading', { level: 1, name: IVAN.candidateName })
+  }
+
+  /** La sección de F6 es una región con nombre: su título de nivel 2. */
+  function feedbackRegion() {
+    return screen.getByRole('region', { name: label('feedback.title') })
+  }
+
+  /** Cada botón tiene un nombre accesible. */
+  function expectNamedButtons(container: HTMLElement) {
+    for (const item of within(container).queryAllByRole('button')) {
+      expect(item).toHaveAccessibleName()
+    }
+  }
+
+  it('modo borrador: editor con etiqueta y descripción, botones con nombre y avisos como texto', async () => {
+    Object.assign(getMockApplication(IVAN.id)!.feedback!, {
+      source: 'template',
+      fallbackReason: 'llm_timeout',
+      generatedWithoutAnalysis: true,
+    })
+    await openDetail()
+    const region = feedbackRegion()
+
+    const editor = within(region).getByRole('textbox', { name: label('feedback.editorLabel') })
+    expect(describedByIds(editor).length).toBeGreaterThan(0)
+    for (const id of describedByIds(editor)) expect(document.getElementById(id)).not.toBeNull()
+    expect(editor).not.toHaveAttribute('aria-invalid')
+    expectNamedButtons(region)
+    // Los avisos son texto visible, no un icono ni un color.
+    expect(within(region).getByText(label('feedback.notices.fallback.llm_timeout'))).toBeVisible()
+    expect(within(region).getByText(label('feedback.notices.withoutAnalysis'))).toBeVisible()
+  })
+
+  it('modo borrador: un error de validación queda asociado al campo y lo marca como inválido', async () => {
+    await openDetail()
+    const user = userEvent.setup()
+    const editor = within(feedbackRegion()).getByRole('textbox', { name: label('feedback.editorLabel') })
+
+    await user.clear(editor)
+    await user.click(screen.getByRole('button', { name: label('feedback.actions.save') }))
+
+    expect(editor).toHaveAttribute('aria-invalid', 'true')
+    expect(describedByText(editor).trim()).not.toBe('')
+  })
+
+  it('modo de fallo: el mensaje es texto, el editor tiene etiqueta y Generar tiene nombre', async () => {
+    Object.assign(getMockApplication(IVAN.id)!.feedback!, {
+      text: null,
+      source: null,
+      generatedAt: null,
+    })
+    await openDetail()
+    const region = feedbackRegion()
+
+    expect(within(region).getByText(label('feedback.generationFailed'))).toBeVisible()
+    expect(within(region).getByRole('textbox', { name: label('feedback.editorLabel') })).toBeVisible()
+    expect(within(region).getByRole('button', { name: label('feedback.actions.generate') })).toBeVisible()
+    expectNamedButtons(region)
+  })
+
+  it('modo publicado: solo lectura, sin controles', async () => {
+    publishMockFeedback(IVAN.id, 'Texto publicado y accesible')
+    await openDetail()
+    const region = feedbackRegion()
+
+    expect(within(region).getByText(label('feedback.publishedReadOnly'))).toBeVisible()
+    expect(within(region).getByText('Texto publicado y accesible')).toBeVisible()
+    expect(within(region).queryByRole('textbox')).toBeNull()
+    expect(within(region).queryAllByRole('button')).toEqual([])
+  })
+
+  it('RF-F6-04.5 el diálogo de publicar tiene nombre y foco en Cancelar, y tras publicar el foco vuelve al título', async () => {
+    const heading = await openDetail()
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: label('feedback.actions.publish') }))
+    const dialog = await screen.findByRole('dialog', { name: label('feedback.publishDialog.title') })
+    expect(within(dialog).getByText(label('feedback.publishDialog.irreversible'))).toBeVisible()
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: label('common.cancel') })).toHaveFocus(),
+    )
+
+    await user.click(within(dialog).getByRole('button', { name: label('feedback.publishDialog.confirm') }))
+
+    await screen.findByText(label('feedback.publishedReadOnly'))
+    await waitFor(() => expect(heading).toHaveFocus())
+    // El éxito se anuncia en una región viva.
+    expect(screen.getByText(label('feedback.published'))).toHaveAttribute('role', 'status')
+  })
+
+  it('la marca de pendiente es texto en la celda del listado y en la cabecera del detalle', async () => {
+    signIn()
+    window.history.replaceState({}, '', `/panel/jobs/${MOCK_PUBLISHED_JOB_OPENING_ID}/applications`)
+    render(<App />)
+    const user = userEvent.setup()
+
+    const link = await screen.findByRole('link', { name: IVAN.candidateName })
+    expect(within(link.closest('tr')!).getByText(label('feedback.overdueBadge'))).toBeVisible()
+
+    await user.click(link)
+    const heading = await screen.findByRole('heading', { level: 1, name: IVAN.candidateName })
+    expect(within(heading.closest('header')!).getByText(label('feedback.overdueBadge'))).toBeVisible()
+  })
+
+  it('el seguimiento muestra la retroalimentación como región con título, fecha en <time> y enlaces seguros', async () => {
+    publishMockFeedback(IVAN.id, 'Gracias.\nRecurso: https://www.postgresql.org/docs/')
+    window.history.replaceState({}, '', `/tracking#${IVAN.trackingToken}`)
+    render(<App />)
+
+    const region = await screen.findByRole('region', { name: label('tracking.feedback.title') })
+    expect(
+      within(region).getByRole('heading', { level: 2, name: label('tracking.feedback.title') }),
+    ).toBeVisible()
+    expect(region.querySelector('time')).toHaveAttribute('datetime')
+    const resource = within(region).getByRole('link', { name: 'https://www.postgresql.org/docs/' })
+    expect(resource).toHaveAttribute('target', '_blank')
+    expect(resource).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(within(region).queryAllByRole('button')).toEqual([])
   })
 })

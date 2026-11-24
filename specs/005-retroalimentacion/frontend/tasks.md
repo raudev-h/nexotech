@@ -257,17 +257,17 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 ## Fase 6 · Garantías y cierre
 
-- [ ] **T-FE-135 · La interfaz nunca publica sola**
+- [x] **T-FE-135 · La interfaz nunca publica sola**
   - RF: RF-F6-05.4 (CA-F6-05-04), constitución IV.
   - Depende de: T-FE-126, T-FE-132.
   - Hecho cuando: un test abre el detalle de una postulación pendiente, deja pasar varios ciclos de sondeo y vuelve al listado, y MSW no registra ninguna petición a `/publish`, a `PUT …/feedback` ni a `/generate`.
 
-- [ ] **T-FE-136 · Autenticación y cualquier reclutador**
+- [x] **T-FE-136 · Autenticación y cualquier reclutador**
   - RF: RF-F6-04.11 (CA-F6-04-11).
   - Depende de: T-FE-128 a T-FE-130.
   - Hecho cuando: el test `CA-F6-04-11` comprueba que un `401` en cualquiera de las tres rutas de F6 lleva al login con la vuelta al detalle, con el mismo mecanismo que `global401.test.tsx`. También comprueba que una sesión de un reclutador distinto del que descartó ve y usa los mismos botones.
 
-- [ ] **T-FE-137 · Accesibilidad de F6**
+- [x] **T-FE-137 · Accesibilidad de F6**
   - RF: RNF-FE-05; RF-F6-04.5.
   - Depende de: T-FE-129, T-FE-134.
   - Hecho cuando: `accessibility.test.tsx` cubre lo siguiente sin infracciones nuevas:
@@ -275,7 +275,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - el foco vuelve al título del detalle tras publicar;
     - la marca de pendiente y los avisos son texto.
 
-- [ ] **T-FE-138 · Pasos 6 y 7 en `demoJourney.test.tsx`**
+- [x] **T-FE-138 · Pasos 6 y 7 en `demoJourney.test.tsx`**
   - RF: RF-F6-02, RF-F6-04 (spec §12.4 y §12.6).
   - Depende de: T-FE-131, T-FE-134.
   - Hecho cuando: el recorrido sigue con descartar, editar, publicar y abrir el enlace de seguimiento, en `es` y en `en`. Antes de publicar, el seguimiento muestra "En revisión"; después, "Descartada" con el texto publicado exacto.
