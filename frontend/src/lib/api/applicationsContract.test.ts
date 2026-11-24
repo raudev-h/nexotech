@@ -245,15 +245,20 @@ describe('esquemas pendientes del backend (pendingContract.ts)', () => {
     expect(schemas.RequirementType?.enum).toEqual(['required', 'preferred'])
   })
 
+  // Opcionales mientras el backend responda con la forma de 002 (wire.ts los rellena).
   it('el resumen añade fit_score y covers_all_required_skills nulables', () => {
-    expectTypeOf<Api['ApplicationSummary']['fit_score']>().toEqualTypeOf<number | null>()
+    expectTypeOf<Api['ApplicationSummary']['fit_score']>().toEqualTypeOf<
+      number | null | undefined
+    >()
     expectTypeOf<Api['ApplicationSummary']['covers_all_required_skills']>().toEqualTypeOf<
-      boolean | null
+      boolean | null | undefined
     >()
   })
 
   it('el detalle añade fit nulable y el seguimiento no tiene nada de F3 (RF-B-08)', () => {
-    expectTypeOf<Api['ApplicationDetail']['fit']>().toEqualTypeOf<Api['ApplicationFit'] | null>()
+    expectTypeOf<Api['ApplicationDetail']['fit']>().toEqualTypeOf<
+      Api['ApplicationFit'] | null | undefined
+    >()
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit')
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit_score')
   })

@@ -448,8 +448,16 @@ function fromWireEvidence(evidence: AppSchemas['SkillEvidence']): SkillEvidence 
  * El candidato nunca recibe usuarios, fechas de verificación ni evidencia:
  * se construye solo con los campos que acepta la variante de §11.2.
  */
+/**
+ * Sin análisis en el backend (antes de 003) no hay análisis que mostrar:
+ * `not_applicable` pinta las declaradas y nunca la marca de "provisional".
+ */
+const NO_ANALYSIS: AnalysisStatus = 'not_applicable'
+
+const EMPTY_PROFILE = { account: null, detected_skills: [], declared_only_skills: [] }
+
 export function fromWireVerifiedProfileCandidate(
-  profile: AppSchemas['VerifiedProfileCandidate'],
+  profile: AppSchemas['VerifiedProfileCandidate'] = EMPTY_PROFILE,
 ): VerifiedProfileCandidate {
   return {
     account: profile.account ? { ownershipStatus: profile.account.ownership_status } : null,
@@ -465,7 +473,7 @@ export function fromWireVerifiedProfileCandidate(
 }
 
 export function fromWireVerifiedProfileRecruiter(
-  profile: AppSchemas['VerifiedProfileRecruiter'],
+  profile: AppSchemas['VerifiedProfileRecruiter'] = EMPTY_PROFILE,
 ): VerifiedProfileRecruiter {
   return {
     account: profile.account
@@ -507,7 +515,7 @@ function fromWireTrackingBase(
     appliedAt: tracking.applied_at,
     stage: tracking.stage,
     declaredSkills: tracking.declared_skills.map(({ slug, name }) => ({ slug, name })),
-    analysisStatus: tracking.analysis_status,
+    analysisStatus: tracking.analysis_status ?? NO_ANALYSIS,
     analysisError: tracking.analysis_error ?? null,
     ownershipChallengeCode: tracking.ownership_challenge_code ?? null,
     verifiedProfile: fromWireVerifiedProfileCandidate(tracking.verified_profile),
@@ -536,7 +544,7 @@ export function fromWireApplicationSummary(
     createdAt: summary.created_at,
     stage: summary.stage,
     githubUsername: summary.github_username ?? null,
-    analysisStatus: summary.analysis_status,
+    analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
     fitScore: summary.fit_score ?? null,
     coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
   }
@@ -585,7 +593,7 @@ export function fromWireApplicationDetail(
     rejectionInternalNote: detail.rejection_internal_note ?? null,
     createdAt: detail.created_at,
     updatedAt: detail.updated_at,
-    analysisStatus: detail.analysis_status,
+    analysisStatus: detail.analysis_status ?? NO_ANALYSIS,
     analysisError: detail.analysis_error ?? null,
     analysisFinishedAt: detail.analysis_finished_at ?? null,
     verifiedProfile: fromWireVerifiedProfileRecruiter(detail.verified_profile),

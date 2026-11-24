@@ -19,6 +19,7 @@ import type {
   VerifiedProfileRecruiter,
   VerifiedProfileSkill,
 } from '../../lib/api/wire'
+import { ANALYSIS_STATUSES } from '../../features/verified-profile/analysisLabels'
 
 export type { JobPostingDetail, JobPostingSummary, JobPostingUpdateRequest, Skill, SkillRef }
 
@@ -419,9 +420,85 @@ export function importMockDatabase(snapshot: unknown): boolean {
   panelJobPostings = structuredClone(candidate.panelJobPostings as JobPostingSummary[])
   jobPostingDetails = structuredClone(candidate.jobPostingDetails as JobPostingDetail[])
   if (Array.isArray(candidate.applications)) {
-    applications = structuredClone(candidate.applications as MockApplication[])
+    applications = structuredClone(candidate.applications as unknown[]).map(normalizeMockApplication)
   }
   return true
+}
+
+const VALID_ANALYSIS_STATUSES: readonly string[] = ANALYSIS_STATUSES
+
+type StoredAccount = {
+  provider?: string
+  username?: string
+  ownershipStatus?: OwnershipStatus
+  ownershipVerifiedAt?: string | null
+}
+type StoredProfile = Partial<VerifiedProfileRecruiter> & { accounts?: StoredAccount[] }
+
+/**
+ * Copia guardada en `sessionStorage` por una versión anterior: la de 002 no
+ * tiene los campos de 003/004 y la de 003 v0.3 guardaba `accounts` con
+ * `provider`. Sin normalizar, el listado recibe `analysis_status` vacío y la
+ * pantalla se cae al pintar el estado. Se completan como lo haría el backend.
+ */
+function normalizeMockApplication(raw: unknown): MockApplication {
+  const stored = raw as Partial<MockApplication> & { verifiedProfile?: StoredProfile }
+  const github = stored.githubUsername ?? null
+  const analysisStatus =
+    stored.analysisStatus && VALID_ANALYSIS_STATUSES.includes(stored.analysisStatus)
+      ? stored.analysisStatus
+      : github && stored.repoAnalysisConsent
+        ? 'pending'
+        : 'not_applicable'
+
+  return {
+    ...(stored as MockApplication),
+    githubUsername: github,
+    ownershipChallengeCode:
+      stored.ownershipChallengeCode !== undefined
+        ? stored.ownershipChallengeCode
+        : github
+          ? syntheticChallengeCode()
+          : null,
+    analysisStatus,
+    analysisError: stored.analysisError ?? null,
+    analysisFinishedAt: stored.analysisFinishedAt ?? null,
+    verifiedProfile: normalizeStoredProfile(stored.verifiedProfile, github),
+    fit: stored.fit ?? null,
+  }
+}
+
+function normalizeStoredProfile(
+  profile: StoredProfile | undefined,
+  github: string | null,
+): VerifiedProfileRecruiter {
+  let account: VerifiedProfileRecruiter['account'] = null
+  if (profile && 'account' in profile) {
+    account = profile.account ?? null
+  } else if (Array.isArray(profile?.accounts)) {
+    const old = profile.accounts.find((item) => (item.provider ?? 'github') === 'github')
+    account = old?.username
+      ? profileAccount(old.username, old.ownershipStatus, old.ownershipVerifiedAt ?? null)
+      : null
+  } else if (github) {
+    account = profileAccount(github)
+  }
+
+  return {
+    account,
+    detectedSkills: (profile?.detectedSkills ?? []).map((detected) => ({
+      ...detected,
+      evidence: (detected.evidence ?? [])
+        .filter((item) => !item.repositoryUrl.startsWith('https://gitlab.com/'))
+        .map(({ repositoryFullName, repositoryUrl, filePath, evidenceUrl }) => ({
+          repositoryFullName,
+          repositoryUrl,
+          filePath,
+          evidenceUrl,
+        })),
+    })),
+    declaredOnlySkills: profile?.declaredOnlySkills ?? [],
+  }
 }
 
 // ---------------------------------------------------------------------------

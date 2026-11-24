@@ -114,17 +114,21 @@ export interface ApplicationFit {
 
 // ---------------------------------------------------------------------------
 // Campos que 003 y 004 añaden a los esquemas de 002 (spec 003 §11.3)
+//
+// Opcionales a propósito: el backend real todavía responde con la forma de
+// 002, sin ellos. `wire.ts` les da un valor por defecto; si se leyeran como
+// obligatorios, un `analysis_status` ausente tumba el listado del panel.
 // ---------------------------------------------------------------------------
 
 export type ApplicationCreated = Generated['ApplicationCreated'] & {
-  ownership_challenge_code: string | null
+  ownership_challenge_code?: string | null
 }
 
 export type ApplicationTracking = Generated['ApplicationTracking'] & {
-  analysis_status: AnalysisStatus
-  analysis_error: AnalysisError | null
-  ownership_challenge_code: string | null
-  verified_profile: VerifiedProfileCandidate
+  analysis_status?: AnalysisStatus
+  analysis_error?: AnalysisError | null
+  ownership_challenge_code?: string | null
+  verified_profile?: VerifiedProfileCandidate
 }
 
 /** §11.4: el seguimiento más el resultado; `null` si no se llamó a GitHub. */
@@ -133,19 +137,19 @@ export type OwnershipVerificationResponse = ApplicationTracking & {
 }
 
 export type ApplicationSummary = Generated['ApplicationSummary'] & {
-  analysis_status: AnalysisStatus
-  fit_score: number | null
-  covers_all_required_skills: boolean | null
+  analysis_status?: AnalysisStatus
+  fit_score?: number | null
+  covers_all_required_skills?: boolean | null
 }
 
 export type ApplicationDetail = Generated['ApplicationDetail'] & {
-  analysis_status: AnalysisStatus
-  analysis_error: AnalysisError | null
-  analysis_finished_at: string | null
-  verified_profile: VerifiedProfileRecruiter
-  fit_score: number | null
-  covers_all_required_skills: boolean | null
-  fit: ApplicationFit | null
+  analysis_status?: AnalysisStatus
+  analysis_error?: AnalysisError | null
+  analysis_finished_at?: string | null
+  verified_profile?: VerifiedProfileRecruiter
+  fit_score?: number | null
+  covers_all_required_skills?: boolean | null
+  fit?: ApplicationFit | null
 }
 
 export interface ApplicationPage extends Omit<Generated['Page_ApplicationSummary_'], 'items'> {

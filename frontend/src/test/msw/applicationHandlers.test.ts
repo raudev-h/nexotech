@@ -374,7 +374,7 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(body.ownership_check).toEqual({ result: 'verified' })
-    expect(body.verified_profile.account).toEqual({ ownership_status: 'verified' })
+    expect(body.verified_profile?.account).toEqual({ ownership_status: 'verified' })
     expect(
       getMockApplication(created.application_id)?.verifiedProfile.account?.ownershipStatus,
     ).toBe('verified')
@@ -397,7 +397,7 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
 
       expect(response.status).toBe(200)
       expect(body.ownership_check).toBeNull()
-      expect(body.verified_profile.account).toEqual({ ownership_status: 'verified' })
+      expect(body.verified_profile?.account).toEqual({ ownership_status: 'verified' })
     }
   })
 
@@ -411,7 +411,7 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
 
     expect(response.status).toBe(200)
     expect(body.ownership_check).toEqual({ result: 'code_not_found' })
-    expect(body.verified_profile.account).toEqual({ ownership_status: 'not_verified' })
+    expect(body.verified_profile?.account).toEqual({ ownership_status: 'not_verified' })
   })
 
   it('si GitHub no está disponible responde 503', async () => {
