@@ -9,7 +9,12 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.ports import GitHubReader, GitHubReadError, RepositoryInfo
+from app.core.ports import (
+    GitHubReader,
+    GitHubReadError,
+    GitHubReadErrorKind,
+    RepositoryInfo,
+)
 from app.models import SkillEvidence
 from app.models.enums import (
     AnalysisError,
@@ -71,61 +76,165 @@ async def run_analysis(
             for skill in await skills_repository.list_ordered(session)
         ]
 
-    selected = await _select_repositories(reader, username)
-    if not selected:
-        outcome = AnalysisOutcome(AnalysisStatus.FAILED, AnalysisError.NO_PUBLIC_REPOS)
-    else:
-        contents = [await _read_repository(reader, item) for item in selected]
-        evidence = detect_skills(
-            contents, catalog, analysis_settings.get_evidence_language_min_share()
-        )
-        outcome = AnalysisOutcome(AnalysisStatus.COMPLETED, evidence=evidence)
+    run_state = _RunState()
+    try:
+        selected = await _select_repositories(reader, username, run_state)
+        if not selected:
+            outcome = AnalysisOutcome(
+                AnalysisStatus.FAILED, AnalysisError.NO_PUBLIC_REPOS
+            )
+        else:
+            contents = []
+            for item in selected:
+                content = await _read_repository(reader, item, run_state)
+                if content is not None:
+                    contents.append(content)
+            # Every selected repository may have been skipped: still completed
+            # (``no_public_repos`` is decided by the selection, spec 003 §6.3).
+            evidence = detect_skills(
+                contents, catalog, analysis_settings.get_evidence_language_min_share()
+            )
+            outcome = AnalysisOutcome(AnalysisStatus.COMPLETED, evidence=evidence)
+    except _AnalysisCut as cut:
+        # A failed outcome stores no detected evidence.
+        outcome = AnalysisOutcome(AnalysisStatus.FAILED, cut.error)
     await save_analysis_result(
         session_factory, application_id, started_at, outcome, datetime.now(UTC)
     )
 
 
-async def _call_with_retry[T](call: Callable[[], Awaitable[T]]) -> T:
-    """Single entry point of every GitHub request. T-BE-03.04 adds retries,
-    the failure classes, the request counters and the deadline here."""
-    return await call()
+class _AnalysisCut(Exception):
+    """Internal: the account cannot go on; the analysis ends ``failed`` with
+    ``error``. Never leaves ``run_analysis``."""
+
+    def __init__(self, error: AnalysisError):
+        super().__init__(error.value)
+        self.error = error
+
+
+@dataclass
+class _RunState:
+    """Per-run state passed down to the GitHub calls. T-BE-03.05 adds the
+    deadline and the reserve check, T-BE-03.06 reports the counters."""
+
+    requests: int = 0
+    skipped_repositories: int = 0
+    skipped_files: int = 0
+
+
+def _cut_for(error: GitHubReadError) -> _AnalysisCut:
+    """Failure class to stored error (spec 003 §6.3). A ``repository`` error on
+    a call that is not about one repository is not expected: ``unexpected``."""
+    match error.kind:
+        case GitHubReadErrorKind.TRANSIENT:
+            return _AnalysisCut(AnalysisError.NETWORK_ERROR)
+        case GitHubReadErrorKind.RATE_LIMITED:
+            return _AnalysisCut(AnalysisError.RATE_LIMITED)
+        case _:
+            return _AnalysisCut(AnalysisError.UNEXPECTED_ERROR)
+
+
+async def _call_with_retry[T](
+    call: Callable[[], Awaitable[T]], run_state: _RunState
+) -> T:
+    """Single entry point of every GitHub request: a ``transient`` failure is
+    retried once. Any ``GitHubReadError`` that remains is raised for the caller
+    to skip or to cut the account (T-BE-03.05 adds the deadline here)."""
+    attempts = 0
+    while True:
+        attempts += 1
+        run_state.requests += 1
+        try:
+            return await call()
+        except GitHubReadError as error:
+            if error.kind != GitHubReadErrorKind.TRANSIENT or attempts > 1:
+                raise
+
+
+async def _call_for_account[T](
+    call: Callable[[], Awaitable[T]], run_state: _RunState
+) -> T:
+    """A request that is not about a single repository: any failure cuts the
+    account."""
+    try:
+        return await _call_with_retry(call, run_state)
+    except GitHubReadError as error:
+        raise _cut_for(error) from None
+
+
+async def _call_for_repository[T](
+    call: Callable[[], Awaitable[T]], run_state: _RunState
+) -> T | None:
+    """A request about one repository (or file): ``repository`` returns
+    ``None`` (the caller skips it), any other class cuts the account."""
+    try:
+        return await _call_with_retry(call, run_state)
+    except GitHubReadError as error:
+        if error.kind == GitHubReadErrorKind.REPOSITORY:
+            return None
+        raise _cut_for(error) from None
 
 
 async def _select_repositories(
-    reader: GitHubReader, username: str
+    reader: GitHubReader, username: str, run_state: _RunState
 ) -> list[RepositoryInfo]:
     """Repositories to analyse (spec 003 §7.1). An empty listing skips the
     pinned request: there is nothing to select."""
-    await _call_with_retry(reader.rate_limit_remaining)
-    listed = await _call_with_retry(lambda: reader.list_repositories(username))
+    await _call_for_account(reader.rate_limit_remaining, run_state)
+    listed = await _call_for_account(
+        lambda: reader.list_repositories(username), run_state
+    )
     if not listed:
         return []
     try:
         pinned = await _call_with_retry(
-            lambda: reader.list_pinned_repositories(username)
+            lambda: reader.list_pinned_repositories(username), run_state
         )
-    except GitHubReadError:
-        pinned = []  # T-BE-03.04 logs it and classifies the failure.
+    except GitHubReadError as error:
+        # Any class: the pinned repositories are an extra, go on with recent.
+        logger.warning(
+            "pinned repositories unavailable, using recent ones (kind=%s, status=%s)",
+            error.kind.value,
+            error.status_code,
+        )
+        pinned = []
     return select_repositories(
         listed, pinned, username, analysis_settings.get_analysis_max_repositories()
     )
 
 
 async def _read_repository(
-    reader: GitHubReader, repository: RepositoryInfo
-) -> RepositoryContent:
+    reader: GitHubReader, repository: RepositoryInfo, run_state: _RunState
+) -> RepositoryContent | None:
+    """Content of one repository, or ``None`` if it was skipped (spec 003 §6.3)."""
     full_name = repository.full_name
     branch = repository.default_branch
-    languages = await _call_with_retry(lambda: reader.get_languages(full_name))
-    tree = await _call_with_retry(lambda: reader.get_tree(full_name, branch))
+    languages = await _call_for_repository(
+        lambda: reader.get_languages(full_name), run_state
+    )
+    if languages is None:
+        run_state.skipped_repositories += 1
+        return None
+    tree = await _call_for_repository(
+        lambda: reader.get_tree(full_name, branch), run_state
+    )
+    if tree is None:
+        run_state.skipped_repositories += 1
+        return None
     files: dict[str, str] = {}
     for path in select_files_to_read(tree):
-        text = await _call_with_retry(
-            lambda path=path: reader.get_file(full_name, branch, path)
+        text = await _call_for_repository(
+            lambda path=path: reader.get_file(full_name, branch, path), run_state
         )
+        # ``None`` is a skipped file: a ``repository`` failure or, by the port
+        # contract, a file that cannot be decoded.
+        if text is None:
+            run_state.skipped_files += 1
         # The limit is in UTF-8 bytes; a bigger file is dropped unparsed.
-        if text is not None and len(text.encode()) <= MAX_FILE_BYTES:
+        elif len(text.encode()) <= MAX_FILE_BYTES:
             files[path] = text
+        else:
+            run_state.skipped_files += 1
     return RepositoryContent(
         repository=repository, languages=languages, tree=tuple(tree), files=files
     )

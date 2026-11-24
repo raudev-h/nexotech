@@ -25,7 +25,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -39,12 +39,20 @@ from app.core.rate_limit import login_rate_limiter
 from app.db.base import Base
 from app.db.session import build_engine, get_database_url, get_session
 from app.main import app
-from app.models import Recruiter
+from app.models import Recruiter, Skill
+from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.seed.loader import load_catalog, seed_catalog
 from app.services import recruiters as recruiters_service
 from tests.fakes import FakeCodeHostVerifier
-from tests.helpers import SQLALCHEMY_LOGGERS, seed_published_opening
+from tests.helpers import (
+    SQLALCHEMY_LOGGERS,
+    T0,
+    USERNAME,
+    add_application,
+    published_opening,
+    seed_published_opening,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 TEST_DATABASE_SUFFIX = "_test"
@@ -295,3 +303,45 @@ async def skills(db_session: AsyncSession) -> dict[str, uuid.UUID]:
         db_session, [skill.slug for skill in catalog]
     )
     return {slug: skill.id for slug, skill in found.items()}
+
+
+@pytest.fixture
+def clean_analysis_settings(monkeypatch: pytest.MonkeyPatch):
+    """Analysis settings come from the environment: a developer's ``.env`` must
+    not change the expectations. Use with ``pytestmark``."""
+    for name in (
+        "ANALYSIS_MAX_REPOSITORIES",
+        "EVIDENCE_LANGUAGE_MIN_SHARE",
+        "GITHUB_RATE_LIMIT_RESERVE",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+async def claimed_application(committed_session_factory):
+    """Committed application with a GitHub account, claimed for real."""
+    async with committed_session_factory() as session:
+        recruiter = await recruiters_service.create_or_update(
+            session,
+            email="ana@example.com",
+            full_name="Ana Pérez",
+            password=RECRUITER_PASSWORD,
+        )
+        await seed_catalog(session, load_catalog())
+        ids = {s.slug: s.id for s in (await session.scalars(select(Skill))).all()}
+        opening = await published_opening(session, recruiter, ids)
+        application = await add_application(
+            session,
+            opening.id,
+            github_username=USERNAME,
+            declared_skill_ids=[ids["fastapi"]],
+        )
+        started = await applications_repository.claim_for_analysis(
+            session, application.id, "created", T0
+        )
+        await session.commit()
+    return {
+        "id": application.id,
+        "started": started,
+        "factory": committed_session_factory,
+    }

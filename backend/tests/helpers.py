@@ -4,12 +4,13 @@ import asyncio
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import event, select
+from sqlalchemy import event, select, update
 
+from app.core.ports import RepositoryInfo, TreeEntry
 from app.models import Application, JobOpening, Recruiter, Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
@@ -18,9 +19,12 @@ from app.models.enums import (
     EvidenceSource,
     PreferredLanguage,
 )
+from app.repositories import applications as applications_repository
 from app.schemas.job_openings import JobOpeningCreate
 from app.seed.loader import load_catalog, seed_catalog
 from app.services import job_openings as job_openings_service
+from app.services.analysis import run_analysis
+from tests.fakes import FakeGitHubReader
 
 DESCRIPTION = "Buscamos backend Python para APIs con FastAPI.\nRemoto, equipo pequeño."
 
@@ -210,3 +214,190 @@ def detected(application_id, skill_id, repo="zq-owner/zq-repo", path="req.txt"):
         evidence_url=f"https://github.com/{repo}/blob/main/{path}",
         last_activity_at=datetime(2030, 6, 1, 12, 0, tzinfo=UTC),
     )
+
+
+# --- run_analysis (shared by the test_analysis_* modules) ---------------------
+
+USERNAME = "zq-lucia-dev"
+T0 = datetime(2030, 6, 1, 12, 0, 0, 123456, tzinfo=UTC)
+PUSHED = datetime(2030, 5, 1, 9, 30, tzinfo=UTC)
+
+
+class HookedReader(FakeGitHubReader):
+    """``FakeGitHubReader`` that awaits ``hook(method, args)`` on every call."""
+
+    def __init__(self, *args, hook=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hook = hook
+
+    async def _respond(self, method, *args):
+        if self.hook is not None:
+            await self.hook(method, args)
+        return await super()._respond(method, *args)
+
+
+def repo(name, *, owner=USERNAME, pushed=PUSHED, branch="main", **extra):
+    return RepositoryInfo(
+        full_name=f"{owner}/{name}",
+        url=f"https://github.com/{owner}/{name}",
+        default_branch=branch,
+        last_activity_at=pushed,
+        is_fork=extra.get("is_fork", False),
+        is_archived=extra.get("is_archived", False),
+        owner=owner,
+    )
+
+
+def blob(path, size=10):
+    return TreeEntry(path=path, is_file=True, size_bytes=size)
+
+
+async def run(claimed_application, reader):
+    await run_analysis(
+        claimed_application["id"],
+        claimed_application["started"],
+        reader,
+        claimed_application["factory"],
+    )
+
+
+async def state(claimed_application):
+    async with claimed_application["factory"]() as session:
+        application = await session.scalar(
+            select(Application)
+            .where(Application.id == claimed_application["id"])
+            .execution_options(populate_existing=True)
+        )
+        return (
+            application.analysis_status,
+            application.analysis_error,
+            application.analysis_finished_at,
+        )
+
+
+async def detected_rows(claimed_application):
+    """(slug, repo, path, url, last_activity) of the detected evidence."""
+    async with claimed_application["factory"]() as session:
+        rows = (
+            await session.execute(
+                select(
+                    Skill.slug,
+                    SkillEvidence.repository_full_name,
+                    SkillEvidence.file_path,
+                    SkillEvidence.evidence_url,
+                    SkillEvidence.last_activity_at,
+                )
+                .join(Skill, Skill.id == SkillEvidence.skill_id)
+                .where(
+                    SkillEvidence.application_id == claimed_application["id"],
+                    SkillEvidence.source == EvidenceSource.DETECTED,
+                )
+            )
+        ).all()
+    return sorted(
+        (tuple(r) for r in rows),
+        key=lambda r: (r[0], r[1], r[2] is not None, r[2] or ""),
+    )
+
+
+async def declared_slugs(claimed_application):
+    async with claimed_application["factory"]() as session:
+        return (
+            await session.scalars(
+                select(Skill.slug)
+                .join(SkillEvidence, Skill.id == SkillEvidence.skill_id)
+                .where(
+                    SkillEvidence.application_id == claimed_application["id"],
+                    SkillEvidence.source == EvidenceSource.DECLARED,
+                )
+            )
+        ).all()
+
+
+async def reclaim(claimed_application, minutes=1):
+    """Put the application back to ``pending`` and claim it again."""
+    async with claimed_application["factory"]() as session:
+        await session.execute(
+            update(Application)
+            .where(Application.id == claimed_application["id"])
+            .values(
+                analysis_status=AnalysisStatus.PENDING,
+                analysis_started_at=None,
+                analysis_finished_at=None,
+                analysis_error=None,
+                analysis_attempts=0,
+            )
+        )
+        started = await applications_repository.claim_for_analysis(
+            session,
+            claimed_application["id"],
+            "created",
+            T0 + timedelta(minutes=minutes),
+        )
+        await session.commit()
+    return {**claimed_application, "started": started}
+
+
+API = repo("api")
+API_TREE = [
+    blob("requirements.txt"),
+    blob("backend/pyproject.toml"),
+    blob("Dockerfile"),
+    TreeEntry(path="backend", is_file=False, size_bytes=None),
+]
+
+
+def api_reader(**kwargs):
+    return HookedReader(
+        responses={
+            ("list_repositories", USERNAME): [API],
+            ("get_languages", API.full_name): {"Python": 80.0, "Dockerfile": 20.0},
+            ("get_tree", API.full_name, "main"): API_TREE,
+            ("get_file", API.full_name, "main", "requirements.txt"): (
+                "fastapi[standard]>=0.1\n"
+            ),
+        },
+        **kwargs,
+    )
+
+
+def api_expected(last=PUSHED):
+    base = "https://github.com/zq-lucia-dev/api"
+    return sorted(
+        [
+            (
+                "docker",
+                API.full_name,
+                "Dockerfile",
+                f"{base}/blob/main/Dockerfile",
+                last,
+            ),
+            (
+                "fastapi",
+                API.full_name,
+                "requirements.txt",
+                f"{base}/blob/main/requirements.txt",
+                last,
+            ),
+            ("python", API.full_name, None, base, last),
+            (
+                "python",
+                API.full_name,
+                "backend/pyproject.toml",
+                f"{base}/blob/main/backend/pyproject.toml",
+                last,
+            ),
+            (
+                "python",
+                API.full_name,
+                "requirements.txt",
+                f"{base}/blob/main/requirements.txt",
+                last,
+            ),
+        ],
+        key=lambda r: (r[0], r[2] is not None, r[2] or ""),
+    )
+
+
+def key(rows):
+    return sorted(rows, key=lambda r: (r[0], r[2] or "", r[1]))

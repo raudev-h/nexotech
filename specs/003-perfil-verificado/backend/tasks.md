@@ -148,7 +148,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-03.02, T-BE-02.01, T-BE-01.06.
   - Hecho cuando: `run_analysis` con `FakeGitHubReader` y la base de test: reserva → listar → fijados → por repo lenguajes, árbol y como mucho 5 archivos → `detect_skills` con el catálogo cargado una vez → `completed` con evidencias; sin repos analizables o usuario inexistente → `failed` / `no_public_repos`; con 10 repos, como mucho 73 llamadas al doble (`rate_limit`, listado, fijados y 10 × 7); durante la ejecución el estado es `running` sin `finished_at`; el servicio descarta un archivo cuyo texto supere `MAX_FILE_BYTES` en bytes UTF-8 antes de interpretarlo (el árbol y el archivo se piden en dos peticiones y el contenido pudo cambiar entre ambas; revisión de T-BE-02.03).
 
-- [ ] **T-BE-03.04 · Clases de fallo y reintento**
+- [x] **T-BE-03.04 · Clases de fallo y reintento**
   - RF: CA-F1-01-05, 06, 07, 11; CA-F1-02-07, 08; spec §6.3.
   - Depende de: T-BE-03.03.
   - Hecho cuando: `_call_with_retry` reintenta una vez `transient` y después `failed` / `network_error`; `repository` salta el repo o el archivo y lo cuenta; `rate_limited` → `rate_limited`; `token_rejected` y `unexpected` al listar → `unexpected_error`; fallo de fijados → sigue con recientes y WARNING; ningún `failed` guarda evidencias detectadas; tabla de casos con el doble.
@@ -161,7 +161,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-03.06 · Log final y `on_analysis_completed`**
   - RF: CA-F1-01-19, CA-F1-01-20; spec §4, §6.3.
   - Depende de: T-BE-03.05.
-  - Hecho cuando: un INFO con id, duración, peticiones, repos y archivos saltados, sin usuario, repos ni rutas; `on_analysis_completed` se llama tras el `commit` solo con `completed`; si lanza, el análisis sigue `completed` y el error va al log sin datos del candidato.
+  - Hecho cuando: un INFO con id, duración, peticiones, repos y archivos saltados, sin usuario, repos ni rutas; test de que los archivos saltados cuentan por fallo del repo, por `None` y por tamaño (revisión de T-BE-03.04); `on_analysis_completed` se llama tras el `commit` solo con `completed`; si lanza, el análisis sigue `completed` y el error va al log sin datos del candidato.
 
 ## Fase 4 · Lanzador y barrido
 
