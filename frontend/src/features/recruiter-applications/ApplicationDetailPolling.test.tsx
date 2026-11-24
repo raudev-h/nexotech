@@ -15,6 +15,7 @@ const OWNERSHIP_PATH = 'ownership-verification'
 const TOKEN = 'polling-session-token'
 
 let analysisStatus: AppSchemas['AnalysisStatus'] = 'running'
+let fitScore: number | null = null
 const calls: { url: string; method: string }[] = []
 
 function detailCalls() {
@@ -60,10 +61,33 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
       detected_skills: [],
       declared_only_skills: [],
     },
-    fit_score: null,
-    covers_all_required_skills: null,
-    fit: null,
+    fit_score: fitScore,
+    covers_all_required_skills: fitScore === null ? null : completed,
+    fit: fitScore === null ? null : fitWire(fitScore, completed),
   } as AppSchemas['ApplicationDetail']
+}
+
+/** Encaje con la forma del contrato simulado: FastAPI obligatorio, cubierto solo al completarse. */
+function fitWire(score: number, covered: boolean): AppSchemas['ApplicationFit'] {
+  return {
+    score,
+    covers_all_required_skills: covered,
+    computed_at: '2026-11-20T10:01:00Z',
+    required: { covered: covered ? 1 : 0, total: 1 },
+    preferred: { covered: 0, total: 0 },
+    requirements: [
+      {
+        skill: { slug: 'fastapi', name: 'FastAPI', category: 'framework' },
+        requirement_type: 'required',
+        status: covered ? 'met' : 'declared',
+        repository_count: covered ? 1 : 0,
+        last_activity_at: null,
+        evidence_count: 0,
+        unverified_evidence_count: 0,
+        evidence: [],
+      },
+    ],
+  }
 }
 
 async function flush(ms = 0) {
@@ -102,6 +126,7 @@ async function renderDetail() {
 beforeEach(() => {
   vi.useFakeTimers()
   analysisStatus = 'running'
+  fitScore = null
   calls.length = 0
   vi.stubGlobal(
     'fetch',
@@ -179,5 +204,49 @@ describe('sondeo del análisis en el detalle del panel (T-FE-54, CA-F1-04-07, D-
     expect(detailCalls()).toHaveLength(callsAtTimeout + 1)
     expect(heading).toBeInTheDocument()
     expect(ownershipCalls()).toHaveLength(0)
+  })
+})
+
+describe('el encaje se actualiza con el sondeo del análisis (T-FE-94, CA-F3-02-06, D-FE-54)', () => {
+  const provisional = translate('es', 'fit.provisionalScoreNotice')
+  const fitRegion = () =>
+    screen.getByRole('region', { name: translate('es', 'recruiterApplications.detail.fitTitle') })
+
+  it('CA-F3-02-06 de running a completed quita la marca y cambia la puntuación sin recargar', async () => {
+    fitScore = 25
+    await renderDetail()
+    const heading = screen.getByRole('heading', { level: 1 })
+
+    expect(fitRegion()).toHaveTextContent('25')
+    expect(fitRegion()).toHaveTextContent(provisional)
+
+    analysisStatus = 'completed'
+    fitScore = 67.86
+    await flush(5_000)
+
+    expect(fitRegion()).toHaveTextContent('67')
+    expect(fitRegion()).not.toHaveTextContent('25')
+    expect(fitRegion()).not.toHaveTextContent(provisional)
+    // Mismo nodo: no se pasó por el estado de carga.
+    expect(heading).toBeInTheDocument()
+
+    // Solo las peticiones del sondeo de la 003: ninguna aparte para el encaje.
+    expect(calls).toHaveLength(2)
+    expect(calls.every((call) => call.url.endsWith(DETAIL_PATH) && call.method === 'GET')).toBe(true)
+
+    await flush(20_000)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('CA-F3-02-06 de running sin calcular a completed muestra la puntuación nueva', async () => {
+    await renderDetail()
+    expect(fitRegion()).toHaveTextContent(translate('es', 'fit.notComputed'))
+
+    analysisStatus = 'completed'
+    fitScore = 67.86
+    await flush(5_000)
+
+    expect(fitRegion()).toHaveTextContent('67')
+    expect(fitRegion()).not.toHaveTextContent(translate('es', 'fit.notComputed'))
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_LIST_PARAMS,
+  listSearchFromReturnState,
   parseApplicationListParams,
   searchFromApplicationListParams,
   updateApplicationListParams,
@@ -158,5 +159,28 @@ describe('escribir la URL y volver a la página 1 (T-FE-79, CA-F3-03-05)', () =>
     updateApplicationListParams(from, { sort: 'newest' })
 
     expect(from).toEqual(ON_PAGE_3)
+  })
+})
+
+describe('búsqueda del listado guardada en history.state (T-FE-95, D-FE-47)', () => {
+  it('devuelve la búsqueda guardada, normalizada', () => {
+    expect(
+      listSearchFromReturnState({
+        listSearch: '?page=2&stage=in_review&only_covering_required_skills=true&sort=newest',
+      }),
+    ).toBe('?sort=newest&only_covering_required_skills=true&stage=in_review&page=2')
+  })
+
+  it.each([null, undefined, {}, 'texto', 42, { listSearch: 7 }, { other: '?sort=newest' }])(
+    'sin una búsqueda válida (%o) vuelve al listado sin parámetros',
+    (state) => {
+      expect(listSearchFromReturnState(state)).toBe('')
+    },
+  )
+
+  it('descarta los valores no válidos y los parámetros ajenos', () => {
+    expect(
+      listSearchFromReturnState({ listSearch: '?sort=foo&stage=in_review&next=https://evil.example' }),
+    ).toBe('?stage=in_review')
   })
 })

@@ -98,3 +98,15 @@ export function updateApplicationListParams(
 
   return filtersChanged ? { ...next, page: 1 } : next
 }
+
+/**
+ * Búsqueda del listado que el detalle usa en "Volver" (D-FE-47). Sale de
+ * `history.state`, que no controla la app: se vuelve a leer y a escribir para
+ * quedarse solo con los cuatro parámetros válidos. Sin ella, cadena vacía.
+ */
+export function listSearchFromReturnState(state: unknown): string {
+  if (typeof state !== 'object' || state === null) return ''
+  const { listSearch } = state as { listSearch?: unknown }
+  if (typeof listSearch !== 'string') return ''
+  return searchFromApplicationListParams(parseApplicationListParams(listSearch).params)
+}

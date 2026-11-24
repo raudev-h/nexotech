@@ -44,6 +44,7 @@ const REQUIRED_KEYS: TranslationKey[] = [
   'recruiterApplications.detail.noInternalNote',
   'recruiterApplications.detail.createdAt',
   'recruiterApplications.detail.updatedAt',
+  'recruiterApplications.detail.fitTitle',
   'recruiterApplications.actions.title',
   'recruiterApplications.actions.advanceTo.in_review',
   'recruiterApplications.actions.advanceTo.interview',

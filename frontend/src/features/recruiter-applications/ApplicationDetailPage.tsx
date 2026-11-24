@@ -13,6 +13,7 @@ import { DateValue } from '../../components/ui/JobPostingDetailParts'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import { useAuth } from '../auth/useAuth'
+import { FitExplanation } from '../fit/FitExplanation'
 import type { TranslationKey } from '../i18n/i18n'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { useTranslation } from '../i18n/useTranslation'
@@ -20,6 +21,7 @@ import { BackToPanelLink } from '../job-postings/BackToPanelLink'
 import { AnalysisRelaunchButton } from '../verified-profile/AnalysisRelaunchButton'
 import { useAnalysisPolling } from '../verified-profile/useAnalysisPolling'
 import { VerifiedProfileView } from '../verified-profile/VerifiedProfileView'
+import { listSearchFromReturnState } from './applicationListParams'
 import { RejectDialog } from './RejectDialog'
 import {
   changeStageRequest,
@@ -37,7 +39,6 @@ import { reachableStages, skipsStages } from './stageTransitions'
 /** Errores tras los que lo mostrado puede estar desfasado: se recarga en su sitio (D-FE-28). */
 const RELOAD_ON_ERROR = new Set(['invalid_stage_transition', 'application_not_found'])
 
-const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
 const ACTION_ERROR_CODES = [
   'invalid_stage_transition',
   'application_not_found',
@@ -82,12 +83,15 @@ function DetailItem({ term, children }: { term: TranslationKey; children: ReactN
  * Incluye el perfil verificado (RF-F1-04), el relanzamiento de un análisis
  * `failed` (CA-F1-01-12) y el sondeo mientras el análisis no termina
  * (CA-F1-04-07). La verificación de propiedad nunca se lanza desde aquí.
+ * El bloque de encaje (004, D-FE-44) sale del mismo detalle: se sustituye con
+ * la respuesta de `/stage` y `/reject` (D-FE-53) y con cada sondeo (D-FE-54).
  */
 export function ApplicationDetailPage() {
   const { t } = useTranslation()
   const { session } = useAuth()
   const token = session?.token ?? null
-  const { pathname } = useRouter()
+  const { pathname, state: routerState } = useRouter()
+  const listSearch = listSearchFromReturnState(routerState)
   const applicationId = matchRoute(pathname).params.id ?? ''
   const [attempt, setAttempt] = useState(0)
   const loadKey = `${applicationId}#${attempt}`
@@ -105,6 +109,7 @@ export function ApplicationDetailPage() {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const skillsId = useId()
   const profileId = useId()
+  const fitId = useId()
 
   useEffect(() => {
     if (!token || !applicationId) return
@@ -241,17 +246,14 @@ export function ApplicationDetailPage() {
 
   if (current?.errorCode) {
     const notFound = current.errorCode === 'application_not_found'
+    // Un fallo de carga nunca se presenta como "encaje sin calcular" (CA-F3-02-09).
     return (
       <section data-route="panelApplicationDetail" className={SECTION_CLASS}>
         <BackToPanelLink />
         <ErrorState
           title={notFound ? t('common.notFoundTitle') : t('common.errorTitle')}
-          description={
-            notFound
-              ? t('recruiterApplications.notFound')
-              : t(errorMessageKey(current.errorCode, LOAD_ERROR_CODES))
-          }
-          retryLabel={t('common.retry')}
+          description={notFound ? t('recruiterApplications.notFound') : t('fit.errorState')}
+          retryLabel={notFound ? t('common.retry') : t('fit.retry')}
           onRetry={() => {
             setNotice(null)
             setAttempt((value) => value + 1)
@@ -277,7 +279,7 @@ export function ApplicationDetailPage() {
   return (
     <section data-route="panelApplicationDetail" className={SECTION_CLASS}>
       <Link
-        to={`/panel/jobs/${detail.jobOpening.id}/applications`}
+        to={`/panel/jobs/${detail.jobOpening.id}/applications${listSearch}`}
         className="self-start text-link underline hover:text-link-hover"
       >
         <span aria-hidden="true">← </span>
@@ -411,6 +413,13 @@ export function ApplicationDetailPage() {
           <p className="text-fg-muted">{t('recruiterApplications.detail.noDeclaredSkills')}</p>
         )}
       </div>
+
+      <section aria-labelledby={fitId} className="flex flex-col gap-4">
+        <h2 id={fitId} className="text-lg font-semibold text-fg">
+          {t('recruiterApplications.detail.fitTitle')}
+        </h2>
+        <FitExplanation fit={detail.fit} analysisStatus={detail.analysisStatus} />
+      </section>
 
       <section aria-labelledby={profileId} className="flex flex-col gap-4">
         <h2 id={profileId} className="text-lg font-semibold text-fg">
