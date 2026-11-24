@@ -93,23 +93,17 @@ describe('bloque de verificación (T-FE-45, CA-F1-06-01, CA-F1-06-09, CA-F1-06-1
   })
 })
 
-describe('resultados parciales por cuenta (T-FE-46, CA-F1-06-03, CA-F1-06-05)', () => {
-  it('code_not_found en GitHub: el mensaje aparece junto a la cuenta', async () => {
-    respondTracking(
-      trackingWire({
-        verified_profile: candidateProfileWire({
-          accounts: [{ provider: 'github', ownership_status: 'not_verified' }],
-        }),
-      }),
-    )
+describe('resultado de la cuenta única (T-FE-46, CA-F1-06-03, CA-F1-06-05)', () => {
+  it('code_not_found deja la cuenta sin verificar y muestra el mensaje junto a ella', async () => {
+    respondTracking()
     server.use(
       http.post(VERIFY_URL, () =>
         HttpResponse.json(
           verificationWire(
-            [{ provider: 'github', result: 'code_not_found' }],
+            { result: 'code_not_found' },
             {
               verified_profile: candidateProfileWire({
-                accounts: [{ provider: 'github', ownership_status: 'not_verified' }],
+                account: { ownership_status: 'not_verified' },
               }),
             },
           ),
@@ -126,6 +120,30 @@ describe('resultados parciales por cuenta (T-FE-46, CA-F1-06-03, CA-F1-06-05)', 
     const github = within(accountRow('GitHub'))
     expect(github.getByText(text('ownershipVerification.status.notVerified'))).toBeInTheDocument()
     expect(github.getByText(text('ownershipVerification.check.code_not_found'))).toBeInTheDocument()
+    expect(screen.queryByText('GitLab')).not.toBeInTheDocument()
+  })
+
+  it('verified marca la cuenta como verificada junto con el mensaje de la comprobación', async () => {
+    respondTracking()
+    server.use(
+      http.post(VERIFY_URL, () =>
+        HttpResponse.json(
+          verificationWire(
+            { result: 'verified' },
+            { verified_profile: candidateProfileWire({ account: { ownership_status: 'verified' } }) },
+          ),
+        ),
+      ),
+    )
+    renderAt(`/tracking#${TRACKING_TEST_TOKEN}`)
+    const user = userEvent.setup()
+
+    await screen.findByTestId('ownership-code')
+    await user.click(verifyButton())
+
+    await screen.findByText(text('ownershipVerification.check.verified'))
+    const github = within(accountRow('GitHub'))
+    expect(github.getByText(text('ownershipVerification.status.verified'))).toBeInTheDocument()
   })
 
   it('con la cuenta ya verificada (ownership_check null), verificar seis veces no llama al proveedor ni da 429', async () => {

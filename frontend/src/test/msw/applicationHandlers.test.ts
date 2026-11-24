@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { API_URL } from '../../lib/api'
 import {
   addMockApplication,

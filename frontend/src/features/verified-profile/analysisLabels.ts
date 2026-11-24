@@ -62,10 +62,6 @@ const OWNERSHIP_STATUS_KEYS = {
   not_verified: 'ownershipVerification.status.notVerified',
 } as const satisfies Record<OwnershipStatus, TranslationKey>
 
-const CODE_HOST_PROVIDER_KEYS = {
-  github: 'verifiedProfile.provider.github',
-} as const satisfies Record<CodeHostProvider, TranslationKey>
-
 export function analysisStatusKey(status: AnalysisStatus): TranslationKey {
   return ANALYSIS_STATUS_KEYS[status]
 }

@@ -180,8 +180,13 @@ export type ApplicationTracking = Generated['ApplicationTracking'] & {
   feedback?: PublishedFeedback | null
 }
 
-/** §11.4: el seguimiento más el resultado; `null` si no se llamó a GitHub. */
-export type OwnershipVerificationResponse = Generated['OwnershipVerification']
+/**
+ * §11.4: el seguimiento más el resultado; `null` si no se llamó a GitHub.
+ * Lleva el mismo `feedback` publicado que el seguimiento (005, RF-F6-04.10).
+ */
+export type OwnershipVerificationResponse = Generated['OwnershipVerification'] & {
+  feedback?: PublishedFeedback | null
+}
 
 export type ApplicationSummary = Generated['ApplicationSummary'] & {
   fit_score?: number | null
