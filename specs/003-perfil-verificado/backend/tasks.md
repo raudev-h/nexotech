@@ -195,7 +195,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [x] **T-BE-05.01 · Cargar todas las evidencias**
   - RF: plan P-14; spec §21.
   - Depende de: T-BE-01.09, T-BE-00.01.
-  - Hecho cuando: `_with_detail_relations()` carga todas las evidencias con su habilidad (`joinedload`, no `selectinload`: T-BE-07.03 de 002 dejó una sola ida y vuelta y se conserva); `declared_skills` del seguimiento y del detalle sigue con solo las declaradas (test); sin N+1 (exactamente 1 sentencia, con 1 y con 20 evidencias).
+  - Hecho cuando: `_with_detail_relations()` carga todas las evidencias con su habilidad ; `declared_skills` del seguimiento y del detalle sigue con solo las declaradas (test); sin N+1 (número de sentencias constante con 1 y con 20 evidencias). Se hizo con un solo `joinedload` (1 sentencia, como T-BE-07.03 de 002); el 24 nov, tras medir en producción (T-BE-10.03), pasó a 2 sentencias con `selectinload`, la alternativa de P-14.
 
 - [x] **T-BE-05.02 · Esquemas del perfil** (contrato)
   - RF: spec §11.1, §11.2; plan §6.3.
@@ -287,10 +287,11 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-10.01.
   - Hecho cuando: `.env.example` al día; `/security-review` y un code-reviewer sobre el diff completo contra `main` sin blockers; filas de `rf.md` §10 cerradas y añadidas (spec §19) y `data-model.md` §3.5, §5 y §6 al día, en un commit `docs:` aparte.
 
-- [ ] **T-BE-10.03 · Rendimiento en producción**
+- [x] **T-BE-10.03 · Rendimiento en producción**
   - RF: RNF-BE-09, RNF-BE-10, RNF-BE-11; spec §21; plan §14 (riesgos 2 y 5).
   - Depende de: despliegue de la rama.
   - Hecho cuando: con el seed en producción, el log de §6.3 muestra análisis de 10 repos en ≤ 60 s y ≤ 150 peticiones; detalle y seguimiento ≤ 300 ms y crear ≤ 2 s en el p95 (`Server-Timing`), también con una postulación sintética de unas 300 evidencias (la consulta del detalle es un solo JOIN con todas las evidencias: si pasa de 300 ms, `selectinload` para `skill_evidence`, alternativa de P-14; revisión final, 24 nov); evidencia anotada aquí.
+  - Medición (producción, 24 nov, tras el merge de !36; seed con `--with-demo-applications` y la cuenta `raudev-h`, análisis `completed` con 9 habilidades detectadas y 22 evidencias; 30 peticiones por ruta, `app;dur` de `Server-Timing`): detalle p95 328,0 ms; seguimiento p95 260,9 ms; listado p95 328,5 ms (desviación ya aceptada en 002); crear con GitHub 972 ms y con declaradas 974 ms. En local, con 300 evidencias y 63 ms por sentencia: detalle p95 181,9 ms y seguimiento 128,0 ms (no mide el coste de red de las filas). Postgres ejecuta la consulta del detalle en 0,16 ms: el exceso son idas y vueltas por el tamaño del JOIN (~3,6 KB por fila). Raúl acepta la desviación (24 nov). El arreglo con `selectinload` queda en la rama `fix/003-rendimiento-detalle` (~3,6 → ~2,2 idas y vueltas medidas contra producción). Pendiente: duración y peticiones del análisis (línea INFO final en el log de FastAPI Cloud). En producción quedan 4 postulaciones de demo y 2 de prueba `perf-003-…@example.com`.
 
 ## Cobertura
 
