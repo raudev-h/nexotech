@@ -69,6 +69,19 @@ async def email_exists(
     return row is not None
 
 
+async def existing_emails(
+    session: AsyncSession, job_opening_id: uuid.UUID, emails: Sequence[str]
+) -> set[str]:
+    """Which of the (normalized) ``emails`` already applied to the opening."""
+    result = await session.scalars(
+        select(Application.candidate_email).where(
+            Application.job_opening_id == job_opening_id,
+            Application.candidate_email.in_(emails),
+        )
+    )
+    return set(result)
+
+
 async def add(session: AsyncSession, application: Application) -> None:
     session.add(application)
     await session.flush()

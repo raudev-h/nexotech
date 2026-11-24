@@ -248,7 +248,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 8 · Seed de demo
 
-- [ ] **T-BE-08.01 · `--with-demo-applications`**
+- [x] **T-BE-08.01 · `--with-demo-applications`**
   - RF: spec §13.2; plan P-17; RNF-BE-31.
   - Depende de: T-BE-04.02.
   - Hecho cuando: crea en `pending` la postulación con `SEED_DEMO_GITHUB_USERNAME` (consentimiento `true`) y tres candidatos sintéticos solo con declaradas distintas; no marca nada verificado; si ya existe el email en la vacante, la deja y avisa; imprime con `print()` `{SEED_FRONTEND_URL}/tracking#<token>` una vez por postulación nueva y nunca con `logging`; idempotente; sin `SEED_DEMO_GITHUB_USERNAME` crea solo las tres declaradas y avisa.
