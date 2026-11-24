@@ -29,11 +29,11 @@ from app.api.dependencies import SessionDep
 from app.db.base import Base
 from app.db.session import get_session
 from app.main import app
-from app.models import Recruiter, Skill
+from app.models import Recruiter
 from app.seed.loader import load_catalog, seed_catalog
 from app.services import recruiters as recruiters_service
 from tests.conftest import RECRUITER_PASSWORD
-from tests.helpers import add_application, published_opening
+from tests.helpers import add_application, seed_published_opening
 
 DATA_TABLES = [
     "skill_evidence",
@@ -57,7 +57,9 @@ def test_data_tables_list_matches_the_models():
 
 @contextmanager
 def temporary_route(path: str, endpoint, *, methods=("GET",)) -> Iterator[None]:
-    """Mount a test-only route and remove it (and the cached schema) after."""
+    """Mount a test-only route on the real ``app`` and remove it (and the cached
+    schema) after. Not the usual separate ``FastAPI()`` (``test_api_base.py``):
+    ``committed_client`` is bound to ``app``."""
     before = len(app.router.routes)
     app.add_api_route(path, endpoint, methods=list(methods))
     try:
@@ -232,10 +234,7 @@ async def test_committed_data_in_every_table_is_left_for_the_next_test(
     # spec 002 RNF-BE-19: fills every data table (also recruiter_sessions through
     # the login) and registers the get_session override.
     async with committed_session_factory() as session:
-        recruiter = (await session.scalars(select(Recruiter))).one()
-        await seed_catalog(session, load_catalog())
-        slugs = {s.slug: s.id for s in (await session.scalars(select(Skill))).all()}
-        opening = await published_opening(session, recruiter, slugs)
+        opening, slugs = await seed_published_opening(session)
         await add_application(
             session, opening.id, declared_skill_ids=[slugs["fastapi"]]
         )

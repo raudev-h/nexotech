@@ -26,18 +26,15 @@ from app.api.dependencies import get_code_host_verifier
 from app.core.ports import AccountCheck, AccountCheckOutcome
 from app.integrations.code_hosts import HttpCodeHostVerifier
 from app.main import app
-from app.models import Application, Recruiter, Skill
-from app.seed.loader import load_catalog, seed_catalog
+from app.models import Application
 from app.services import applications as applications_service
-from tests.fakes import FakeCodeHostVerifier
-from tests.helpers import published_opening
+from tests.helpers import SQLALCHEMY_LOGGERS, logged
 
 NAME = "Lucía Gómez"
 EMAIL = "Lucia@Example.com"
 USERNAME = "zqoctocat"
 NOTE = "nota-interna-zq-secreta"
 TRACKING_URL = "/v1/applications/tracking"
-SQLA = ("sqlalchemy", "sqlalchemy.engine", "sqlalchemy.engine.Engine")
 GITHUB_TOKEN = "ghp_zqSecretProviderToken123"
 # Lowercase: the logs are compared in lowercase. Name and email in every
 # spelling the code could write (accented, folded, padded).
@@ -52,47 +49,7 @@ CANDIDATE_DATA = (
 )
 
 
-@pytest.fixture(autouse=True)
-def debug_logging(caplog):
-    """Root and capture handler at DEBUG, SQLAlchemy statements lifted to INFO."""
-    caplog.set_level(logging.DEBUG)
-    defaults = {name: logging.getLogger(name).getEffectiveLevel() for name in SQLA}
-    # SQLAlchemy pins its loggers to WARNING, so a root DEBUG alone hides its
-    # statements. INFO shows each statement and its (hidden) parameters, which
-    # is what ``hide_parameters`` protects. Result rows are DEBUG: see the
-    # guard test ``test_sqlalchemy_loggers_stay_above_debug...``.
-    # httpx/httpcore are NOT lifted: their level is under test.
-    caplog.set_level(logging.DEBUG, logger="sqlalchemy")
-    caplog.set_level(logging.INFO, logger="sqlalchemy.engine.Engine")
-    # ``set_level(..., logger=...)`` also sets the capture handler level: put it
-    # back to DEBUG or the app's own DEBUG records would never reach caplog.
-    caplog.handler.setLevel(logging.DEBUG)
-    return defaults
-
-
-@pytest.fixture
-async def seeded(committed_client, committed_auth_headers, committed_session_factory):
-    async with committed_session_factory() as session:
-        recruiter = (await session.scalars(select(Recruiter))).one()
-        await seed_catalog(session, load_catalog())
-        slugs = {s.slug: s.id for s in (await session.scalars(select(Skill))).all()}
-        opening = await published_opening(session, recruiter, slugs)
-        await session.commit()
-        return {
-            "skill_id": str(slugs["fastapi"]),
-            "url": f"/v1/job-openings/{opening.id}/applications",
-            "headers": committed_auth_headers,
-        }
-
-
-@pytest.fixture
-def verifier():
-    fake = FakeCodeHostVerifier()
-    app.dependency_overrides[get_code_host_verifier] = lambda: fake
-    try:
-        yield fake
-    finally:
-        app.dependency_overrides.pop(get_code_host_verifier, None)
+pytestmark = pytest.mark.usefixtures("debug_logging")
 
 
 def form(**overrides) -> dict:
@@ -104,16 +61,6 @@ def form(**overrides) -> dict:
         "repo_analysis_consent": True,
     }
     return data | overrides
-
-
-def logged(caplog) -> str:
-    """Message, formatted text (with tracebacks) and raw args of every record."""
-    parts = [caplog.text]
-    for record in caplog.records:
-        parts.append(record.getMessage())
-        parts.append(str(record.args))
-        parts.append(str(record.exc_text or ""))
-    return "\n".join(parts).lower()
 
 
 def assert_no_leak(caplog, *extra: str, text: str | None = None) -> None:
@@ -138,12 +85,12 @@ async def count_applications(factory) -> int:
 
 
 async def test_create_success_logs_no_candidate_data_nor_the_token(
-    committed_client, committed_session_factory, seeded, verifier, caplog
+    committed_client, committed_session_factory, committed_opening, verifier, caplog
 ):
     # spec 002 §12 · CA-API-34 (crear con éxito)
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
 
-    response = await committed_client.post(seeded["url"], json=form())
+    response = await committed_client.post(committed_opening["url"], json=form())
 
     assert response.status_code == 201, response.text
     token = response.json()["tracking_token"]
@@ -160,16 +107,16 @@ async def test_create_success_logs_no_candidate_data_nor_the_token(
 
 
 async def test_create_with_padded_email_and_declared_skill_logs_nothing_of_it(
-    committed_client, seeded, verifier, caplog
+    committed_client, committed_opening, verifier, caplog
 ):
     # spec 002 §12 · whitespace-padded values must not be logged either
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
     response = await committed_client.post(
-        seeded["url"],
+        committed_opening["url"],
         json=form(
             candidate_email="  LUCIA@Example.COM \t",
             candidate_name=f" {NAME}\n",
-            declared_skill_ids=[seeded["skill_id"]],
+            declared_skill_ids=[committed_opening["skill_id"]],
         ),
     )
     assert response.status_code == 201, response.text
@@ -200,12 +147,19 @@ async def test_create_with_padded_email_and_declared_skill_logs_nothing_of_it(
     ],
 )
 async def test_422_returns_no_sent_value_and_logs_none(
-    committed_client, committed_session_factory, seeded, verifier, caplog, overrides
+    committed_client,
+    committed_session_factory,
+    committed_opening,
+    verifier,
+    caplog,
+    overrides,
 ):
     # spec 002 §12 · CA-API-34 (422 sin el valor enviado) · validation_fields
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
 
-    response = await committed_client.post(seeded["url"], json=form(**overrides))
+    response = await committed_client.post(
+        committed_opening["url"], json=form(**overrides)
+    )
 
     assert response.status_code == 422, response.text
     body = response.text.lower()
@@ -220,12 +174,13 @@ async def test_422_returns_no_sent_value_and_logs_none(
 
 
 async def test_422_without_evidence_source_logs_no_candidate_data(
-    committed_client, seeded, verifier, caplog
+    committed_client, committed_opening, verifier, caplog
 ):
     # spec 002 §12 · 422 raised by the service, not by the schema
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
     response = await committed_client.post(
-        seeded["url"], json=form(github_username=None, repo_analysis_consent=False)
+        committed_opening["url"],
+        json=form(github_username=None, repo_analysis_consent=False),
     )
     assert response.status_code == 422
     assert response.json()["code"] == "application_requires_evidence_source"
@@ -233,13 +188,13 @@ async def test_422_without_evidence_source_logs_no_candidate_data(
 
 
 async def test_provider_503_logs_no_candidate_data(
-    committed_client, committed_session_factory, seeded, verifier, caplog
+    committed_client, committed_session_factory, committed_opening, verifier, caplog
 ):
     # spec 002 §6.3, §12 · CA-API-34 (503 del proveedor)
     verifier.results[USERNAME] = AccountCheck(AccountCheckOutcome.UNAVAILABLE)
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
 
-    response = await committed_client.post(seeded["url"], json=form())
+    response = await committed_client.post(committed_opening["url"], json=form())
 
     assert response.status_code == 503
     assert response.json()["code"] == "code_host_unavailable"
@@ -248,16 +203,16 @@ async def test_provider_503_logs_no_candidate_data(
 
 
 async def test_sequential_duplicate_email_logs_no_candidate_data(
-    committed_client, committed_session_factory, seeded, verifier, caplog
+    committed_client, committed_session_factory, committed_opening, verifier, caplog
 ):
     # spec 002 §10.2, §12 · CA-API-34 (email duplicado, secuencial)
-    first = await committed_client.post(seeded["url"], json=form())
+    first = await committed_client.post(committed_opening["url"], json=form())
     assert first.status_code == 201, first.text
     token = first.json()["tracking_token"]
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
 
     second = await committed_client.post(
-        seeded["url"], json=form(candidate_email="  LUCIA@example.com ")
+        committed_opening["url"], json=form(candidate_email="  LUCIA@example.com ")
     )
 
     assert second.status_code == 409
@@ -268,10 +223,15 @@ async def test_sequential_duplicate_email_logs_no_candidate_data(
 
 @pytest.mark.parametrize("valid", [True, False], ids=["found", "unknown-token"])
 async def test_tracking_logs_no_token_nor_candidate_data(
-    committed_client, committed_session_factory, seeded, verifier, caplog, valid
+    committed_client,
+    committed_session_factory,
+    committed_opening,
+    verifier,
+    caplog,
+    valid,
 ):
     # spec 002 §7, §12 · CA-API-34 (seguimiento, token en X-Tracking-Token)
-    created = await committed_client.post(seeded["url"], json=form())
+    created = await committed_client.post(committed_opening["url"], json=form())
     assert created.status_code == 201, created.text
     token = created.json()["tracking_token"]
     sent = token if valid else "zq-unknown-token-value"
@@ -293,10 +253,10 @@ async def test_tracking_logs_no_token_nor_candidate_data(
 
 
 async def test_reject_with_note_logs_no_candidate_data_nor_the_note(
-    committed_client, committed_session_factory, seeded, verifier, caplog
+    committed_client, committed_session_factory, committed_opening, verifier, caplog
 ):
     # spec 002 §9.2, §12 · CA-API-34 (descarte con nota)
-    created = await committed_client.post(seeded["url"], json=form())
+    created = await committed_client.post(committed_opening["url"], json=form())
     assert created.status_code == 201, created.text
     token = created.json()["tracking_token"]
     application_id = created.json()["application_id"]
@@ -305,13 +265,14 @@ async def test_reject_with_note_logs_no_candidate_data_nor_the_note(
     response = await committed_client.post(
         f"/v1/recruiter/applications/{application_id}/reject",
         json={"reasons": ["other"], "internal_note": NOTE},
-        headers=seeded["headers"],
+        headers=committed_opening["headers"],
     )
 
     assert response.status_code == 200, response.text
     assert response.json()["rejection_internal_note"] == NOTE
     detail = await committed_client.get(
-        f"/v1/recruiter/applications/{application_id}", headers=seeded["headers"]
+        f"/v1/recruiter/applications/{application_id}",
+        headers=committed_opening["headers"],
     )
     assert detail.status_code == 200
     snapshot = logged(caplog)
@@ -335,7 +296,7 @@ def test_sqlalchemy_loggers_stay_above_debug_so_result_rows_are_not_logged(
         caplog.set_level(level, logger=name)  # undo the lift; caplog restores it
     engine = build_engine()
     try:
-        for name in SQLA:
+        for name in SQLALCHEMY_LOGGERS:
             assert logging.getLogger(name).getEffectiveLevel() >= logging.WARNING, name
         # ``echo="debug"`` logs rows through the engine's own logger, whatever
         # the standard loggers say.
@@ -374,7 +335,7 @@ def _decoding_error(request: httpx.Request) -> httpx.Response:
     ids=["200", "502", "connect-error", "decoding-error"],
 )
 async def test_real_github_client_leaves_no_username_nor_token_in_the_logs(
-    committed_client, seeded, caplog, monkeypatch, handler, status
+    committed_client, committed_opening, caplog, monkeypatch, handler, status
 ):
     # plan P-04 · spec 002 §6.3, §12 · CA-API-34: httpx logs the full URL (the
     # username) in INFO; its logger must stay at WARNING in the real path.
@@ -384,7 +345,7 @@ async def test_real_github_client_leaves_no_username_nor_token_in_the_logs(
     app.dependency_overrides[get_code_host_verifier] = lambda: real
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
     try:
-        response = await committed_client.post(seeded["url"], json=form())
+        response = await committed_client.post(committed_opening["url"], json=form())
     finally:
         app.dependency_overrides.pop(get_code_host_verifier, None)
         await github.aclose()
@@ -416,7 +377,7 @@ def bad_token_hash(monkeypatch):
 async def test_unexpected_check_violation_returns_500_internal_error_without_detail(
     committed_client,
     committed_session_factory,
-    seeded,
+    committed_opening,
     verifier,
     bad_token_hash,
     caplog,
@@ -424,7 +385,7 @@ async def test_unexpected_check_violation_returns_500_internal_error_without_det
     # spec 002 §12 · plan §9 (Logs) · RNF-BE-29
     caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
 
-    response = await committed_client.post(seeded["url"], json=form())
+    response = await committed_client.post(committed_opening["url"], json=form())
 
     assert response.status_code == 500
     data = response.json()
@@ -437,7 +398,7 @@ async def test_unexpected_check_violation_returns_500_internal_error_without_det
 
 
 async def test_unexpected_check_violation_traceback_has_no_postgres_detail(
-    committed_session_factory, seeded, verifier, bad_token_hash, caplog
+    committed_session_factory, committed_opening, verifier, bad_token_hash, caplog
 ):
     # spec 002 §12 · plan §9: what uvicorn.error writes for the re-raised error
     # (ServerErrorMiddleware answers 500 and re-raises; uvicorn logs the
@@ -446,7 +407,7 @@ async def test_unexpected_check_violation_traceback_has_no_postgres_detail(
     transport = ASGITransport(app=app, raise_app_exceptions=True)
     with pytest.raises(IntegrityError) as raised:
         async with AsyncClient(transport=transport, base_url="http://test") as http:
-            await http.post(seeded["url"], json=form())
+            await http.post(committed_opening["url"], json=form())
 
     # It is the CHECK that failed, so the test is not passing by accident.
     assert "violates check constraint" in str(raised.value)

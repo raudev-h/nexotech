@@ -15,6 +15,7 @@ VS Code loads it for the test explorer; from a terminal::
     uv run --env-file ../.env pytest
 """
 
+import logging
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -33,6 +34,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
+from app.api.dependencies import get_code_host_verifier
 from app.core.rate_limit import login_rate_limiter
 from app.db.base import Base
 from app.db.session import build_engine, get_database_url, get_session
@@ -41,6 +43,8 @@ from app.models import Recruiter
 from app.repositories import skills as skills_repository
 from app.seed.loader import load_catalog, seed_catalog
 from app.services import recruiters as recruiters_service
+from tests.fakes import FakeCodeHostVerifier
+from tests.helpers import SQLALCHEMY_LOGGERS, seed_published_opening
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 TEST_DATABASE_SUFFIX = "_test"
@@ -200,6 +204,57 @@ async def committed_auth_headers(
     )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+@pytest.fixture
+async def committed_opening(
+    committed_auth_headers: dict[str, str],
+    committed_session_factory: async_sessionmaker[AsyncSession],
+) -> dict:
+    """Committed catalog and published opening: its applications URL, a declared
+    skill id and the recruiter's headers."""
+    async with committed_session_factory() as session:
+        opening, slugs = await seed_published_opening(session)
+        await session.commit()
+    return {
+        "url": f"/v1/job-openings/{opening.id}/applications",
+        "skill_id": str(slugs["fastapi"]),
+        "headers": committed_auth_headers,
+    }
+
+
+@pytest.fixture
+def verifier() -> Iterator[FakeCodeHostVerifier]:
+    """The double behind ``get_code_host_verifier``; override removed afterwards."""
+    fake = FakeCodeHostVerifier()
+    app.dependency_overrides[get_code_host_verifier] = lambda: fake
+    try:
+        yield fake
+    finally:
+        app.dependency_overrides.pop(get_code_host_verifier, None)
+
+
+@pytest.fixture
+def debug_logging(caplog) -> dict[str, int]:
+    """Root and capture handler at DEBUG, SQLAlchemy statements lifted to INFO.
+
+    Returns the SQLAlchemy loggers' effective levels before the lift.
+    """
+    caplog.set_level(logging.DEBUG)
+    defaults = {
+        name: logging.getLogger(name).getEffectiveLevel() for name in SQLALCHEMY_LOGGERS
+    }
+    # SQLAlchemy pins its loggers to WARNING, so a root DEBUG alone hides its
+    # statements. INFO shows each statement and its (hidden) parameters, which
+    # is what ``hide_parameters`` protects. Result rows are DEBUG: see the
+    # guard test ``test_sqlalchemy_loggers_stay_above_debug...``.
+    # httpx/httpcore are NOT lifted: their level is under test.
+    caplog.set_level(logging.DEBUG, logger="sqlalchemy")
+    caplog.set_level(logging.INFO, logger="sqlalchemy.engine.Engine")
+    # ``set_level(..., logger=...)`` also sets the capture handler level: put it
+    # back to DEBUG or the app's own DEBUG records would never reach caplog.
+    caplog.handler.setLevel(logging.DEBUG)
+    return defaults
 
 
 @pytest.fixture(autouse=True)

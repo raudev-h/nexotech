@@ -92,9 +92,10 @@ backend/tests/
   test_code_hosts.py             # clientes reales con httpx.MockTransport
   test_applications.py           # crear y seguimiento
   test_recruiter_applications.py # panel, etapas y descarte
-  test_committed_client.py  # P-11, el fixture (T-BE-06.01)
-  test_applications_concurrency.py  # P-11
+  test_committed_client.py       # P-11, el fixture (T-BE-06.01)
+  test_applications_concurrency.py        # P-11, email duplicado a la vez (T-BE-06.02)
   test_applications_stage_concurrency.py  # P-11, etapas y descarte a la vez (T-BE-06.03)
+  test_applications_logs.py      # CA-API-34, logs sin datos del candidato (T-BE-06.04)
 ```
 
 | Módulo | Responsabilidad | RF / RNF |

@@ -8,7 +8,6 @@ representative case per status code plus what belongs to the router.
 
 import hashlib
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -16,7 +15,6 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
-from app.api.dependencies import get_code_host_verifier
 from app.core.ports import AccountCheck, AccountCheckOutcome
 from app.main import app
 from app.models import Application, Skill, SkillEvidence
@@ -28,23 +26,11 @@ from app.models.enums import (
 )
 from app.services import applications as applications_service
 from app.services import job_openings as job_openings_service
-from tests.fakes import FakeCodeHostVerifier
 from tests.helpers import add_application, create, published_opening
 
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
 EMAIL = "Lucia@Example.com"
 NAME = "Lucía Gómez"
-
-
-@pytest.fixture
-def verifier() -> Iterator[FakeCodeHostVerifier]:
-    """The double behind ``get_code_host_verifier``; override removed afterwards."""
-    fake = FakeCodeHostVerifier()
-    app.dependency_overrides[get_code_host_verifier] = lambda: fake
-    try:
-        yield fake
-    finally:
-        app.dependency_overrides.pop(get_code_host_verifier, None)
 
 
 @dataclass(frozen=True)

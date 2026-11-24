@@ -1,5 +1,6 @@
 """Builders shared by the job opening and application tests."""
 
+import asyncio
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -7,9 +8,9 @@ from datetime import datetime
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import event
+from sqlalchemy import event, select
 
-from app.models import Application, JobOpening, Recruiter, SkillEvidence
+from app.models import Application, JobOpening, Recruiter, Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
@@ -17,6 +18,7 @@ from app.models.enums import (
     PreferredLanguage,
 )
 from app.schemas.job_openings import JobOpeningCreate
+from app.seed.loader import load_catalog, seed_catalog
 from app.services import job_openings as job_openings_service
 
 DESCRIPTION = "Buscamos backend Python para APIs con FastAPI.\nRemoto, equipo pequeño."
@@ -54,6 +56,17 @@ async def published_opening(
     opening = await create(db_session, recruiter, skills)
     await job_openings_service.publish(db_session, str(opening.id))
     return opening
+
+
+async def seed_published_opening(session) -> tuple[JobOpening, dict[str, uuid.UUID]]:
+    """Seed catalog plus a published opening of the only recruiter, without commit.
+
+    For the ``committed_*`` tests, which seed through their own session.
+    """
+    recruiter = (await session.scalars(select(Recruiter))).one()
+    await seed_catalog(session, load_catalog())
+    slugs = {s.slug: s.id for s in (await session.scalars(select(Skill))).all()}
+    return await published_opening(session, recruiter, slugs), slugs
 
 
 async def closed_opening(
@@ -160,3 +173,24 @@ DETAIL_KEYS = {
     "created_at",
     "updated_at",
 }
+
+
+SQLALCHEMY_LOGGERS = ("sqlalchemy", "sqlalchemy.engine", "sqlalchemy.engine.Engine")
+GATHER_TIMEOUT_SECONDS = 20  # a failure becomes an error, never a hang
+
+
+async def race(*calls):
+    """Run the requests at the same time (``committed_client`` tests)."""
+    return await asyncio.wait_for(
+        asyncio.gather(*calls), timeout=GATHER_TIMEOUT_SECONDS
+    )
+
+
+def logged(caplog) -> str:
+    """Message, formatted text (with tracebacks) and raw args of every record."""
+    parts = [caplog.text]
+    for record in caplog.records:
+        parts.append(record.getMessage())
+        parts.append(str(record.args))
+        parts.append(str(record.exc_text or ""))
+    return "\n".join(parts).lower()

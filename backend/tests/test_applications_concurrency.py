@@ -7,7 +7,6 @@ barrier left.
 """
 
 import asyncio
-import logging
 from collections.abc import Iterator
 
 import pytest
@@ -15,12 +14,9 @@ from sqlalchemy import func, select
 
 from app.api.dependencies import get_code_host_verifier
 from app.main import app
-from app.models import Application, Recruiter, Skill, SkillEvidence
-from app.seed.loader import load_catalog, seed_catalog
+from app.models import Application, SkillEvidence
 from tests.fakes import FakeCodeHostVerifier
-from tests.helpers import published_opening
-
-GATHER_TIMEOUT_SECONDS = 20  # a failure becomes an error, never a hang
+from tests.helpers import logged, race
 
 
 @pytest.fixture
@@ -38,21 +34,6 @@ def barrier_verifier() -> Iterator[FakeCodeHostVerifier]:
         app.dependency_overrides.pop(get_code_host_verifier, None)
 
 
-@pytest.fixture
-async def seeded(committed_client, committed_auth_headers, committed_session_factory):
-    """Published opening committed; returns its URL and a declared skill id."""
-    async with committed_session_factory() as session:
-        recruiter = (await session.scalars(select(Recruiter))).one()
-        await seed_catalog(session, load_catalog())
-        slugs = {s.slug: s.id for s in (await session.scalars(select(Skill))).all()}
-        opening = await published_opening(session, recruiter, slugs)
-        await session.commit()
-        return {
-            "url": f"/v1/job-openings/{opening.id}/applications",
-            "skill_id": str(slugs["fastapi"]),
-        }
-
-
 def form(email: str, skill_id: str) -> dict:
     return {
         "candidate_name": "Lucía Gómez",
@@ -64,11 +45,8 @@ def form(email: str, skill_id: str) -> dict:
     }
 
 
-async def race(client, url, bodies):
-    return await asyncio.wait_for(
-        asyncio.gather(*(client.post(url, json=b) for b in bodies)),
-        timeout=GATHER_TIMEOUT_SECONDS,
-    )
+def post_all(client, url, bodies):
+    return [client.post(url, json=body) for body in bodies]
 
 
 async def assert_one_winner(responses, factory, verifier):
@@ -94,41 +72,50 @@ async def test_two_simultaneous_applications_with_same_email_give_201_and_409(
     committed_client,
     committed_session_factory,
     barrier_verifier,
-    seeded,
+    committed_opening,
     second_email,
 ):
     # spec 002 §10.2 · CA-B-07-09 (email normalized by the schema: strip + lower)
     responses = await race(
-        committed_client,
-        seeded["url"],
-        [
-            form("lucia@example.com", seeded["skill_id"]),
-            form(second_email, seeded["skill_id"]),
-        ],
+        *post_all(
+            committed_client,
+            committed_opening["url"],
+            [
+                form("lucia@example.com", committed_opening["skill_id"]),
+                form(second_email, committed_opening["skill_id"]),
+            ],
+        )
     )
 
     await assert_one_winner(responses, committed_session_factory, barrier_verifier)
 
 
 async def test_losing_simultaneous_application_does_not_log_email_or_db_detail(
-    committed_client, committed_session_factory, barrier_verifier, seeded, caplog
+    committed_client,
+    committed_session_factory,
+    barrier_verifier,
+    committed_opening,
+    debug_logging,
+    caplog,
 ):
     # spec 002 §12 · RNF-BE-29 / CA-API-34: the Postgres DETAIL carries the email.
-    # SQLAlchemy builds its message from args[0] and _strip_error_detail
-    # (app/db/session.py) clears `detail`; nothing of it may reach the log.
-    caplog.set_level(logging.DEBUG)
+    # Today the IntegrityError -> 409 branch logs nothing of its own (service,
+    # "Not logged"); this guards that no new log there, nor the SQLAlchemy one
+    # (built from args[0]; _strip_error_detail in app/db/session.py clears
+    # `detail`), lets the email or the DETAIL through.
+    caplog.clear()  # drop the fixtures' own records; DEBUG is set by debug_logging
 
     responses = await race(
-        committed_client,
-        seeded["url"],
-        [form("lucia@example.com", seeded["skill_id"])] * 2,
+        *post_all(
+            committed_client,
+            committed_opening["url"],
+            [form("lucia@example.com", committed_opening["skill_id"])] * 2,
+        )
     )
 
     await assert_one_winner(responses, committed_session_factory, barrier_verifier)
-    logged = "\n".join(
-        r.getMessage() + str(r.exc_text or "") for r in caplog.records
-    ).lower()
-    assert "lucia" not in logged
-    assert "example.com" not in logged
-    assert "detail" not in logged
-    assert "key (" not in logged
+    # The capture really works: the SQLAlchemy statements of the race are there.
+    assert any(r.name.startswith("sqlalchemy") for r in caplog.records)
+    text = logged(caplog)
+    for secret in ("lucia", "example.com", "detail", "key ("):
+        assert secret not in text, f"{secret!r} reached the logs"

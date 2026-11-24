@@ -6,28 +6,21 @@ sees the new stage and gets 409. Nothing forces the interleaving (plan §11), so
 each scenario is repeated on fresh applications to make a missing lock show up.
 """
 
-import asyncio
 import uuid
 
 import pytest
-from sqlalchemy import select
 
-from app.models import Application, Recruiter, Skill
+from app.models import Application
 from app.models.enums import ApplicationStage
-from app.seed.loader import load_catalog, seed_catalog
-from tests.helpers import add_application, published_opening
+from tests.helpers import add_application, race, seed_published_opening
 
-GATHER_TIMEOUT_SECONDS = 20  # a failure becomes an error, never a hang
 ITERATIONS = 8
 BASE = "/v1/recruiter/applications"
 
 
 async def seed_applications(factory, stage: ApplicationStage, count: int) -> list[str]:
     async with factory() as session:
-        recruiter = (await session.scalars(select(Recruiter))).one()
-        await seed_catalog(session, load_catalog())
-        slugs = {s.slug: s.id for s in (await session.scalars(select(Skill))).all()}
-        opening = await published_opening(session, recruiter, slugs)
+        opening, _ = await seed_published_opening(session)
         ids = []
         for i in range(count):
             application = await add_application(
@@ -36,12 +29,6 @@ async def seed_applications(factory, stage: ApplicationStage, count: int) -> lis
             ids.append(str(application.id))
         await session.commit()
         return ids
-
-
-async def race(*calls):
-    return await asyncio.wait_for(
-        asyncio.gather(*calls), timeout=GATHER_TIMEOUT_SECONDS
-    )
 
 
 async def stored(factory, application_id: str) -> Application:
