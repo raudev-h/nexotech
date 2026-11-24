@@ -128,6 +128,8 @@ Prefijo `/v1`. Modelos Pydantic en `/openapi.json` (RNF-BE-21), errores `{code, 
 
 ### 6.3 Esquemas (`schemas/applications.py`)
 
+> Desde la spec v0.5 no hay GitLab: sin `gitlab_username` ni `GitLabUsername` (sección 16). El contrato vigente es `frontend/openapi/openapi.json`.
+
 | Esquema | Campos |
 |---|---|
 | `ApplicationCreate` | `candidate_name: CandidateName`, `candidate_email: CandidateEmail`, `github_username: GitHubUsername \| None = None`, `gitlab_username: GitLabUsername \| None = None`, `declared_skill_ids: list[UUID] = []`, `preferred_language: PreferredLanguage`, `repo_analysis_consent: bool = False` |
@@ -151,6 +153,18 @@ Tipos de entrada (§10.1):
 | `InternalNote` | Como `Location`: recorte, vacía → `None`, ≤ 2000, `NoNullCharacter`, `reject_html` |
 
 Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no puede alterar la ruta de la petición a GitHub. En GitLab va en `params=` de `httpx`, que lo codifica.
+
+### 6.4 Notas para el frontend
+
+El contrato completo está en la spec (§9 a §13) y en `frontend/openapi/openapi.json`. Estas notas cubren lo que el esquema generado no dice o dice distinto de lo que hace la API (T-BE-07.01):
+
+| Tema | Qué publica el esquema | Qué hace la API | Consecuencia para el formulario |
+|---|---|---|---|
+| `github_username` vacío | `minLength: 1` | Acepta `""` como `null` (CA-API-24) | Si se valida contra el esquema, enviar `null` en lugar de `""` |
+| `declared_skill_ids` y `repo_analysis_consent` | Tienen valor por defecto, y `types.gen.ts` los marca obligatorios | Si faltan, toma `[]` y `false` | Enviarlos siempre |
+| `reasons` de `RejectRequest` | Sin `uniqueItems` | Rechaza los repetidos: `422 validation_error`, `fields.reasons: ["duplicate_value"]` | No dejar elegir un motivo dos veces |
+| `internal_note` | `maxLength: 2000` | Recorta los espacios de los extremos y luego aplica el límite; vacía o solo espacios → `null` | Contar la longitud después de recortar |
+| `Cache-Control` | — | `no-store` en todas las respuestas de `/v1`, también las de 001 (`/v1/skills`, `/v1/job-openings`) | El navegador ya no las cachea |
 
 ## 7. Persistencia y consultas
 
@@ -193,6 +207,8 @@ Los patrones de los usuarios impiden `/`, `?` y `#`, así que el usuario no pued
 - `candidate_visible_stage(application) -> CandidateVisibleStage`: función pura, tabla de §8.1.
 
 ## 8. Integración con GitHub y GitLab
+
+> GitLab salió del MVP en la spec v0.5: lo de GitLab de esta sección queda sustituido por la sección 16.
 
 - **GitHub:** `GET https://api.github.com/users/{username}` con `Authorization: Bearer`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28` y `User-Agent: nexotech-backend`. Devuelve `login` como nombre canónico.
 - **GitLab:** `GET {GITLAB_BASE_URL}/api/v4/users` con `params={"username": …}`, sin token. Devuelve `username`.
