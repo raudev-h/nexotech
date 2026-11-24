@@ -300,7 +300,7 @@ Cada criterio tiene al menos un test con su id en el nombre o en el docstring (c
 - CA-F3-03-05 · Cuando la URL trae `sort`, `only_covering_required_skills` o `stage`, la interfaz debe aplicar esos valores por encima de la regla de apertura por defecto.
 - CA-F3-03-06 · Cuando falla la API al cargar el listado, la interfaz debe mostrar un estado de error con reintento, y debe distinguir los estados de carga y vacío.
 - CA-F3-03-07 · La interfaz debe formatear la puntuación con `Intl.NumberFormat(locale, {maximumFractionDigits: 0})` en el idioma activo.
-- CA-F3-03-08 · El sistema debe responder el listado en 300 ms o menos incluso con `only_covering_required_skills=true`, `stage` y paginación, usando el índice compuesto de §15.
+- CA-F3-03-08 · El sistema debe responder el listado con `only_covering_required_skills=true`, `stage` y paginación sin consultas adicionales y usando el índice compuesto de §15. El objetivo de 300 ms (RNF-BE-09) no se exige en producción: el 23 nov se aceptó que el listado de la 002 lo supere (p95 329 ms, por la latencia de red hasta Supabase; `docs/decisions.md`), y la 004 no debe empeorarlo de forma apreciable.
 
 ### RF-F3-04 · La decisión es humana · I
 
@@ -368,5 +368,5 @@ La 004 entra por tres MRs (M-33): uno de docs (esta spec, el informe de hallazgo
 ## 16. Rendimiento
 
 - `calculate_fit` ≤ 100 ms (RNF-BE-12, CA-F3-01-08). En la práctica son microsegundos: unas decenas de requisitos y unos cientos de filas.
-- El listado sigue ≤ 300 ms (RNF-BE-09, CA-F3-03-08): `best_fit` usa el índice existente, el filtro de cobertura usa el índice compuesto de §15 y no se cargan evidencias.
+- El listado hereda la desviación aceptada el 23 nov frente a RNF-BE-09 (p95 329 ms en producción frente a 300 ms; `docs/decisions.md`). La 004 no añade idas y vueltas a la base: `best_fit` usa el índice existente, el filtro de cobertura usa el índice compuesto de §15 y no se cargan evidencias (CA-F3-03-08).
 - El detalle carga requisitos, habilidades y evidencias con `selectinload`, sin consultas N+1, y responde en ≤ 300 ms (CA-F3-02-12).
