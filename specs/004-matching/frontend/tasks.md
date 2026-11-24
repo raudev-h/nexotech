@@ -92,17 +92,17 @@ Fuente: `specs/004-matching/frontend/plan.md` (v0.1) y `specs/004-matching/spec.
 
 ## Fase 2 · Parámetros del listado y router (sin contrato)
 
-- [ ] **T-FE-78 · `applicationListParams.ts`: leer y validar la URL**
+- [x] **T-FE-78 · `applicationListParams.ts`: leer y validar la URL**
   - RF: RF-F3-03 (CA-F3-03-04, CA-F3-03-05). D-FE-46, D-FE-49.
   - Depende de: T-FE-70.
   - Hecho cuando: un test da los valores por defecto (`best_fit`, `false`, `null`, `1`) con la URL vacía, respeta `sort=newest`, `only_covering_required_skills=true`, una etapa válida y `page=3`, y marca `hadInvalidValues` con `sort=foo`, `only_covering_required_skills=1`, `stage=bar`, `page=0` y `page=x`, descartando solo el valor erróneo.
 
-- [ ] **T-FE-79 · `applicationListParams.ts`: escribir la URL y volver a la página 1**
+- [x] **T-FE-79 · `applicationListParams.ts`: escribir la URL y volver a la página 1**
   - RF: RF-F3-03 (CA-F3-03-05). D-FE-49.
   - Depende de: T-FE-78.
   - Hecho cuando: un test comprueba que no escribe los valores por defecto (sin `sort=best_fit`, sin `page=1`, sin la casilla en `false`), que leer lo escrito da los mismos parámetros y que cambiar `sort`, la casilla o `stage` pone `page = 1`. `stageFilterParams.ts` se elimina y sus tests pasan a este archivo sin perder casos.
 
-- [ ] **T-FE-80 · `navigate` con `state` en el router**
+- [x] **T-FE-80 · `navigate` con `state` en el router**
   - RF: RF-F3-03 (CA-F3-03-04). D-FE-47.
   - Depende de: —.
   - Hecho cuando: `RouterProvider.test.tsx` comprueba que `navigate(to, { state })` guarda el estado en `history.state`, que `useRouter` lo expone, que `replace` sigue funcionando y que las llamadas actuales sin `state` no cambian de comportamiento.

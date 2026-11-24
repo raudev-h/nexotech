@@ -15,7 +15,11 @@ import { getJobPostingRequest } from '../job-postings/panelApi'
 import { AnalysisStatusBadge } from '../verified-profile/AnalysisStatusBadge'
 import { listApplicationsRequest, type ApplicationSummary } from './recruiterApplicationsApi'
 import { StageBadge } from './StageBadge'
-import { applicationFiltersFromSearch, searchFromApplicationFilters } from './stageFilterParams'
+import {
+  parseApplicationListParams,
+  searchFromApplicationListParams,
+  updateApplicationListParams,
+} from './applicationListParams'
 import { STAGE_LABEL_KEYS } from './stageLabels'
 import { STAGES, type Stage } from './stageTransitions'
 
@@ -116,7 +120,8 @@ export function ApplicationListPage() {
   const token = session?.token ?? null
   const { pathname, search, navigate } = useRouter()
   const jobOpeningId = matchRoute(pathname).params.id ?? ''
-  const { stage = null } = applicationFiltersFromSearch(search)
+  const listParams = parseApplicationListParams(search).params
+  const { stage } = listParams
   const [attempt, setAttempt] = useState(0)
   const jobKey = `${jobOpeningId}#${attempt}`
   const listKey = `${jobOpeningId}#${stage ?? ''}#${attempt}`
@@ -190,7 +195,8 @@ export function ApplicationListPage() {
 
   function selectStage(next: Stage | 'all') {
     setLoadMoreError(null)
-    navigate(`${pathname}${searchFromApplicationFilters(next === 'all' ? {} : { stage: next })}`)
+    const params = updateApplicationListParams(listParams, { stage: next === 'all' ? null : next })
+    navigate(`${pathname}${searchFromApplicationListParams(params)}`)
   }
 
   const notFound =
