@@ -51,7 +51,10 @@ const fields = {
   name: () => screen.getByLabelText(text('applications.fields.candidateName')),
   email: () => screen.getByLabelText(text('applications.fields.candidateEmail')),
   github: () => screen.getByLabelText(text('applications.fields.githubUsername')),
-  consent: () => screen.queryByRole('checkbox', { name: text('applications.consent.label') }),
+  consent: (locale: Locale = 'es') =>
+    screen.queryByRole('checkbox', {
+      name: text('ownershipVerification.application.consentLabel', locale),
+    }),
   language: () => screen.getByRole('group', { name: text('applications.fields.preferredLanguage') }),
   submit: () => screen.getByRole('button', { name: text('applications.submit') }),
 }
@@ -275,6 +278,7 @@ describe('envío y estado de envío (T-FE-21.05, CA-B-07-01)', () => {
       applicationId: expect.any(String),
       trackingToken: expect.any(String),
       jobOpening: { id: MOCK_PUBLISHED_JOB_OPENING_ID, title: 'Data analyst' },
+      ownershipChallengeCode: null,
     })
   })
 })
@@ -475,5 +479,46 @@ describe('errores generales y conservar lo escrito (T-FE-21.07, CA-B-07-07, CA-B
     await user.click(fields.submit())
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text('applications.errors.alreadyExists'))
+  })
+})
+
+describe('avisos del análisis y consentimiento (T-FE-32, CA-F1-06-12, RF-B-07)', () => {
+  it('muestra los dos avisos, la casilla dice que la cuenta es del candidato y no envía peticiones', async () => {
+    const calls = countSubmissions()
+    const { user } = renderForm()
+
+    expect(
+      screen.getByText(text('ownershipVerification.application.pinnedReposNotice')),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(text('ownershipVerification.application.personalReposNotice')),
+    ).toBeInTheDocument()
+
+    await user.type(fields.github(), 'nora-dev')
+    expect(fields.consent()).toHaveAccessibleName(
+      text('ownershipVerification.application.consentLabel'),
+    )
+    expect(calls.count).toBe(0)
+  })
+
+  it('los avisos y la casilla están traducidos en inglés', async () => {
+    const { user } = renderForm('en')
+
+    expect(
+      screen.getByText(text('ownershipVerification.application.pinnedReposNotice', 'en')),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(text('ownershipVerification.application.personalReposNotice', 'en')),
+    ).toBeInTheDocument()
+
+    // spec 003 v0.4: GitLab salió del MVP, no hay campo de usuario de GitLab.
+    expect(screen.queryByLabelText(/gitlab/i)).not.toBeInTheDocument()
+    await user.type(
+      screen.getByLabelText(text('applications.fields.githubUsername', 'en')),
+      'nora-dev',
+    )
+    expect(fields.consent('en')).toHaveAccessibleName(
+      text('ownershipVerification.application.consentLabel', 'en'),
+    )
   })
 })

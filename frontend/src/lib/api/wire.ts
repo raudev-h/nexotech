@@ -1,4 +1,5 @@
 import type { components } from './types.gen'
+import type { ApiSchemas } from './pendingContract'
 
 /**
  * Frontera con el contrato real (`openapi/openapi.json`, T-FE-13.02).
@@ -204,11 +205,12 @@ export function fromWireFieldKey(key: string): string {
 // ---------------------------------------------------------------------------
 // 002 · Postulaciones
 //
-// Tipos del contrato real (`types.gen.ts`, T-FE-27.03). Desde la spec v0.5 la
-// única cuenta es la de GitHub: GitLab salió del MVP y del contrato.
+// Tipos del contrato real (`types.gen.ts`, T-FE-27.03) más los campos de 003 y
+// 004 que el backend aún no publica (`pendingContract.ts`). Desde la spec 002
+// v0.5 y la 003 v0.4 la única cuenta es la de GitHub: sin GitLab ni `provider`.
 // ---------------------------------------------------------------------------
 
-type AppSchemas = Schemas
+type AppSchemas = ApiSchemas
 
 export type ApplicationStage = AppSchemas['ApplicationStage']
 export type CandidateVisibleStage = AppSchemas['CandidateVisibleStage']
@@ -217,6 +219,67 @@ export type PreferredLanguage = AppSchemas['PreferredLanguage']
 /** Etapas a las que se puede avanzar con `/stage`; `rejected` va por `/reject`. */
 export type AdvanceStage = AppSchemas['StageChangeRequest']['stage']
 export type DeclaredSkill = AppSchemas['DeclaredSkill']
+
+export type AnalysisStatus = AppSchemas['AnalysisStatus']
+export type AnalysisError = AppSchemas['AnalysisError']
+export type OwnershipStatus = AppSchemas['OwnershipStatus']
+export type OwnershipCheckResult = AppSchemas['OwnershipCheckResult']
+export type EvidenceLevel = AppSchemas['EvidenceLevel']
+
+/** Habilidad tal como la devuelve el perfil verificado: sin `id`. */
+export interface VerifiedProfileSkill {
+  slug: string
+  name: string
+  category: SkillCategory
+}
+
+export type DeclaredOnlySkill = VerifiedProfileSkill
+
+export interface SkillEvidence {
+  repositoryFullName: string
+  repositoryUrl: string
+  /** `null` si la prueba es un lenguaje (spec 003 §7). */
+  filePath: string | null
+  evidenceUrl: string
+}
+
+export interface DetectedSkillCandidate {
+  skill: VerifiedProfileSkill
+  evidenceLevel: EvidenceLevel
+  /** `null` mientras la cuenta no esté verificada (CA-F1-03-04). */
+  verifiedEvidenceLevel: EvidenceLevel | null
+  repositoryCount: number
+  lastActivityAt: string | null
+}
+
+export interface DetectedSkillRecruiter extends DetectedSkillCandidate {
+  evidence: SkillEvidence[]
+}
+
+export interface VerifiedProfileAccountCandidate {
+  ownershipStatus: OwnershipStatus
+}
+
+export interface VerifiedProfileAccountRecruiter extends VerifiedProfileAccountCandidate {
+  username: string
+  ownershipVerifiedAt: string | null
+}
+
+export interface VerifiedProfileCandidate {
+  account: VerifiedProfileAccountCandidate | null
+  detectedSkills: DetectedSkillCandidate[]
+  declaredOnlySkills: DeclaredOnlySkill[]
+}
+
+export interface VerifiedProfileRecruiter {
+  account: VerifiedProfileAccountRecruiter | null
+  detectedSkills: DetectedSkillRecruiter[]
+  declaredOnlySkills: DeclaredOnlySkill[]
+}
+
+export interface OwnershipCheck {
+  result: OwnershipCheckResult
+}
 
 /** Lo que escribe el candidato. Los usuarios vacíos llegan como `''`. */
 export interface ApplicationCreateRequest {
@@ -232,6 +295,7 @@ export interface ApplicationCreated {
   applicationId: string
   trackingToken: string
   jobOpening: { id: string; title: string }
+  ownershipChallengeCode: string | null
 }
 
 export interface ApplicationJobOpening {
@@ -245,6 +309,52 @@ export interface ApplicationTracking {
   appliedAt: string
   stage: CandidateVisibleStage
   declaredSkills: DeclaredSkill[]
+  analysisStatus: AnalysisStatus
+  analysisError: AnalysisError | null
+  ownershipChallengeCode: string | null
+  verifiedProfile: VerifiedProfileCandidate
+}
+
+export interface OwnershipVerificationResponse extends ApplicationTracking {
+  /** `null` si no se llamó a GitHub (spec 003 §11.4). */
+  ownershipCheck: OwnershipCheck | null
+}
+
+// ---------------------------------------------------------------------------
+// 004 · Matching explicable (F3)
+//
+// Derivados del contrato SIMULADO ampliado con F3 (T-FE-81, spec 004 §8). En la
+// Fase 7 de la 004 (T-FE-102) pasan a `types.gen.ts`, como el resto de AppSchemas.
+// `null` significa "todavía sin calcular", nunca "sin encaje" (CA-F3-02-05).
+// ---------------------------------------------------------------------------
+
+export type ApplicationSort = AppSchemas['ApplicationSort']
+export type MatchExplanation = AppSchemas['MatchExplanation']
+
+export interface FitCoverageCount {
+  covered: number
+  total: number
+}
+
+export interface FitRequirement {
+  skill: VerifiedProfileSkill
+  requirementType: AppSchemas['RequirementType']
+  status: MatchExplanation
+  repositoryCount: number
+  lastActivityAt: string | null
+  evidenceCount: number
+  unverifiedEvidenceCount: number
+  /** Como mucho 5, en el orden de la API (spec §7.1); el cliente no reordena. */
+  evidence: SkillEvidence[]
+}
+
+export interface ApplicationFit {
+  score: number
+  coversAllRequiredSkills: boolean
+  computedAt: string
+  required: FitCoverageCount
+  preferred: FitCoverageCount
+  requirements: FitRequirement[]
 }
 
 export interface ApplicationSummary {
@@ -253,6 +363,9 @@ export interface ApplicationSummary {
   createdAt: string
   stage: ApplicationStage
   githubUsername: string | null
+  analysisStatus: AnalysisStatus
+  fitScore: number | null
+  coversAllRequiredSkills: boolean | null
 }
 
 export interface ApplicationDetail extends ApplicationSummary {
@@ -264,6 +377,10 @@ export interface ApplicationDetail extends ApplicationSummary {
   rejectionReasons: RejectionReason[]
   rejectionInternalNote: string | null
   updatedAt: string
+  analysisError: AnalysisError | null
+  analysisFinishedAt: string | null
+  verifiedProfile: VerifiedProfileRecruiter
+  fit: ApplicationFit | null
 }
 
 export interface ApplicationPage {
@@ -310,22 +427,113 @@ export function fromWireApplicationCreated(
     applicationId: created.application_id,
     trackingToken: created.tracking_token,
     jobOpening: { id: created.job_opening.id, title: created.job_opening.title },
+    ownershipChallengeCode: created.ownership_challenge_code ?? null,
   }
 }
 
-/** El contrato real la llama `TrackedJobOpening`; el dominio sigue con su nombre. */
+function fromWireProfileSkill(
+  skill: AppSchemas['VerifiedProfileSkillRef'],
+): VerifiedProfileSkill {
+  return { slug: skill.slug, name: skill.name, category: skill.category }
+}
+
+function fromWireEvidence(evidence: AppSchemas['SkillEvidence']): SkillEvidence {
+  return {
+    repositoryFullName: evidence.repository_full_name,
+    repositoryUrl: evidence.repository_url,
+    filePath: evidence.file_path,
+    evidenceUrl: evidence.evidence_url,
+  }
+}
+
+/**
+ * El candidato nunca recibe usuarios, fechas de verificación ni evidencia:
+ * se construye solo con los campos que acepta la variante de §11.2.
+ */
+/**
+ * Sin análisis en el backend (antes de 003) no hay análisis que mostrar:
+ * `not_applicable` pinta las declaradas y nunca la marca de "provisional".
+ */
+const NO_ANALYSIS: AnalysisStatus = 'not_applicable'
+
+const EMPTY_PROFILE = { account: null, detected_skills: [], declared_only_skills: [] }
+
+export function fromWireVerifiedProfileCandidate(
+  profile: AppSchemas['VerifiedProfileCandidate'] = EMPTY_PROFILE,
+): VerifiedProfileCandidate {
+  return {
+    account: profile.account ? { ownershipStatus: profile.account.ownership_status } : null,
+    detectedSkills: profile.detected_skills.map((detected) => ({
+      skill: fromWireProfileSkill(detected.skill),
+      evidenceLevel: detected.evidence_level,
+      verifiedEvidenceLevel: detected.verified_evidence_level,
+      repositoryCount: detected.repository_count,
+      lastActivityAt: detected.last_activity_at ?? null,
+    })),
+    declaredOnlySkills: profile.declared_only_skills.map(fromWireProfileSkill),
+  }
+}
+
+export function fromWireVerifiedProfileRecruiter(
+  profile: AppSchemas['VerifiedProfileRecruiter'] = EMPTY_PROFILE,
+): VerifiedProfileRecruiter {
+  return {
+    account: profile.account
+      ? {
+          username: profile.account.username,
+          ownershipStatus: profile.account.ownership_status,
+          ownershipVerifiedAt: profile.account.ownership_verified_at ?? null,
+        }
+      : null,
+    detectedSkills: profile.detected_skills.map((detected) => ({
+      skill: fromWireProfileSkill(detected.skill),
+      evidenceLevel: detected.evidence_level,
+      verifiedEvidenceLevel: detected.verified_evidence_level,
+      repositoryCount: detected.repository_count,
+      lastActivityAt: detected.last_activity_at ?? null,
+      evidence: detected.evidence.map(fromWireEvidence),
+    })),
+    declaredOnlySkills: profile.declared_only_skills.map(fromWireProfileSkill),
+  }
+}
+
+export function fromWireOwnershipCheck(
+  check: AppSchemas['OwnershipCheck'] | null | undefined,
+): OwnershipCheck | null {
+  return check ? { result: check.result } : null
+}
+
 function fromWireApplicationJobOpening(
   jobOpening: AppSchemas['TrackedJobOpening'],
 ): ApplicationJobOpening {
   return { id: jobOpening.id, title: jobOpening.title, status: jobOpening.status }
 }
 
-export function fromWireTracking(tracking: AppSchemas['ApplicationTracking']): ApplicationTracking {
+function fromWireTrackingBase(
+  tracking: AppSchemas['ApplicationTracking'],
+): ApplicationTracking {
   return {
     jobOpening: fromWireApplicationJobOpening(tracking.job_opening),
     appliedAt: tracking.applied_at,
     stage: tracking.stage,
     declaredSkills: tracking.declared_skills.map(({ slug, name }) => ({ slug, name })),
+    analysisStatus: tracking.analysis_status ?? NO_ANALYSIS,
+    analysisError: tracking.analysis_error ?? null,
+    ownershipChallengeCode: tracking.ownership_challenge_code ?? null,
+    verifiedProfile: fromWireVerifiedProfileCandidate(tracking.verified_profile),
+  }
+}
+
+export function fromWireTracking(tracking: AppSchemas['ApplicationTracking']): ApplicationTracking {
+  return fromWireTrackingBase(tracking)
+}
+
+export function fromWireOwnershipVerification(
+  response: AppSchemas['OwnershipVerificationResponse'],
+): OwnershipVerificationResponse {
+  return {
+    ...fromWireTrackingBase(response),
+    ownershipCheck: fromWireOwnershipCheck(response.ownership_check),
   }
 }
 
@@ -338,6 +546,35 @@ export function fromWireApplicationSummary(
     createdAt: summary.created_at,
     stage: summary.stage,
     githubUsername: summary.github_username ?? null,
+    analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
+    fitScore: summary.fit_score ?? null,
+    coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
+  }
+}
+
+function fromWireFitRequirement(requirement: AppSchemas['FitRequirement']): FitRequirement {
+  return {
+    skill: fromWireProfileSkill(requirement.skill),
+    requirementType: requirement.requirement_type,
+    status: requirement.status,
+    repositoryCount: requirement.repository_count,
+    lastActivityAt: requirement.last_activity_at ?? null,
+    evidenceCount: requirement.evidence_count,
+    unverifiedEvidenceCount: requirement.unverified_evidence_count,
+    evidence: requirement.evidence.map(fromWireEvidence),
+  }
+}
+
+/** El orden de `requirements` y de `evidence` es el de la API: no se reordena (spec §7.1). */
+export function fromWireFit(fit: AppSchemas['ApplicationFit'] | null | undefined): ApplicationFit | null {
+  if (!fit) return null
+  return {
+    score: fit.score,
+    coversAllRequiredSkills: fit.covers_all_required_skills,
+    computedAt: fit.computed_at,
+    required: { covered: fit.required.covered, total: fit.required.total },
+    preferred: { covered: fit.preferred.covered, total: fit.preferred.total },
+    requirements: fit.requirements.map(fromWireFitRequirement),
   }
 }
 
@@ -358,6 +595,13 @@ export function fromWireApplicationDetail(
     rejectionInternalNote: detail.rejection_internal_note ?? null,
     createdAt: detail.created_at,
     updatedAt: detail.updated_at,
+    analysisStatus: detail.analysis_status ?? NO_ANALYSIS,
+    analysisError: detail.analysis_error ?? null,
+    analysisFinishedAt: detail.analysis_finished_at ?? null,
+    verifiedProfile: fromWireVerifiedProfileRecruiter(detail.verified_profile),
+    fitScore: detail.fit_score ?? null,
+    coversAllRequiredSkills: detail.covers_all_required_skills ?? null,
+    fit: fromWireFit(detail.fit),
   }
 }
 

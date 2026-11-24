@@ -67,7 +67,10 @@
     "jobOpeningNotAcceptingApplications": "This job posting no longer accepts applications.",
     "applicationNotFound": "The application does not exist or the link is not valid.",
     "invalidStageTransition": "The application stage changed in the meantime. We have loaded its current state.",
-    "rejectionReasonRequired": "Choose at least one rejection reason."
+    "rejectionReasonRequired": "Choose at least one rejection reason.",
+    "analysisNotRelaunchable": "This analysis can't be relaunched. Reload the detail.",
+    "applicationHasNoAccounts": "This application has no accounts to verify.",
+    "tooManyOwnershipChecks": "You've reached the verification limit. Wait 10 minutes."
   },
   "validation": {
     "emailInvalid": "Enter a valid email.",
@@ -295,15 +298,90 @@
       "rejected": "The process for this job is over. We've left you an explanation."
     },
     "invalidLinkTitle": "Invalid link",
-    "invalidLink": "This tracking link isn't valid. Make sure you copied all of it."
+    "invalidLink": "This tracking link isn't valid. Make sure you copied all of it.",
+    "analysisTitle": "Analysis of your repositories"
+  },
+  "verifiedProfile": {
+    "noEvidence": "No evidence",
+    "dependsOnUnverified": "Depends on an unverified account",
+    "evidenceLevel": {
+      "strong": "Strong",
+      "weak": "Weak"
+    },
+    "accountsTitle": "Accounts",
+    "provider": {
+      "github": "GitHub"
+    },
+    "ownershipVerifiedAtLabel": "Verified on",
+    "detectedSkillsTitle": "Detected skills",
+    "declaredOnlyTitle": "Declared without detection",
+    "declaredOnlyLabel": "Declared, unverified",
+    "evidenceLevelLabel": "Evidence level",
+    "verifiedEvidenceLevelLabel": "With verified accounts",
+    "repositoryCountLabel": "Repositories",
+    "lastActivityLabel": "Last activity",
+    "evidenceTitle": "Evidence"
+  },
+  "ownershipVerification": {
+    "status": {
+      "verified": "Verified",
+      "notVerified": "Not verified"
+    },
+    "check": {
+      "verified": "Account verified.",
+      "code_not_found": "We couldn't find the code in the bio.",
+      "user_not_found": "The account no longer exists.",
+      "unavailable": "We couldn't check the account."
+    },
+    "application": {
+      "pinnedReposNotice": "We first analyze the repositories pinned to your profile.",
+      "personalReposNotice": "We only analyze public repositories from your personal account; organizations are not included.",
+      "consentLabel": "I confirm this account is mine and agree to have its public repositories analyzed."
+    },
+    "copy": {
+      "copy": "Copy code",
+      "copied": "Code copied.",
+      "manual": "Select the code and copy it manually."
+    },
+    "confirmation": {
+      "title": "Verify the account is yours",
+      "description": "Paste this code into your profile bio and press \"Verify\" in your application tracking."
+    },
+    "tracking": {
+      "title": "Ownership verification",
+      "verify": "Verify",
+      "verifying": "Verifying…",
+      "codeOnlyThisApplication": "This code is only for this application.",
+      "bioDelay": "If you just changed your bio, it may take up to a minute to show.",
+      "codeRemovable": "You can remove the code from your bio before verifying and once verified."
+    }
+  },
+  "analysis": {
+    "status": {
+      "pending": "Pending",
+      "running": "Analyzing…",
+      "completed": "Analysis complete",
+      "failed": "Analysis failed",
+      "not_applicable": "No accounts to analyze"
+    },
+    "error": {
+      "no_public_repos": "There are no public repositories to analyze.",
+      "rate_limited": "The provider's limit was reached.",
+      "network_error": "We couldn't connect to the provider.",
+      "unexpected_error": "The analysis couldn't be completed."
+    },
+    "polling": {
+      "timedOut": "The analysis is still running. Reload to see the result.",
+      "reload": "Reload"
+    },
+    "relaunch": "Relaunch analysis",
+    "relaunching": "Relaunching…",
+    "relaunched": "Analysis relaunched."
   },
   "recruiterApplications": {
     "title": "Applications",
     "viewApplications": "View applications",
     "backToList": "Back to applications",
-    "empty": "No one has applied to this job yet.",
-    "emptyFiltered": "No applications at this stage.",
-    "loadMore": "Load more",
     "notFound": "This application doesn't exist.",
     "filter": {
       "label": "Filter by stage",
@@ -313,7 +391,8 @@
       "candidate": "Candidate",
       "appliedAt": "Date",
       "stage": "Stage",
-      "accounts": "Accounts"
+      "accounts": "Accounts",
+      "analysis": "Analysis"
     },
     "stages": {
       "received": "Received",
@@ -334,6 +413,8 @@
       "githubUsername": "GitHub",
       "noAccount": "Not provided",
       "repoAnalysisConsent": "Repository analysis",
+      "verifiedProfileTitle": "Verified profile",
+      "fitTitle": "Fit with the job opening",
       "consentGiven": "Agreed",
       "consentNotGiven": "Not agreed",
       "preferredLanguage": "Preferred language",
@@ -381,6 +462,43 @@
       "conflict": "Someone else just changed this application. Here's its current state."
     },
     "backToJob": "Back to the job posting",
-    "loadingMore": "Loading more…"
+    "sort": {
+      "label": "Sort by"
+    },
+    "pagination": {
+      "label": "Applications pagination",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{totalPages}}"
+    }
+  },
+  "fit": {
+    "scoreColumn": "Fit",
+    "coversRequired": "Covers required skills",
+    "sortBestFit": "Best fit",
+    "sortNewest": "Newest",
+    "onlyCovering": "Only those who cover the required skills",
+    "requiredSummary": {
+      "one": "Required skill covered: {{covered}} of {{total}}",
+      "other": "Required skills covered: {{covered}} of {{total}}"
+    },
+    "preferredSummary": {
+      "one": "Preferred skill: {{covered}} of {{total}}",
+      "other": "Preferred skills: {{covered}} of {{total}}"
+    },
+    "statusMet": "Meets",
+    "statusPartial": "Partial",
+    "statusDeclared": "Declared, not verified",
+    "statusNoEvidence": "No evidence",
+    "provisionalScoreNotice": "Provisional: the code analysis is still in progress",
+    "analysisFailedScoreNotice": "Analysis failed: only declared skills count",
+    "unverifiedEvidenceNotice": "There is code in an unverified account; it does not count towards the fit",
+    "evidenceTruncated": "Showing 5 of {{count}} links",
+    "computedAt": "Calculated on {{date}}",
+    "notComputed": "Fit not calculated",
+    "emptyState": "This job opening has not received any applications yet.",
+    "emptyFilteredState": "No applications match the filters. Clear them to see all.",
+    "errorState": "We could not load the applications.",
+    "retry": "Retry"
   }
 }

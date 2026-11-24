@@ -1,12 +1,17 @@
 import { http } from 'msw'
 import { API_URL } from '../../lib/api'
 import { containsHtmlTag } from '../../features/job-postings/jobPostingValidation'
-import type { components } from '../../lib/api/types.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import type {
+  ApplicationFit,
   ApplicationStage,
+  FitRequirement,
   JobPostingDetail,
   JobRequirement,
+  SkillEvidence,
   SkillRef,
+  VerifiedProfileRecruiter,
+  VerifiedProfileSkill,
 } from '../../lib/api/wire'
 import {
   addMockApplication,
@@ -15,10 +20,14 @@ import {
   findMockApplicationByToken,
   getMockApplication,
   getMockApplicationsOf,
+  type MockApplicationSort,
   MOCK_CODE_HOST_USERNAMES,
   mockCandidateVisibleStage,
   mockEmailExists,
   rejectMockApplication,
+  relaunchMockAnalysis,
+  syntheticChallengeCode,
+  verifyMockOwnership,
   type MockApplication,
   addMockPanelJobPosting,
   deleteMockJobPosting,
@@ -316,30 +325,12 @@ function syntheticTrackingToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
 }
 
-/** Código de verificación con el formato de la spec 003 §8.1 (hhhh-hhhh-hh),
- * fijo por postulación como en el backend; `null` sin cuenta (§11.3). */
-function ownershipCodeOf(application: MockApplication): string | null {
-  if (!application.githubUsername) return null
-  const hex = application.id.replaceAll('-', '')
-  return `${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 10)}`
-}
-
-const CATEGORY_ORDER = ['language', 'framework', 'database', 'tool', 'cloud']
-
-/** Declaradas del perfil: sin detectadas, por categoría y nombre (spec 003 §11.2). */
-function declaredOnlySkillsOf(application: MockApplication): AppSchemas['ProfileSkill'][] {
-  return application.declaredSkillIds
-    .flatMap((id) => MOCK_SKILLS.filter((skill) => skill.id === id))
-    .map(({ slug, name, category }) => ({ slug, name, category }))
-    .sort(
-      (a, b) =>
-        CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
-        a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
-    )
-}
-
-function analysisStatusOf(application: MockApplication): AppSchemas['AnalysisStatus'] {
-  return application.githubUsername ? 'pending' : 'not_applicable'
+function profileAccount(username: string) {
+  return {
+    username,
+    ownershipStatus: 'not_verified' as const,
+    ownershipVerifiedAt: null,
+  }
 }
 
 function declaredSkillsOf(application: MockApplication): AppSchemas['DeclaredSkill'][] {
@@ -354,6 +345,86 @@ function applicationJobOpening(jobOpeningId: string): AppSchemas['TrackedJobOpen
   return { id: jobOpeningId, title: detail?.title ?? '', status: detail?.status ?? 'closed' }
 }
 
+function toWireProfileSkill(
+  skill: VerifiedProfileSkill,
+): AppSchemas['VerifiedProfileSkillRef'] {
+  return { slug: skill.slug, name: skill.name, category: skill.category }
+}
+
+function toWireEvidence(evidence: SkillEvidence): AppSchemas['SkillEvidence'] {
+  return {
+    repository_full_name: evidence.repositoryFullName,
+    repository_url: evidence.repositoryUrl,
+    file_path: evidence.filePath,
+    evidence_url: evidence.evidenceUrl,
+  }
+}
+
+/** Variante del candidato (spec §11.2): sin usuario, fecha ni evidencia. */
+function toWireVerifiedProfileCandidate(
+  profile: VerifiedProfileRecruiter,
+): AppSchemas['VerifiedProfileCandidate'] {
+  return {
+    account: profile.account ? { ownership_status: profile.account.ownershipStatus } : null,
+    detected_skills: profile.detectedSkills.map((detected) => ({
+      skill: toWireProfileSkill(detected.skill),
+      evidence_level: detected.evidenceLevel,
+      verified_evidence_level: detected.verifiedEvidenceLevel,
+      repository_count: detected.repositoryCount,
+      last_activity_at: detected.lastActivityAt,
+    })),
+    declared_only_skills: profile.declaredOnlySkills.map(toWireProfileSkill),
+  }
+}
+
+function toWireVerifiedProfileRecruiter(
+  profile: VerifiedProfileRecruiter,
+): AppSchemas['VerifiedProfileRecruiter'] {
+  return {
+    account: profile.account
+      ? {
+          username: profile.account.username,
+          ownership_status: profile.account.ownershipStatus,
+          ownership_verified_at: profile.account.ownershipVerifiedAt,
+        }
+      : null,
+    detected_skills: profile.detectedSkills.map((detected) => ({
+      skill: toWireProfileSkill(detected.skill),
+      evidence_level: detected.evidenceLevel,
+      verified_evidence_level: detected.verifiedEvidenceLevel,
+      repository_count: detected.repositoryCount,
+      last_activity_at: detected.lastActivityAt,
+      evidence: detected.evidence.map(toWireEvidence),
+    })),
+    declared_only_skills: profile.declaredOnlySkills.map(toWireProfileSkill),
+  }
+}
+
+function toWireFitRequirement(requirement: FitRequirement): AppSchemas['FitRequirement'] {
+  return {
+    skill: toWireProfileSkill(requirement.skill),
+    requirement_type: requirement.requirementType,
+    status: requirement.status,
+    repository_count: requirement.repositoryCount,
+    last_activity_at: requirement.lastActivityAt,
+    evidence_count: requirement.evidenceCount,
+    unverified_evidence_count: requirement.unverifiedEvidenceCount,
+    evidence: requirement.evidence.slice(0, 5).map(toWireEvidence),
+  }
+}
+
+function toWireFit(fit: ApplicationFit | null): AppSchemas['ApplicationFit'] | null {
+  if (!fit) return null
+  return {
+    score: fit.score,
+    covers_all_required_skills: fit.coversAllRequiredSkills,
+    computed_at: fit.computedAt,
+    required: { ...fit.required },
+    preferred: { ...fit.preferred },
+    requirements: fit.requirements.map(toWireFitRequirement),
+  }
+}
+
 function toWireApplicationSummary(
   application: MockApplication,
 ): AppSchemas['ApplicationSummary'] {
@@ -363,7 +434,24 @@ function toWireApplicationSummary(
     created_at: application.createdAt,
     stage: application.stage,
     github_username: application.githubUsername,
-    analysis_status: analysisStatusOf(application),
+    analysis_status: application.analysisStatus,
+    fit_score: application.fit?.score ?? null,
+    covers_all_required_skills: application.fit?.coversAllRequiredSkills ?? null,
+  }
+}
+
+function toWireApplicationTracking(
+  application: MockApplication,
+): AppSchemas['ApplicationTracking'] {
+  return {
+    job_opening: applicationJobOpening(application.jobOpeningId),
+    applied_at: application.createdAt,
+    stage: mockCandidateVisibleStage(application.stage),
+    declared_skills: declaredSkillsOf(application),
+    analysis_status: application.analysisStatus,
+    analysis_error: application.analysisError,
+    ownership_challenge_code: application.ownershipChallengeCode,
+    verified_profile: toWireVerifiedProfileCandidate(application.verifiedProfile),
   }
 }
 
@@ -378,20 +466,33 @@ function toWireApplicationDetail(application: MockApplication): AppSchemas['Appl
     rejection_reasons: application.rejectionReasons,
     rejection_internal_note: application.rejectionInternalNote,
     updated_at: application.updatedAt,
-    analysis_error: null,
-    analysis_finished_at: null,
-    verified_profile: {
-      account: application.githubUsername
-        ? {
-            username: application.githubUsername,
-            ownership_status: 'not_verified',
-            ownership_verified_at: null,
-          }
-        : null,
-      detected_skills: [],
-      declared_only_skills: declaredOnlySkillsOf(application),
-    },
+    analysis_error: application.analysisError,
+    analysis_finished_at: application.analysisFinishedAt,
+    verified_profile: toWireVerifiedProfileRecruiter(application.verifiedProfile),
+    fit: toWireFit(application.fit),
   }
+}
+
+const APPLICATION_SORTS: readonly string[] = ['newest', 'best_fit']
+
+/**
+ * `sort` y `only_covering_required_skills` como el backend (spec 004 §8.1): solo
+ * los literales válidos; `1`, `yes`, etc. dan 422 con el campo (CA-API-44, CA-API-49).
+ */
+function readFitQuery(
+  query: URLSearchParams,
+): { sort: MockApplicationSort; onlyCovering: boolean } | Response {
+  const sort = query.get('sort') ?? 'newest'
+  if (!APPLICATION_SORTS.includes(sort)) {
+    return errorResponse('validation_error', 422, { sort: ['validation_error'] })
+  }
+  const onlyCovering = query.get('only_covering_required_skills') ?? 'false'
+  if (onlyCovering !== 'true' && onlyCovering !== 'false') {
+    return errorResponse('validation_error', 422, {
+      only_covering_required_skills: ['validation_error'],
+    })
+  }
+  return { sort: sort as MockApplicationSort, onlyCovering: onlyCovering === 'true' }
 }
 
 function applicationResult(
@@ -458,6 +559,17 @@ const applicationHandlers = [
       createdAt: now,
       updatedAt: now,
       trackingToken: syntheticTrackingToken(),
+      ownershipChallengeCode: hasAccount ? syntheticChallengeCode() : null,
+      analysisStatus: hasAccount ? 'pending' : 'not_applicable',
+      analysisError: null,
+      analysisFinishedAt: null,
+      verifiedProfile: {
+        account: github ? profileAccount(github) : null,
+        detectedSkills: [],
+        declaredOnlySkills: [],
+      },
+      // El mock no calcula el encaje: una postulación nueva queda sin calcular.
+      fit: null,
     }
     addMockApplication(application)
 
@@ -465,7 +577,7 @@ const applicationHandlers = [
       application_id: application.id,
       tracking_token: application.trackingToken,
       job_opening: { id: jobOpening.id, title: jobOpening.title },
-      ownership_challenge_code: ownershipCodeOf(application),
+      ownership_challenge_code: application.ownershipChallengeCode,
     }
     return noStore(created, 201)
   }),
@@ -477,21 +589,33 @@ const applicationHandlers = [
     )
     if (!application) return errorResponse('application_not_found', 404)
 
-    const tracking: AppSchemas['ApplicationTracking'] = {
-      job_opening: applicationJobOpening(application.jobOpeningId),
-      applied_at: application.createdAt,
-      stage: mockCandidateVisibleStage(application.stage),
-      declared_skills: declaredSkillsOf(application),
-      analysis_status: analysisStatusOf(application),
-      analysis_error: null,
-      ownership_challenge_code: ownershipCodeOf(application),
-      verified_profile: {
-        account: application.githubUsername ? { ownership_status: 'not_verified' } : null,
-        detected_skills: [],
-        declared_only_skills: declaredOnlySkillsOf(application),
-      },
+    return noStore(toWireApplicationTracking(application), 200)
+  }),
+
+  // Público: token de seguimiento, sin `Bearer` (spec §8.2).
+  http.post(`${V1}/applications/tracking/ownership-verification`, ({ request }) => {
+    const application = findMockApplicationByToken(
+      request.headers.get('X-Tracking-Token')?.trim() ?? '',
+    )
+    if (!application) return errorResponse('application_not_found', 404)
+
+    const outcome = verifyMockOwnership(application)
+    if (outcome.status === 'no_accounts') {
+      return errorResponse('application_has_no_accounts', 409)
     }
-    return noStore(tracking, 200)
+    if (outcome.status === 'rate_limited') {
+      return errorResponse('too_many_ownership_checks', 429)
+    }
+    if (outcome.status === 'unavailable') {
+      return errorResponse('code_host_unavailable', 503)
+    }
+
+    const updated = getMockApplication(application.id) ?? application
+    const response: AppSchemas['OwnershipVerificationResponse'] = {
+      ...toWireApplicationTracking(updated),
+      ownership_check: outcome.check,
+    }
+    return noStore(response, 200)
   }),
 
   http.get(`${OPENINGS}/:id/applications`, ({ request, params }) => {
@@ -506,12 +630,19 @@ const applicationHandlers = [
     }
     if (!pagination) return errorResponse('validation_error', 422)
 
+    const fitQuery = readFitQuery(query)
+    if (fitQuery instanceof Response) return fitQuery
+
     const jobOpeningId = String(params.id)
     if (!getMockJobPostingDetail(jobOpeningId)) {
       return errorResponse('job_opening_not_found', 404)
     }
 
-    const all = getMockApplicationsOf(jobOpeningId, stage as ApplicationStage | null)
+    const all = getMockApplicationsOf(jobOpeningId, {
+      stage: stage as ApplicationStage | null,
+      sort: fitQuery.sort,
+      onlyCoveringRequiredSkills: fitQuery.onlyCovering,
+    })
     const start = (pagination.page - 1) * pagination.pageSize
     const page: AppSchemas['Page_ApplicationSummary_'] = {
       items: all.slice(start, start + pagination.pageSize).map(toWireApplicationSummary),
@@ -575,6 +706,17 @@ const applicationHandlers = [
         note === '' ? null : note,
       ),
     )
+  }),
+
+  // Solo `failed` se relanza; responde `202` con el detalle en `running` (spec §6.4).
+  http.post(`${RECRUITER_APPLICATIONS}/:id/analysis`, ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const result = relaunchMockAnalysis(String(params.id))
+    if (result === 'not_found') return errorResponse('application_not_found', 404)
+    if (result === 'conflict') return errorResponse('analysis_not_relaunchable', 409)
+    return jsonResponse(toWireApplicationDetail(result), 202)
   }),
 ]
 

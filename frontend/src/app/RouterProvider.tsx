@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { RouterContext, type RouterContextValue } from './routerContext'
+import { RouterContext, type NavigateOptions, type RouterContextValue } from './routerContext'
 import { withViewTransition } from './viewTransition'
 
 interface RouterProviderProps {
@@ -11,22 +11,38 @@ interface RouterProviderProps {
 interface Location {
   pathname: string
   search: string
+  state: unknown
+}
+
+/** Las entradas sin estado guardan `{}` (comportamiento previo); se exponen como `null`. */
+function stateOf(raw: unknown): unknown {
+  if (raw === null || raw === undefined) {
+    return null
+  }
+  if (typeof raw === 'object' && Object.keys(raw).length === 0) {
+    return null
+  }
+  return raw
 }
 
 function currentLocation(): Location {
   if (typeof window === 'undefined') {
-    return { pathname: '/', search: '' }
+    return { pathname: '/', search: '', state: null }
   }
-  return { pathname: window.location.pathname, search: window.location.search }
+  return {
+    pathname: window.location.pathname,
+    search: window.location.search,
+    state: stateOf(window.history.state),
+  }
 }
 
-function locationOf(to: string): Location {
+function locationOf(to: string, state: unknown = null): Location {
   if (typeof window === 'undefined') {
     const [pathname = '/', query] = to.split('?')
-    return { pathname, search: query ? `?${query}` : '' }
+    return { pathname, search: query ? `?${query}` : '', state: stateOf(state) }
   }
   const url = new URL(to, window.location.origin)
-  return { pathname: url.pathname, search: url.search }
+  return { pathname: url.pathname, search: url.search, state: stateOf(state) }
 }
 
 export function RouterProvider({ children, initialPath }: RouterProviderProps) {
@@ -49,20 +65,26 @@ export function RouterProvider({ children, initialPath }: RouterProviderProps) {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
-    const next = locationOf(to)
+  const navigate = useCallback((to: string, options?: NavigateOptions) => {
+    const next = locationOf(to, options?.state)
+    const historyState = options?.state ?? {}
     withViewTransition(pathnameRef.current, next.pathname, () => {
       if (options?.replace) {
-        window.history.replaceState({}, '', to)
+        window.history.replaceState(historyState, '', to)
       } else {
-        window.history.pushState({}, '', to)
+        window.history.pushState(historyState, '', to)
       }
       setLocation(next)
     })
   }, [])
 
   const value = useMemo<RouterContextValue>(
-    () => ({ pathname: location.pathname, search: location.search, navigate }),
+    () => ({
+      pathname: location.pathname,
+      search: location.search,
+      state: location.state,
+      navigate,
+    }),
     [location, navigate],
   )
 

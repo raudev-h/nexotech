@@ -164,7 +164,7 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 #### RF-F3-01 · Puntuación de encaje · I
 - Cada postulación recibe una puntuación de 0 a 100 frente a los requisitos de su vacante.
 - La fórmula es determinista, está documentada y no usa el LLM. Propuesta inicial: un requisito obligatorio pesa 3 y uno deseable 1; la evidencia fuerte vale 1, la débil 0,5, una habilidad solo declarada 0,25 y la ausencia de evidencia 0. Puntuación = suma ponderada / máximo posible × 100.
-- Se calcula al crear la postulación y se recalcula al guardar el resultado de cada análisis de F1, completado o fallido. No hace falta recalcularla al cambiar los requisitos de la vacante: solo se editan en borrador, y una vacante en borrador no tiene postulaciones (spec 004, Q-04).
+- Se calcula al crear la postulación y se recalcula cuando termina o se relanza el análisis de F1. No hace falta recalcularla al cambiar los requisitos de la vacante: solo se editan en borrador, y una vacante en borrador no tiene postulaciones (spec 004, Q-04).
 
 #### RF-F3-02 · Explicación por requisito · I
 - Para cada requisito de la vacante muestra su estado: **cumple** (evidencia fuerte), **parcial** (evidencia débil), **declarada** (sin verificar) o **sin evidencia**, con enlaces a las pruebas cuando existen.

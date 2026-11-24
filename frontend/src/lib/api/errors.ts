@@ -28,6 +28,10 @@ export const API_ERROR_CODES = [
   'application_not_found',
   'invalid_stage_transition',
   'rejection_reason_required',
+  // 003 · Perfil verificado
+  'analysis_not_relaunchable',
+  'application_has_no_accounts',
+  'too_many_ownership_checks',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
