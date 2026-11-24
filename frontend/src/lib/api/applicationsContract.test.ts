@@ -1,36 +1,40 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import contract from '../../../openapi/applications.mock.json'
+import contract from '../../../openapi/openapi.json'
 import type { Stage } from '../../features/recruiter-applications/stageTransitions'
-import type { components } from './applications.mock.gen'
+import type { components } from './types.gen'
 
 /**
- * Contrato SIMULADO de 002 (D-FE-33, T-FE-20.01). Sale de
- * `specs/002-postulaciones/backend/plan.md` §6 y se sustituye por el
- * `/openapi.json` real en la fase 27. Estos tests fijan lo que el frontend
- * da por hecho, para que la reconciliación detecte cualquier diferencia.
+ * Contrato REAL de 002 (`openapi/openapi.json`, T-FE-27.02). Hasta la fase 27
+ * estos tests leían el mock de D-FE-33; ahora fijan lo que el frontend da por
+ * hecho sobre el `/openapi.json` del backend, solo en las rutas de 002.
  */
 
 type Operation = {
   security?: unknown
   requestBody?: unknown
-  parameters?: { name: string; in: string; required?: boolean }[]
+  parameters?: { name: string; in: string; required?: boolean; schema?: Record<string, unknown> }[]
   responses: Record<string, unknown>
 }
 type PathItem = Partial<Record<'get' | 'post' | 'patch' | 'delete', Operation>>
 type Schema = { properties?: Record<string, unknown>; required?: string[]; enum?: string[] }
 type Schemas = components['schemas']
 
-const paths = contract.paths as unknown as Record<string, PathItem>
+const APPLICATION_PATH = /applications/
+const paths = Object.fromEntries(
+  Object.entries(contract.paths as unknown as Record<string, PathItem>).filter(([path]) =>
+    APPLICATION_PATH.test(path),
+  ),
+)
 const schemas = contract.components.schemas as unknown as Record<string, Schema>
 
 function properties(name: string): string[] {
   return Object.keys(schemas[name]?.properties ?? {}).sort()
 }
 
-describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
-  it('se declara como mock y no como el contrato del backend', () => {
-    expect(contract.info.title).toContain('MOCK')
-    expect(contract.info.version).toContain('mock')
+describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
+  it('es el contrato del backend y no el mock', () => {
+    expect(contract.info.title).not.toContain('MOCK')
+    expect(contract.info.version).not.toContain('mock')
   })
 
   it('expone las seis operaciones de plan backend §6', () => {
@@ -65,6 +69,7 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
       expect.objectContaining({ name: 'X-Tracking-Token', in: 'header' }),
     ])
     expect(tracking?.responses['404']).toBeDefined()
+    expect(Object.keys(tracking?.responses ?? {}).sort()).toEqual(['200', '404', '422', '503'])
   })
 
   it('postularse devuelve 201 ApplicationCreated y declara 404, 409, 422 y 503', () => {
@@ -79,10 +84,30 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
       'candidate_name',
       'declared_skill_ids',
       'github_username',
-      'gitlab_username',
       'preferred_language',
       'repo_analysis_consent',
     ])
+  })
+
+  it('T-FE-27.02 GitLab no existe en ninguna parte del contrato (spec v0.5)', () => {
+    expect(JSON.stringify(contract).toLowerCase()).not.toContain('gitlab')
+  })
+
+  it('T-FE-27.02 la vacante del seguimiento y del detalle es TrackedJobOpening', () => {
+    expect(schemas.ApplicationJobOpening).toBeUndefined()
+    expect(properties('TrackedJobOpening')).toEqual(['id', 'status', 'title'])
+    expect(properties('JobOpeningRef')).toEqual(['id', 'title'])
+  })
+
+  it('T-FE-27.02 los ids de la ruta son texto libre: uno mal formado da 404, no 422', () => {
+    for (const [path, item] of Object.entries(paths)) {
+      for (const operation of Object.values(item)) {
+        for (const parameter of operation.parameters ?? []) {
+          if (parameter.in === 'path') expect(parameter.schema, path).toMatchObject({ type: 'string' })
+          if (parameter.in === 'path') expect(parameter.schema, path).not.toHaveProperty('format')
+        }
+      }
+    }
   })
 
   it('el seguimiento no expone nombre, email, usuarios, idioma ni motivos (H-16)', () => {
@@ -96,7 +121,13 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
   })
 
   it('el listado no lleva el email; el detalle sí', () => {
-    expect(properties('ApplicationSummary')).not.toContain('candidate_email')
+    expect(properties('ApplicationSummary')).toEqual([
+      'candidate_name',
+      'created_at',
+      'github_username',
+      'id',
+      'stage',
+    ])
     expect(properties('ApplicationDetail')).toEqual(
       expect.arrayContaining([
         'candidate_email',

@@ -50,7 +50,6 @@ const CLEARS: Record<keyof ApplicationCreateRequest, readonly ApplicationFormFie
   candidateName: ['candidateName'],
   candidateEmail: ['candidateEmail'],
   githubUsername: ['githubUsername', 'evidence', 'repoAnalysisConsent'],
-  gitlabUsername: ['gitlabUsername', 'evidence', 'repoAnalysisConsent'],
   declaredSkillIds: ['declaredSkillIds', 'evidence'],
   repoAnalysisConsent: ['repoAnalysisConsent'],
   preferredLanguage: [],
@@ -79,7 +78,6 @@ export function ApplicationForm({
     candidateName: '',
     candidateEmail: '',
     githubUsername: '',
-    gitlabUsername: '',
     declaredSkillIds: [],
     // El idioma activo es la mejor suposición; el candidato puede cambiarlo.
     preferredLanguage: locale,
@@ -96,7 +94,6 @@ export function ApplicationForm({
     name: useId(),
     email: useId(),
     github: useId(),
-    gitlab: useId(),
     consent: useId(),
     evidenceError: useId(),
     skillsHelp: useId(),
@@ -226,19 +223,6 @@ export function ApplicationForm({
             value={values.githubUsername}
             onChange={(event) => update('githubUsername', event.target.value)}
             aria-invalid={Boolean(errors.githubUsername)}
-            className={`${controlClassName} px-3 py-2`}
-          />
-        </Field>
-
-        <Field id={ids.gitlab} label={t('applications.fields.gitlabUsername')} error={errorText('gitlabUsername')}>
-          <input
-            id={ids.gitlab}
-            name="gitlab_username"
-            type="text"
-            {...IDENTIFIER_INPUT}
-            value={values.gitlabUsername}
-            onChange={(event) => update('gitlabUsername', event.target.value)}
-            aria-invalid={Boolean(errors.gitlabUsername)}
             className={`${controlClassName} px-3 py-2`}
           />
         </Field>

@@ -74,9 +74,6 @@ describe('ApplicationDetailPage', () => {
     expect(screen.getByText('Data analyst', { exact: false })).toBeInTheDocument()
     expect(fieldValue('recruiterApplications.detail.email')).toHaveTextContent(LAURA.candidateEmail)
     expect(fieldValue('recruiterApplications.detail.githubUsername')).toHaveTextContent('laura-dev')
-    expect(fieldValue('recruiterApplications.detail.gitlabUsername')).toHaveTextContent(
-      label('recruiterApplications.detail.noAccount'),
-    )
     expect(fieldValue('recruiterApplications.detail.repoAnalysisConsent')).toHaveTextContent(
       label('recruiterApplications.detail.consentGiven'),
     )
@@ -102,6 +99,12 @@ describe('ApplicationDetailPage', () => {
       formatDate('es', LAURA.updatedAt),
     )
     expect(document.title).toContain(LAURA.candidateName)
+  })
+
+  it('T-FE-27.03 el detalle ya no tiene fila de GitLab', async () => {
+    await openDetail(LAURA.id)
+
+    expect(screen.queryByText(/gitlab/i)).not.toBeInTheDocument()
   })
 
   it('T-FE-25.01 enlaza de vuelta al listado de su vacante', async () => {

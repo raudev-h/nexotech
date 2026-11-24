@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. Fase 24 hecha (20 nov): listado de postulaciones del panel con filtro y "Cargar más"; `npm run test` (90 archivos, 979 tests), `npm run lint` y `npm run build` en verde. Fase 25 hecha (21 nov): detalle de la postulación, avance de etapa con confirmación al saltar y diálogo de descarte; `npm run test` (93 archivos, 1000 tests), `npm run lint` y `npm run build` en verde. La fase 27 sustituye el mock por el contrato real.
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. Fase 24 hecha (20 nov): listado de postulaciones del panel con filtro y "Cargar más"; `npm run test` (90 archivos, 979 tests), `npm run lint` y `npm run build` en verde. Fase 25 hecha (21 nov): detalle de la postulación, avance de etapa con confirmación al saltar y diálogo de descarte; `npm run test` (93 archivos, 1000 tests), `npm run lint` y `npm run build` en verde. Fase 27 hecha (23 nov): contrato real, clientes y MSW sobre `types.gen.ts`, GitLab fuera del formulario y del panel (spec v0.5) y mock retirado; `npm run test` (94 archivos, 1025 tests), `npm run lint` y `npm run build` en verde; recorrido contra el backend real con `docker compose up`, 30/30 comprobaciones.
 
 ## Convenciones
 
@@ -271,35 +271,64 @@ Con el backend aún sin endpoints de 002, esta fase se hace sobre un **contrato 
 
 Se hace **antes** de la fase 26, en cuanto el backend publique su `/openapi.json` con los endpoints de 002 (lo ideal: al terminar su fase 5; como mínimo, la fase 2 para la parte del candidato). Sustituye el contrato simulado de D-FE-33 por el real y deja el repositorio sin rastro del mock.
 
-- [ ] **T-FE-27.01 · Copiar el contrato real y regenerar los tipos** ⛔ Backend fase 2 (crear), 3–5 (resto)
+- [x] **T-FE-27.01 · Copiar el contrato real y regenerar los tipos** ⛔ Backend fase 2 (crear), 3–5 (resto)
   - RF: RNF-BE-21; constitución XI.
   - Depende de: T-FE-20.01 a T-FE-20.08.
   - Hecho cuando: `openapi/openapi.json` es una copia del `/openapi.json` del backend, `npm run generate:api` deja los esquemas de 002 en `types.gen.ts`, y `contract.test.ts` incluye las seis rutas nuevas y su seguridad (Bearer solo en `/v1/recruiter/`).
 
-- [ ] **T-FE-27.02 · Diferencias entre el mock y el contrato real**
+- [x] **T-FE-27.02 · Diferencias entre el mock y el contrato real**
   - RF: RNF-BE-21; RNF-BE-22.
   - Depende de: T-FE-27.01.
   - Hecho cuando: `applicationsContract.test.ts` lee `openapi/openapi.json` en vez del mock y pasa, y el MR lista cada diferencia encontrada (nombres de esquema como `JobOpeningRef` o `ApplicationJobOpening`, campos, nulabilidad, enums, códigos de respuesta y motivos de `fields`) con la decisión tomada para cada una.
 
-- [ ] **T-FE-27.03 · Clientes y `wire.ts` sobre `types.gen.ts`**
+- [x] **T-FE-27.03 · Clientes y `wire.ts` sobre `types.gen.ts`**
   - RF: RF-B-07; RF-B-08; RF-B-09; RF-F6-01.
   - Depende de: T-FE-27.02.
   - Hecho cuando: `wire.ts`, `applicationApi.ts` y `recruiterApplicationsApi.ts` importan de `types.gen.ts`; los mapeos absorben las diferencias de T-FE-27.02 sin cambiar los tipos de dominio (o, si cambian, se ajustan las pantallas en la misma tarea); y `applicationWire.test.ts`, `applicationApi.test.ts` y `recruiterApplicationsApi.test.ts` pasan.
 
-- [ ] **T-FE-27.04 · MSW alineado con el backend real**
+- [x] **T-FE-27.04 · MSW alineado con el backend real**
   - RF: RF-B-07; RF-B-08; RF-B-09.
   - Depende de: T-FE-27.03.
   - Hecho cuando: los handlers de 002 en `handlers.ts` usan los tipos de `types.gen.ts` y reproducen el orden de comprobaciones, los códigos y los motivos de `fields` del backend real (se contrasta con sus tests de la fase 2–5); `applicationHandlers.test.ts` pasa.
 
-- [ ] **T-FE-27.05 · Retirar el contrato simulado**
+- [x] **T-FE-27.05 · Retirar el contrato simulado**
   - RF: constitución XI; D-FE-30.
   - Depende de: T-FE-27.04.
   - Hecho cuando: no existen `openapi/applications.mock.json`, `src/lib/api/applications.mock.gen.ts` ni el script `generate:api:mock`; un test comprueba que ningún archivo de `src/` importa `applications.mock`; y `npm run test`, `npm run lint` y `npm run build` están en verde.
 
-- [ ] **T-FE-27.06 · Prueba contra el backend real**
+- [x] **T-FE-27.06 · Prueba contra el backend real**
   - RF: RF-B-07; RF-B-08; RF-B-09; RF-F6-01.
   - Depende de: T-FE-27.05.
   - Hecho cuando: con `docker compose up` (sin MSW), se crea una postulación, se consulta su seguimiento con el token, se lista y filtra en el panel, se avanza de etapa y se descarta; y una petición repetida da `409 application_already_exists`. Se anota el resultado en el MR.
+  - Resultado (23 nov): `docker compose up -d --build` y peticiones por el proxy de la web (`http://127.0.0.1:8080/api`), con un reclutador de prueba creado con `app.scripts.create_recruiter`. Sin `GITHUB_TOKEN`, así que la postulación lleva solo habilidades declaradas. 30/30 comprobaciones:
+    - Crear da `201` con `ApplicationCreated` y `Cache-Control: no-store`; repetir el email da `409 application_already_exists`; `gitlab_username` da `422` con `extra_forbidden`; HTML en el nombre da `422 html_not_allowed`.
+    - El seguimiento con el token en `X-Tracking-Token` da `200` con solo vacante, fecha, etapa y habilidades; un token falso da `404`.
+    - Panel: sin sesión `401`; el listado incluye la postulación sin email ni GitLab; `?stage=received` e `?stage=interview` filtran; `?stage=foo` da `422` con `fields.stage: ["enum"]`; el detalle lleva el email, y un id mal formado da `404`.
+    - Avanzar a `interview` (saltando `in_review`) da `200`; retroceder da `409 invalid_stage_transition`; el candidato ve `in_review`.
+    - Descartar sin motivos da `422 rejection_reason_required`; con motivo, `200 rejected`; otra vez, `409`; el candidato sigue viendo `in_review`.
+    - `/tracking` lleva `Referrer-Policy: no-referrer` y `X-Robots-Tag: noindex`; el bundle servido no contiene GitLab ni MSW.
+  - Para poder levantarlo hubo que restaurar `docker-compose.yml` desde `main`: el merge `23214dd` lo había dejado con la sangría rota (`additional properties 'api' not allowed`). Solo cambia la sangría.
+
+### Diferencias entre el mock y el contrato real (T-FE-27.02, 23 nov)
+
+El contrato ya lo copiaba el backend en cada commit (job `contract-export`); exportarlo de nuevo desde `app.main` y ejecutar `npm run generate:api` no dio diferencias.
+
+| Diferencia | Mock (D-FE-33) | Contrato real | Decisión |
+|---|---|---|---|
+| Cuenta de GitLab | `gitlab_username` en `ApplicationCreate`, `ApplicationSummary` y `ApplicationDetail` | No existe (spec v0.5). Enviarlo da `422 validation_error` con `extra_forbidden` | Fuera del dominio, del formulario, del listado, del detalle, de `FIELD_ALIASES` y de los textos (los mensajes ya solo nombran GitHub). MSW lo rechaza igual que el backend |
+| Vacante del seguimiento y del detalle | `ApplicationJobOpening` | `TrackedJobOpening` (mismos campos) | Solo cambia el tipo de entrada del mapeo; el dominio sigue siendo `ApplicationJobOpening` |
+| Ids en la ruta | `format: uuid` | `string` sin formato; uno mal formado da `404`, no `422` | Sin cambio en el cliente. MSW ya respondía `404` |
+| Respuestas declaradas | Seguimiento `200/404/503`, detalle `200/401/404/503` | Añaden `422` (validación de la cabecera y del id) | Sin cambio: el `422` llega como `ApiFailure` igual que antes |
+| Usuario de GitHub | `^[A-Za-z0-9-]{1,39}$` | `^[A-Za-z0-9-]+$` con `maxLength: 39`; no se recorta y solo `""` pasa a `null` | Equivalente para el cliente (envía el usuario recortado). MSW deja de recortarlo y distingue `string_too_long` de `string_pattern_mismatch` |
+| `candidate_email` del detalle | `format: email` | Texto sin formato | Sin efecto: el dominio ya era `string` |
+| `internal_note` | `default: null` | Sin `default` (sigue siendo opcional) | Sin cambio: se envía siempre, `null` si está vacía |
+| Comprobación de la cuenta | Dos cuentas; `503` solo si todas fallan por disponibilidad | Una cuenta: `422 invalid_code_host_accounts` o `503 code_host_unavailable`, con el motivo en `fields.github_username` | MSW igual que el backend |
+| Motivos de `declared_skill_ids` | Con más de 15 solo `too_many_declared_skills` | `too_many_declared_skills` y `duplicate_skill` juntos; con más de 15 no se consulta el catálogo (sin `unknown_skill`) | MSW igual que el backend |
+| HTML en el nombre o en la nota interna | No se comprobaba | `422 html_not_allowed` con el motivo en el campo | MSW lo comprueba (con `containsHtmlTag`, la misma regla del formulario de vacantes) |
+| Campos desconocidos en `/stage` y `/reject` | Se ignoraban | `extra="forbid"` → `extra_forbidden` | MSW igual que el backend |
+| `?stage=` desconocido | `422` sin `fields` | `422` con `fields.stage: ["enum"]` | MSW igual que el backend |
+
+Nombres de esquema, enums (`ApplicationStage`, `CandidateVisibleStage`, `RejectionReason`, `PreferredLanguage`), códigos de error y la seguridad (Bearer solo en `/v1/recruiter/`) coinciden.
 
 ## Fase 26 · Cierre
 

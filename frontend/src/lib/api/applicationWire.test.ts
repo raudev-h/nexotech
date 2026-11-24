@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import type { components } from './applications.mock.gen'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { components } from './types.gen'
 import {
   fromWireApplicationCreated,
   fromWireApplicationDetail,
@@ -10,6 +10,8 @@ import {
   toWireApplicationCreate,
   toWireReject,
   type ApplicationCreateRequest,
+  type ApplicationDetail,
+  type ApplicationSummary,
 } from './wire'
 
 type Schemas = components['schemas']
@@ -18,7 +20,6 @@ const baseRequest: ApplicationCreateRequest = {
   candidateName: 'Laura Pérez',
   candidateEmail: 'laura@example.com',
   githubUsername: '',
-  gitlabUsername: '',
   declaredSkillIds: ['s-1'],
   preferredLanguage: 'es',
   repoAnalysisConsent: false,
@@ -30,7 +31,6 @@ const wireSummary: Schemas['ApplicationSummary'] = {
   created_at: '2026-11-18T09:00:00Z',
   stage: 'interview',
   github_username: 'laura-dev',
-  gitlab_username: null,
 }
 
 const wireDetail: Schemas['ApplicationDetail'] = {
@@ -39,7 +39,6 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   candidate_name: 'Laura Pérez',
   candidate_email: 'laura@example.com',
   github_username: 'laura-dev',
-  gitlab_username: null,
   repo_analysis_consent: true,
   preferred_language: 'en',
   stage: 'rejected',
@@ -56,7 +55,6 @@ describe('mapeo de la postulación (T-FE-20.03)', () => {
       candidate_name: 'Laura Pérez',
       candidate_email: 'laura@example.com',
       github_username: null,
-      gitlab_username: null,
       declared_skill_ids: ['s-1'],
       preferred_language: 'es',
       repo_analysis_consent: false,
@@ -73,13 +71,11 @@ describe('mapeo de la postulación (T-FE-20.03)', () => {
     const wire = toWireApplicationCreate({
       ...baseRequest,
       githubUsername: ' laura-dev ',
-      gitlabUsername: 'laura.gl',
       repoAnalysisConsent: true,
     })
 
     expect(wire).toMatchObject({
       github_username: 'laura-dev',
-      gitlab_username: 'laura.gl',
       repo_analysis_consent: true,
     })
   })
@@ -90,7 +86,6 @@ describe('mapeo de la postulación (T-FE-20.03)', () => {
       'candidate_name',
       'declared_skill_ids',
       'github_username',
-      'gitlab_username',
       'preferred_language',
       'repo_analysis_consent',
     ])
@@ -114,7 +109,6 @@ describe('mapeo de la postulación (T-FE-20.03)', () => {
     ['candidate_name', 'candidateName'],
     ['candidate_email', 'candidateEmail'],
     ['github_username', 'githubUsername'],
-    ['gitlab_username', 'gitlabUsername'],
     ['declared_skill_ids', 'declaredSkillIds'],
     ['internal_note', 'internalNote'],
   ])('el alias %s → %s funciona', (wire, domain) => {
@@ -125,9 +119,35 @@ describe('mapeo de la postulación (T-FE-20.03)', () => {
     expect(fromWireFieldKey('declared_skill_ids.3')).toBe('declaredSkillIds')
   })
 
+  it('T-FE-27.03 gitlab_username ya no tiene alias: GitLab salió del contrato', () => {
+    expect(fromWireFieldKey('gitlab_username')).toBe('gitlab_username')
+  })
+
   it('los alias de 001 siguen igual', () => {
     expect(fromWireFieldKey('seniority_level')).toBe('level')
     expect(fromWireFieldKey('work_mode')).toBe('modality')
+  })
+})
+
+describe('T-FE-27.03 los mapeos usan los tipos del contrato real', () => {
+  it('toWireApplicationCreate devuelve el ApplicationCreate de types.gen.ts', () => {
+    expectTypeOf(toWireApplicationCreate).returns.toEqualTypeOf<Schemas['ApplicationCreate']>()
+  })
+
+  it('el detalle y el seguimiento reciben la vacante como TrackedJobOpening', () => {
+    expectTypeOf<Parameters<typeof fromWireApplicationDetail>[0]>().toEqualTypeOf<
+      Schemas['ApplicationDetail']
+    >()
+    expectTypeOf<Parameters<typeof fromWireTracking>[0]['job_opening']>().toEqualTypeOf<
+      Schemas['TrackedJobOpening']
+    >()
+  })
+
+  it('los tipos de dominio ya no tienen gitlabUsername', () => {
+    expectTypeOf<ApplicationCreateRequest>().not.toHaveProperty('gitlabUsername')
+    expectTypeOf<ApplicationSummary>().not.toHaveProperty('gitlabUsername')
+    expectTypeOf<ApplicationDetail>().not.toHaveProperty('gitlabUsername')
+    expect(Object.keys(fromWireApplicationDetail(wireDetail))).not.toContain('gitlabUsername')
   })
 })
 
@@ -157,7 +177,6 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       createdAt: '2026-11-18T09:00:00Z',
       stage: 'interview',
       githubUsername: 'laura-dev',
-      gitlabUsername: null,
     })
   })
 
@@ -168,7 +187,6 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       candidateName: 'Laura Pérez',
       candidateEmail: 'laura@example.com',
       githubUsername: 'laura-dev',
-      gitlabUsername: null,
       repoAnalysisConsent: true,
       preferredLanguage: 'en',
       stage: 'rejected',

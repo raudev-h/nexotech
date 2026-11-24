@@ -290,13 +290,6 @@ export function ApplicationDetailPage() {
             <span className="text-fg-muted">{t('recruiterApplications.detail.noAccount')}</span>
           )}
         </DetailItem>
-        <DetailItem term="recruiterApplications.detail.gitlabUsername">
-          {detail.gitlabUsername ? (
-            <span className="font-mono">{detail.gitlabUsername}</span>
-          ) : (
-            <span className="text-fg-muted">{t('recruiterApplications.detail.noAccount')}</span>
-          )}
-        </DetailItem>
         <DetailItem term="recruiterApplications.detail.repoAnalysisConsent">
           {t(
             detail.repoAnalysisConsent

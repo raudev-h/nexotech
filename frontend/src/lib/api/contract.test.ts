@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 import { describe, expect, it } from 'vitest'
 import contract from '../../../openapi/openapi.json'
 
@@ -136,5 +139,29 @@ describe('contrato real de /openapi.json (T-FE-13.01)', () => {
     const all = Object.keys(paths).join(' ')
     expect(all).not.toContain('register')
     expect(all).not.toContain('refresh')
+  })
+
+  it('T-FE-27.01 types.gen.ts tiene los esquemas de 002 generados del contrato real', () => {
+    const generated = readFileSync(resolve(cwd(), 'src/lib/api/types.gen.ts'), 'utf8')
+    for (const name of [
+      'ApplicationCreate',
+      'ApplicationCreated',
+      'ApplicationTracking',
+      'ApplicationSummary',
+      'ApplicationDetail',
+      'Page_ApplicationSummary_',
+      'StageChangeRequest',
+      'RejectRequest',
+      'TrackedJobOpening',
+      'JobOpeningRef',
+      'DeclaredSkill',
+      'ApplicationStage',
+      'CandidateVisibleStage',
+      'RejectionReason',
+      'PreferredLanguage',
+    ]) {
+      expect(schemas[name], name).toBeDefined()
+      expect(generated, name).toContain(`        ${name}: `)
+    }
   })
 })
