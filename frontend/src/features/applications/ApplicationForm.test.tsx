@@ -51,7 +51,6 @@ const fields = {
   name: () => screen.getByLabelText(text('applications.fields.candidateName')),
   email: () => screen.getByLabelText(text('applications.fields.candidateEmail')),
   github: () => screen.getByLabelText(text('applications.fields.githubUsername')),
-  gitlab: () => screen.getByLabelText(text('applications.fields.gitlabUsername')),
   consent: (locale: Locale = 'es') =>
     screen.queryByRole('checkbox', {
       name: text('ownershipVerification.application.consentLabel', locale),
@@ -74,14 +73,14 @@ afterEach(() => {
 })
 
 describe('campos básicos (T-FE-21.01, RF-B-07)', () => {
-  it('encuentra por su etiqueta el nombre, el email, las dos cuentas y el idioma', async () => {
+  it('encuentra por su etiqueta el nombre, el email, la cuenta de GitHub y el idioma', async () => {
     renderForm()
 
     expect(fields.name()).toHaveAttribute('autocomplete', 'name')
     expect(fields.email()).toHaveAttribute('type', 'email')
     expect(fields.email()).toHaveAttribute('autocomplete', 'email')
     expect(fields.github()).toHaveAttribute('spellcheck', 'false')
-    expect(fields.gitlab()).toHaveAttribute('autocapitalize', 'none')
+    expect(fields.github()).toHaveAttribute('autocapitalize', 'none')
     expect(within(fields.language()).getAllByRole('radio')).toHaveLength(2)
     expect(await screen.findByRole('checkbox', { name: 'Python' })).toBeInTheDocument()
   })
@@ -134,7 +133,7 @@ describe('consentimiento condicional (T-FE-21.02, CA-B-07-03)', () => {
     await user.clear(fields.github())
     expect(fields.consent()).not.toBeInTheDocument()
 
-    await user.type(fields.gitlab(), 'nora.gl')
+    await user.type(fields.github(), 'nora')
     // Al volver a aparecer no conserva la marca anterior.
     expect(fields.consent()).not.toBeChecked()
   })
@@ -285,12 +284,11 @@ describe('envío y estado de envío (T-FE-21.05, CA-B-07-01)', () => {
 })
 
 describe('errores por campo del 422 (T-FE-21.06, CA-B-07-05, CA-B-07-06, CA-F1-07-02)', () => {
-  it('invalid_code_host_accounts muestra account_is_organization en GitHub y unavailable en GitLab a la vez', async () => {
+  it('invalid_code_host_accounts muestra account_is_organization junto a GitHub', async () => {
     const { user } = renderForm()
 
     await fillIdentity(user)
     await user.type(fields.github(), MOCK_CODE_HOST_USERNAMES.organization)
-    await user.type(fields.gitlab(), MOCK_CODE_HOST_USERNAMES.unavailable)
     await user.click(fields.consent() as HTMLElement)
     await user.click(fields.submit())
 
@@ -299,12 +297,28 @@ describe('errores por campo del 422 (T-FE-21.06, CA-B-07-05, CA-B-07-06, CA-F1-0
         expect.stringContaining(text('applications.validation.accountIsOrganization')),
       ),
     )
-    expect(fields.gitlab()).toHaveAccessibleDescription(
-      expect.stringContaining(text('applications.validation.accountUnavailable')),
-    )
     expect(fields.github()).toHaveAttribute('aria-invalid', 'true')
-    expect(fields.gitlab()).toHaveAttribute('aria-invalid', 'true')
     expect(fields.github()).toHaveFocus()
+  })
+
+  it('T-FE-27.03 el formulario ya no tiene campo de GitLab ni lo envía (spec v0.5)', async () => {
+    let body: Record<string, unknown> = {}
+    server.use(
+      http.post(CREATE_URL, async ({ request }) => {
+        body = (await request.clone().json()) as Record<string, unknown>
+      }),
+    )
+    const { user, onCreated } = renderForm()
+
+    expect(screen.queryByLabelText(/gitlab/i)).not.toBeInTheDocument()
+    expect(document.querySelector('[name="gitlab_username"]')).toBeNull()
+
+    await fillIdentity(user)
+    await pickSkill(user)
+    await user.click(fields.submit())
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(body).not.toHaveProperty('gitlab_username')
   })
 
   it('user_not_found aparece junto a su campo', async () => {
@@ -392,7 +406,6 @@ describe('errores generales y conservar lo escrito (T-FE-21.07, CA-B-07-07, CA-B
   async function fillEverything(user: ReturnType<typeof userEvent.setup>) {
     await fillIdentity(user)
     await user.type(fields.github(), 'nora-dev')
-    await user.type(fields.gitlab(), 'nora.gl')
     await user.click(fields.consent() as HTMLElement)
     await pickSkill(user, 'Python')
     await user.click(within(fields.language()).getByRole('radio', { name: text('applications.languages.en') }))
@@ -402,7 +415,6 @@ describe('errores generales y conservar lo escrito (T-FE-21.07, CA-B-07-07, CA-B
     expect(fields.name()).toHaveValue('Nora Díaz')
     expect(fields.email()).toHaveValue('nora@example.com')
     expect(fields.github()).toHaveValue('nora-dev')
-    expect(fields.gitlab()).toHaveValue('nora.gl')
     expect(fields.consent()).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Python' })).toBeChecked()
     expect(
@@ -410,7 +422,7 @@ describe('errores generales y conservar lo escrito (T-FE-21.07, CA-B-07-07, CA-B
     ).toBeChecked()
   }
 
-  it('503 code_host_unavailable muestra el mensaje y conserva los siete valores', async () => {
+  it('CA-B-07-08 503 code_host_unavailable (también si GitHub no responde a tiempo) muestra el mensaje y conserva los siete valores', async () => {
     respondWith(
       { code: 'code_host_unavailable', message: INTERNAL, fields: { github_username: ['unavailable'] } },
       503,

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 import { describe, expect, it } from 'vitest'
 import { translate, type Locale, type TranslationKey } from '../i18n/i18n'
 
@@ -12,7 +15,6 @@ const REQUIRED_KEYS: TranslationKey[] = [
   'applications.fields.candidateName',
   'applications.fields.candidateEmail',
   'applications.fields.githubUsername',
-  'applications.fields.gitlabUsername',
   'applications.fields.accountsHelp',
   'applications.fields.declaredSkills',
   'applications.fields.declaredSkillsHelp',
@@ -77,4 +79,13 @@ describe('textos del candidato (T-FE-19.06)', () => {
       translate('en', 'applications.confirmation.notRecoverable'),
     )
   })
+})
+
+describe('textos sin GitLab (T-FE-27.03, spec 002 v0.5)', () => {
+  for (const locale of LOCALES) {
+    it(`ningún texto de ${locale} nombra GitLab ni tiene clave gitlab`, () => {
+      const dictionary = readFileSync(resolve(cwd(), `src/locales/${locale}.json`), 'utf8')
+      expect(dictionary.toLowerCase()).not.toContain('gitlab')
+    })
+  }
 })

@@ -30,7 +30,6 @@ const REQUIRED_KEYS: TranslationKey[] = [
   'recruiterApplications.detail.candidate',
   'recruiterApplications.detail.email',
   'recruiterApplications.detail.githubUsername',
-  'recruiterApplications.detail.gitlabUsername',
   'recruiterApplications.detail.noAccount',
   'recruiterApplications.detail.repoAnalysisConsent',
   'recruiterApplications.detail.consentGiven',

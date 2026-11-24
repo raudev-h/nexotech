@@ -20,11 +20,18 @@ BASE = "/v1/recruiter/applications"
 
 async def seed_applications(factory, stage: ApplicationStage, count: int) -> list[str]:
     async with factory() as session:
-        opening, _ = await seed_published_opening(session)
+        opening, slugs = await seed_published_opening(session)
+        # Declared skills make the locking SELECT ... FOR UPDATE return one
+        # joined row per skill (T-BE-07.03), the shape production sees.
+        declared = [slugs["fastapi"], slugs["postgresql"], slugs["docker"]]
         ids = []
         for i in range(count):
             application = await add_application(
-                session, opening.id, f"cand{i}@example.com", stage=stage
+                session,
+                opening.id,
+                f"cand{i}@example.com",
+                stage=stage,
+                declared_skill_ids=declared,
             )
             ids.append(str(application.id))
         await session.commit()

@@ -1,4 +1,3 @@
-import type { components as ApplicationComponents } from './applications.mock.gen'
 import type { components } from './types.gen'
 
 /**
@@ -189,7 +188,6 @@ const FIELD_ALIASES: Record<string, string> = {
   candidate_name: 'candidateName',
   candidate_email: 'candidateEmail',
   github_username: 'githubUsername',
-  gitlab_username: 'gitlabUsername',
   declared_skill_ids: 'declaredSkillIds',
   internal_note: 'internalNote',
 }
@@ -206,12 +204,11 @@ export function fromWireFieldKey(key: string): string {
 // ---------------------------------------------------------------------------
 // 002 · Postulaciones
 //
-// Tipos del contrato SIMULADO (`openapi/applications.mock.json`, D-FE-33).
-// En la fase 27 este import pasa a `./types.gen` y se borra el mock: el resto
-// del frontend solo ve los tipos de dominio de abajo.
+// Tipos del contrato real (`types.gen.ts`, T-FE-27.03). Desde la spec v0.5 la
+// única cuenta es la de GitHub: GitLab salió del MVP y del contrato.
 // ---------------------------------------------------------------------------
 
-type AppSchemas = ApplicationComponents['schemas']
+type AppSchemas = Schemas
 
 export type ApplicationStage = AppSchemas['ApplicationStage']
 export type CandidateVisibleStage = AppSchemas['CandidateVisibleStage']
@@ -289,7 +286,6 @@ export interface ApplicationCreateRequest {
   candidateName: string
   candidateEmail: string
   githubUsername: string
-  gitlabUsername: string
   declaredSkillIds: string[]
   preferredLanguage: PreferredLanguage
   repoAnalysisConsent: boolean
@@ -413,16 +409,14 @@ export function toWireApplicationCreate(
   body: ApplicationCreateRequest,
 ): AppSchemas['ApplicationCreate'] {
   const github = usernameOrNull(body.githubUsername)
-  const gitlab = usernameOrNull(body.gitlabUsername)
 
   return {
     candidate_name: body.candidateName,
     candidate_email: body.candidateEmail,
     github_username: github,
-    gitlab_username: gitlab,
     declared_skill_ids: body.declaredSkillIds,
     preferred_language: body.preferredLanguage,
-    repo_analysis_consent: github !== null || gitlab !== null ? body.repoAnalysisConsent : false,
+    repo_analysis_consent: github !== null ? body.repoAnalysisConsent : false,
   }
 }
 
@@ -503,7 +497,7 @@ export function fromWireOwnershipCheck(check: AppSchemas['OwnershipCheck']): Own
 }
 
 function fromWireApplicationJobOpening(
-  jobOpening: AppSchemas['ApplicationJobOpening'],
+  jobOpening: AppSchemas['TrackedJobOpening'],
 ): ApplicationJobOpening {
   return { id: jobOpening.id, title: jobOpening.title, status: jobOpening.status }
 }
@@ -587,7 +581,6 @@ export function fromWireApplicationDetail(
     candidateName: detail.candidate_name,
     candidateEmail: detail.candidate_email,
     githubUsername: detail.github_username ?? null,
-    gitlabUsername: detail.gitlab_username ?? null,
     repoAnalysisConsent: detail.repo_analysis_consent,
     preferredLanguage: detail.preferred_language,
     stage: detail.stage,

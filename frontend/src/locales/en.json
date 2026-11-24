@@ -58,10 +58,10 @@
     "network": "Could not connect to the server.",
     "unknown": "An unexpected error occurred.",
     "sessionExpired": "Your session has expired.",
-    "applicationRequiresEvidenceSource": "Add at least one GitHub or GitLab account or one declared skill.",
+    "applicationRequiresEvidenceSource": "Add a GitHub account or at least one declared skill.",
     "repoAnalysisConsentRequired": "We need your consent to analyze your repositories.",
     "invalidDeclaredSkills": "Review the declared skills.",
-    "invalidCodeHostAccounts": "Review the GitHub or GitLab accounts.",
+    "invalidCodeHostAccounts": "Review the GitHub account.",
     "codeHostUnavailable": "We could not check your accounts right now. Your data is kept: try again in a few minutes.",
     "applicationAlreadyExists": "There is already an application with this email for this job posting. A lost tracking link cannot be recovered.",
     "jobOpeningNotAcceptingApplications": "This job posting no longer accepts applications.",
@@ -229,7 +229,6 @@
       "candidateName": "Full name",
       "candidateEmail": "Email",
       "githubUsername": "GitHub username",
-      "gitlabUsername": "GitLab username",
       "accountsHelp": "Optional. We'll check the account exists and only read what's already public.",
       "declaredSkills": "Skills you master",
       "declaredSkillsHelp": "Optional if you give us an account. Pick up to 15.",
@@ -244,12 +243,12 @@
     },
     "consent": {
       "label": "I agree to have my public repositories analysed for this application.",
-      "help": "Required if you give us a GitHub or GitLab account."
+      "help": "Required if you give us a GitHub account."
     },
     "submit": "Send application",
     "submitting": "Sending…",
     "validation": {
-      "requiresEvidenceSource": "Give us at least one GitHub or GitLab account, or one skill.",
+      "requiresEvidenceSource": "Give us a GitHub account or at least one skill.",
       "consentRequired": "To use your account, please agree to the analysis of your public repositories.",
       "nameRequired": "Please enter your name.",
       "nameTooLong": "Your name can't be longer than 100 characters.",
@@ -413,7 +412,6 @@
       "candidate": "Candidate",
       "email": "Email",
       "githubUsername": "GitHub",
-      "gitlabUsername": "GitLab",
       "noAccount": "Not provided",
       "repoAnalysisConsent": "Repository analysis",
       "verifiedProfileTitle": "Verified profile",
@@ -456,6 +454,7 @@
       "confirm": "Reject",
       "rejecting": "Rejecting…",
       "reasonRequired": "Pick at least one reason.",
+      "duplicateReason": "A reason was selected twice. Check your selection.",
       "noteTooLong": "The note can't be longer than 2000 characters."
     },
     "transitions": {

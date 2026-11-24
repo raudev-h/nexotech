@@ -34,6 +34,7 @@ import {
 } from './recruiterApplicationsApi'
 import { StageBadge } from './StageBadge'
 import { REJECTION_REASON_KEYS, STAGE_LABEL_KEYS } from './stageLabels'
+import { rejectErrorKey as actionErrorKey } from './rejectErrors'
 import { reachableStages, skipsStages } from './stageTransitions'
 
 /** Errores tras los que lo mostrado puede estar desfasado: se recarga en su sitio (D-FE-28). */
@@ -217,8 +218,9 @@ export function ApplicationDetailPage() {
       setRejecting(false)
       setFocusTick((tick) => tick + 1)
     } catch (reason) {
-      const { code } = normalizeError(reason)
-      const key = errorMessageKey(code, ACTION_ERROR_CODES)
+      const failure = normalizeError(reason)
+      const { code } = failure
+      const key = actionErrorKey(failure)
       if (RELOAD_ON_ERROR.has(code)) {
         await reloadInPlace(token)
         setRejecting(false)
@@ -350,13 +352,6 @@ export function ApplicationDetailPage() {
         <DetailItem term="recruiterApplications.detail.githubUsername">
           {detail.githubUsername ? (
             <span className="font-mono">{detail.githubUsername}</span>
-          ) : (
-            <span className="text-fg-muted">{t('recruiterApplications.detail.noAccount')}</span>
-          )}
-        </DetailItem>
-        <DetailItem term="recruiterApplications.detail.gitlabUsername">
-          {detail.gitlabUsername ? (
-            <span className="font-mono">{detail.gitlabUsername}</span>
           ) : (
             <span className="text-fg-muted">{t('recruiterApplications.detail.noAccount')}</span>
           )}

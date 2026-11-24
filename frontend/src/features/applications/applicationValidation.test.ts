@@ -11,7 +11,6 @@ function input(overrides: Partial<ApplicationFormInput> = {}): ApplicationFormIn
     candidateName: 'Laura Pérez',
     candidateEmail: 'laura@example.com',
     githubUsername: '',
-    gitlabUsername: '',
     declaredSkillIds: ['skill-1'],
     repoAnalysisConsent: false,
     ...overrides,
@@ -34,14 +33,14 @@ describe('validateApplicationForm (T-FE-19.05)', () => {
 
     it('un usuario con solo espacios cuenta como ausente', () => {
       const errors = validateApplicationForm(
-        input({ declaredSkillIds: [], githubUsername: '   ', gitlabUsername: ' ' }),
+        input({ declaredSkillIds: [], githubUsername: '   ' }),
       )
       expect(errors.evidence).toBe('application_requires_evidence_source')
     })
 
     it('basta con una cuenta (y su consentimiento)', () => {
       const errors = validateApplicationForm(
-        input({ declaredSkillIds: [], gitlabUsername: 'laura', repoAnalysisConsent: true }),
+        input({ declaredSkillIds: [], githubUsername: 'laura', repoAnalysisConsent: true }),
       )
       expect(errors).toEqual({})
     })

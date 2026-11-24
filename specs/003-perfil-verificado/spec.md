@@ -33,7 +33,7 @@ El núcleo (selección de repos y archivos, detección y nivel de evidencia) es 
 ## 3. Fuera del alcance
 
 - **RF-F1-05**, el resumen en lenguaje natural (deseable). Constitución II: primero los imprescindibles de F1, F3 y F6.
-- Calcular la puntuación y la explicación del encaje (F3). Esta spec solo deja el punto de extensión `on_analysis_completed` (§4).
+- Calcular la puntuación y la explicación del encaje (F3). Esta spec solo deja el punto de extensión `on_analysis_saved` (§4).
 - Repos privados, ejecutar el código del candidato y OAuth (`rf.md` §5).
 - **Repos de organizaciones** (H-23): en un repo de organización trabajan muchas personas, y contar su stack para cualquiera que contribuyó haría que un cambio de una línea en un repo conocido diera evidencia "fuerte". Saber qué hizo cada uno exige mirar commits, fuera del presupuesto de RNF-BE-11.
 - Leer archivos que no estén en la lista cerrada de §7.2, o más allá del primer nivel de carpetas.
@@ -51,9 +51,9 @@ El núcleo (selección de repos y archivos, detección y nivel de evidencia) es 
 | Función | Cuándo se llama | Estado |
 |---|---|---|
 | `on_application_created(application_id)` | Tras crear una postulación con cuenta de GitHub (spec 002 §4) | **Se rellena aquí:** pide el análisis al lanzador (§6.2) |
-| `on_analysis_completed(application_id)` | **Nuevo.** Tras guardar un análisis `completed` | Vacío. Lo rellena F3 (RF-F3-01: "se recalcula cuando termina o se relanza el análisis") |
+| `on_analysis_saved(session, application_id)` | **Nuevo.** Al guardar el resultado de un análisis, `completed` o `failed`, **dentro** de la transacción del guardado y antes del commit (§6.1) | Vacío. Lo rellena F3 con `recompute_fit` (spec 004 §7.2, Q-10) |
 
-Mismo patrón que `on_requirements_changed` en 001 y los dos de 002, que se mantuvieron en la revisión de 002 (H-08). Si `on_analysis_completed` falla, el análisis sigue `completed` y el error va al log, sin datos del candidato. Si F3 usa el nivel con cuentas verificadas, también necesitará recalcular al verificar una cuenta; lo decide F3 (`rf.md` §10).
+Mismo patrón que `on_requirements_changed` en 001 y los dos de 002, que se mantuvieron en la revisión de 002 (H-08), con una diferencia: `on_analysis_saved` se llama **antes** del commit y recibe la sesión, para que la puntuación de F3 y las evidencias nunca queden desalineadas. También se llama con `failed`, porque un análisis relanzado que falla borra las evidencias `detected` del anterior. Si falla, se revierte la transacción entera: ni las evidencias, ni el estado, ni la caché de F3 cambian, la postulación sigue `running` y el barrido (§6.2) la reintenta; el error va al log, sin datos del candidato. F3 puntúa con `evidence_level` y no con `verified_evidence_level`, así que verificar una cuenta no necesita otro punto de extensión (spec 004, Q-09). Sustituye a `on_analysis_completed` de la v0.4, que se llamaba tras el commit y solo con `completed` (spec 004, Q-10, 24 nov).
 
 ## 5. Convenciones
 
@@ -93,6 +93,7 @@ not_applicable   (sin cuenta; nunca cambia)
 **Al guardar**, en **una sola transacción** (H-03, H-14):
 1. Bloquea la postulación con `SELECT … FOR UPDATE` y comprueba que sigue en `running` y que `analysis_started_at` es el que fijó este análisis. Si no coincide, otro análisis más nuevo la reclamó: **descarta lo obtenido**, no modifica la postulación y lo registra en el log, sin datos del candidato.
 2. Si coincide: borra las evidencias `detected` de la postulación (red de seguridad; con estas reglas no debería haber ninguna), inserta las nuevas, fija `analysis_finished_at`, el estado y, si falló, el motivo. Las `declared` no se tocan.
+3. Llama a `on_analysis_saved` (§4) y después hace el commit.
 
 `analysis_started_at` funciona así como identificador de cada ejecución, sin columna nueva. Por qué hace falta: una instancia pausada puede reanudar un análisis antiguo después de que otro lo relanzara, y sin esta comprobación un `failed` tardío pisaría un `completed`.
 
@@ -274,7 +275,7 @@ Orden de las comprobaciones:
 
 - **No caduca:** si el candidato borra el código después, la cuenta sigue `verified` (Q6).
 - **Es por postulación, no por cuenta** (H-17). El sistema no sabe si dos postulaciones son de la misma persona: el candidato no tiene cuenta y su email nadie lo comprueba. Si la verificación se copiara entre postulaciones, o todas las de una cuenta compartieran código, un impostor que se postula con el mismo usuario quedaría verificado cuando la dueña verifica la suya. **No se debe "arreglar"**: el candidato verifica cada postulación con su propio código, y en la bio caben varios (unos 12 caracteres cada uno; 160 en GitHub).
-- El reclutador ve el estado de la cuenta. Qué nivel usa la puntuación lo decide F3 (`rf.md` §10).
+- El reclutador ve el estado de la cuenta. La puntuación de F3 usa `evidence_level` (spec 004, Q-09).
 
 ## 9. Nivel de evidencia (RF-F1-03; H-04)
 
@@ -284,7 +285,7 @@ Orden de las comprobaciones:
   - `evidence_level`: con todos los repos analizados (RF-F1-03).
   - `verified_evidence_level`: el mismo nivel si la cuenta está **verificada**; `null` si no lo está.
   - Si no coinciden, la interfaz marca que la habilidad depende de la cuenta sin verificar. Así, una cuenta ajena sin verificar no infla el nivel a escondidas. Con una sola cuenta, los dos niveles coinciden o el verificado es `null`; se mantienen los dos para no cambiar la forma si vuelve otro proveedor (`rf.md` §10).
-- Función pura que recibe las evidencias, si la cuenta está verificada, la fecha actual y los umbrales. **No se guarda** (`data-model.md` M8): se calcula al leer, así que cambia con el paso del tiempo y al verificar una cuenta, sin volver a analizar. La caché de F3 se queda vieja por esos dos motivos (`rf.md` §10).
+- Función pura que recibe las evidencias, si la cuenta está verificada, la fecha actual y los umbrales. **No se guarda** (`data-model.md` M8): se calcula al leer, así que cambia con el paso del tiempo y al verificar una cuenta, sin volver a analizar. Como F3 puntúa con `evidence_level`, su caché solo se queda vieja con el paso del tiempo (`rf.md` §10; spec 004 §7.3).
 
 ## 10. Integración con GitHub
 
@@ -500,7 +501,7 @@ Cada criterio tiene al menos un test (constitución VII, RNF-BE-19), con el id e
 **Por qué:** sin análisis no hay perfil verificado ni matching; tiene que funcionar sin hacer esperar al candidato y recuperarse de fallos sin intervención técnica.
 
 - CA-F1-01-01 · Cuando se crea una postulación con cuenta, el sistema debe pedir el análisis al lanzador y la API debe responder `201` sin esperarlo.
-- CA-F1-01-02 · Mientras el análisis se ejecuta, la postulación debe estar en `running` con `analysis_started_at` y sin `analysis_error` ni `analysis_finished_at`; al terminar bien, en `completed` con `analysis_finished_at`, y después debe llamarse a `on_analysis_completed`.
+- CA-F1-01-02 · Mientras el análisis se ejecuta, la postulación debe estar en `running` con `analysis_started_at` y sin `analysis_error` ni `analysis_finished_at`; al terminar bien, en `completed` con `analysis_finished_at`, y debe llamarse a `on_analysis_saved` antes del commit.
 - CA-F1-01-03 · El análisis debe elegir como máximo `ANALYSIS_MAX_REPOSITORIES` repos, propios, que no sean forks ni archivados: primero los fijados y después los de actividad más reciente, sin repetir, desempatando por nombre, solo de la primera página del listado.
 - CA-F1-01-04 · Si la cuenta no tiene repos analizables, o no existe, entonces el análisis debe terminar `failed` con `no_public_repos`; si los tiene, `completed`.
 - CA-F1-01-05 · Si al pedir el árbol, los lenguajes o un archivo de un repo el proveedor responde `404`, `409` o una redirección, entonces el análisis debe saltar ese repo o archivo y seguir.
@@ -518,7 +519,7 @@ Cada criterio tiene al menos un test (constitución VII, RNF-BE-19), con el id e
 - CA-F1-01-17 · Si al guardar un análisis su `analysis_started_at` ya no coincide con el de la postulación, entonces el sistema debe descartar su resultado y no modificar la postulación.
 - CA-F1-01-18 · Mientras haya 3 análisis en curso en un proceso, los siguientes deben esperar en `pending` sin empezar.
 - CA-F1-01-19 · Cuando termina un análisis, el sistema debe registrar su duración, el número de peticiones y los repos y archivos saltados, sin datos del candidato.
-- CA-F1-01-20 · Si `on_analysis_completed` falla, entonces el análisis debe quedar `completed` y el error debe ir al log sin datos del candidato.
+- CA-F1-01-20 · Cuando se guarda un análisis `completed` o `failed`, el sistema debe llamar a `on_analysis_saved` dentro de la misma transacción, antes del commit. Si `on_analysis_saved` falla, entonces el sistema debe revertir la transacción entera, dejar la postulación en `running` para que la reintente el barrido y registrar el error en el log sin datos del candidato.
 
 ### RF-F1-02 · Detección de habilidades con evidencia · I
 
@@ -608,7 +609,7 @@ Regla de `docs/AGENTS.md`: cada fila dirigida a F1 se incorpora o se rechaza con
 | Postulaciones de demo en el seed | Incorporada (Q5 revisada: cuentas del equipo) | §13.2 |
 
 **Filas nuevas o ampliadas** en `rf.md` §10:
-- Para F3: rellenar `on_analysis_completed`; decidir si la puntuación usa `evidence_level` o `verified_evidence_level` y, si usa el verificado, recalcular al verificar; la caché de `fit_score` se queda vieja con el paso del tiempo (H-20).
+- Para F3: rellenar `on_analysis_completed`; decidir si la puntuación usa `evidence_level` o `verified_evidence_level` y, si usa el verificado, recalcular al verificar; la caché de `fit_score` se queda vieja con el paso del tiempo (H-20). *Resuelto en la spec 004 (24 nov): `evidence_level` (Q-09) y `on_analysis_saved` dentro de la transacción (Q-10); la caché vieja se acepta hasta después del MVP.*
 - Para F6: si el análisis estaba fallido al descartar, decidir cómo avisar al reclutador (H-34).
 - Después del MVP: volver a analizar un análisis `completed` (H-24), y volver a añadir GitLab (v0.4).
 

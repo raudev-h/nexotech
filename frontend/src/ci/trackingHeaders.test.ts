@@ -43,7 +43,7 @@ function nginxLocation(signature: string): string {
   return config.slice(start, config.indexOf('}', start) + 1)
 }
 
-describe('nginx.conf (T-FE-19.09)', () => {
+describe('nginx.conf (T-FE-19.09, CA-B-08-07)', () => {
   const tracking = nginxLocation('= /tracking')
 
   it('tiene un bloque exacto para /tracking', () => {
@@ -68,7 +68,7 @@ describe('nginx.conf (T-FE-19.09)', () => {
   })
 })
 
-describe('public/_headers (T-FE-19.08)', () => {
+describe('public/_headers (T-FE-19.08, CA-B-08-07)', () => {
   it('existe', () => {
     expect(existsSync(HEADERS_PATH)).toBe(true)
   })

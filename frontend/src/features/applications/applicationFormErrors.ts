@@ -15,7 +15,6 @@ export type ApplicationFormField =
   | 'candidateEmail'
   | 'evidence'
   | 'githubUsername'
-  | 'gitlabUsername'
   | 'repoAnalysisConsent'
   | 'declaredSkillIds'
 
@@ -77,7 +76,6 @@ function reasonKey(field: ApplicationFormField, reason: string): TranslationKey 
     case 'candidateEmail':
       return 'applications.validation.emailInvalid'
     case 'githubUsername':
-    case 'gitlabUsername':
       return ACCOUNT_REASONS[reason] ?? 'applications.validation.usernameInvalid'
     case 'declaredSkillIds':
       return SKILL_REASONS[reason] ?? 'errors.invalidDeclaredSkills'
@@ -92,7 +90,6 @@ const SERVER_FIELDS: readonly ApplicationFormField[] = [
   'candidateName',
   'candidateEmail',
   'githubUsername',
-  'gitlabUsername',
   'repoAnalysisConsent',
   'declaredSkillIds',
 ]

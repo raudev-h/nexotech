@@ -121,9 +121,8 @@ describe('listado de postulaciones (T-FE-24.02, CA-B-09-01)', () => {
       expect(within(name).getByRole('link')).toHaveAttribute('href', `/panel/applications/${application.id}`)
       expect(row).toHaveTextContent(formatDate('es', application.createdAt))
       expect(row).toHaveTextContent(label(STAGE_LABEL_KEYS[application.stage]))
-      for (const username of [application.githubUsername, application.gitlabUsername]) {
-        if (username) expect(row).toHaveTextContent(username)
-      }
+      if (application.githubUsername) expect(row).toHaveTextContent(application.githubUsername)
+      expect(row.textContent?.toLowerCase()).not.toContain('gitlab')
     })
   })
 
