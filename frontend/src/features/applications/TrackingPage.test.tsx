@@ -103,6 +103,23 @@ describe('seguimiento cargado (T-FE-23.02, CA-B-08-01)', () => {
     expect(field('tracking.stage')).toHaveTextContent(text(`tracking.stageDescriptions.${stage}`))
   })
 
+  it('T-FE-26.04 el resumen es una lista de definición válida: cada par dt/dd va en un div hijo del dl', async () => {
+    respondWith(tracking('in_review', [{ slug: 'python', name: 'Python' }]))
+    const { container } = renderAt('/tracking#un-token')
+
+    await screen.findByText('Data analyst')
+    const list = container.querySelector('dl')
+    expect(list).not.toBeNull()
+    // Lighthouse (axe `definition-list` y `dlitem`): el dl solo admite dt, dd o
+    // div, y cada div solo un par dt/dd, sin otro div en medio.
+    const groups = [...(list?.children ?? [])]
+    expect(groups).toHaveLength(4)
+    for (const group of groups) {
+      expect(group.tagName).toBe('DIV')
+      expect([...group.children].map((child) => child.tagName)).toEqual(['DT', 'DD'])
+    }
+  })
+
   it('sin habilidades declaradas lo dice', async () => {
     respondWith(tracking('in_review'))
     renderAt('/tracking#un-token')

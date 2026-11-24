@@ -372,6 +372,7 @@
       "confirm": "Descartar",
       "rejecting": "Descartando…",
       "reasonRequired": "Elige al menos un motivo.",
+      "duplicateReason": "Has marcado un motivo dos veces. Revisa la selección.",
       "noteTooLong": "La nota no puede superar los 2000 caracteres."
     },
     "transitions": {

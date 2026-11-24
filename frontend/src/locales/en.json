@@ -372,6 +372,7 @@
       "confirm": "Reject",
       "rejecting": "Rejecting…",
       "reasonRequired": "Pick at least one reason.",
+      "duplicateReason": "A reason was selected twice. Check your selection.",
       "noteTooLong": "The note can't be longer than 2000 characters."
     },
     "transitions": {

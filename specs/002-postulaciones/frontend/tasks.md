@@ -5,7 +5,7 @@ Ruta en el repo: `specs/002-postulaciones/frontend/tasks.md`
 
 Fuente: `specs/002-postulaciones/frontend/plan.md` (v0.1), que consume el contrato de `specs/002-postulaciones/backend/plan.md` §6. Los RF y los criterios `CA` son los de `specs/002-postulaciones/spec.md` (v0.4).
 
-Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. Fase 24 hecha (20 nov): listado de postulaciones del panel con filtro y "Cargar más"; `npm run test` (90 archivos, 979 tests), `npm run lint` y `npm run build` en verde. Fase 25 hecha (21 nov): detalle de la postulación, avance de etapa con confirmación al saltar y diálogo de descarte; `npm run test` (93 archivos, 1000 tests), `npm run lint` y `npm run build` en verde. Fase 27 hecha (23 nov): contrato real, clientes y MSW sobre `types.gen.ts`, GitLab fuera del formulario y del panel (spec v0.5) y mock retirado; `npm run test` (94 archivos, 1025 tests), `npm run lint` y `npm run build` en verde; recorrido contra el backend real con `docker compose up`, 30/30 comprobaciones.
+Estado: **en curso**. Fase 19 hecha (20 nov), incluida T-FE-19.09 (A-FE-01 aprobada). Fase 20 hecha (20 nov) sobre el contrato simulado (D-FE-33): `npm run test` (84 archivos, 884 tests), `npm run lint` y `npm run build` en verde. Fase 21 hecha (20 nov): formulario de postulación en el detalle público; `npm run test` (86 archivos, 917 tests), `npm run lint` y `npm run build` en verde. Fase 22 hecha (20 nov): confirmación con enlace, copiar y sin guardar el token; `npm run test` (87 archivos, 933 tests), `npm run lint` y `npm run build` en verde. Fase 23 hecha (20 nov): página de seguimiento `/tracking#<token>`; `npm run test` (88 archivos, 949 tests), `npm run lint` y `npm run build` en verde. Fase 24 hecha (20 nov): listado de postulaciones del panel con filtro y "Cargar más"; `npm run test` (90 archivos, 979 tests), `npm run lint` y `npm run build` en verde. Fase 25 hecha (21 nov): detalle de la postulación, avance de etapa con confirmación al saltar y diálogo de descarte; `npm run test` (93 archivos, 1000 tests), `npm run lint` y `npm run build` en verde. Fase 27 hecha (23 nov): contrato real, clientes y MSW sobre `types.gen.ts`, GitLab fuera del formulario y del panel (spec v0.5) y mock retirado; `npm run test` (94 archivos, 1025 tests), `npm run lint` y `npm run build` en verde; recorrido contra el backend real con `docker compose up`, 30/30 comprobaciones. Fase 26 (24 nov): hechas 26.01, 26.03 y 26.04; `npm run test` (96 archivos, 1075 tests, sin avisos), `npm run lint` y `npm run build` en verde. Pendientes: 26.02 y 26.05 (necesitan el MR y su pipeline o la vista previa de Cloudflare), 26.06 (falta postularse con una cuenta de GitHub: sin `GITHUB_TOKEN` en local) y 26.07 (depende de las anteriores).
 
 ## Convenciones
 
@@ -332,30 +332,35 @@ Nombres de esquema, enums (`ApplicationStage`, `CandidateVisibleStage`, `Rejecti
 
 ## Fase 26 · Cierre
 
-- [ ] **T-FE-26.01 · Repaso de textos y errores**
+- [x] **T-FE-26.01 · Repaso de textos y errores**
   - RF: RNF-FE-01; RNF-FE-02; constitución IX.
   - Depende de: todas las de las fases 19–25.
   - Hecho cuando: pasan `dictionaryParity.test.ts`, `noHardcodedText.test.ts` y `sourceEncoding.test.ts`; cada código y motivo de plan §8 tiene texto en `es` y `en`; y `npm run test`, `npm run lint` y `npm run build` están sin errores ni avisos.
+  - Resultado (24 nov): `errorTexts002.test.ts` recorre los códigos y motivos de §8 en los dos idiomas. Aparecieron dos huecos en el descarte, ya corregidos con `rejectErrors.ts`: `html_not_allowed` en la nota interna (el backend real lo devuelve) salía como «error inesperado», y `duplicate_value` no tenía texto propio (`rejectDialog.duplicateReason`). La salida de los tests tenía avisos `ExperimentalWarning` del `localStorage` de Node ≥ 25: `vitest.config.ts` lo apaga con `--no-experimental-webstorage` (comprobado también en `node:22-alpine`, la imagen del CI).
 
 - [ ] **T-FE-26.02 · Contrato sin deriva**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: T-FE-26.01, la fase 27 y el backend en su fase 7.
   - Hecho cuando: `npm run generate:api` sobre el `/openapi.json` final no produce diferencias y el job `frontend-contract` está en verde en el MR.
+  - Parcial (24 nov): exportado el contrato desde `app.main` (lo que hace `contract-export`) y regenerados los tipos, sin diferencias. Falta ver `frontend-contract` en verde en el MR.
 
-- [ ] **T-FE-26.03 · Responsive y teclado**
+- [x] **T-FE-26.03 · Responsive y teclado**
   - RF: RNF-FE-03; RNF-FE-05.
   - Depende de: T-FE-26.01.
   - Hecho cuando: a 360, 768 y 1280 px no hay scroll horizontal ni solapamientos en el detalle público con formulario, la confirmación, el seguimiento, el listado y el detalle del panel; y todo se puede usar con teclado (diálogos con `Esc` y foco devuelto). Se adjuntan capturas en el MR.
+  - Resultado (24 nov): Chrome 158 headless sobre `vite preview` con el backend real, 35/35 comprobaciones. En las seis pantallas (también la descripción antes de «Postularme») y en los tres anchos, `scrollWidth` es igual al ancho de la ventana y ningún elemento se sale de ella; las capturas a 360 px se revisaron a ojo, sin solapamientos. Teclado: los diálogos «Descartar» y «Pasar a oferta» (salto) se abren con `Enter`, el foco queda dentro, caben a 360 px, se cierran con `Esc`, el foco vuelve al botón que los abrió y la etapa no cambia; en el formulario, `Tab` llega al nombre, el email, GitHub y «Enviar postulación». Las capturas (18 de pantalla y 4 de diálogo) van en el MR.
 
-- [ ] **T-FE-26.04 · Lighthouse**
+- [x] **T-FE-26.04 · Lighthouse**
   - RF: RNF-FE-04 a RNF-FE-08.
   - Depende de: T-FE-26.03.
   - Hecho cuando: Lighthouse sobre `vite preview` en `/jobs/:id` (con formulario) y en `/tracking` da Performance ≥ 90, Accessibility ≥ 95, Best Practices ≥ 90 y SEO ≥ 90 en la página pública. Se adjunta el informe al MR.
+  - Resultado (24 nov, Lighthouse 12, perfil móvil por defecto): `/jobs/:id` 98 / 100 / 100 / 100 y `/tracking` 99 / 100 / 100 / 100 (Performance / Accessibility / Best Practices / SEO). La primera pasada dio Accessibility 92 en `/tracking`: el `dl` del resumen tenía un `div` de más alrededor de dos pares `dt`/`dd` (axe `definition-list` y `dlitem`). Corregido en `TrackingPage.tsx`, con un test que fija la estructura. Los informes HTML van en el MR.
 
 - [ ] **T-FE-26.05 · Cabeceras en el despliegue de vista previa**
   - RF: RF-B-08 (CA-B-08-07); RNF-FE-10; RNF-FE-11.
   - Depende de: T-FE-19.08.
   - Hecho cuando: en la vista previa de Cloudflare Pages, DevTools (o `curl -I`) muestra `Referrer-Policy: no-referrer` y `X-Robots-Tag: noindex` en `/tracking`, y no en `/`. Se adjunta captura en el MR.
+  - Pendiente (24 nov): la vista previa solo existe al subir la rama y abrir el MR. En local, nginx (`docker compose up`) ya sirve las dos cabeceras en `/tracking` (T-FE-27.06).
 
 - [ ] **T-FE-26.06 · Recorrido de la demo**
   - RF: RF-B-07; RF-B-08; RF-B-09; RF-F1-07; RF-F6-01.
@@ -366,11 +371,13 @@ Nombres de esquema, enums (`ApplicationStage`, `CandidateVisibleStage`, `Rejecti
     - Descartar con motivo y comprobar que el candidato sigue viendo `in_review`.
 
     Se anota el resultado en el MR.
+  - Parcial (24 nov): con `vite preview` contra el backend real de `docker compose up`, en `es` y en `en`, 14/14 comprobaciones: postularse, abrir el enlace en otra pestaña (etapa «Recibida»), pasar a entrevista confirmando el salto, filtrar por etapa (`?stage=interview`, solo filas en entrevista), descartar con «El nivel no encaja» y comprobar que el candidato sigue viendo «En revisión». Falta postularse **con una cuenta de GitHub del equipo**: sin `GITHUB_TOKEN` en `.env`, la comprobación responde `503 code_host_unavailable`, así que se usaron habilidades declaradas.
 
 - [ ] **T-FE-26.07 · Cierre de la feature 002 en el frontend**
   - RF: todos los anteriores.
   - Depende de: T-FE-26.06.
   - Hecho cuando: todas las casillas de este archivo están marcadas, la tabla §11 del `plan.md` coincide con los tests (cada CA con parte de interfaz tiene al menos un test con su id en el nombre) y el MR resume qué RF y RNF cubre y qué queda pendiente.
+  - Parcial (24 nov): `traceability002.test.ts` comprueba que los 23 CA con parte de interfaz de §11 tienen un test con su id en el nombre. Faltaban CA-B-07-08, CA-B-08-07, CA-B-09-05 y CA-F6-01-02, cuyos tests ya existían sin el id. Queda pendiente hasta cerrar 26.02, 26.05 y 26.06.
 
 ## Cobertura
 

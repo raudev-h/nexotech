@@ -418,7 +418,7 @@ describe('errores generales y conservar lo escrito (T-FE-21.07, CA-B-07-07, CA-B
     ).toBeChecked()
   }
 
-  it('503 code_host_unavailable muestra el mensaje y conserva los siete valores', async () => {
+  it('CA-B-07-08 503 code_host_unavailable (también si GitHub no responde a tiempo) muestra el mensaje y conserva los siete valores', async () => {
     respondWith(
       { code: 'code_host_unavailable', message: INTERNAL, fields: { github_username: ['unavailable'] } },
       503,

@@ -28,20 +28,13 @@ import {
 } from './recruiterApplicationsApi'
 import { StageBadge } from './StageBadge'
 import { REJECTION_REASON_KEYS, STAGE_LABEL_KEYS } from './stageLabels'
+import { rejectErrorKey as actionErrorKey } from './rejectErrors'
 import { reachableStages, skipsStages } from './stageTransitions'
 
 /** Errores tras los que lo mostrado puede estar desfasado: se recarga en su sitio (D-FE-28). */
 const RELOAD_ON_ERROR = new Set(['invalid_stage_transition', 'application_not_found'])
 
 const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
-const ACTION_ERROR_CODES = [
-  'invalid_stage_transition',
-  'application_not_found',
-  'rejection_reason_required',
-  'validation_error',
-  'service_unavailable',
-  'network',
-] as const satisfies readonly ErrorMessageCode[]
 
 type Pending = AdvanceStage | 'reject' | null
 
@@ -150,8 +143,9 @@ export function ApplicationDetailPage() {
       setRejecting(false)
       setFocusTick((tick) => tick + 1)
     } catch (reason) {
-      const { code } = normalizeError(reason)
-      const key = errorMessageKey(code, ACTION_ERROR_CODES)
+      const failure = normalizeError(reason)
+      const { code } = failure
+      const key = actionErrorKey(failure)
       if (RELOAD_ON_ERROR.has(code)) {
         await reloadInPlace(token)
         setRejecting(false)
