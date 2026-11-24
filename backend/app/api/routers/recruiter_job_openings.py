@@ -67,7 +67,7 @@ async def create_job_opening(
 async def get_job_opening(
     job_opening_id: JobOpeningId, session: SessionDep
 ) -> JobOpeningDetail:
-    """Any status, drafts included (RF-B-08)."""
+    """Any status, drafts included (RF-B-11)."""
     job_opening = await job_openings_service.get_for_recruiter(session, job_opening_id)
     return JobOpeningDetail.from_model(job_opening)
 

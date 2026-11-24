@@ -23,7 +23,7 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | ID | Requisito | Criterio medible | Cómo se comprueba |
 |---|---|---|---|
 | RNF-BE-09 | Lecturas | Los endpoints de lectura (listado y detalle de vacantes, seguimiento y postulaciones de una vacante) tardan ≤ 300 ms en el servidor en el 95 % de las peticiones | `Server-Timing` en 50 peticiones seguidas por endpoint |
-| RNF-BE-10 | Postulación | Crear una postulación tarda ≤ 2 s, incluida la comprobación del usuario en GitHub/GitLab, y no espera al análisis de F1 | `Server-Timing` |
+| RNF-BE-10 | Postulación | Crear una postulación tarda ≤ 2 s, incluida la comprobación del usuario en GitHub, y no espera al análisis de F1 | `Server-Timing` |
 | RNF-BE-11 | Análisis de F1 | Un análisis de 20 repos termina en ≤ 60 s y hace como máximo 150 peticiones a la API externa | Log del análisis con su duración y número de peticiones |
 | RNF-BE-12 | Matching | Calcular la puntuación y la explicación de una postulación tarda ≤ 100 ms, sin red ni LLM | Test de rendimiento con datos de ejemplo |
 | RNF-BE-13 | Paginación | Ningún listado devuelve más de 50 elementos por respuesta | Tests de los listados |
@@ -35,7 +35,7 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | ID | Requisito | Criterio medible | Cómo se comprueba |
 |---|---|---|---|
 | RNF-BE-14 | Respaldo del LLM | Si el LLM falla o no responde en 15 s, se usa `TemplateProvider`. Ningún requisito imprescindible deja de funcionar sin LLM | Tests con un `FakeProvider` que lanza error y otro que supera el tiempo límite |
-| RNF-BE-15 | APIs de GitHub y GitLab | Timeout de 10 s por petición. Un fallo deja el análisis en estado `fallido` con su motivo y nunca devuelve `500` al cliente. Las llamadas a GitHub usan un token (5000 peticiones/h, frente a 60 sin token) | Tests con respuestas simuladas: error, timeout y límite agotado |
+| RNF-BE-15 | API de GitHub | Timeout de 10 s por petición. Un fallo deja el análisis en estado `fallido` con su motivo y nunca devuelve `500` al cliente. Las llamadas a GitHub usan un token (5000 peticiones/h, frente a 60 sin token) | Tests con respuestas simuladas: error, timeout y límite agotado |
 | RNF-BE-16 | Errores | Ningún error no controlado expone trazas ni detalles internos: el cliente recibe un mensaje genérico y el detalle va al log | Test que provoca una excepción y revisa la respuesta |
 | RNF-BE-17 | Salud del servicio | `/health` y `/health/db` responden `200`. `smoke-prod` lo verifica tras cada despliegue | Pipeline de `main` |
 
@@ -60,10 +60,10 @@ Condiciones de medición: los tiempos se miden **en el servidor** (cabecera `Ser
 | RNF-BE-27 | Ejecución local (plan B) | `docker compose up` levanta la API y Postgres, y un único comando carga los datos de demo | Prueba en una máquina limpia antes de la entrega |
 | RNF-BE-28 | Configuración | Toda la configuración se lee de variables de entorno; el mismo código corre en local, en el CI y en producción | `.env.example` y revisión de código |
 | RNF-BE-29 | Logs | Cada petición deja una línea con método, ruta, estado y duración. Nunca se registran contraseñas, tokens, claves ni el email del candidato | Revisión de los logs de FastAPI Cloud tras una prueba de punta a punta |
-| RNF-BE-30 | Base de datos activa | El proyecto de Supabase no se pausa durante el evento: hay un ping periódico a `/health/db`, y el estado se revisa antes de la entrega y de la defensa | Checklist de entrega |
+| RNF-BE-30 | Base de datos activa | El proyecto de Supabase no se pausa durante el evento: hay un ping periódico a `/health/db`, y el estado se revisa antes de la entrega y de la defensa | `docs/checklist-entrega.md` |
 
 ## Datos
 
 | ID | Requisito | Criterio medible | Cómo se comprueba |
 |---|---|---|---|
-| RNF-BE-31 | Datos sintéticos | Solo datos sintéticos o públicos (regla del evento). Las postulaciones de demo usan cuentas de GitHub/GitLab del equipo o creadas para la demo, nunca de terceros | Revisión de los datos semilla |
+| RNF-BE-31 | Datos sintéticos | Solo datos sintéticos o públicos (regla del evento). Las postulaciones de demo usan cuentas de GitHub del equipo, nunca de terceros | Revisión de los datos semilla |

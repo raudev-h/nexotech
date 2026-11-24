@@ -2,13 +2,13 @@
 
 ## Proyecto
 
-NEXOTECH es el módulo de reclutamiento técnico de Avangenio y Yarey Tech (AvanCode Challenge 2026). Su tesis es **contratar por evidencia, no por CV**. Sobre un ATS mínimo (vacantes y postulaciones), el MVP añade tres funcionalidades: perfil verificado desde GitHub/GitLab (F1), matching explicable (F3) y retroalimentación al candidato descartado (F6). La interfaz está en español e inglés.
+NEXOTECH es el módulo de reclutamiento técnico de Avangenio y Yarey Tech (AvanCode Challenge 2026). Su tesis es **contratar por evidencia, no por CV**. Sobre un ATS mínimo (vacantes y postulaciones), el MVP añade tres funcionalidades: perfil verificado desde GitHub (F1), matching explicable (F3) y retroalimentación al candidato descartado (F6). La interfaz está en español e inglés.
 
 Monorepo:
 
 - `backend/`: API en **FastAPI** (Python 3.12, uv), PostgreSQL 17 con asyncpg y migraciones versionadas. En producción corre en FastAPI Cloud (`https://nexotech-backend.fastapicloud.dev`) con la base en Supabase.
 - `frontend/`: SPA en **React + Vite + Tailwind** (TypeScript). En producción está en Cloudflare Pages (`https://nexotech-3ii.pages.dev`).
-- `docs/`: `constitution.md` (principios no negociables), `producto.md` (visión, demo, alcance y mapa de features), `decisions.md` y `AGENTS.md`.
+- `docs/`: `constitution.md` (principios no negociables), `producto.md` (visión, demo, alcance y mapa de features), `decisions.md`, `checklist-entrega.md` (lo que se comprueba antes de la entrega y de la demo) y `AGENTS.md`.
 - `specs/`: **una spec por feature en `specs/NNN-nombre/spec.md`; plan y tareas en `backend/` y `frontend/`** (`specs/NNN-nombre/backend/plan.md` y `tasks.md`, ídem en `frontend/`). `specs/000-mvp/` guarda los RNF transversales (`rnf-backend.md`, `rnf-frontend.md`) y el modelo de datos (`data-model.md`).
 - CI/CD en GitLab: `check → lint → test → build → smoke → deploy → smoke-prod`. Cada merge a `main` con el pipeline en verde despliega el backend.
 
@@ -50,14 +50,14 @@ backend/app/
 ├── repositories/    # Único sitio con consultas SQLAlchemy. No contienen reglas de negocio
 ├── models/          # Modelos ORM (ya existen)
 ├── core/            # Configuración, seguridad, errores comunes
-├── integrations/    # Clientes de servicios externos (GitHub, GitLab, LLM). Implementan los `Protocol` de `core/ports.py`
+├── integrations/    # Clientes de servicios externos (GitHub, LLM). Implementan los `Protocol` de `core/ports.py`
 └── db/              # Base, engine y sesión
 
 Flujo obligatorio: router → service → repository → model.
 Un router nunca llama a un repository directamente; un repository nunca lanza errores HTTP.
 
 ## Dependencias
-- Lo externo (LLM, API de GitHub/GitLab) se usa siempre a través de un `Protocol`
+- Lo externo (LLM, API de GitHub) se usa siempre a través de un `Protocol`
   en `app/core/ports.py` (o junto a su servicio), con una implementación real y una falsa para tests.
   Los servicios reciben la interfaz, nunca la clase concreta.
   Las implementaciones reales van en `app/integrations/` y los dobles de prueba en `tests/fakes.py`.

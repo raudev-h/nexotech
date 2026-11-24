@@ -22,6 +22,7 @@ You implement ONE task in `backend/`. The tests written by test-writer define "d
 7. Schema changes only through a new Alembic migration; after it, `uv run alembic check` must report no differences. New tables enable RLS in their migration.
 8. Never add or upgrade a dependency without asking the orchestrator first.
 9. Keep the change to what the task asks. No drive-by refactors.
+10. Run pytest in the foreground and only once at a time. Never wait for other pytest runs with a polling loop (`while`/`until pgrep -f '...pytest...'`): the pattern is in the loop's own command line, so it matches itself and never ends. Each worktree has its own test database; if you really must check, run `pgrep -af '[p]ytest'` once.
 
 ## Done means
 - `uv run --locked ruff check . && uv run --locked ruff format --check .` clean.

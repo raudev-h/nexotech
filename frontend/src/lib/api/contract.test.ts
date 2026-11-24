@@ -20,13 +20,19 @@ function properties(name: string): string[] {
 describe('contrato real de /openapi.json (T-FE-13.01)', () => {
   it('expone las rutas del backend con el prefijo /v1', () => {
     expect(Object.keys(paths).filter((path) => path.startsWith('/v1')).sort()).toEqual([
+      '/v1/applications/tracking',
       '/v1/auth/login',
       '/v1/auth/logout',
       '/v1/auth/session',
       '/v1/job-openings',
       '/v1/job-openings/{job_opening_id}',
+      '/v1/job-openings/{job_opening_id}/applications',
+      '/v1/recruiter/applications/{application_id}',
+      '/v1/recruiter/applications/{application_id}/reject',
+      '/v1/recruiter/applications/{application_id}/stage',
       '/v1/recruiter/job-openings',
       '/v1/recruiter/job-openings/{job_opening_id}',
+      '/v1/recruiter/job-openings/{job_opening_id}/applications',
       '/v1/recruiter/job-openings/{job_opening_id}/close',
       '/v1/recruiter/job-openings/{job_opening_id}/publish',
       '/v1/skills',

@@ -26,24 +26,27 @@
         db:
           condition: service_healthy
 
-    api:
-      build: ./backend
-      image: nexotech-api:${IMAGE_TAG:-dev}
-      environment:
-        DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      ports:
-        - "8000:8000"
-      healthcheck:
-        test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout=3)"]
-        interval: 10s
-        timeout: 5s
-        retries: 5
-        start_period: 10s
-      depends_on:
-        db:
-          condition: service_healthy
-        migrate:
-          condition: service_completed_successfully
+  api:
+    build: ./backend
+    image: nexotech-api:${IMAGE_TAG:-dev}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Comprobación de cuentas de GitHub en las postulaciones (spec 002 §6.6).
+      # Sin él, el plan B falla con la primera postulación con GitHub.
+      GITHUB_TOKEN: ${GITHUB_TOKEN}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
     web:
       build: ./frontend

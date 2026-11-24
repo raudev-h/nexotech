@@ -1,4 +1,4 @@
-"""T-BE-00.04, T-BE-00.05, T-BE-00.06: AppException and the global handler."""
+"""T-BE-00.04, T-BE-00.05, T-BE-00.06, T-BE-00.09: AppException and the global handler."""
 
 import logging
 from collections.abc import AsyncIterator
@@ -13,6 +13,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.core import exceptions as exc
 from app.core.exceptions import register_exception_handlers
 
+UNKNOWN_SKILL_ID = "6f1c2a52-0d4e-4a57-9a53-3d1f0c6f2b11"
+
 
 class Payload(BaseModel):
     title: str = Field(min_length=3)
@@ -26,6 +28,21 @@ def build_app() -> FastAPI:
     @test_app.get("/app-exception")
     async def raise_app_exception():
         raise exc.JobOpeningNotEditableException(fields={"title": ["not_editable"]})
+
+    @test_app.get("/app-exception/invalid-declared-skills")
+    async def raise_invalid_declared_skills():
+        raise exc.InvalidDeclaredSkillsException(
+            fields={
+                "declared_skill_ids": ["duplicate_skill", "unknown_skill"],
+                "unknown_skill_ids": [UNKNOWN_SKILL_ID],
+            }
+        )
+
+    @test_app.get("/app-exception/code-host-unavailable")
+    async def raise_code_host_unavailable():
+        raise exc.CodeHostUnavailableException(
+            fields={"github_username": ["unavailable"]}
+        )
 
     @test_app.post("/validate")
     async def validate(payload: Payload):
@@ -77,6 +94,29 @@ async def http() -> AsyncIterator[AsyncClient]:
         (exc.MethodNotAllowedException, 405, "method_not_allowed"),
         (exc.ServiceUnavailableException, 503, "service_unavailable"),
         (exc.InternalServerException, 500, "internal_error"),
+        # T-BE-00.09, spec 002 §11
+        (
+            exc.ApplicationRequiresEvidenceSourceException,
+            422,
+            "application_requires_evidence_source",
+        ),
+        (
+            exc.RepoAnalysisConsentRequiredException,
+            422,
+            "repo_analysis_consent_required",
+        ),
+        (exc.InvalidDeclaredSkillsException, 422, "invalid_declared_skills"),
+        (exc.InvalidCodeHostAccountsException, 422, "invalid_code_host_accounts"),
+        (exc.RejectionReasonRequiredException, 422, "rejection_reason_required"),
+        (exc.ApplicationNotFoundException, 404, "application_not_found"),
+        (
+            exc.JobOpeningNotAcceptingApplicationsException,
+            409,
+            "job_opening_not_accepting_applications",
+        ),
+        (exc.ApplicationAlreadyExistsException, 409, "application_already_exists"),
+        (exc.InvalidStageTransitionException, 409, "invalid_stage_transition"),
+        (exc.CodeHostUnavailableException, 503, "code_host_unavailable"),
     ],
 )
 def test_every_exception_has_a_stable_code(exception_class, status_code, code):
@@ -93,6 +133,40 @@ async def test_app_exception_is_rendered_with_fields(http):
     body = response.json()
     assert body["code"] == "job_opening_not_editable"
     assert body["fields"] == {"title": ["not_editable"]}
+    assert body["message"]
+
+
+def test_application_not_found_is_a_not_found_exception():
+    # T-BE-00.09, spec 002 §11 (same family as JobOpeningNotFoundException)
+    assert issubclass(exc.ApplicationNotFoundException, exc.NotFoundException)
+
+
+async def test_invalid_declared_skills_is_rendered_with_fields(http):
+    # T-BE-00.09, spec 002 §10.3 / §11
+    response = await http.get("/app-exception/invalid-declared-skills")
+    assert response.status_code == 422
+    body = response.json()
+    assert body == {
+        "code": "invalid_declared_skills",
+        "message": body["message"],
+        "fields": {
+            "declared_skill_ids": ["duplicate_skill", "unknown_skill"],
+            "unknown_skill_ids": [UNKNOWN_SKILL_ID],
+        },
+    }
+    assert body["message"]
+
+
+async def test_code_host_unavailable_is_rendered_with_fields(http):
+    # T-BE-00.09, spec 002 §10.3 / §11
+    response = await http.get("/app-exception/code-host-unavailable")
+    assert response.status_code == 503
+    body = response.json()
+    assert body == {
+        "code": "code_host_unavailable",
+        "message": body["message"],
+        "fields": {"github_username": ["unavailable"]},
+    }
     assert body["message"]
 
 

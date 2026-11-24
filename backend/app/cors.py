@@ -18,7 +18,8 @@ def configure_cors(app: FastAPI, origins: list[str]) -> None:
         allow_origins=origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        # The tracking token travels in X-Tracking-Token, never in the URL (RNF-BE-05).
+        allow_headers=["Authorization", "Content-Type", "X-Tracking-Token"],
     )
 
 

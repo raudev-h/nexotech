@@ -389,12 +389,18 @@ async def test_panel_detail_of_missing_opening_is_404(
 def recruiter_operations() -> list[tuple[str, str]]:
     paths = app.openapi()["paths"]
     operations = [
-        (method, path.replace("{job_opening_id}", MISSING_ID))
+        (
+            method,
+            path.replace("{job_opening_id}", MISSING_ID).replace(
+                "{application_id}", MISSING_ID
+            ),
+        )
         for path, methods in paths.items()
         if path.startswith("/v1/recruiter/")
         for method in methods
     ]
-    assert len(operations) == 7
+    # + spec 002 §9.2 applications list, detail, stage change and reject (CA-API-32)
+    assert len(operations) == 11
     return operations
 
 
