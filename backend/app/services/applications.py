@@ -38,7 +38,7 @@ from app.schemas.applications import (
     CandidateVisibleStage,
     RejectRequest,
 )
-from app.services import analysis_launcher
+from app.services import analysis_launcher, fit_scores
 from app.services import job_openings as job_openings_service
 
 MAX_DECLARED_SKILLS = 15
@@ -255,12 +255,17 @@ async def on_application_created(application_id: uuid.UUID) -> None:
 
 
 async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) -> None:
-    """Extension point for F3: ``recompute_fit`` goes here. Does nothing yet.
-    ``save_analysis_result`` calls it inside the save transaction, before the
-    commit, with ``completed`` and ``failed`` outcomes; if it raises, the whole
-    save is rolled back (spec 003 §4, spec 004 Q-10). It must not raise with
+    """Recompute the application's fit cache (spec 004 §7.2) with
+    ``analysis_finished_at`` as the reference time. ``save_analysis_result``
+    calls it inside the save transaction, before the commit, with ``completed``
+    and ``failed`` outcomes; if it raises, the whole save is rolled back (spec
+    003 §4, spec 004 Q-10). It must not raise with
     candidate data in the message, nor let a DB error carrying it bubble up:
     ``run_analysis`` logs the traceback (spec 003 §14)."""
+    application = await session.get(Application, application_id)
+    await fit_scores.recompute_fit(
+        session, application_id, now=application.analysis_finished_at
+    )
 
 
 async def on_application_rejected(application_id: uuid.UUID) -> None:

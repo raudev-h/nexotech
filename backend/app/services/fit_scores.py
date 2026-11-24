@@ -6,11 +6,12 @@ never touches decision columns.
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Skill, SkillEvidence
+from app.models import Application, JobOpeningRequirement, Skill, SkillEvidence
 from app.repositories import applications as applications_repository
 from app.services.analysis_settings import (
     get_evidence_recent_activity_months,
@@ -66,20 +67,64 @@ async def recompute_job_opening(
     ) = await applications_repository.get_job_opening_fit_inputs(
         session, job_opening_id, [application.id for application in applications]
     )
-    requirements = [
-        FitRequirementInput(profile_skill(row.skill), row.requirement_type)
-        for row in requirement_rows
-    ]
+    requirements = _requirements(requirement_rows)
     current = thresholds()
     for application in applications:
-        evidence = [
-            profile_evidence(row)
-            for row in evidence_by_application.get(application.id, [])
-        ]
-        result = calculate_fit(
-            requirements, evidence, reference_time=now, thresholds=current
+        _assign_fit(
+            application,
+            requirements,
+            evidence_by_application.get(application.id, []),
+            now,
+            current,
         )
-        application.fit_score = result.score
-        application.covers_all_required_skills = result.covers_all_required_skills
-        application.fit_computed_at = now
     return len(applications)
+
+
+async def recompute_fit(
+    session: AsyncSession, application_id: uuid.UUID, *, now: datetime
+) -> None:
+    """Recompute and store the fit cache of one application (spec 004 §7.2).
+
+    Its callers already have the application in the session, so ``session.get``
+    does not query; then two loads: requirements and evidence. Does not commit."""
+    application = await session.get(Application, application_id)
+    if application is None:
+        raise ValueError("application not found")
+    (
+        requirement_rows,
+        evidence_by_application,
+    ) = await applications_repository.get_job_opening_fit_inputs(
+        session, application.job_opening_id, [application_id]
+    )
+    _assign_fit(
+        application,
+        _requirements(requirement_rows),
+        evidence_by_application.get(application_id, []),
+        now,
+        thresholds(),
+    )
+
+
+def _requirements(rows: Sequence[JobOpeningRequirement]) -> list[FitRequirementInput]:
+    return [
+        FitRequirementInput(profile_skill(row.skill), row.requirement_type)
+        for row in rows
+    ]
+
+
+def _assign_fit(
+    application: Application,
+    requirements: list[FitRequirementInput],
+    evidence_rows: Sequence[SkillEvidence],
+    now: datetime,
+    current: EvidenceThresholds,
+) -> None:
+    result = calculate_fit(
+        requirements,
+        [profile_evidence(row) for row in evidence_rows],
+        reference_time=now,
+        thresholds=current,
+    )
+    application.fit_score = result.score
+    application.covers_all_required_skills = result.covers_all_required_skills
+    application.fit_computed_at = now

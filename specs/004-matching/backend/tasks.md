@@ -67,20 +67,20 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
 
 ## Fase 2 · La caché (espera a la 003)
 
-- [ ] **T-BE-02.01 · `recompute_fit`**
+- [x] **T-BE-02.01 · `recompute_fit`**
   - RF: CA-F3-01-06, CA-F3-04-01, CA-F3-04-02; spec §7.2; plan P-06, P-07, §7.2.
   - Depende de: T-BE-01.03, T-BE-05.01.
-  - Hecho cuando: `repositories/applications.get_fit_inputs` carga requisitos y evidencias con su habilidad en dos consultas (reutilizando las consultas de T-BE-05.01 si encajan); `fit_scores.recompute_fit(session, application_id, *, now)` escribe `fit_score`, `covers_all_required_skills` y `fit_computed_at = now` sin hacer commit (tras un `rollback` del test, nada queda guardado); no cambia `stage`, `rejection_reasons`, `rejection_internal_note`, `feedback_text` ni `feedback_published_at` (comparación de columnas antes y después); `updated_at` cambia por `onupdate`; usa `fit_scores.thresholds()` de T-BE-05.01.
+  - Hecho cuando: `repositories/applications.get_fit_inputs` carga requisitos y evidencias con su habilidad en dos consultas (reutilizando las consultas de T-BE-05.01 si encajan); `fit_scores.recompute_fit(session, application_id, *, now)` escribe `fit_score`, `covers_all_required_skills` y `fit_computed_at = now` sin hacer commit (tras un `rollback` del test, nada queda guardado); no cambia `stage`, `rejection_reasons`, `rejection_internal_note`, `feedback_text` ni `feedback_published_at` (comparación de columnas antes y después); `updated_at` cambia por `onupdate` (cubierto en T-BE-05.02, que comparte la escritura de la caché); usa `fit_scores.thresholds()` de T-BE-05.01.
 
 - [ ] **T-BE-02.02 · Puntuación al crear**
   - RF: CA-F3-01-05; spec §7.2; plan P-08.
   - Depende de: T-BE-02.01.
   - Hecho cuando: `applications.create` llama a `recompute_fit` tras `add` y antes del commit, con `now = application.created_at`; con la vacante de demo, el candidato B (solo declaradas) queda con `25.00` y sin declaradas con `0.00`; `fit_computed_at == created_at`; con cuenta de GitHub queda la provisional (solo declaradas); un `IntegrityError` del email sigue respondiendo `409` sin caché a medias.
 
-- [ ] **T-BE-02.03 · `on_analysis_saved` en el guardado del análisis**
-  - RF: CA-F3-01-11, CA-F3-01-12; spec 003 §4, §6.1, CA-F1-01-02, CA-F1-01-20 (v0.3 de la 004); plan P-09, §12.
+- [x] **T-BE-02.03 · Rellenar `on_analysis_saved`**
+  - RF: CA-F3-01-11, CA-F3-01-12; spec 003 §4, §6.1 (v0.6); plan P-09, §12.
   - Depende de: T-BE-02.01.
-  - Hecho cuando: `services/applications.on_analysis_completed` se sustituye por `on_analysis_saved(session, application_id)`, que llama a `recompute_fit` con `now = analysis_finished_at`; `save_analysis_result` lo llama tras `replace_detected_evidence` y antes del commit, con `completed` y con `failed`, y se quita el `try/except` tras el commit de `run_analysis`; tests: un `completed` deja `fit_computed_at == analysis_finished_at`; un `failed` tras un `completed` baja la puntuación a la de solo declaradas; si `on_analysis_saved` lanza, ni las evidencias, ni el estado (`running`), ni la caché cambian y el error va al log sin datos del candidato; los tests de la 003 de CA-F1-01-02 y CA-F1-01-20 (`test_analysis_completion.py`) se reescriben según su texto de la v0.3.
+  - Hecho cuando: la 003 ya llama a `on_analysis_saved(session, application_id)` dentro de la transacción del guardado, con `completed` y con `failed` (su T-BE-03.07, 24 nov); la 004 lo rellena: lee la postulación con `session.get` y llama a `recompute_fit` con `now = analysis_finished_at`; tests: un `completed` deja `fit_computed_at == analysis_finished_at` y la puntuación con las detectadas; un `failed` tras un `completed` baja la puntuación a la de solo declaradas; si `recompute_fit` lanza, ni las evidencias, ni el estado (`running`), ni la caché cambian y el error va al log sin datos del candidato.
 
 - [ ] **T-BE-02.04 · Verificar la cuenta no cambia la puntuación** (espera a la 003, T-BE-07.03)
   - RF: CA-F3-01-13; spec §6 (Q-09).
