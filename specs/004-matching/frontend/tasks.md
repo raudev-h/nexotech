@@ -50,42 +50,42 @@ Fuente: `specs/004-matching/frontend/plan.md` (v0.1) y `specs/004-matching/spec.
 
 ## Fase 1 · Piezas puras de `features/fit` (sin contrato)
 
-- [ ] **T-FE-70 · Tipos de dominio provisionales de F3**
+- [x] **T-FE-70 · Tipos de dominio provisionales de F3**
   - RF: RF-F3-01, RF-F3-02, RF-F3-03 (plan §4.1).
   - Depende de: —.
   - Hecho cuando: `wire.ts` exporta `ApplicationSort`, `MatchExplanation`, `FitCoverageCount`, `FitRequirement` (con el `SkillEvidence` de la 003) y `ApplicationFit`, y `ApplicationSummary` y `ApplicationDetail` declaran `fitScore`, `coversAllRequiredSkills` y `fit` como `… | null`; `tsc -b` pasa. Un comentario indica que se sustituyen por los generados en T-FE-82.
 
-- [ ] **T-FE-71 · `fitScoreNoticeKey` según `analysisStatus`**
+- [x] **T-FE-71 · `fitScoreNoticeKey` según `analysisStatus`**
   - RF: RF-F3-02 (CA-F3-02-06). Q-14.
   - Depende de: T-FE-67, T-FE-70.
   - Hecho cuando: un test recorre los 5 `AnalysisStatus`: `pending` y `running` → `fit.provisionalScoreNotice`, `failed` → `fit.analysisFailedScoreNotice`, `completed` y `not_applicable` → `null`.
 
-- [ ] **T-FE-72 · `fitStatusLabelKey` y `fitSummarySegments`**
+- [x] **T-FE-72 · `fitStatusLabelKey` y `fitSummarySegments`**
   - RF: RF-F3-02 (CA-F3-02-04, CA-F3-02-11).
   - Depende de: T-FE-67, T-FE-70.
   - Hecho cuando: un test comprueba las 4 etiquetas de estado y que el resumen devuelve `required` y después `preferred`, sin `preferred` cuando `preferred.total = 0`, y sin mutar la entrada.
 
-- [ ] **T-FE-73 · Fixtures A a E y "sin calcular"**
+- [x] **T-FE-73 · Fixtures A a E y "sin calcular"**
   - RF: apoyo a RF-F3-01, RF-F3-02, RF-F3-03 (spec §7.1).
   - Depende de: T-FE-70.
   - Hecho cuando: `test/msw/fitFixtures.ts` exporta los cinco candidatos de la spec §7.1 con puntuaciones 67,86 / 25,00 / 57,14 / 0,00 / 3,57 y la cobertura de la tabla, uno con `fit: null`, uno con `evidenceCount = 7` y 5 enlaces y uno con `unverifiedEvidenceCount = 2`; un test comprueba esos valores.
 
-- [ ] **T-FE-74 · Componente `FitScore` con su marca**
+- [x] **T-FE-74 · Componente `FitScore` con su marca**
   - RF: RF-F3-01, RF-F3-02 (CA-F3-02-06), RF-F3-03 (CA-F3-03-07). D-FE-52.
   - Depende de: T-FE-69, T-FE-71.
   - Hecho cuando: un test muestra el número formateado; con `null`, "—" oculto para lectores de pantalla y `fit.notComputed` como texto accesible; y la marca como texto visible para `pending`, `running` y `failed`, sin marca para `completed` y `not_applicable`.
 
-- [ ] **T-FE-75 · Componente `CoversRequiredBadge`**
+- [x] **T-FE-75 · Componente `CoversRequiredBadge`**
   - RF: RF-F3-03 (spec §10.1). D-FE-52.
   - Depende de: T-FE-67.
   - Hecho cuando: un test muestra `fit.coversRequired` como texto con `true` y nada con `false` o `null`.
 
-- [ ] **T-FE-76 · Componente `FitRequirementRow`**
+- [x] **T-FE-76 · Componente `FitRequirementRow`**
   - RF: RF-F3-02 (CA-F3-02-04, CA-F3-02-07, CA-F3-02-08). D-FE-45, D-FE-51.
   - Depende de: T-FE-72, T-FE-73.
   - Hecho cuando: los tests `CA-F3-02-04`, `CA-F3-02-07` y `CA-F3-02-08` pasan: estado y tipo traducidos; en `partial`, repos y última actividad con las etiquetas de `verifiedProfile.*`; aviso de evidencias sin verificar cuando `unverifiedEvidenceCount > 0`; "Mostrando 5 de 7" cuando `evidenceCount > evidence.length` y nada cuando son iguales; enlaces con `EvidenceLinkList` (`target="_blank"`, `rel="noopener noreferrer"`).
 
-- [ ] **T-FE-77 · Componente `FitExplanation`**
+- [x] **T-FE-77 · Componente `FitExplanation`**
   - RF: RF-F3-02 (CA-F3-02-05, CA-F3-02-11, CA-F3-02-13).
   - Depende de: T-FE-74, T-FE-76.
   - Hecho cuando: con el fixture A muestra puntuación, `fit.computedAt` con la fecha formateada en `es` y en `en`, el resumen "2 de 2 · 0 de 1" en ese orden y una fila por requisito en el orden recibido; sin deseables omite su segmento; con `fit: null` muestra solo `fit.notComputed`. Tests `CA-F3-02-05`, `CA-F3-02-11` y `CA-F3-02-13`.

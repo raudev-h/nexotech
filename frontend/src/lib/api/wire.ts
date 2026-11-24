@@ -323,6 +323,44 @@ export interface OwnershipVerificationResponse extends ApplicationTracking {
   ownershipCheck: OwnershipCheck[]
 }
 
+// ---------------------------------------------------------------------------
+// 004 · Matching explicable (F3)
+//
+// Tipos PROVISIONALES escritos a mano a partir del plan §4.1, mientras el
+// contrato real del backend no está en `main`. Se sustituyen por los generados
+// de `types.gen.ts` en T-FE-82. `null` significa "todavía sin calcular", nunca
+// "sin encaje" (CA-F3-02-05).
+// ---------------------------------------------------------------------------
+
+export type ApplicationSort = 'newest' | 'best_fit'
+export type MatchExplanation = 'met' | 'partial' | 'declared' | 'no_evidence'
+
+export interface FitCoverageCount {
+  covered: number
+  total: number
+}
+
+export interface FitRequirement {
+  skill: VerifiedProfileSkill
+  requirementType: JobRequirementKind
+  status: MatchExplanation
+  repositoryCount: number
+  lastActivityAt: string | null
+  evidenceCount: number
+  unverifiedEvidenceCount: number
+  /** Como mucho 5, en el orden de la API (spec §7.1); el cliente no reordena. */
+  evidence: SkillEvidence[]
+}
+
+export interface ApplicationFit {
+  score: number
+  coversAllRequiredSkills: boolean
+  computedAt: string
+  required: FitCoverageCount
+  preferred: FitCoverageCount
+  requirements: FitRequirement[]
+}
+
 export interface ApplicationSummary {
   id: string
   candidateName: string
@@ -331,6 +369,8 @@ export interface ApplicationSummary {
   githubUsername: string | null
   gitlabUsername: string | null
   analysisStatus: AnalysisStatus
+  fitScore: number | null
+  coversAllRequiredSkills: boolean | null
 }
 
 export interface ApplicationDetail extends ApplicationSummary {
@@ -345,6 +385,7 @@ export interface ApplicationDetail extends ApplicationSummary {
   analysisError: AnalysisError | null
   analysisFinishedAt: string | null
   verifiedProfile: VerifiedProfileRecruiter
+  fit: ApplicationFit | null
 }
 
 export interface ApplicationPage {
@@ -507,6 +548,9 @@ export function fromWireApplicationSummary(
     githubUsername: summary.github_username ?? null,
     gitlabUsername: summary.gitlab_username ?? null,
     analysisStatus: summary.analysis_status,
+    // El contrato simulado aún no trae F3: sin calcular hasta T-FE-82.
+    fitScore: null,
+    coversAllRequiredSkills: null,
   }
 }
 
@@ -532,6 +576,10 @@ export function fromWireApplicationDetail(
     analysisError: detail.analysis_error ?? null,
     analysisFinishedAt: detail.analysis_finished_at ?? null,
     verifiedProfile: fromWireVerifiedProfileRecruiter(detail.verified_profile),
+    // El contrato simulado aún no trae F3: sin calcular hasta T-FE-82.
+    fitScore: null,
+    coversAllRequiredSkills: null,
+    fit: null,
   }
 }
 

@@ -276,6 +276,9 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       githubUsername: 'laura-dev',
       gitlabUsername: null,
       analysisStatus: 'completed',
+      // F3 provisional (T-FE-70): el contrato simulado aún no lo trae.
+      fitScore: null,
+      coversAllRequiredSkills: null,
     })
   })
 
@@ -298,6 +301,9 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       analysisStatus: 'completed',
       analysisError: null,
       analysisFinishedAt: '2026-11-18T10:01:00Z',
+      fitScore: null,
+      coversAllRequiredSkills: null,
+      fit: null,
       verifiedProfile: {
         accounts: [
           {
