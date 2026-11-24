@@ -214,6 +214,11 @@ DETAIL_KEYS = {
     "rejection_internal_note",
     "created_at",
     "updated_at",
+    # spec 003 §11.3
+    "analysis_status",
+    "analysis_error",
+    "analysis_finished_at",
+    "verified_profile",
 }
 
 

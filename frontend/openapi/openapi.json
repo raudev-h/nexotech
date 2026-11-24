@@ -1756,6 +1756,34 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analysis_finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Finished At"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/RecruiterVerifiedProfile"
           }
         },
         "type": "object",
@@ -1772,7 +1800,11 @@
           "rejection_reasons",
           "rejection_internal_note",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "analysis_status",
+          "analysis_error",
+          "analysis_finished_at",
+          "verified_profile"
         ],
         "title": "ApplicationDetail",
         "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
@@ -1817,6 +1849,9 @@
               }
             ],
             "title": "Github Username"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
           }
         },
         "type": "object",
@@ -1825,7 +1860,8 @@
           "candidate_name",
           "created_at",
           "stage",
-          "github_username"
+          "github_username",
+          "analysis_status"
         ],
         "title": "ApplicationSummary",
         "description": "Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."
@@ -2051,6 +2087,41 @@
         ],
         "title": "ErrorResponse",
         "description": "Body of every error response (RNF-BE-22).\n\n``code`` is a stable English identifier the frontend translates;\n``message`` is a developer hint and is never shown to users.\n``fields`` maps an input field to codes (not texts) describing what failed."
+      },
+      "EvidenceItem": {
+        "properties": {
+          "repository_full_name": {
+            "type": "string",
+            "title": "Repository Full Name"
+          },
+          "repository_url": {
+            "type": "string",
+            "title": "Repository Url"
+          },
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Path"
+          },
+          "evidence_url": {
+            "type": "string",
+            "title": "Evidence Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repository_full_name",
+          "repository_url",
+          "file_path",
+          "evidence_url"
+        ],
+        "title": "EvidenceItem"
       },
       "EvidenceLevel": {
         "type": "string",
@@ -2479,6 +2550,90 @@
         ],
         "title": "ProfileSkill"
       },
+      "RecruiterAccount": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "ownership_status": {
+            "$ref": "#/components/schemas/OwnershipStatus"
+          },
+          "ownership_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Verified At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "ownership_status",
+          "ownership_verified_at"
+        ],
+        "title": "RecruiterAccount",
+        "description": "GitHub account in the profile; not ``schemas/auth.py:RecruiterAccount``\n(recruiter sign-up)."
+      },
+      "RecruiterDetectedSkill": {
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/ProfileSkill"
+          },
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "verified_evidence_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "evidence_level",
+          "verified_evidence_level",
+          "repository_count",
+          "last_activity_at",
+          "evidence"
+        ],
+        "title": "RecruiterDetectedSkill"
+      },
       "RecruiterOut": {
         "properties": {
           "id": {
@@ -2502,6 +2657,41 @@
           "full_name"
         ],
         "title": "RecruiterOut"
+      },
+      "RecruiterVerifiedProfile": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecruiterAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detected_skills": {
+            "items": {
+              "$ref": "#/components/schemas/RecruiterDetectedSkill"
+            },
+            "type": "array",
+            "title": "Detected Skills"
+          },
+          "declared_only_skills": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileSkill"
+            },
+            "type": "array",
+            "title": "Declared Only Skills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "detected_skills",
+          "declared_only_skills"
+        ],
+        "title": "RecruiterVerifiedProfile"
       },
       "RejectRequest": {
         "properties": {

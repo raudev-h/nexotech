@@ -207,7 +207,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-05.02.
   - Hecho cuando: el `201` devuelve `ownership_challenge_code` (`null` sin cuenta); el seguimiento añade `analysis_status`, `analysis_error`, `ownership_challenge_code` y `verified_profile` del candidato; un test comprueba que el cuerpo no tiene usuarios, nombres de repo, enlaces ni fechas de verificación.
 
-- [ ] **T-BE-05.04 · Listado y detalle** (contrato)
+- [x] **T-BE-05.04 · Listado y detalle** (contrato)
   - RF: CA-F1-04-01, 02, 03, 05; CA-F1-07-04.
   - Depende de: T-BE-05.02.
   - Hecho cuando: `ApplicationSummary` añade `analysis_status`; `ApplicationDetail` añade `analysis_status`, `analysis_error`, `analysis_finished_at` y `verified_profile` del reclutador; con evidencias sembradas en `completed`, el detalle devuelve el orden, los niveles y como mucho 5 pruebas.

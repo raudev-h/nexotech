@@ -266,6 +266,7 @@ class ApplicationSummary(BaseModel):
     created_at: datetime
     stage: ApplicationStage
     github_username: str | None
+    analysis_status: AnalysisStatus
 
     @classmethod
     def from_model(cls, application: Application) -> Self:
@@ -275,6 +276,7 @@ class ApplicationSummary(BaseModel):
             created_at=application.created_at,
             stage=application.stage,
             github_username=application.github_username,
+            analysis_status=application.analysis_status,
         )
 
 
@@ -295,9 +297,17 @@ class ApplicationDetail(BaseModel):
     rejection_internal_note: str | None
     created_at: datetime
     updated_at: datetime
+    analysis_status: AnalysisStatus
+    analysis_error: AnalysisError | None
+    analysis_finished_at: datetime | None
+    verified_profile: "RecruiterVerifiedProfile"
 
     @classmethod
-    def from_model(cls, application: Application) -> Self:
+    def from_model(
+        cls, application: Application, verified_profile: "RecruiterVerifiedProfile"
+    ) -> Self:
+        """``verified_profile`` comes built from the service (schemas do not
+        import services)."""
         return cls(
             id=application.id,
             job_opening=TrackedJobOpening.from_model(application.job_opening),
@@ -312,6 +322,10 @@ class ApplicationDetail(BaseModel):
             rejection_internal_note=application.rejection_internal_note,
             created_at=application.created_at,
             updated_at=application.updated_at,
+            analysis_status=application.analysis_status,
+            analysis_error=application.analysis_error,
+            analysis_finished_at=application.analysis_finished_at,
+            verified_profile=verified_profile,
         )
 
 

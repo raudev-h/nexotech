@@ -31,6 +31,7 @@ const wireSummary: Schemas['ApplicationSummary'] = {
   created_at: '2026-11-18T09:00:00Z',
   stage: 'interview',
   github_username: 'laura-dev',
+  analysis_status: 'pending',
 }
 
 const wireDetail: Schemas['ApplicationDetail'] = {
@@ -47,6 +48,18 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   rejection_internal_note: 'Buscamos más experiencia',
   created_at: '2026-11-18T09:00:00Z',
   updated_at: '2026-11-19T09:00:00Z',
+  analysis_status: 'pending',
+  analysis_error: null,
+  analysis_finished_at: null,
+  verified_profile: {
+    account: {
+      username: 'laura-dev',
+      ownership_status: 'not_verified',
+      ownership_verified_at: null,
+    },
+    detected_skills: [],
+    declared_only_skills: [{ slug: 'python', name: 'Python', category: 'language' }],
+  },
 }
 
 describe('mapeo de la postulación (T-FE-20.03)', () => {

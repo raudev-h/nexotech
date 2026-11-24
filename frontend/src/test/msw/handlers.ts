@@ -338,6 +338,10 @@ function declaredOnlySkillsOf(application: MockApplication): AppSchemas['Profile
     )
 }
 
+function analysisStatusOf(application: MockApplication): AppSchemas['AnalysisStatus'] {
+  return application.githubUsername ? 'pending' : 'not_applicable'
+}
+
 function declaredSkillsOf(application: MockApplication): AppSchemas['DeclaredSkill'][] {
   return application.declaredSkillIds.flatMap((id) => {
     const skill = MOCK_SKILLS.find((item) => item.id === id)
@@ -359,6 +363,7 @@ function toWireApplicationSummary(
     created_at: application.createdAt,
     stage: application.stage,
     github_username: application.githubUsername,
+    analysis_status: analysisStatusOf(application),
   }
 }
 
@@ -373,6 +378,19 @@ function toWireApplicationDetail(application: MockApplication): AppSchemas['Appl
     rejection_reasons: application.rejectionReasons,
     rejection_internal_note: application.rejectionInternalNote,
     updated_at: application.updatedAt,
+    analysis_error: null,
+    analysis_finished_at: null,
+    verified_profile: {
+      account: application.githubUsername
+        ? {
+            username: application.githubUsername,
+            ownership_status: 'not_verified',
+            ownership_verified_at: null,
+          }
+        : null,
+      detected_skills: [],
+      declared_only_skills: declaredOnlySkillsOf(application),
+    },
   }
 }
 
@@ -464,7 +482,7 @@ const applicationHandlers = [
       applied_at: application.createdAt,
       stage: mockCandidateVisibleStage(application.stage),
       declared_skills: declaredSkillsOf(application),
-      analysis_status: application.githubUsername ? 'pending' : 'not_applicable',
+      analysis_status: analysisStatusOf(application),
       analysis_error: null,
       ownership_challenge_code: ownershipCodeOf(application),
       verified_profile: {

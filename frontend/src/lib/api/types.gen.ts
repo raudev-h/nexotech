@@ -464,6 +464,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Analysis Finished At */
+            analysis_finished_at: string | null;
+            verified_profile: components["schemas"]["RecruiterVerifiedProfile"];
         };
         /**
          * ApplicationStage
@@ -490,6 +495,7 @@ export interface components {
             stage: components["schemas"]["ApplicationStage"];
             /** Github Username */
             github_username: string | null;
+            analysis_status: components["schemas"]["AnalysisStatus"];
         };
         /**
          * ApplicationTracking
@@ -570,6 +576,17 @@ export interface components {
             fields?: {
                 [key: string]: string[];
             } | null;
+        };
+        /** EvidenceItem */
+        EvidenceItem: {
+            /** Repository Full Name */
+            repository_full_name: string;
+            /** Repository Url */
+            repository_url: string;
+            /** File Path */
+            file_path: string | null;
+            /** Evidence Url */
+            evidence_url: string;
         };
         /**
          * EvidenceLevel
@@ -735,6 +752,30 @@ export interface components {
             name: string;
             category: components["schemas"]["SkillCategory"];
         };
+        /**
+         * RecruiterAccount
+         * @description GitHub account in the profile; not ``schemas/auth.py:RecruiterAccount``
+         *     (recruiter sign-up).
+         */
+        RecruiterAccount: {
+            /** Username */
+            username: string;
+            ownership_status: components["schemas"]["OwnershipStatus"];
+            /** Ownership Verified At */
+            ownership_verified_at: string | null;
+        };
+        /** RecruiterDetectedSkill */
+        RecruiterDetectedSkill: {
+            skill: components["schemas"]["ProfileSkill"];
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            verified_evidence_level: components["schemas"]["EvidenceLevel"] | null;
+            /** Repository Count */
+            repository_count: number;
+            /** Last Activity At */
+            last_activity_at: string | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceItem"][];
+        };
         /** RecruiterOut */
         RecruiterOut: {
             /**
@@ -746,6 +787,14 @@ export interface components {
             email: string;
             /** Full Name */
             full_name: string;
+        };
+        /** RecruiterVerifiedProfile */
+        RecruiterVerifiedProfile: {
+            account: components["schemas"]["RecruiterAccount"] | null;
+            /** Detected Skills */
+            detected_skills: components["schemas"]["RecruiterDetectedSkill"][];
+            /** Declared Only Skills */
+            declared_only_skills: components["schemas"]["ProfileSkill"][];
         };
         /**
          * RejectRequest

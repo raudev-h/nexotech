@@ -150,6 +150,7 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
 
   it('el listado no lleva el email; el detalle sí', () => {
     expect(properties('ApplicationSummary')).toEqual([
+      'analysis_status',
       'candidate_name',
       'created_at',
       'github_username',
@@ -158,6 +159,10 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
     ])
     expect(properties('ApplicationDetail')).toEqual(
       expect.arrayContaining([
+        'analysis_status',
+        'analysis_error',
+        'analysis_finished_at',
+        'verified_profile',
         'candidate_email',
         'rejection_reasons',
         'rejection_internal_note',

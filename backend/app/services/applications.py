@@ -38,6 +38,7 @@ from app.schemas.applications import (
     ApplicationCreate,
     CandidateVerifiedProfile,
     CandidateVisibleStage,
+    RecruiterVerifiedProfile,
     RejectRequest,
 )
 from app.services import analysis_launcher, analysis_settings
@@ -45,6 +46,7 @@ from app.services import job_openings as job_openings_service
 from app.services.verified_profile import (
     ProfileEvidence,
     ProfileSkill,
+    VerifiedProfile,
     build_verified_profile,
 )
 
@@ -151,10 +153,9 @@ def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
     return CandidateVisibleStage.IN_REVIEW
 
 
-def candidate_verified_profile(application: Application) -> CandidateVerifiedProfile:
-    """Profile the candidate sees (spec 003 §11.2). Needs ``skill_evidence`` with
-    its skill loaded."""
-    evidences = [
+def _profile_evidences(application: Application) -> list[ProfileEvidence]:
+    """Domain rows of the profile. Needs ``skill_evidence`` with its skill loaded."""
+    return [
         ProfileEvidence(
             skill=ProfileSkill(
                 evidence.skill.slug, evidence.skill.name, evidence.skill.category
@@ -168,17 +169,28 @@ def candidate_verified_profile(application: Application) -> CandidateVerifiedPro
         )
         for evidence in application.skill_evidence
     ]
-    return CandidateVerifiedProfile.model_validate(
-        build_verified_profile(
-            application.analysis_status,
-            application.github_username,
-            application.github_ownership_verified_at,
-            evidences,
-            datetime.now(UTC),
-            analysis_settings.get_evidence_strong_min_repositories(),
-            analysis_settings.get_evidence_recent_activity_months(),
-        )
+
+
+def _build_profile(application: Application) -> VerifiedProfile:
+    return build_verified_profile(
+        application.analysis_status,
+        application.github_username,
+        application.github_ownership_verified_at,
+        _profile_evidences(application),
+        datetime.now(UTC),
+        analysis_settings.get_evidence_strong_min_repositories(),
+        analysis_settings.get_evidence_recent_activity_months(),
     )
+
+
+def candidate_verified_profile(application: Application) -> CandidateVerifiedProfile:
+    """Profile the candidate sees (spec 003 §11.2)."""
+    return CandidateVerifiedProfile.model_validate(_build_profile(application))
+
+
+def recruiter_verified_profile(application: Application) -> RecruiterVerifiedProfile:
+    """Profile the recruiter sees, with evidence links (spec 003 §11.1)."""
+    return RecruiterVerifiedProfile.model_validate(_build_profile(application))
 
 
 async def get_for_tracking(session: AsyncSession, token: str | None) -> Application:
