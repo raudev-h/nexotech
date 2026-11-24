@@ -133,10 +133,10 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 3 · Análisis
 
-- [ ] **T-BE-03.01 · Reclamar**
+- [x] **T-BE-03.01 · Reclamar**
   - RF: spec §6.1; plan P-06, §7.2.
   - Depende de: T-BE-00.01.
-  - Hecho cuando: `repositories/applications.claim_for_analysis(id, mode)` con el `UPDATE … RETURNING analysis_started_at` condicional (`created` exige `pending`; `sweep` exige atascado); fija `running`, `started_at`, borra `finished_at` y `error` y suma `analysis_attempts`; si no hay fila devuelve `None`; tests de cada modo y de que un segundo reclamo de `created` devuelve `None`.
+  - Hecho cuando: `repositories/applications.claim_for_analysis(id, mode, now)` con el `UPDATE … RETURNING analysis_started_at` condicional (`created` exige `pending`; `sweep` exige atascado); fija `running`, `started_at`, borra `finished_at` y `error` y suma `analysis_attempts`; si no hay fila devuelve `None`; tests de cada modo y de que un segundo reclamo de `created` devuelve `None`.
 
 - [ ] **T-BE-03.02 · Guardar con comprobación**
   - RF: CA-F1-01-17; spec §6.1; plan P-08.
@@ -178,7 +178,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-04.03 · `sweep_stuck_analyses`**
   - RF: CA-F1-01-15; spec §6.2; plan P-07, §7.2.
   - Depende de: T-BE-03.01.
-  - Hecho cuando: en una transacción, `fail_exhausted_stuck` pasa a `failed` / `unexpected_error` los atascados con `analysis_attempts >= 3` y `list_stuck_ids` devuelve hasta 20 con menos intentos (`running` > 5 min o `pending` creado > 5 min); los no atascados no salen; tests con fechas retrasadas.
+  - Hecho cuando: en una transacción, `fail_exhausted_stuck` pasa a `failed` / `unexpected_error` los atascados con `analysis_attempts >= 3` y `list_stuck_ids` devuelve hasta 20 con menos intentos (`running` > 5 min o `pending` creado > 5 min); los no atascados no salen; el modo `sweep` de `claim_for_analysis` también exige `analysis_attempts < 3` (un análisis esperando en el semáforo más de 5 min no debe superar el tope; revisión de T-BE-03.01); tests con fechas retrasadas.
 
 - [ ] **T-BE-04.04 · Bucle en el `lifespan`**
   - RF: spec §6.2; plan P-07.

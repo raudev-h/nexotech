@@ -1,14 +1,21 @@
 """Queries on applications."""
 
 import uuid
-from typing import Any
+from datetime import datetime, timedelta
+from typing import Any, Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.models import Application, SkillEvidence
-from app.models.enums import ApplicationStage, EvidenceSource
+from app.models.enums import AnalysisStatus, ApplicationStage, EvidenceSource
+
+# An analysis with no progress for this long is stuck (spec 003 §6.2); the
+# sweep reuses it.
+ANALYSIS_STUCK_AFTER = timedelta(minutes=5)
+
+ClaimMode = Literal["created", "sweep"]
 
 
 def _with_detail_relations() -> list[Any]:
@@ -118,3 +125,52 @@ async def list_for_job_opening(
         select(func.count()).select_from(Application).where(*filters)
     )
     return [], total or 0
+
+
+async def claim_for_analysis(
+    session: AsyncSession,
+    application_id: uuid.UUID,
+    mode: ClaimMode,
+    now: datetime,
+) -> datetime | None:
+    """Reserve the analysis with one conditional ``UPDATE ... RETURNING``
+    (plan P-06, §7.2): atomic, so of several concurrent claims only one gets
+    the row.
+
+    ``created`` needs ``pending``; ``sweep`` needs a stuck analysis (``running``
+    since before the threshold, or ``pending`` since creation; strict ``<``).
+    ``now`` is the caller's, not the database's. Returns the new
+    ``analysis_started_at``, or ``None`` if the condition did not hold. Does
+    not commit.
+
+    ``Application`` objects already loaded in the session are not updated
+    (``synchronize_session=False`` and ``expire_on_commit=False``); whoever
+    needs them fresh must reload with ``get()`` (``populate_existing``).
+    """
+    if mode == "created":
+        condition = Application.analysis_status == AnalysisStatus.PENDING
+    else:
+        threshold = now - ANALYSIS_STUCK_AFTER
+        condition = or_(
+            and_(
+                Application.analysis_status == AnalysisStatus.RUNNING,
+                Application.analysis_started_at < threshold,
+            ),
+            and_(
+                Application.analysis_status == AnalysisStatus.PENDING,
+                Application.created_at < threshold,
+            ),
+        )
+    return await session.scalar(
+        update(Application)
+        .where(Application.id == application_id, condition)
+        .values(
+            analysis_status=AnalysisStatus.RUNNING,
+            analysis_started_at=now,
+            analysis_finished_at=None,
+            analysis_error=None,
+            analysis_attempts=Application.analysis_attempts + 1,
+        )
+        .returning(Application.analysis_started_at)
+        .execution_options(synchronize_session=False)
+    )

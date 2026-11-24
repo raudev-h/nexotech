@@ -182,7 +182,7 @@ Forma según V-04 (sección 4). `EvidenceLevel` y `OwnershipStatus` se publican 
 
 | Función | Consulta |
 |---|---|
-| `claim_for_analysis(id, mode, now)` | `UPDATE … SET status=running, started_at=now(), finished_at=NULL, error=NULL, attempts=attempts+1 WHERE id=:id AND <condición del modo> RETURNING analysis_started_at` |
+| `claim_for_analysis(id, mode, now)` | `UPDATE … SET status=running, started_at=:now, finished_at=NULL, error=NULL, attempts=attempts+1 WHERE id=:id AND <condición del modo> RETURNING analysis_started_at` (`:now` es el `now` del llamador, no `now()` de la base) |
 | `claim_for_relaunch(id)` | `get(for_update=True)`; `failed` → `attempts=0` y lo mismo que arriba; si no, el servicio lanza `409` |
 | `get_for_analysis_save(id)` | `SELECT … FOR UPDATE` solo de `applications` (sin relaciones) |
 | `replace_detected_evidence(id, rows)` | `DELETE … WHERE application_id=:id AND source='detected'` + `add_all` |
