@@ -255,22 +255,22 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 9 · Concurrencia y logs (espera a 002, fase 6)
 
-- [ ] **T-BE-09.01 · Relanzar a la vez**
+- [x] **T-BE-09.01 · Relanzar a la vez**
   - RF: CA-F1-01-14.
   - Depende de: T-BE-06.02 y `committed_client` (T-BE-06.01 de 002).
   - Hecho cuando: dos `POST …/analysis` con `asyncio.gather` → un `202` y un `409`, nunca `500`.
 
-- [ ] **T-BE-09.02 · Barrido en dos instancias**
+- [x] **T-BE-09.02 · Barrido en dos instancias**
   - RF: CA-F1-01-16.
   - Depende de: T-BE-04.03, `committed_client`.
   - Hecho cuando: dos barridos y reclamos con `mode=sweep` a la vez sobre los mismos atascados (sesiones distintas) → cada análisis se reclama una sola vez.
 
-- [ ] **T-BE-09.03 · Verificar a la vez**
+- [x] **T-BE-09.03 · Verificar a la vez**
   - RF: CA-F1-06-08.
   - Depende de: T-BE-07.03, `committed_client`.
   - Hecho cuando: dos verificaciones con `asyncio.Barrier(2)` en el doble → la fecha guardada es la de la primera y ninguna da `500`.
 
-- [ ] **T-BE-09.04 · Logs sin datos del candidato**
+- [x] **T-BE-09.04 · Logs sin datos del candidato**
   - RF: CA-API-39; CA-F1-06-10; spec §14.
   - Depende de: T-BE-07.03, T-BE-03.06.
   - Hecho cuando: con `caplog` en DEBUG, un análisis completo, uno fallido (con `HttpGitHubReader` sobre `MockTransport`, para cubrir los logs de `httpx`), una verificación con éxito y otra con `code_not_found` no dejan el usuario, nombres de repo, rutas, URL, la bio, el código de verificación ni el token.
