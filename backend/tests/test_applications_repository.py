@@ -4,6 +4,7 @@
 
 import uuid
 
+import pytest
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import selectinload
 
@@ -110,7 +111,7 @@ async def test_repository_finds_the_application_by_token_hash_with_relations_loa
 async def test_repository_loads_only_declared_evidence_not_detected(
     db_session, recruiter, skills
 ):
-    # plan §7.2: selectinload(skill_evidence.and_(source == declared))
+    # plan §7.2: joinedload(skill_evidence.and_(source == declared))
     opening = await create(db_session, recruiter, skills)
     application = await add_application(db_session, opening.id)
     db_session.add_all(
@@ -210,14 +211,38 @@ async def test_repository_returns_applications_without_relationships_loaded(
     assert {"job_opening", "skill_evidence"} <= inspect(items[0]).unloaded
 
 
-async def test_repository_lists_with_two_round_trips(db_session, recruiter, skills):
-    # plan §7.2: COUNT + page
+async def test_repository_lists_with_one_round_trip(db_session, recruiter, skills):
+    # T-BE-07.03: the total comes with the page (window COUNT), not apart.
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(3):
         await add_application(db_session, opening.id, f"c{n}@example.com")
     with count_statements(db_session) as statements:
-        await list_repository(db_session, opening.id)
+        items, total = await list_repository(db_session, opening.id, limit=2)
+    assert len(statements) == 1
+    assert (len(items), total) == (2, 3)
+
+
+async def test_repository_page_past_the_end_still_returns_the_total(
+    db_session, recruiter, skills
+):
+    # An empty page has no row to carry the window COUNT: one extra COUNT.
+    opening = await published_opening(db_session, recruiter, skills)
+    for n in range(3):
+        await add_application(db_session, opening.id, f"c{n}@example.com")
+    with count_statements(db_session) as statements:
+        items, total = await list_repository(db_session, opening.id, offset=20)
+    assert (list(items), total) == ([], 3)
     assert len(statements) == 2
+
+
+async def test_repository_empty_first_page_needs_no_extra_count(
+    db_session, recruiter, skills
+):
+    opening = await published_opening(db_session, recruiter, skills)
+    with count_statements(db_session) as statements:
+        items, total = await list_repository(db_session, opening.id)
+    assert (list(items), total) == ([], 0)
+    assert len(statements) == 1
 
 
 async def test_repository_unknown_opening_id_returns_empty(db_session):
@@ -344,13 +369,42 @@ async def test_repository_get_for_update_returns_none_for_an_unknown_id(db_sessi
     )
 
 
-async def test_repository_get_runs_three_round_trips(db_session, recruiter, skills):
-    # plan §7.2: application, job opening, declared evidence with skill
+@pytest.mark.parametrize("for_update", [False, True])
+async def test_repository_get_runs_one_round_trip(
+    db_session, recruiter, skills, for_update
+):
+    # T-BE-07.03: application, job opening and declared evidence with its skill
+    # in one joined query (each round trip costs ~63 ms in production).
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(db_session, opening.id)
+    db_session.add(declared(application, skills["fastapi"]))
+    db_session.add(declared(application, skills["postgresql"]))
+    await db_session.flush()
+    db_session.expunge_all()
+    with count_statements(db_session) as statements:
+        found = await applications_repository.get(
+            db_session, application.id, for_update=for_update
+        )
+    assert len(statements) == 1
+    # The joined rows are deduplicated: one application, both skills once.
+    assert sorted(e.skill.slug for e in found.skill_evidence) == [
+        "fastapi",
+        "postgresql",
+    ]
+    assert found.job_opening.id == opening.id
+
+
+async def test_repository_tracking_lookup_runs_one_round_trip(
+    db_session, recruiter, skills
+):
     opening = await create(db_session, recruiter, skills)
     application = await add_application(db_session, opening.id)
     db_session.add(declared(application, skills["fastapi"]))
     await db_session.flush()
     db_session.expunge_all()
     with count_statements(db_session) as statements:
-        await applications_repository.get(db_session, application.id)
-    assert len(statements) == 3
+        found = await applications_repository.get_by_tracking_token_hash(
+            db_session, application.tracking_token_hash
+        )
+    assert len(statements) == 1
+    assert [e.skill.slug for e in found.skill_evidence] == ["fastapi"]
