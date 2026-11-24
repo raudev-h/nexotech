@@ -177,14 +177,25 @@ export function JobPostingDetailPage() {
 
       <header className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-2xl font-bold break-words text-fg">{current.title}</h1>
-        {canEditJobPosting(current.status) ? (
-          <Link
-            to={`/panel/jobs/${current.id}/edit`}
-            className="rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-hover"
-          >
-            {t('jobPosting.actions.edit')}
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap gap-3">
+          {/* Un borrador no admite postulaciones; una cerrada conserva las suyas (CA-B-09-06). */}
+          {current.status !== 'draft' ? (
+            <Link
+              to={`/panel/jobs/${current.id}/applications`}
+              className="rounded-lg border border-line-strong px-4 py-2 font-semibold text-fg hover:bg-hover"
+            >
+              {t('recruiterApplications.viewApplications')}
+            </Link>
+          ) : null}
+          {canEditJobPosting(current.status) ? (
+            <Link
+              to={`/panel/jobs/${current.id}/edit`}
+              className="rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-hover"
+            >
+              {t('jobPosting.actions.edit')}
+            </Link>
+          ) : null}
+        </div>
       </header>
 
       {hasActions ? (

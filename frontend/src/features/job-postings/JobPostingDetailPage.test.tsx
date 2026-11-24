@@ -651,3 +651,23 @@ describe('conflicto de transición (T-FE-09.05, CA-04-08)', () => {
     expect(window.location.pathname).toBe(`/panel/jobs/${posting.id}`)
   })
 })
+
+describe('enlace a las postulaciones (T-FE-24.05, CA-B-09-06)', () => {
+  it.each(['published', 'closed'] as const)('con %s muestra «Ver postulaciones»', async (status) => {
+    const posting = detailWithStatus(status)
+    renderPage(posting.id)
+
+    const link = await screen.findByRole('link', { name: label('recruiterApplications.viewApplications') })
+    expect(link).toHaveAttribute('href', `/panel/jobs/${posting.id}/applications`)
+  })
+
+  it('con draft no muestra «Ver postulaciones»', async () => {
+    const posting = detailWithStatus('draft')
+    renderPage(posting.id)
+
+    await screen.findByRole('heading', { level: 1, name: posting.title })
+    expect(
+      screen.queryByRole('link', { name: label('recruiterApplications.viewApplications') }),
+    ).not.toBeInTheDocument()
+  })
+})

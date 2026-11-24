@@ -1,0 +1,369 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link } from '../../app/Link'
+import { matchRoute } from '../../app/routes'
+import { useDocumentTitle } from '../../app/useDocumentTitle'
+import { useRouter } from '../../app/useRouter'
+import { Button } from '../../components/ui/Button'
+import { Chip } from '../../components/ui/Chip'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { ErrorState } from '../../components/ui/ErrorState'
+import { FormError } from '../../components/ui/FormError'
+import { DateValue } from '../../components/ui/JobPostingDetailParts'
+import { LoadingState } from '../../components/ui/LoadingState'
+import { normalizeError } from '../../lib/api/errors'
+import { useAuth } from '../auth/useAuth'
+import type { TranslationKey } from '../i18n/i18n'
+import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
+import { useTranslation } from '../i18n/useTranslation'
+import { BackToPanelLink } from '../job-postings/BackToPanelLink'
+import { RejectDialog } from './RejectDialog'
+import {
+  changeStageRequest,
+  getApplicationRequest,
+  rejectRequest,
+  type AdvanceStage,
+  type ApplicationDetail,
+  type RejectApplicationRequest,
+} from './recruiterApplicationsApi'
+import { StageBadge } from './StageBadge'
+import { REJECTION_REASON_KEYS, STAGE_LABEL_KEYS } from './stageLabels'
+import { rejectErrorKey as actionErrorKey } from './rejectErrors'
+import { reachableStages, skipsStages } from './stageTransitions'
+
+/** Errores tras los que lo mostrado puede estar desfasado: se recarga en su sitio (D-FE-28). */
+const RELOAD_ON_ERROR = new Set(['invalid_stage_transition', 'application_not_found'])
+
+const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
+
+type Pending = AdvanceStage | 'reject' | null
+
+type Notice = { tone: 'success' | 'error'; key: TranslationKey }
+
+interface LoadState {
+  key: string
+  detail: ApplicationDetail | null
+  errorCode: string | null
+}
+
+const SECTION_CLASS = 'mx-auto flex max-w-3xl flex-col gap-6 rounded-2xl border border-line bg-surface p-8'
+
+function DetailItem({ term, children }: { term: TranslationKey; children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-sm text-fg-subtle">{t(term)}</dt>
+      <dd className="break-words text-fg">{children}</dd>
+    </div>
+  )
+}
+
+/**
+ * Detalle de una postulación del panel (RF-B-09) con avance de etapa
+ * (CA-B-09-03/07) y descarte (RF-F6-01). Sin estado optimista: lo que se ve
+ * es lo que devuelve la API, y un `409` recarga en su sitio y avisa (D-FE-28).
+ */
+export function ApplicationDetailPage() {
+  const { t } = useTranslation()
+  const { session } = useAuth()
+  const token = session?.token ?? null
+  const { pathname } = useRouter()
+  const applicationId = matchRoute(pathname).params.id ?? ''
+  const [attempt, setAttempt] = useState(0)
+  const loadKey = `${applicationId}#${attempt}`
+  const [state, setState] = useState<LoadState | null>(null)
+  const [pending, setPending] = useState<Pending>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [confirmingStage, setConfirmingStage] = useState<AdvanceStage | null>(null)
+  const [rejecting, setRejecting] = useState(false)
+  const [rejectErrorKey, setRejectErrorKey] = useState<TranslationKey | null>(null)
+  const [focusTick, setFocusTick] = useState(0)
+  // Evita una segunda petición antes de que React pinte los botones deshabilitados.
+  const pendingRef = useRef(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const skillsId = useId()
+
+  useEffect(() => {
+    if (!token || !applicationId) return
+    let active = true
+    getApplicationRequest(token, applicationId)
+      .then((detail) => {
+        if (active) setState({ key: loadKey, detail, errorCode: null })
+      })
+      .catch((reason: unknown) => {
+        if (active) setState({ key: loadKey, detail: null, errorCode: normalizeError(reason).code })
+      })
+    return () => {
+      active = false
+    }
+  }, [token, applicationId, loadKey])
+
+  // Tras un cambio, el botón pulsado puede desaparecer: el foco vuelve al título.
+  useEffect(() => {
+    if (focusTick > 0) headingRef.current?.focus()
+  }, [focusTick])
+
+  const current = state?.key === loadKey ? state : null
+  const detail = current?.detail ?? null
+  useDocumentTitle(detail ? `${detail.candidateName} · ${t('recruiterApplications.title')}` : undefined)
+
+  function showDetail(next: ApplicationDetail) {
+    setState({ key: loadKey, detail: next, errorCode: null })
+  }
+
+  // Recarga sin pasar por el estado de carga para no perder el contexto.
+  async function reloadInPlace(sessionToken: string) {
+    try {
+      showDetail(await getApplicationRequest(sessionToken, applicationId))
+    } catch (reason) {
+      setState({ key: loadKey, detail: null, errorCode: normalizeError(reason).code })
+    }
+  }
+
+  async function run(action: Exclude<Pending, null>, body?: RejectApplicationRequest) {
+    if (!token || pendingRef.current) return
+    pendingRef.current = true
+    setPending(action)
+    setNotice(null)
+    setRejectErrorKey(null)
+
+    try {
+      const updated =
+        action === 'reject' && body
+          ? await rejectRequest(token, applicationId, body)
+          : await changeStageRequest(token, applicationId, action as AdvanceStage)
+      showDetail(updated)
+      setNotice({
+        tone: 'success',
+        key:
+          action === 'reject'
+            ? 'recruiterApplications.transitions.rejected'
+            : 'recruiterApplications.transitions.stageChanged',
+      })
+      setRejecting(false)
+      setFocusTick((tick) => tick + 1)
+    } catch (reason) {
+      const failure = normalizeError(reason)
+      const { code } = failure
+      const key = actionErrorKey(failure)
+      if (RELOAD_ON_ERROR.has(code)) {
+        await reloadInPlace(token)
+        setRejecting(false)
+        setNotice({ tone: 'error', key })
+        setFocusTick((tick) => tick + 1)
+      } else if (action === 'reject') {
+        // Se conserva lo escrito en el diálogo.
+        setRejectErrorKey(key)
+      } else {
+        setNotice({ tone: 'error', key })
+      }
+    } finally {
+      pendingRef.current = false
+      setPending(null)
+      setConfirmingStage(null)
+    }
+  }
+
+  function advance(stage: AdvanceStage) {
+    if (!detail) return
+    setNotice(null)
+    if (skipsStages(detail.stage, stage)) setConfirmingStage(stage)
+    else void run(stage)
+  }
+
+  if (current?.errorCode) {
+    const notFound = current.errorCode === 'application_not_found'
+    return (
+      <section data-route="panelApplicationDetail" className={SECTION_CLASS}>
+        <BackToPanelLink />
+        <ErrorState
+          title={notFound ? t('common.notFoundTitle') : t('common.errorTitle')}
+          description={
+            notFound
+              ? t('recruiterApplications.notFound')
+              : t(errorMessageKey(current.errorCode, LOAD_ERROR_CODES))
+          }
+          retryLabel={t('common.retry')}
+          onRetry={() => {
+            setNotice(null)
+            setAttempt((value) => value + 1)
+          }}
+        />
+      </section>
+    )
+  }
+
+  if (!detail) {
+    return (
+      <section data-route="panelApplicationDetail" className={SECTION_CLASS}>
+        <BackToPanelLink />
+        <LoadingState message={t('common.loading')} />
+      </section>
+    )
+  }
+
+  const nextStages = reachableStages(detail.stage) as AdvanceStage[]
+  const canReject = detail.stage !== 'rejected'
+  const busy = pending !== null
+
+  return (
+    <section data-route="panelApplicationDetail" className={SECTION_CLASS}>
+      <Link
+        to={`/panel/jobs/${detail.jobOpening.id}/applications`}
+        className="self-start text-link underline hover:text-link-hover"
+      >
+        <span aria-hidden="true">← </span>
+        {t('recruiterApplications.backToList')}
+      </Link>
+
+      <header className="flex flex-col gap-2">
+        <p className="text-sm font-semibold tracking-wide text-fg-muted uppercase">
+          {t('recruiterApplications.title')} · {detail.jobOpening.title}
+        </p>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="rounded text-2xl font-bold break-words text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          {detail.candidateName}
+        </h1>
+        <div>
+          <StageBadge stage={detail.stage} />
+        </div>
+      </header>
+
+      {nextStages.length > 0 || canReject ? (
+        <div role="group" aria-label={t('recruiterApplications.actions.title')} className="flex flex-wrap gap-3">
+          {nextStages.map((stage, index) => (
+            <Button
+              key={stage}
+              variant={index === 0 ? 'primary' : 'secondary'}
+              disabled={busy}
+              onClick={() => advance(stage)}
+            >
+              {pending === stage
+                ? t('recruiterApplications.actions.advancing')
+                : t(`recruiterApplications.actions.advanceTo.${stage}` as TranslationKey)}
+            </Button>
+          ))}
+          {canReject ? (
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                setNotice(null)
+                setRejectErrorKey(null)
+                setRejecting(true)
+              }}
+            >
+              {t('recruiterApplications.actions.reject')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* Región viva siempre presente para que el cambio se anuncie. */}
+      <p role="status" aria-live="polite" className="text-success-fg empty:hidden">
+        {notice?.tone === 'success' ? t(notice.key) : null}
+      </p>
+      {notice?.tone === 'error' ? <FormError>{t(notice.key)}</FormError> : null}
+
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <DetailItem term="recruiterApplications.detail.email">
+          <a href={`mailto:${detail.candidateEmail}`} className="text-link underline hover:text-link-hover">
+            {detail.candidateEmail}
+          </a>
+        </DetailItem>
+        <DetailItem term="recruiterApplications.detail.stage">
+          {t(STAGE_LABEL_KEYS[detail.stage])}
+        </DetailItem>
+        <DetailItem term="recruiterApplications.detail.githubUsername">
+          {detail.githubUsername ? (
+            <span className="font-mono">{detail.githubUsername}</span>
+          ) : (
+            <span className="text-fg-muted">{t('recruiterApplications.detail.noAccount')}</span>
+          )}
+        </DetailItem>
+        <DetailItem term="recruiterApplications.detail.repoAnalysisConsent">
+          {t(
+            detail.repoAnalysisConsent
+              ? 'recruiterApplications.detail.consentGiven'
+              : 'recruiterApplications.detail.consentNotGiven',
+          )}
+        </DetailItem>
+        <DetailItem term="recruiterApplications.detail.preferredLanguage">
+          {t(`applications.languages.${detail.preferredLanguage}` as TranslationKey)}
+        </DetailItem>
+        <DetailItem term="recruiterApplications.detail.createdAt">
+          <DateValue value={detail.createdAt} />
+        </DetailItem>
+        <DetailItem term="recruiterApplications.detail.updatedAt">
+          <DateValue value={detail.updatedAt} />
+        </DetailItem>
+        {detail.stage === 'rejected' ? (
+          <>
+            <DetailItem term="recruiterApplications.detail.rejectionReasons">
+              <ul className="list-inside list-disc">
+                {detail.rejectionReasons.map((reason) => (
+                  <li key={reason}>{t(REJECTION_REASON_KEYS[reason])}</li>
+                ))}
+              </ul>
+            </DetailItem>
+            <DetailItem term="recruiterApplications.detail.internalNote">
+              {detail.rejectionInternalNote ? (
+                <span className="whitespace-pre-line">{detail.rejectionInternalNote}</span>
+              ) : (
+                <span className="text-fg-muted">{t('recruiterApplications.detail.noInternalNote')}</span>
+              )}
+            </DetailItem>
+          </>
+        ) : null}
+      </dl>
+
+      <div>
+        <h2 id={skillsId} className="mb-2 text-lg font-semibold text-fg">
+          {t('recruiterApplications.detail.declaredSkills')}
+        </h2>
+        {detail.declaredSkills.length > 0 ? (
+          <ul aria-labelledby={skillsId} className="flex flex-wrap gap-2">
+            {detail.declaredSkills.map((skill) => (
+              <li key={skill.slug}>
+                <Chip>{skill.name}</Chip>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-fg-muted">{t('recruiterApplications.detail.noDeclaredSkills')}</p>
+        )}
+      </div>
+
+      {confirmingStage ? (
+        <ConfirmDialog
+          title={t('recruiterApplications.skipConfirm.title')}
+          description={t('recruiterApplications.skipConfirm.description')}
+          confirmLabel={t('recruiterApplications.skipConfirm.confirm')}
+          busyLabel={t('recruiterApplications.actions.advancing')}
+          cancelLabel={t('common.cancel')}
+          confirmVariant="primary"
+          busy={pending === confirmingStage}
+          onConfirm={() => void run(confirmingStage)}
+          onCancel={() => setConfirmingStage(null)}
+        >
+          <p className="mt-4 flex flex-wrap items-center gap-2 text-fg">
+            {t('recruiterApplications.skipConfirm.target')}
+            <StageBadge stage={confirmingStage} />
+          </p>
+        </ConfirmDialog>
+      ) : null}
+
+      {rejecting ? (
+        <RejectDialog
+          busy={pending === 'reject'}
+          errorKey={rejectErrorKey}
+          onConfirm={(body) => void run('reject', body)}
+          onCancel={() => setRejecting(false)}
+        />
+      ) : null}
+    </section>
+  )
+}

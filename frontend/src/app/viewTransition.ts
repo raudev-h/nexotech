@@ -65,3 +65,35 @@ export function withFilterTransition(update: () => void) {
   if (transition?.finished) transition.finished.then(clear, clear)
   else clear()
 }
+
+export type SwapDirection = 'forward' | 'backward'
+
+/**
+ * Cambio de vista dentro de la misma pantalla (descripción ↔ formulario de
+ * postulación). Marca `data-transition="apply-forward|apply-backward"` para que
+ * el CSS deslice en el sentido del recorrido. `afterUpdate` (mover el foco) se
+ * ejecuta cuando la vista nueva ya es la definitiva: al acabar la transición,
+ * o justo después del cambio si no hay transición.
+ */
+export function withSwapTransition(
+  direction: SwapDirection,
+  update: () => void,
+  afterUpdate?: () => void,
+) {
+  const start = (document as Document & { startViewTransition?: StartViewTransition })
+    .startViewTransition
+  if (typeof start !== 'function' || prefersReducedMotion()) {
+    flushSync(update)
+    afterUpdate?.()
+    return
+  }
+  const root = document.documentElement
+  root.dataset.transition = `apply-${direction}`
+  const transition = start.call(document, () => flushSync(update)) as { finished?: Promise<unknown> }
+  const done = () => {
+    delete root.dataset.transition
+    afterUpdate?.()
+  }
+  if (transition?.finished) transition.finished.then(done, done)
+  else done()
+}

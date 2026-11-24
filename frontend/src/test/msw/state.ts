@@ -1,5 +1,9 @@
 import type {
+  ApplicationStage,
+  CandidateVisibleStage,
   JobPostingDetail,
+  PreferredLanguage,
+  RejectionReason,
   JobPostingSummary,
   JobPostingUpdateRequest,
   Skill,
@@ -384,11 +388,13 @@ export function getMockPublicJobPostings({ page, pageSize, level, skill }: MockP
 export interface MockDatabase {
   panelJobPostings: JobPostingSummary[]
   jobPostingDetails: JobPostingDetail[]
+  /** Opcional: una copia guardada antes de 002 no la tiene. */
+  applications?: MockApplication[]
 }
 
 /** Copia de las vacantes simuladas, para guardarla entre recargas en desarrollo. */
 export function exportMockDatabase(): MockDatabase {
-  return structuredClone({ panelJobPostings, jobPostingDetails })
+  return structuredClone({ panelJobPostings, jobPostingDetails, applications })
 }
 
 /** Restaura una copia; si no tiene la forma esperada, no toca nada. */
@@ -402,5 +408,220 @@ export function importMockDatabase(snapshot: unknown): boolean {
 
   panelJobPostings = structuredClone(candidate.panelJobPostings as JobPostingSummary[])
   jobPostingDetails = structuredClone(candidate.jobPostingDetails as JobPostingDetail[])
+  if (Array.isArray(candidate.applications)) {
+    applications = structuredClone(candidate.applications as MockApplication[])
+  }
   return true
+}
+
+// ---------------------------------------------------------------------------
+// 002 · Postulaciones (alineadas con el backend real, T-FE-27.04)
+// ---------------------------------------------------------------------------
+
+export const MOCK_DRAFT_JOB_OPENING_ID = '10000000-0000-4000-8000-000000000001'
+export const MOCK_PUBLISHED_JOB_OPENING_ID = '10000000-0000-4000-8000-000000000002'
+export const MOCK_CLOSED_JOB_OPENING_ID = '10000000-0000-4000-8000-000000000003'
+
+/**
+ * Usuarios de GitHub con los que el mock simula cada resultado de la
+ * comprobación externa. Cualquier otro usuario existe y es personal.
+ */
+export const MOCK_CODE_HOST_USERNAMES = {
+  userNotFound: 'no-such-user',
+  organization: 'nexotech-org',
+  unavailable: 'host-down',
+} as const
+
+/** Postulación tal como la guardaría el backend (con el token en claro, solo en el mock). */
+export interface MockApplication {
+  id: string
+  jobOpeningId: string
+  candidateName: string
+  candidateEmail: string
+  githubUsername: string | null
+  repoAnalysisConsent: boolean
+  preferredLanguage: PreferredLanguage
+  stage: ApplicationStage
+  declaredSkillIds: string[]
+  rejectionReasons: RejectionReason[]
+  rejectionInternalNote: string | null
+  createdAt: string
+  updatedAt: string
+  trackingToken: string
+}
+
+function skillId(slug: string): string {
+  return skillRef(slug).id
+}
+
+export const MOCK_APPLICATIONS: readonly MockApplication[] = [
+  {
+    id: '20000000-0000-4000-8000-000000000001',
+    jobOpeningId: MOCK_PUBLISHED_JOB_OPENING_ID,
+    candidateName: 'Laura Pérez',
+    candidateEmail: 'laura@example.com',
+    githubUsername: 'laura-dev',
+    repoAnalysisConsent: true,
+    preferredLanguage: 'es',
+    stage: 'received',
+    declaredSkillIds: [skillId('postgresql'), skillId('python')],
+    rejectionReasons: [],
+    rejectionInternalNote: null,
+    createdAt: '2026-11-18T10:00:00.000Z',
+    updatedAt: '2026-11-18T10:00:00.000Z',
+    trackingToken: 'mock-tracking-received-0000000000000000000000000001',
+  },
+  {
+    id: '20000000-0000-4000-8000-000000000002',
+    jobOpeningId: MOCK_PUBLISHED_JOB_OPENING_ID,
+    candidateName: 'Marco Ruiz',
+    candidateEmail: 'marco@example.com',
+    githubUsername: 'marco-dev',
+    repoAnalysisConsent: true,
+    preferredLanguage: 'en',
+    stage: 'in_review',
+    declaredSkillIds: [],
+    rejectionReasons: [],
+    rejectionInternalNote: null,
+    createdAt: '2026-11-17T10:00:00.000Z',
+    updatedAt: '2026-11-18T12:00:00.000Z',
+    trackingToken: 'mock-tracking-in-review-000000000000000000000000002',
+  },
+  {
+    id: '20000000-0000-4000-8000-000000000003',
+    jobOpeningId: MOCK_PUBLISHED_JOB_OPENING_ID,
+    candidateName: 'Sofía Gómez',
+    candidateEmail: 'sofia@example.com',
+    githubUsername: 'sofia-g',
+    repoAnalysisConsent: true,
+    preferredLanguage: 'es',
+    stage: 'interview',
+    declaredSkillIds: [skillId('postgresql'), skillId('docker')],
+    rejectionReasons: [],
+    rejectionInternalNote: null,
+    createdAt: '2026-11-16T10:00:00.000Z',
+    updatedAt: '2026-11-19T09:00:00.000Z',
+    trackingToken: 'mock-tracking-interview-000000000000000000000000003',
+  },
+  {
+    id: '20000000-0000-4000-8000-000000000004',
+    jobOpeningId: MOCK_PUBLISHED_JOB_OPENING_ID,
+    candidateName: 'Iván Torres',
+    candidateEmail: 'ivan@example.com',
+    githubUsername: null,
+    repoAnalysisConsent: false,
+    preferredLanguage: 'es',
+    stage: 'rejected',
+    declaredSkillIds: [skillId('javascript')],
+    rejectionReasons: ['missing_required_skills'],
+    rejectionInternalNote: 'No declara PostgreSQL.',
+    createdAt: '2026-11-15T10:00:00.000Z',
+    updatedAt: '2026-11-17T10:00:00.000Z',
+    trackingToken: 'mock-tracking-rejected-0000000000000000000000000004',
+  },
+  {
+    id: '20000000-0000-4000-8000-000000000005',
+    jobOpeningId: MOCK_CLOSED_JOB_OPENING_ID,
+    candidateName: 'Elena Martín',
+    candidateEmail: 'elena@example.com',
+    githubUsername: 'elena-m',
+    repoAnalysisConsent: true,
+    preferredLanguage: 'en',
+    stage: 'offer',
+    declaredSkillIds: [skillId('docker'), skillId('aws')],
+    rejectionReasons: [],
+    rejectionInternalNote: null,
+    createdAt: '2026-09-20T10:00:00.000Z',
+    updatedAt: '2026-10-05T10:00:00.000Z',
+    trackingToken: 'mock-tracking-offer-0000000000000000000000000000005',
+  },
+]
+
+let applications: MockApplication[] = structuredClone([...MOCK_APPLICATIONS])
+
+export function resetMockApplications(): void {
+  applications = structuredClone([...MOCK_APPLICATIONS])
+}
+
+/** Postulaciones de una vacante con el orden del backend: `created_at` DESC, `id` DESC (P-08). */
+export function getMockApplicationsOf(
+  jobOpeningId: string,
+  stage?: ApplicationStage | null,
+): MockApplication[] {
+  return applications
+    .filter((item) => item.jobOpeningId === jobOpeningId)
+    .filter((item) => !stage || item.stage === stage)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+}
+
+export function getMockApplication(applicationId: string): MockApplication | undefined {
+  return applications.find((item) => item.id === applicationId)
+}
+
+export function findMockApplicationByToken(token: string): MockApplication | undefined {
+  return token === '' ? undefined : applications.find((item) => item.trackingToken === token)
+}
+
+export function mockEmailExists(jobOpeningId: string, email: string): boolean {
+  const normalized = email.trim().toLowerCase()
+  return applications.some(
+    (item) => item.jobOpeningId === jobOpeningId && item.candidateEmail === normalized,
+  )
+}
+
+export function addMockApplication(application: MockApplication): void {
+  applications = [application, ...applications]
+}
+
+function replaceMockApplication(updated: MockApplication): MockApplication {
+  applications = applications.map((item) => (item.id === updated.id ? updated : item))
+  return updated
+}
+
+const ACTIVE_STAGE_ORDER: readonly ApplicationStage[] = [
+  'received',
+  'in_review',
+  'interview',
+  'offer',
+]
+
+/** Solo hacia delante y nunca desde `rejected` (plan backend §7.4). */
+export function advanceMockApplication(
+  applicationId: string,
+  stage: ApplicationStage,
+): MockApplication | 'not_found' | 'conflict' {
+  const current = getMockApplication(applicationId)
+  if (!current) return 'not_found'
+
+  const from = ACTIVE_STAGE_ORDER.indexOf(current.stage)
+  const to = ACTIVE_STAGE_ORDER.indexOf(stage)
+  if (from === -1 || to <= from) return 'conflict'
+
+  return replaceMockApplication({ ...current, stage, updatedAt: new Date().toISOString() })
+}
+
+export function rejectMockApplication(
+  applicationId: string,
+  reasons: RejectionReason[],
+  internalNote: string | null,
+): MockApplication | 'not_found' | 'conflict' {
+  const current = getMockApplication(applicationId)
+  if (!current) return 'not_found'
+  if (current.stage === 'rejected') return 'conflict'
+
+  return replaceMockApplication({
+    ...current,
+    stage: 'rejected',
+    rejectionReasons: reasons,
+    rejectionInternalNote: internalNote,
+    updatedAt: new Date().toISOString(),
+  })
+}
+
+/**
+ * Etapa que ve el candidato (spec §8.1, H-05). En 002 no se publica
+ * retroalimentación, así que un descarte se sigue viendo como `in_review`.
+ */
+export function mockCandidateVisibleStage(stage: ApplicationStage): CandidateVisibleStage {
+  return stage === 'received' ? 'received' : 'in_review'
 }

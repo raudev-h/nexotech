@@ -57,7 +57,17 @@
     "serviceUnavailable": "El servicio no está disponible.",
     "network": "No se pudo conectar con el servidor.",
     "unknown": "Ocurrió un error inesperado.",
-    "sessionExpired": "Tu sesión ha caducado."
+    "sessionExpired": "Tu sesión ha caducado.",
+    "applicationRequiresEvidenceSource": "Añade una cuenta de GitHub o al menos una habilidad declarada.",
+    "repoAnalysisConsentRequired": "Para analizar tus repositorios necesitamos tu consentimiento.",
+    "invalidDeclaredSkills": "Revisa las habilidades declaradas.",
+    "invalidCodeHostAccounts": "Revisa la cuenta de GitHub.",
+    "codeHostUnavailable": "No pudimos comprobar tus cuentas ahora. Tus datos se conservan: inténtalo de nuevo en unos minutos.",
+    "applicationAlreadyExists": "Ya hay una postulación con este email para esta vacante. Si perdiste el enlace de seguimiento, no se puede recuperar.",
+    "jobOpeningNotAcceptingApplications": "Esta vacante ya no acepta postulaciones.",
+    "applicationNotFound": "La postulación no existe o el enlace no es válido.",
+    "invalidStageTransition": "La etapa de la postulación cambió mientras tanto. Hemos cargado su estado actual.",
+    "rejectionReasonRequired": "Elige al menos un motivo de descarte."
   },
   "validation": {
     "emailInvalid": "Introduce un email válido.",
@@ -209,5 +219,168 @@
   },
   "footer": {
     "tagline": "Contratar por evidencia, no por CV."
+  },
+  "applications": {
+    "title": "Postúlate a esta vacante",
+    "fields": {
+      "candidateName": "Nombre completo",
+      "candidateEmail": "Email",
+      "githubUsername": "Usuario de GitHub",
+      "accountsHelp": "Opcional. Comprobaremos que la cuenta existe; solo leeremos lo que ya es público.",
+      "declaredSkills": "Habilidades que dominas",
+      "declaredSkillsHelp": "Opcional si indicas una cuenta. Puedes elegir hasta 15.",
+      "preferredLanguage": "Idioma para escribirte",
+      "preferredLanguageHelp": "Lo usaremos si te enviamos una respuesta sobre tu postulación.",
+      "evidence": "Tu experiencia",
+      "declaredSkillsLimit": "Has elegido el máximo de 15 habilidades. Quita alguna para elegir otra."
+    },
+    "languages": {
+      "es": "Español",
+      "en": "Inglés"
+    },
+    "consent": {
+      "label": "Acepto que se analicen mis repositorios públicos para esta postulación.",
+      "help": "Es obligatorio si indicas una cuenta de GitHub."
+    },
+    "submit": "Enviar postulación",
+    "submitting": "Enviando…",
+    "validation": {
+      "requiresEvidenceSource": "Indica una cuenta de GitHub o al menos una habilidad.",
+      "consentRequired": "Para usar tu cuenta tienes que aceptar el análisis de tus repositorios públicos.",
+      "nameRequired": "Escribe tu nombre.",
+      "nameTooLong": "El nombre no puede superar los 100 caracteres.",
+      "emailInvalid": "Escribe un email válido.",
+      "tooManySkills": "Puedes elegir como máximo 15 habilidades.",
+      "duplicateSkill": "Has elegido una habilidad dos veces.",
+      "unknownSkill": "Alguna habilidad ya no está en el catálogo. Quítala y vuelve a intentarlo.",
+      "userNotFound": "No encontramos ese usuario. Revisa cómo está escrito.",
+      "accountIsOrganization": "Es la cuenta de una organización. Indica tu cuenta personal.",
+      "accountUnavailable": "No pudimos comprobar esta cuenta ahora mismo.",
+      "usernameInvalid": "Ese usuario no tiene un formato válido. Revisa cómo está escrito.",
+      "summary": "Revisa los campos marcados antes de enviar."
+    },
+    "errors": {
+      "codeHostUnavailable": "No pudimos comprobar tu cuenta en este momento. Tus datos siguen aquí: inténtalo de nuevo en unos minutos.",
+      "alreadyExists": "Ya hay una postulación con este email en esta vacante. Si perdiste tu enlace de seguimiento, no podemos recuperarlo.",
+      "notAcceptingApplications": "Esta vacante se acaba de cerrar y ya no admite postulaciones."
+    },
+    "confirmation": {
+      "title": "¡Postulación enviada!",
+      "description": "Con este enlace puedes consultar en qué punto está tu postulación.",
+      "linkLabel": "Tu enlace de seguimiento",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado.",
+      "copyFailed": "No se pudo copiar automáticamente. Selecciona el enlace y cópialo a mano.",
+      "notRecoverable": "Guárdalo ahora: es la única vez que lo verás y, si lo pierdes, no podremos recuperarlo."
+    },
+    "apply": "Postularme",
+    "backToDescription": "Volver a la descripción"
+  },
+  "tracking": {
+    "title": "Seguimiento de tu postulación",
+    "intro": "Este es el estado actual de tu postulación.",
+    "jobOpening": "Vacante",
+    "appliedAt": "Fecha de postulación",
+    "stage": "Estado",
+    "declaredSkills": "Habilidades que indicaste",
+    "noDeclaredSkills": "No indicaste habilidades.",
+    "stages": {
+      "received": "Recibida",
+      "in_review": "En revisión",
+      "rejected": "Finalizada"
+    },
+    "stageDescriptions": {
+      "received": "Hemos recibido tu postulación. Aún no la ha revisado nadie del equipo.",
+      "in_review": "El equipo de selección está revisando tu postulación.",
+      "rejected": "El proceso ha terminado para esta vacante. Te hemos dejado una explicación."
+    },
+    "invalidLinkTitle": "Enlace no válido",
+    "invalidLink": "Este enlace de seguimiento no es válido. Comprueba que lo has copiado completo."
+  },
+  "recruiterApplications": {
+    "title": "Postulaciones",
+    "viewApplications": "Ver postulaciones",
+    "backToList": "Volver a las postulaciones",
+    "empty": "Esta vacante todavía no tiene postulaciones.",
+    "emptyFiltered": "No hay postulaciones en esta etapa.",
+    "loadMore": "Cargar más",
+    "notFound": "La postulación no existe.",
+    "filter": {
+      "label": "Filtrar por etapa",
+      "all": "Todas"
+    },
+    "columns": {
+      "candidate": "Candidato",
+      "appliedAt": "Fecha",
+      "stage": "Etapa",
+      "accounts": "Cuentas"
+    },
+    "stages": {
+      "received": "Recibida",
+      "in_review": "En revisión",
+      "interview": "Entrevista",
+      "offer": "Oferta",
+      "rejected": "Descartada"
+    },
+    "rejectionReasons": {
+      "missing_required_skills": "Le faltan habilidades obligatorias",
+      "seniority_mismatch": "El nivel no encaja",
+      "position_filled": "El puesto ya está cubierto",
+      "other": "Otro motivo"
+    },
+    "detail": {
+      "candidate": "Candidato",
+      "email": "Email",
+      "githubUsername": "GitHub",
+      "noAccount": "No indicada",
+      "repoAnalysisConsent": "Análisis de repositorios",
+      "consentGiven": "Aceptado",
+      "consentNotGiven": "No aceptado",
+      "preferredLanguage": "Idioma preferido",
+      "declaredSkills": "Habilidades declaradas",
+      "noDeclaredSkills": "No declaró habilidades.",
+      "stage": "Etapa",
+      "rejectionReasons": "Motivos del descarte",
+      "internalNote": "Nota interna",
+      "noInternalNote": "Sin nota interna.",
+      "createdAt": "Recibida el",
+      "updatedAt": "Último cambio"
+    },
+    "actions": {
+      "title": "Cambiar de etapa",
+      "advanceTo": {
+        "in_review": "Pasar a revisión",
+        "interview": "Pasar a entrevista",
+        "offer": "Pasar a oferta"
+      },
+      "advancing": "Guardando…",
+      "reject": "Descartar"
+    },
+    "skipConfirm": {
+      "title": "¿Saltar etapas?",
+      "description": "Vas a mover la postulación más de una etapa hacia delante. No se puede volver atrás.",
+      "confirm": "Sí, avanzar",
+      "target": "Nueva etapa:"
+    },
+    "rejectDialog": {
+      "title": "Descartar postulación",
+      "description": "Elige uno o más motivos. Servirán para preparar la explicación al candidato.",
+      "irreversible": "Esta acción no se puede deshacer.",
+      "reasons": "Motivos",
+      "internalNote": "Nota interna (opcional)",
+      "internalNoteHelp": "Solo la ve el equipo. Máximo 2000 caracteres.",
+      "confirm": "Descartar",
+      "rejecting": "Descartando…",
+      "reasonRequired": "Elige al menos un motivo.",
+      "duplicateReason": "Has marcado un motivo dos veces. Revisa la selección.",
+      "noteTooLong": "La nota no puede superar los 2000 caracteres."
+    },
+    "transitions": {
+      "stageChanged": "Etapa actualizada.",
+      "rejected": "Postulación descartada.",
+      "conflict": "Otra persona cambió esta postulación hace un momento. Te mostramos su estado actual."
+    },
+    "backToJob": "Volver a la vacante",
+    "loadingMore": "Cargando más…"
   }
 }

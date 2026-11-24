@@ -130,7 +130,15 @@ describe('página de detalle público (T-FE-11.02, CA-06-01)', () => {
     renderAt(`/jobs/${posting.id}`)
 
     await screen.findByRole('heading', { level: 1, name: posting.title })
-    expect(within(page()).queryByRole('button')).not.toBeInTheDocument()
+    // Desde 002 el único botón visible es el de postularse (T-FE-21.08).
+    expect(within(page()).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      `${label('applications.apply')} ${posting.title}`,
+    ])
+    for (const action of ['publish', 'close', 'delete'] as const) {
+      expect(
+        within(page()).queryByRole('button', { name: label(`jobPosting.actions.${action}`) }),
+      ).not.toBeInTheDocument()
+    }
     expect(
       within(page()).queryByRole('link', { name: label('jobPosting.actions.edit') }),
     ).not.toBeInTheDocument()

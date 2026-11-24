@@ -1,6 +1,7 @@
 import { Link } from '../../app/Link'
 import { CategoryPill } from '../../components/ui/CategoryPill'
 import { Chip } from '../../components/ui/Chip'
+import { CTA_PILL_CLASS } from '../../components/ui/cta'
 import { ArrowRightIcon } from '../../components/ui/icons'
 import { levelKeys } from '../../components/ui/jobPostingLabelKeys'
 import { MetaRow } from '../../components/ui/MetaRow'
@@ -39,7 +40,7 @@ export function PublicJobCard({ jobPosting, filterQuery = '' }: PublicJobCardPro
       ) : null}
       <Link
         to={`/jobs/${id}${filterQuery}`}
-        className="mt-2 inline-flex min-h-14 items-center gap-3 self-start rounded-full bg-fg px-8 text-lg font-semibold text-canvas shadow-2xl transition-colors hover:bg-fg-soft"
+        className={`mt-2 ${CTA_PILL_CLASS}`}
       >
         {t('publicJobs.viewDescription')}
         <span className="sr-only"> {title}</span>

@@ -1,0 +1,438 @@
+import { describe, expect, it } from 'vitest'
+import type { components } from '../../lib/api/types.gen'
+import { API_URL } from '../../lib/api'
+import {
+  getMockApplication,
+  getMockApplicationsOf,
+  MOCK_APPLICATIONS,
+  MOCK_CODE_HOST_USERNAMES,
+  MOCK_JOB_POSTING_DETAILS,
+  MOCK_PUBLISHED_JOB_OPENING_ID,
+  MOCK_TOKEN,
+} from './state'
+
+/**
+ * Handlers MSW de 002 alineados con el backend real (T-FE-27.04). Las
+ * respuestas se tipan con `types.gen.ts`, así que un cambio del contrato rompe
+ * el build de estos tests. El orden de comprobaciones y los motivos de
+ * `fields` siguen `backend/app/services/applications.py` y sus tests.
+ */
+
+type Schemas = components['schemas']
+type ErrorResponse = Schemas['ErrorResponse']
+
+const PUBLISHED = MOCK_PUBLISHED_JOB_OPENING_ID
+const PYTHON_ID = '00000000-0000-4000-8000-000000000001'
+const UNKNOWN_ID = '99999999-0000-4000-8000-000000000000'
+
+function applicationBody(
+  overrides: Partial<Schemas['ApplicationCreate']> = {},
+): Schemas['ApplicationCreate'] {
+  return {
+    candidate_name: 'Nora Díaz',
+    candidate_email: 'nora@example.com',
+    github_username: null,
+    declared_skill_ids: [PYTHON_ID],
+    preferred_language: 'es',
+    repo_analysis_consent: false,
+    ...overrides,
+  }
+}
+
+function apply(body: unknown, jobOpeningId = PUBLISHED) {
+  return fetch(`${API_URL}/v1/job-openings/${jobOpeningId}/applications`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+function track(token?: string) {
+  return fetch(`${API_URL}/v1/applications/tracking`, {
+    headers: token === undefined ? {} : { 'X-Tracking-Token': token },
+  })
+}
+
+function recruiterPost(path: string, body: unknown) {
+  return fetch(`${API_URL}/v1/recruiter/applications/${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${MOCK_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+async function errorOf(response: Response): Promise<ErrorResponse> {
+  return (await response.json()) as ErrorResponse
+}
+
+function seeded(stage: Schemas['ApplicationStage']) {
+  const application = MOCK_APPLICATIONS.find((item) => item.stage === stage)
+  if (!application) throw new Error(`Falta una postulación ${stage} en el mock`)
+  return application
+}
+
+describe('handlers MSW: crear postulación (T-FE-20.05)', () => {
+  it('crea la postulación en memoria con un token sintético y sin sesión', async () => {
+    const before = getMockApplicationsOf(PUBLISHED).length
+    const response = await apply(applicationBody())
+
+    expect(response.status).toBe(201)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    const created = (await response.json()) as Schemas['ApplicationCreated']
+    expect(created.tracking_token.length).toBeGreaterThanOrEqual(32)
+    expect(created.job_opening).toEqual({ id: PUBLISHED, title: 'Data analyst' })
+    expect(getMockApplicationsOf(PUBLISHED)).toHaveLength(before + 1)
+    expect(getMockApplication(created.application_id)).toMatchObject({
+      stage: 'received',
+      candidateEmail: 'nora@example.com',
+    })
+
+    expect((await track(created.tracking_token)).status).toBe(200)
+  })
+
+  it('responde 409 application_already_exists con un email repetido, sin distinguir mayúsculas', async () => {
+    expect((await apply(applicationBody())).status).toBe(201)
+
+    const again = await apply(applicationBody({ candidate_email: '  NORA@example.com ' }))
+
+    expect(again.status).toBe(409)
+    expect((await errorOf(again)).code).toBe('application_already_exists')
+  })
+
+  it('un email de una postulación sembrada también es repetido', async () => {
+    const existing = MOCK_APPLICATIONS.find((item) => item.jobOpeningId === PUBLISHED)
+    const response = await apply(applicationBody({ candidate_email: existing?.candidateEmail }))
+
+    expect(response.status).toBe(409)
+  })
+
+  it('una vacante en borrador o inexistente da 404 y una cerrada 409', async () => {
+    const draft = MOCK_JOB_POSTING_DETAILS.find((item) => item.status === 'draft')
+    const closed = MOCK_JOB_POSTING_DETAILS.find((item) => item.status === 'closed')
+
+    expect((await errorOf(await apply(applicationBody(), draft?.id))).code).toBe(
+      'job_opening_not_found',
+    )
+    expect((await errorOf(await apply(applicationBody(), UNKNOWN_ID))).code).toBe(
+      'job_opening_not_found',
+    )
+    const response = await apply(applicationBody(), closed?.id)
+    expect(response.status).toBe(409)
+    expect((await errorOf(response)).code).toBe('job_opening_not_accepting_applications')
+  })
+
+  it('valida el cuerpo con 422 validation_error y fields', async () => {
+    const response = await apply(applicationBody({ candidate_name: '  ', candidate_email: 'x' }))
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: {
+        candidate_name: ['string_too_short'],
+        candidate_email: ['value_error'],
+      },
+    })
+  })
+
+  it('sin cuentas ni habilidades da application_requires_evidence_source', async () => {
+    const response = await apply(applicationBody({ declared_skill_ids: [] }))
+
+    expect(response.status).toBe(422)
+    expect((await errorOf(response)).code).toBe('application_requires_evidence_source')
+  })
+
+  it('con cuenta y sin consentimiento da repo_analysis_consent_required', async () => {
+    const response = await apply(applicationBody({ github_username: 'nora-dev' }))
+
+    expect(response.status).toBe(422)
+    expect((await errorOf(response)).code).toBe('repo_analysis_consent_required')
+  })
+
+  it('las habilidades desconocidas, repetidas o de más dan invalid_declared_skills con todos los motivos', async () => {
+    const unknown = '99999999-0000-4000-8000-000000000001'
+    const response = await apply(
+      applicationBody({ declared_skill_ids: [PYTHON_ID, PYTHON_ID, unknown] }),
+    )
+
+    expect(response.status).toBe(422)
+    const body = await errorOf(response)
+    expect(body.code).toBe('invalid_declared_skills')
+    expect([...(body.fields?.declared_skill_ids ?? [])].sort()).toEqual([
+      'duplicate_skill',
+      'unknown_skill',
+    ])
+    expect(body.fields?.unknown_skill_ids).toEqual([unknown])
+
+    const tooMany = await apply(
+      applicationBody({ declared_skill_ids: Array.from({ length: 16 }, () => PYTHON_ID) }),
+    )
+    // Como el backend: con más de 15 no se consulta el catálogo, pero las
+    // repetidas sí se cuentan (T-FE-27.04).
+    const tooManyBody = await errorOf(tooMany)
+    expect(tooManyBody.fields?.declared_skill_ids).toEqual([
+      'too_many_declared_skills',
+      'duplicate_skill',
+    ])
+    expect(tooManyBody.fields?.unknown_skill_ids).toBeUndefined()
+  })
+
+  it('una cuenta inválida da invalid_code_host_accounts con su motivo en github_username', async () => {
+    const response = await apply(
+      applicationBody({
+        github_username: MOCK_CODE_HOST_USERNAMES.organization,
+        repo_analysis_consent: true,
+      }),
+    )
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toEqual({
+      code: 'invalid_code_host_accounts',
+      message: expect.any(String),
+      fields: { github_username: ['account_is_organization'] },
+    })
+
+    const notFound = await apply(
+      applicationBody({
+        github_username: MOCK_CODE_HOST_USERNAMES.userNotFound,
+        repo_analysis_consent: true,
+      }),
+    )
+    expect((await errorOf(notFound)).fields).toEqual({ github_username: ['user_not_found'] })
+  })
+
+  it('T-FE-27.04 gitlab_username es un campo desconocido: 422 validation_error con extra_forbidden', async () => {
+    const response = await apply({ ...applicationBody(), gitlab_username: 'nora.gl' })
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: { gitlab_username: ['extra_forbidden'] },
+    })
+    expect(
+      getMockApplicationsOf(PUBLISHED).some((item) => item.candidateEmail === 'nora@example.com'),
+    ).toBe(false)
+  })
+
+  it('T-FE-27.04 HTML en el nombre da 422 html_not_allowed antes de mirar la vacante', async () => {
+    const response = await apply(applicationBody({ candidate_name: 'Nora <b>Díaz</b>' }), UNKNOWN_ID)
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'html_not_allowed',
+      fields: { candidate_name: ['html_not_allowed'] },
+    })
+  })
+
+  it('T-FE-27.04 el usuario de GitHub no se recorta: con espacios es string_pattern_mismatch', async () => {
+    const response = await apply(
+      applicationBody({ github_username: ' nora-dev ', repo_analysis_consent: true }),
+    )
+
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: { github_username: ['string_pattern_mismatch'] },
+    })
+  })
+
+  it('T-FE-27.04 un usuario de GitHub vacío cuenta como sin cuenta, igual que null', async () => {
+    const response = await apply(applicationBody({ github_username: '' }))
+
+    expect(response.status).toBe(201)
+  })
+
+  it('T-FE-27.04 la postulación guarda solo la cuenta de GitHub y el consentimiento', async () => {
+    const response = await apply(
+      applicationBody({ github_username: 'nora-dev', repo_analysis_consent: true }),
+    )
+    const created = (await response.json()) as Schemas['ApplicationCreated']
+    const detail = await fetch(`${API_URL}/v1/recruiter/applications/${created.application_id}`, {
+      headers: { Authorization: `Bearer ${MOCK_TOKEN}` },
+    })
+    const body = (await detail.json()) as Schemas['ApplicationDetail']
+
+    expect(body).toMatchObject({ github_username: 'nora-dev', repo_analysis_consent: true })
+    expect(Object.keys(body)).not.toContain('gitlab_username')
+  })
+
+  it('si solo falla la disponibilidad responde 503 code_host_unavailable', async () => {
+    const response = await apply(
+      applicationBody({
+        github_username: MOCK_CODE_HOST_USERNAMES.unavailable,
+        repo_analysis_consent: true,
+      }),
+    )
+
+    expect(response.status).toBe(503)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'code_host_unavailable',
+      fields: { github_username: ['unavailable'] },
+    })
+  })
+})
+
+describe('handlers MSW: seguimiento (T-FE-20.06)', () => {
+  it('sin cabecera, vacía o con un token desconocido responde siempre 404 application_not_found', async () => {
+    for (const token of [undefined, '', 'no-existe']) {
+      const response = await track(token)
+      expect(response.status).toBe(404)
+      expect((await errorOf(response)).code).toBe('application_not_found')
+    }
+  })
+
+  it('devuelve la etapa visible: interview, offer y un descarte se ven como in_review (H-05)', async () => {
+    for (const [stage, visible] of [
+      ['received', 'received'],
+      ['in_review', 'in_review'],
+      ['interview', 'in_review'],
+      ['offer', 'in_review'],
+      ['rejected', 'in_review'],
+    ] as const) {
+      const response = await track(seeded(stage).trackingToken)
+      const body = (await response.json()) as Schemas['ApplicationTracking']
+
+      expect(response.headers.get('Cache-Control')).toBe('no-store')
+      expect(body.stage, stage).toBe(visible)
+      expect(Object.keys(body).sort()).toEqual([
+        'applied_at',
+        'declared_skills',
+        'job_opening',
+        'stage',
+      ])
+    }
+  })
+})
+
+describe('handlers MSW: panel de postulaciones (T-FE-20.07, T-FE-20.08)', () => {
+  it('las rutas del reclutador exigen sesión', async () => {
+    const id = seeded('received').id
+    const base = `${API_URL}/v1/recruiter/applications/${id}`
+    const responses = await Promise.all([
+      fetch(`${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications`),
+      fetch(base),
+      fetch(`${base}/stage`, { method: 'POST' }),
+      fetch(`${base}/reject`, { method: 'POST' }),
+    ])
+
+    expect(responses.map((response) => response.status)).toEqual([401, 401, 401, 401])
+  })
+
+  it('el listado de una vacante inexistente da 404 y un ?stage= desconocido 422', async () => {
+    const headers = { Authorization: `Bearer ${MOCK_TOKEN}` }
+    const missing = await fetch(
+      `${API_URL}/v1/recruiter/job-openings/${UNKNOWN_ID}/applications`,
+      { headers },
+    )
+    const badStage = await fetch(
+      `${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications?stage=foo`,
+      { headers },
+    )
+
+    expect((await errorOf(missing)).code).toBe('job_opening_not_found')
+    expect(badStage.status).toBe(422)
+  })
+
+  it('el listado no incluye el email de nadie', async () => {
+    const response = await fetch(
+      `${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications`,
+      { headers: { Authorization: `Bearer ${MOCK_TOKEN}` } },
+    )
+    const page = (await response.json()) as Schemas['Page_ApplicationSummary_']
+
+    expect(page.items.length).toBeGreaterThan(0)
+    expect(JSON.stringify(page)).not.toContain('@')
+  })
+
+  it('el cambio de etapa rechaza una etapa que no está en StageChangeRequest', async () => {
+    const response = await recruiterPost(`${seeded('received').id}/stage`, { stage: 'rejected' })
+
+    expect(response.status).toBe(422)
+    expect((await errorOf(response)).code).toBe('validation_error')
+  })
+
+  it('un descarte con motivos repetidos da validation_error con duplicate_value (P-07)', async () => {
+    const response = await recruiterPost(`${seeded('received').id}/reject`, {
+      reasons: ['other', 'other'],
+      internal_note: null,
+    })
+
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: { reasons: ['duplicate_value'] },
+    })
+  })
+
+  it('T-FE-27.04 ni el listado ni el detalle llevan gitlab_username', async () => {
+    const headers = { Authorization: `Bearer ${MOCK_TOKEN}` }
+    const list = await fetch(`${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications`, {
+      headers,
+    })
+    const detail = await fetch(`${API_URL}/v1/recruiter/applications/${seeded('received').id}`, {
+      headers,
+    })
+
+    expect(JSON.stringify(await list.json())).not.toContain('gitlab')
+    expect(JSON.stringify(await detail.json())).not.toContain('gitlab')
+  })
+
+  it('T-FE-27.04 un id de postulación mal formado es un 404, no un 422', async () => {
+    const response = await fetch(`${API_URL}/v1/recruiter/applications/no-es-un-uuid`, {
+      headers: { Authorization: `Bearer ${MOCK_TOKEN}` },
+    })
+
+    expect(response.status).toBe(404)
+    expect((await errorOf(response)).code).toBe('application_not_found')
+  })
+
+  it('T-FE-27.04 un ?stage= desconocido lleva el motivo enum en fields.stage', async () => {
+    const response = await fetch(
+      `${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications?stage=foo`,
+      { headers: { Authorization: `Bearer ${MOCK_TOKEN}` } },
+    )
+
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: { stage: ['enum'] },
+    })
+  })
+
+  it('T-FE-27.04 HTML en la nota interna da html_not_allowed en internal_note', async () => {
+    const response = await recruiterPost(`${seeded('received').id}/reject`, {
+      reasons: ['other'],
+      internal_note: '<script>alert(1)</script>',
+    })
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'html_not_allowed',
+      fields: { internal_note: ['html_not_allowed'] },
+    })
+  })
+
+  it('T-FE-27.04 sin motivos da rejection_reason_required antes de buscar la postulación', async () => {
+    const response = await recruiterPost(`${UNKNOWN_ID}/reject`, { reasons: [] })
+
+    expect(response.status).toBe(422)
+    expect((await errorOf(response)).code).toBe('rejection_reason_required')
+  })
+
+  it('T-FE-27.04 un campo desconocido en /stage o /reject da extra_forbidden', async () => {
+    const id = seeded('received').id
+    const stage = await recruiterPost(`${id}/stage`, { stage: 'in_review', note: 'x' })
+    const reject = await recruiterPost(`${id}/reject`, { reasons: ['other'], extra: true })
+
+    expect((await errorOf(stage)).fields).toEqual({ note: ['extra_forbidden'] })
+    expect((await errorOf(reject)).fields).toEqual({ extra: ['extra_forbidden'] })
+    expect(getMockApplication(id)?.stage).toBe('received')
+  })
+
+  it('los cambios se ven en el detalle y en el listado', async () => {
+    const id = seeded('received').id
+    expect((await recruiterPost(`${id}/stage`, { stage: 'in_review' })).status).toBe(200)
+
+    const detail = await fetch(`${API_URL}/v1/recruiter/applications/${id}`, {
+      headers: { Authorization: `Bearer ${MOCK_TOKEN}` },
+    })
+    expect(((await detail.json()) as Schemas['ApplicationDetail']).stage).toBe('in_review')
+    expect(getMockApplication(id)?.stage).toBe('in_review')
+  })
+})
