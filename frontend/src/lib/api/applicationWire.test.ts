@@ -247,6 +247,7 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
         ],
         declaredOnlySkills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
       },
+      feedback: null,
     })
     expect(JSON.stringify(tracking)).not.toContain('laura-dev')
   })
@@ -298,6 +299,7 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       analysisStatus: 'completed',
       fitScore: null,
       coversAllRequiredSkills: null,
+      feedbackOverdue: false,
     })
   })
 
@@ -347,6 +349,8 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
         ],
         declaredOnlySkills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
       },
+      feedbackOverdue: false,
+      feedback: null,
     })
   })
 

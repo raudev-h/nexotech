@@ -40,22 +40,22 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 ## Fase 1 · Tipos y funciones puras (sin contrato)
 
-- [ ] **T-FE-108 · Tipos de dominio provisionales de F6**
+- [x] **T-FE-108 · Tipos de dominio provisionales de F6**
   - RF: RF-F6-02, RF-F6-04, RF-F6-05; plan §4.1.
   - Depende de: —.
   - Hecho cuando: `wire.ts` exporta `FeedbackSource`, `FeedbackFallbackReason`, `RecruiterFeedback`, `PublishedFeedback`, `SaveFeedbackRequest`, `PublishFeedbackRequest` y `GenerateFeedbackRequest`. `ApplicationSummary` y `ApplicationDetail` declaran `feedbackOverdue: boolean`, `ApplicationDetail` declara `feedback: RecruiterFeedback | null` y `ApplicationTracking` declara `feedback: PublishedFeedback | null`. `tsc -b` pasa, y un comentario indica que estos tipos se sustituyen en T-FE-139.
 
-- [ ] **T-FE-109 · `countFeedbackCharacters` y `validateFeedbackText`**
+- [x] **T-FE-109 · `countFeedbackCharacters` y `validateFeedbackText`**
   - RF: RF-F6-04.2 (CA-F6-04-02). D-FE-60.
   - Depende de: —.
   - Hecho cuando: un test `CA-F6-04-02` comprueba que `''`, `'   \n'`, 8 001 puntos de código y un texto con `\u0000` devuelven `empty`, `empty`, `tooLong` y `nullCharacter`. También comprueba que 8 000 caracteres con emojis (más de 8 000 unidades UTF-16) devuelven `null`, y que `<b>hola</b>` devuelve `null`, porque el HTML lo decide el servidor.
 
-- [ ] **T-FE-110 · `feedbackViewMode`**
+- [x] **T-FE-110 · `feedbackViewMode`**
   - RF: RF-F6-02.10, RF-F6-04.6, RF-F6-04.12.
   - Depende de: T-FE-108.
   - Hecho cuando: un test comprueba los tres casos. Con `publishedAt` devuelve `published`, aunque `text` sea nulo. Sin `publishedAt` y con `text` nulo devuelve `generationFailed`. Sin `publishedAt` y con texto devuelve `draft`.
 
-- [ ] **T-FE-111 · `feedbackNoticeKeys`**
+- [x] **T-FE-111 · `feedbackNoticeKeys`**
   - RF: RF-F6-02.17, RF-F6-02.18, RF-F6-03.5, RF-F6-04.12 (CA-F6-02-12, 13, 14, CA-F6-03-04). D-FE-65.
   - Depende de: T-FE-105, T-FE-108.
   - Hecho cuando: un test comprueba lo siguiente:
@@ -64,7 +64,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - las tres marcas juntas salen en el orden fijo (origen, sin F1, ruta acortada);
     - con `publishedAt` la lista siempre está vacía.
 
-- [ ] **T-FE-112 · `splitTextIntoLinkSegments`**
+- [x] **T-FE-112 · `splitTextIntoLinkSegments`**
   - RF: RF-F6-04.9 (CA-F6-04-09). D-FE-63.
   - Depende de: —.
   - Hecho cuando: un test `CA-F6-04-09` comprueba lo siguiente:

@@ -311,11 +311,59 @@ export interface ApplicationTracking {
   analysisError: AnalysisError | null
   ownershipChallengeCode: string | null
   verifiedProfile: VerifiedProfileCandidate
+  /** F6 · `null` hasta que el reclutador publica (RF-F6-04.3). */
+  feedback: PublishedFeedback | null
 }
 
 export interface OwnershipVerificationResponse extends ApplicationTracking {
   /** `null` si no se llamó a GitHub (spec 003 §11.4). */
   ownershipCheck: OwnershipCheck | null
+}
+
+// ---------------------------------------------------------------------------
+// 005 · Retroalimentación al candidato descartado (F6)
+//
+// PROVISIONALES (T-FE-108, plan 005 §4.1): escritos a mano porque el backend de
+// la 005 aún no publica su contrato. Se sustituyen por tipos derivados de
+// `types.gen.ts` en T-FE-139/T-FE-140. Ningún tipo de F6 lleva la nota interna
+// (RF-F6-02.8): sigue solo en `ApplicationDetail.rejectionInternalNote`.
+// ---------------------------------------------------------------------------
+
+export type FeedbackSource = 'llm' | 'template'
+export type FeedbackFallbackReason =
+  | 'no_llm_configured'
+  | 'llm_error'
+  | 'llm_timeout'
+  | 'output_rejected'
+
+/** Bloque `feedback` del detalle del reclutador. `text = null` es el fallo total. */
+export interface RecruiterFeedback {
+  text: string | null
+  source: FeedbackSource | null
+  fallbackReason: FeedbackFallbackReason | null
+  generatedWithoutAnalysis: boolean
+  learningPathShortened: boolean
+  generatedAt: string | null
+  edited: boolean
+  publishedAt: string | null
+}
+
+/** Lo único que ve el candidato (RF-F6-04.10). */
+export interface PublishedFeedback {
+  text: string
+  publishedAt: string
+}
+
+export interface SaveFeedbackRequest {
+  text: string
+}
+
+export interface PublishFeedbackRequest {
+  text: string
+}
+
+export interface GenerateFeedbackRequest {
+  discardEdits: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -364,6 +412,8 @@ export interface ApplicationSummary {
   analysisStatus: AnalysisStatus
   fitScore: number | null
   coversAllRequiredSkills: boolean | null
+  /** F6 · lo calcula el servidor con su reloj; el cliente no repite la regla (D-FE-64). */
+  feedbackOverdue: boolean
 }
 
 export interface ApplicationDetail extends ApplicationSummary {
@@ -379,6 +429,8 @@ export interface ApplicationDetail extends ApplicationSummary {
   analysisFinishedAt: string | null
   verifiedProfile: VerifiedProfileRecruiter
   fit: ApplicationFit | null
+  /** F6 · `null` si la postulación no está `rejected`. */
+  feedback: RecruiterFeedback | null
 }
 
 export interface ApplicationPage {
@@ -519,6 +571,8 @@ function fromWireTrackingBase(
     analysisError: tracking.analysis_error ?? null,
     ownershipChallengeCode: tracking.ownership_challenge_code ?? null,
     verifiedProfile: fromWireVerifiedProfileCandidate(tracking.verified_profile),
+    // F6 · sin contrato aún: el mapeo real llega en T-FE-114.
+    feedback: null,
   }
 }
 
@@ -547,6 +601,8 @@ export function fromWireApplicationSummary(
     analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
     fitScore: summary.fit_score ?? null,
     coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
+    // F6 · sin contrato aún: el mapeo real llega en T-FE-114.
+    feedbackOverdue: false,
   }
 }
 
@@ -600,6 +656,9 @@ export function fromWireApplicationDetail(
     fitScore: detail.fit_score ?? null,
     coversAllRequiredSkills: detail.covers_all_required_skills ?? null,
     fit: fromWireFit(detail.fit),
+    // F6 · sin contrato aún: el mapeo real llega en T-FE-114.
+    feedbackOverdue: false,
+    feedback: null,
   }
 }
 
