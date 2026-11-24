@@ -199,6 +199,24 @@ class ApplicationHasNoAccountsException(AppException):
     message = "The application has no GitHub account to verify"
 
 
+class ApplicationNotRejectedException(AppException):
+    status_code = 409
+    code = "application_not_rejected"
+    message = "The application is not rejected"
+
+
+class FeedbackAlreadyPublishedException(AppException):
+    status_code = 409
+    code = "feedback_already_published"
+    message = "The feedback is already published and cannot change"
+
+
+class FeedbackHasEditsException(AppException):
+    status_code = 409
+    code = "feedback_has_edits"
+    message = "The draft has edits; confirm to discard them"
+
+
 class MethodNotAllowedException(AppException):
     status_code = 405
     code = "method_not_allowed"
