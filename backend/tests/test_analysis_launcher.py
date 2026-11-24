@@ -591,6 +591,9 @@ async def test_real_wiring_runs_run_analysis_with_a_real_reader_and_logs_no_priv
 ):
     # spec 003 §6.2, §14; plan P-06: default run (run_analysis), real
     # HttpGitHubReader on MockTransport, real claim and save
+    # The reader refuses to call GitHub without a token; never depend on the
+    # developer's .env (CI has none).
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test-secret-token")
     (application_id,) = await _make_applications(committed_session_factory, 1)
     requested: list[str] = []
 
