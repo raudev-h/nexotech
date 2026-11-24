@@ -134,7 +134,9 @@ _github_username_adapter = TypeAdapter(GitHubUsername)
 
 # Synthetic candidates (spec 003 §13.2; RNF-BE-31): invented names, reserved
 # example domains, distinct declared skills. Nothing of third parties.
-DEMO_ACCOUNT_CANDIDATE = ("Demo Cuenta", "demo.cuenta@example.com")
+# The account candidate declares Docker: the demo repos have no proof of it,
+# so it shows in declared_only_skills (spec 003 CA-F1-02-11).
+DEMO_ACCOUNT_CANDIDATE = ("Demo Cuenta", "demo.cuenta@example.com", ("docker",))
 DEMO_DECLARED_CANDIDATES = (
     ("Demo Alba", "demo.alba@example.com", ("python", "fastapi", "postgresql")),
     ("Demo Bruno", "demo.bruno@example.org", ("javascript", "react", "docker")),
@@ -178,7 +180,9 @@ async def seed_demo_applications(
         )
 
     slugs = {
-        slug for *_, skill_slugs in DEMO_DECLARED_CANDIDATES for slug in skill_slugs
+        slug
+        for *_, skill_slugs in (*DEMO_DECLARED_CANDIDATES, DEMO_ACCOUNT_CANDIDATE)
+        for slug in skill_slugs
     }
     skills = await skills_repository.get_by_slugs(session, slugs)
     candidates: list[tuple[str, str, str | None, tuple[str, ...]]] = [
@@ -186,8 +190,8 @@ async def seed_demo_applications(
         for name, email, skill_slugs in DEMO_DECLARED_CANDIDATES
     ]
     if username:
-        name, email = DEMO_ACCOUNT_CANDIDATE
-        candidates.append((name, email, username, ()))
+        name, email, skill_slugs = DEMO_ACCOUNT_CANDIDATE
+        candidates.append((name, email, username, skill_slugs))
 
     present = await applications_repository.existing_emails(
         session, job_opening_id, [email for _, email, _, _ in candidates]

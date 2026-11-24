@@ -75,6 +75,17 @@ async def test_seed_creates_the_demo_account_application_in_pending_with_consent
     assert application.stage == ApplicationStage.RECEIVED
 
 
+async def test_seed_account_candidate_declares_docker(
+    db_session, demo_opening, skills, capsys
+):
+    # spec 003 CA-F1-02-11: the demo candidate declares Docker
+    await seed_demo_applications(db_session, env())
+    (application,) = [a for a in await applications(db_session) if a.github_username]
+    assert await declared(db_session, application) == {
+        (skills["docker"], EvidenceSource.DECLARED)
+    }
+
+
 async def test_seed_creates_three_synthetic_candidates_with_only_declared_skills(
     db_session, demo_opening, capsys
 ):
@@ -243,7 +254,7 @@ async def test_seed_is_idempotent_and_prints_no_link_the_second_time(
     count = await db_session.scalar(select(func.count()).select_from(Application))
     assert count == 4
     evidence = await db_session.scalar(select(func.count()).select_from(SkillEvidence))
-    assert evidence == 9
+    assert evidence == 10  # 3 x 3 declared + docker of the account candidate
 
 
 async def test_seed_second_run_warns_that_the_links_cannot_be_recovered(
