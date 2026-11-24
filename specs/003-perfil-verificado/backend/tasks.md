@@ -153,7 +153,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-03.03.
   - Hecho cuando: `_call_with_retry` reintenta una vez `transient` y después `failed` / `network_error`; `repository` salta el repo o el archivo y lo cuenta; `rate_limited` → `rate_limited`; `token_rejected` y `unexpected` al listar → `unexpected_error`; fallo de fijados → sigue con recientes y WARNING; ningún `failed` guarda evidencias detectadas; tabla de casos con el doble.
 
-- [ ] **T-BE-03.05 · Reserva y plazo**
+- [x] **T-BE-03.05 · Reserva y plazo**
   - RF: CA-F1-01-08, CA-F1-01-09; spec §6.5, §10.
   - Depende de: T-BE-03.04, T-BE-00.04.
   - Hecho cuando: `remaining` por debajo de `GITHUB_RATE_LIMIT_RESERVE` antes de empezar → `rate_limited` sin otras llamadas; si baja durante el análisis, se detiene igual; con reserva 0 no se comprueba; `asyncio.timeout(60)` (parámetro de prueba pequeño, doble lento) → `network_error`.

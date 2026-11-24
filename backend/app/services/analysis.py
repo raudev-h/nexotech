@@ -1,6 +1,7 @@
 """Running and saving a repository analysis (spec 003 §6.1, §6.2, §6.3, §7,
 §10, §14, plan P-04, P-06, P-08)."""
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
@@ -50,6 +51,7 @@ async def run_analysis(
     started_at: datetime,
     reader: GitHubReader,
     session_factory: async_sessionmaker[AsyncSession],
+    timeout_seconds: float = 60,
 ) -> None:
     """Analyse the candidate's public repositories and save the outcome.
 
@@ -57,7 +59,14 @@ async def run_analysis(
     the catalog (before talking to GitHub) and one to save. No session is open
     while waiting for the reader (spec 003 §6.2). Logs never carry candidate
     data (§14).
+
+    ``timeout_seconds`` covers the whole GitHub read (not each request) and not
+    the save; on expiry the analysis ends ``failed``/``network_error``. The
+    settings are read once, before any GitHub call (spec 003 §6.5, §10).
     """
+    reserve = analysis_settings.get_github_rate_limit_reserve()
+    max_repositories = analysis_settings.get_analysis_max_repositories()
+    language_min_share = analysis_settings.get_evidence_language_min_share()
     async with session_factory() as session:
         target = await applications_repository.get_analysis_target(
             session, application_id
@@ -76,28 +85,44 @@ async def run_analysis(
             for skill in await skills_repository.list_ordered(session)
         ]
 
-    run_state = _RunState()
+    run_state = _RunState(reserve=reserve)
     try:
-        selected = await _select_repositories(reader, username, run_state)
-        if not selected:
-            outcome = AnalysisOutcome(
-                AnalysisStatus.FAILED, AnalysisError.NO_PUBLIC_REPOS
+        async with asyncio.timeout(timeout_seconds) as deadline:
+            selected = await _select_repositories(
+                reader, username, run_state, max_repositories
             )
-        else:
-            contents = []
-            for item in selected:
-                content = await _read_repository(reader, item, run_state)
-                if content is not None:
-                    contents.append(content)
-            # Every selected repository may have been skipped: still completed
-            # (``no_public_repos`` is decided by the selection, spec 003 §6.3).
-            evidence = detect_skills(
-                contents, catalog, analysis_settings.get_evidence_language_min_share()
-            )
-            outcome = AnalysisOutcome(AnalysisStatus.COMPLETED, evidence=evidence)
+            if not selected:
+                outcome = AnalysisOutcome(
+                    AnalysisStatus.FAILED, AnalysisError.NO_PUBLIC_REPOS
+                )
+            else:
+                contents = []
+                for item in selected:
+                    content = await _read_repository(reader, item, run_state)
+                    if content is not None:
+                        contents.append(content)
+                # Every selected repository may have been skipped: still
+                # completed (``no_public_repos`` is decided by the selection,
+                # spec 003 §6.3).
+                evidence = detect_skills(contents, catalog, language_min_share)
+                outcome = AnalysisOutcome(AnalysisStatus.COMPLETED, evidence=evidence)
     except _AnalysisCut as cut:
+        if cut.error == AnalysisError.RATE_LIMITED:
+            logger.warning(
+                "analysis stopped: rate limit reserve reached "
+                "(application=%s, remaining=%d, reserve=%d)",
+                application_id,
+                cut.remaining,
+                reserve,
+            )
         # A failed outcome stores no detected evidence.
         outcome = AnalysisOutcome(AnalysisStatus.FAILED, cut.error)
+    except TimeoutError:
+        # Anything else raising TimeoutError is not our deadline: propagate.
+        if not deadline.expired():
+            raise
+        logger.warning("analysis deadline exceeded (application=%s)", application_id)
+        outcome = AnalysisOutcome(AnalysisStatus.FAILED, AnalysisError.NETWORK_ERROR)
     await save_analysis_result(
         session_factory, application_id, started_at, outcome, datetime.now(UTC)
     )
@@ -107,16 +132,18 @@ class _AnalysisCut(Exception):
     """Internal: the account cannot go on; the analysis ends ``failed`` with
     ``error``. Never leaves ``run_analysis``."""
 
-    def __init__(self, error: AnalysisError):
+    def __init__(self, error: AnalysisError, remaining: int = 0):
         super().__init__(error.value)
         self.error = error
+        self.remaining = remaining
 
 
 @dataclass
 class _RunState:
-    """Per-run state passed down to the GitHub calls. T-BE-03.05 adds the
-    deadline and the reserve check, T-BE-03.06 reports the counters."""
+    """Per-run state passed down to the GitHub calls. T-BE-03.06 reports the
+    counters."""
 
+    reserve: int = 0
     requests: int = 0
     skipped_repositories: int = 0
     skipped_files: int = 0
@@ -135,40 +162,72 @@ def _cut_for(error: GitHubReadError) -> _AnalysisCut:
 
 
 async def _call_with_retry[T](
-    call: Callable[[], Awaitable[T]], run_state: _RunState
+    call: Callable[[], Awaitable[T]],
+    run_state: _RunState,
+    reader: GitHubReader | None = None,
 ) -> T:
     """Single entry point of every GitHub request: a ``transient`` failure is
     retried once. Any ``GitHubReadError`` that remains is raised for the caller
-    to skip or to cut the account (T-BE-03.05 adds the deadline here)."""
+    to skip or to cut the account.
+
+    With ``reader`` (a REST call) the reserve is checked after each response:
+    on success, on a ``repository`` failure and on every ``transient`` one,
+    also the last (spec 003 §6.5)."""
     attempts = 0
     while True:
         attempts += 1
         run_state.requests += 1
         try:
-            return await call()
+            result = await call()
         except GitHubReadError as error:
-            if error.kind != GitHubReadErrorKind.TRANSIENT or attempts > 1:
+            retry = error.kind == GitHubReadErrorKind.TRANSIENT and attempts == 1
+            if reader is not None and error.kind in (
+                GitHubReadErrorKind.TRANSIENT,
+                GitHubReadErrorKind.REPOSITORY,
+            ):
+                _check_reserve(reader, run_state)
+            if not retry:
                 raise
+        else:
+            if reader is not None:
+                _check_reserve(reader, run_state)
+            return result
+
+
+def _below_reserve(remaining: int | None, reserve: int) -> bool:
+    """``remaining`` is below the reserve (spec 003 §6.5). Reserve 0 disables
+    the check; no header (``None``) never stops."""
+    return reserve > 0 and remaining is not None and remaining < reserve
+
+
+def _check_reserve(reader: GitHubReader, run_state: _RunState) -> None:
+    """Stop if the last REST response left fewer requests than the reserve."""
+    remaining = reader.last_rate_limit_remaining
+    if _below_reserve(remaining, run_state.reserve):
+        raise _AnalysisCut(AnalysisError.RATE_LIMITED, remaining or 0)
 
 
 async def _call_for_account[T](
-    call: Callable[[], Awaitable[T]], run_state: _RunState
+    call: Callable[[], Awaitable[T]],
+    run_state: _RunState,
+    reader: GitHubReader | None = None,
 ) -> T:
     """A request that is not about a single repository: any failure cuts the
-    account."""
+    account. ``reader`` makes it a REST call with the reserve check."""
     try:
-        return await _call_with_retry(call, run_state)
+        return await _call_with_retry(call, run_state, reader)
     except GitHubReadError as error:
         raise _cut_for(error) from None
 
 
 async def _call_for_repository[T](
-    call: Callable[[], Awaitable[T]], run_state: _RunState
+    reader: GitHubReader, call: Callable[[], Awaitable[T]], run_state: _RunState
 ) -> T | None:
     """A request about one repository (or file): ``repository`` returns
-    ``None`` (the caller skips it), any other class cuts the account."""
+    ``None`` (the caller skips it), any other class cuts the account. The
+    reserve is checked after the call, also when it was skipped."""
     try:
-        return await _call_with_retry(call, run_state)
+        return await _call_with_retry(call, run_state, reader)
     except GitHubReadError as error:
         if error.kind == GitHubReadErrorKind.REPOSITORY:
             return None
@@ -176,13 +235,15 @@ async def _call_for_repository[T](
 
 
 async def _select_repositories(
-    reader: GitHubReader, username: str, run_state: _RunState
+    reader: GitHubReader, username: str, run_state: _RunState, max_repositories: int
 ) -> list[RepositoryInfo]:
     """Repositories to analyse (spec 003 §7.1). An empty listing skips the
     pinned request: there is nothing to select."""
-    await _call_for_account(reader.rate_limit_remaining, run_state)
+    remaining = await _call_for_account(reader.rate_limit_remaining, run_state)
+    if _below_reserve(remaining, run_state.reserve):
+        raise _AnalysisCut(AnalysisError.RATE_LIMITED, remaining)
     listed = await _call_for_account(
-        lambda: reader.list_repositories(username), run_state
+        lambda: reader.list_repositories(username), run_state, reader
     )
     if not listed:
         return []
@@ -198,9 +259,7 @@ async def _select_repositories(
             error.status_code,
         )
         pinned = []
-    return select_repositories(
-        listed, pinned, username, analysis_settings.get_analysis_max_repositories()
-    )
+    return select_repositories(listed, pinned, username, max_repositories)
 
 
 async def _read_repository(
@@ -210,13 +269,13 @@ async def _read_repository(
     full_name = repository.full_name
     branch = repository.default_branch
     languages = await _call_for_repository(
-        lambda: reader.get_languages(full_name), run_state
+        reader, lambda: reader.get_languages(full_name), run_state
     )
     if languages is None:
         run_state.skipped_repositories += 1
         return None
     tree = await _call_for_repository(
-        lambda: reader.get_tree(full_name, branch), run_state
+        reader, lambda: reader.get_tree(full_name, branch), run_state
     )
     if tree is None:
         run_state.skipped_repositories += 1
@@ -224,7 +283,9 @@ async def _read_repository(
     files: dict[str, str] = {}
     for path in select_files_to_read(tree):
         text = await _call_for_repository(
-            lambda path=path: reader.get_file(full_name, branch, path), run_state
+            reader,
+            lambda path=path: reader.get_file(full_name, branch, path),
+            run_state,
         )
         # ``None`` is a skipped file: a ``repository`` failure or, by the port
         # contract, a file that cannot be decoded.
