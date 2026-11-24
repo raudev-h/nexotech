@@ -424,7 +424,7 @@ export function importMockDatabase(snapshot: unknown): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// 002 · Postulaciones (contrato simulado, D-FE-33)
+// 002 · Postulaciones (alineadas con el backend real, T-FE-27.04)
 // ---------------------------------------------------------------------------
 
 export const MOCK_DRAFT_JOB_OPENING_ID = '10000000-0000-4000-8000-000000000001'
@@ -432,7 +432,7 @@ export const MOCK_PUBLISHED_JOB_OPENING_ID = '10000000-0000-4000-8000-0000000000
 export const MOCK_CLOSED_JOB_OPENING_ID = '10000000-0000-4000-8000-000000000003'
 
 /**
- * Usuarios de GitHub o GitLab con los que el mock simula cada resultado de la
+ * Usuarios de GitHub con los que el mock simula cada resultado de la
  * comprobación externa. Cualquier otro usuario existe y es personal.
  */
 export const MOCK_CODE_HOST_USERNAMES = {
@@ -453,7 +453,6 @@ export interface MockApplication {
   candidateName: string
   candidateEmail: string
   githubUsername: string | null
-  gitlabUsername: string | null
   repoAnalysisConsent: boolean
   preferredLanguage: PreferredLanguage
   stage: ApplicationStage
@@ -536,7 +535,6 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     candidateName: 'Laura Pérez',
     candidateEmail: 'laura@example.com',
     githubUsername: 'laura-dev',
-    gitlabUsername: null,
     repoAnalysisConsent: true,
     preferredLanguage: 'es',
     stage: 'received',
@@ -569,8 +567,7 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     jobOpeningId: MOCK_PUBLISHED_JOB_OPENING_ID,
     candidateName: 'Marco Ruiz',
     candidateEmail: 'marco@example.com',
-    githubUsername: null,
-    gitlabUsername: 'marco.gl',
+    githubUsername: 'marco-dev',
     repoAnalysisConsent: true,
     preferredLanguage: 'en',
     stage: 'in_review',
@@ -592,7 +589,6 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     candidateName: 'Sofía Gómez',
     candidateEmail: 'sofia@example.com',
     githubUsername: 'sofia-g',
-    gitlabUsername: null,
     repoAnalysisConsent: true,
     preferredLanguage: 'es',
     stage: 'interview',
@@ -626,7 +622,6 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     candidateName: 'Iván Torres',
     candidateEmail: 'ivan@example.com',
     githubUsername: null,
-    gitlabUsername: null,
     repoAnalysisConsent: false,
     preferredLanguage: 'es',
     stage: 'rejected',
@@ -652,7 +647,6 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     candidateName: 'Elena Martín',
     candidateEmail: 'elena@example.com',
     githubUsername: 'elena-m',
-    gitlabUsername: 'elena.m',
     repoAnalysisConsent: true,
     preferredLanguage: 'en',
     stage: 'offer',

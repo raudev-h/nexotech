@@ -62,7 +62,6 @@ function serveMany(total = 25) {
     created_at: new Date(Date.UTC(2026, 10, 30 - index)).toISOString(),
     stage: index % 5 === 0 ? 'interview' : 'received',
     github_username: null,
-    gitlab_username: null,
     analysis_status: 'pending',
   }))
   server.use(
@@ -102,9 +101,8 @@ describe('listado de postulaciones (T-FE-24.02, CA-B-09-01)', () => {
       expect(within(name).getByRole('link')).toHaveAttribute('href', `/panel/applications/${application.id}`)
       expect(row).toHaveTextContent(formatDate('es', application.createdAt))
       expect(row).toHaveTextContent(label(STAGE_LABEL_KEYS[application.stage]))
-      for (const username of [application.githubUsername, application.gitlabUsername]) {
-        if (username) expect(row).toHaveTextContent(username)
-      }
+      if (application.githubUsername) expect(row).toHaveTextContent(application.githubUsername)
+      expect(row.textContent?.toLowerCase()).not.toContain('gitlab')
     })
   })
 

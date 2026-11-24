@@ -15,7 +15,6 @@ export interface ApplicationFormInput {
   candidateName: string
   candidateEmail: string
   githubUsername: string
-  gitlabUsername: string
   declaredSkillIds: string[]
   repoAnalysisConsent: boolean
 }
@@ -41,8 +40,8 @@ export type ApplicationValidationErrors = Partial<
 >
 
 /** Un usuario vacío o con solo espacios cuenta como no indicado, igual que en la API. */
-export function hasCodeHostAccount(input: Pick<ApplicationFormInput, 'githubUsername' | 'gitlabUsername'>): boolean {
-  return input.githubUsername.trim() !== '' || input.gitlabUsername.trim() !== ''
+export function hasCodeHostAccount(input: Pick<ApplicationFormInput, 'githubUsername'>): boolean {
+  return input.githubUsername.trim() !== ''
 }
 
 export function validateApplicationForm(input: ApplicationFormInput): ApplicationValidationErrors {

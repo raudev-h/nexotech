@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { components as MockComponents } from '../../lib/api/applications.mock.gen'
+import type { components } from '../../lib/api/applications.mock.gen'
 import { API_URL } from '../../lib/api'
 import {
   addMockApplication,
@@ -14,12 +14,14 @@ import {
 } from './state'
 
 /**
- * Handlers MSW de 002 sobre el contrato simulado (D-FE-33). Las respuestas se
- * tipan con `applications.mock.gen.ts`, así que un cambio del contrato rompe
- * el build de estos tests.
+ * Handlers MSW de 002 alineados con el backend real (T-FE-27.04). Las
+ * respuestas se tipan con `applications.mock.gen.ts` (real de 002 + 003, hasta la
+ * Fase 6 de la 003), así que un cambio del contrato rompe
+ * el build de estos tests. El orden de comprobaciones y los motivos de
+ * `fields` siguen `backend/app/services/applications.py` y sus tests.
  */
 
-type Schemas = MockComponents['schemas']
+type Schemas = components['schemas']
 type ErrorResponse = Schemas['ErrorResponse']
 
 const PUBLISHED = MOCK_PUBLISHED_JOB_OPENING_ID
@@ -33,7 +35,6 @@ function applicationBody(
     candidate_name: 'Nora Díaz',
     candidate_email: 'nora@example.com',
     github_username: null,
-    gitlab_username: null,
     declared_skill_ids: [PYTHON_ID],
     preferred_language: 'es',
     repo_analysis_consent: false,
@@ -199,27 +200,29 @@ describe('handlers MSW: crear postulación (T-FE-20.05)', () => {
     const tooMany = await apply(
       applicationBody({ declared_skill_ids: Array.from({ length: 16 }, () => PYTHON_ID) }),
     )
-    expect((await errorOf(tooMany)).fields?.declared_skill_ids).toEqual([
+    // Como el backend: con más de 15 no se consulta el catálogo, pero las
+    // repetidas sí se cuentan (T-FE-27.04).
+    const tooManyBody = await errorOf(tooMany)
+    expect(tooManyBody.fields?.declared_skill_ids).toEqual([
       'too_many_declared_skills',
+      'duplicate_skill',
     ])
+    expect(tooManyBody.fields?.unknown_skill_ids).toBeUndefined()
   })
 
-  it('las cuentas inválidas dan invalid_code_host_accounts con todos los motivos a la vez', async () => {
+  it('una cuenta inválida da invalid_code_host_accounts con su motivo en github_username', async () => {
     const response = await apply(
       applicationBody({
         github_username: MOCK_CODE_HOST_USERNAMES.organization,
-        gitlab_username: MOCK_CODE_HOST_USERNAMES.unavailable,
         repo_analysis_consent: true,
       }),
     )
 
     expect(response.status).toBe(422)
-    expect(await errorOf(response)).toMatchObject({
+    expect(await errorOf(response)).toEqual({
       code: 'invalid_code_host_accounts',
-      fields: {
-        github_username: ['account_is_organization'],
-        gitlab_username: ['unavailable'],
-      },
+      message: expect.any(String),
+      fields: { github_username: ['account_is_organization'] },
     })
 
     const notFound = await apply(
@@ -229,6 +232,60 @@ describe('handlers MSW: crear postulación (T-FE-20.05)', () => {
       }),
     )
     expect((await errorOf(notFound)).fields).toEqual({ github_username: ['user_not_found'] })
+  })
+
+  it('T-FE-27.04 gitlab_username es un campo desconocido: 422 validation_error con extra_forbidden', async () => {
+    const response = await apply({ ...applicationBody(), gitlab_username: 'nora.gl' })
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: { gitlab_username: ['extra_forbidden'] },
+    })
+    expect(
+      getMockApplicationsOf(PUBLISHED).some((item) => item.candidateEmail === 'nora@example.com'),
+    ).toBe(false)
+  })
+
+  it('T-FE-27.04 HTML en el nombre da 422 html_not_allowed antes de mirar la vacante', async () => {
+    const response = await apply(applicationBody({ candidate_name: 'Nora <b>Díaz</b>' }), UNKNOWN_ID)
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'html_not_allowed',
+      fields: { candidate_name: ['html_not_allowed'] },
+    })
+  })
+
+  it('T-FE-27.04 el usuario de GitHub no se recorta: con espacios es string_pattern_mismatch', async () => {
+    const response = await apply(
+      applicationBody({ github_username: ' nora-dev ', repo_analysis_consent: true }),
+    )
+
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: { github_username: ['string_pattern_mismatch'] },
+    })
+  })
+
+  it('T-FE-27.04 un usuario de GitHub vacío cuenta como sin cuenta, igual que null', async () => {
+    const response = await apply(applicationBody({ github_username: '' }))
+
+    expect(response.status).toBe(201)
+  })
+
+  it('T-FE-27.04 la postulación guarda solo la cuenta de GitHub y el consentimiento', async () => {
+    const response = await apply(
+      applicationBody({ github_username: 'nora-dev', repo_analysis_consent: true }),
+    )
+    const created = (await response.json()) as Schemas['ApplicationCreated']
+    const detail = await fetch(`${API_URL}/v1/recruiter/applications/${created.application_id}`, {
+      headers: { Authorization: `Bearer ${MOCK_TOKEN}` },
+    })
+    const body = (await detail.json()) as Schemas['ApplicationDetail']
+
+    expect(body).toMatchObject({ github_username: 'nora-dev', repo_analysis_consent: true })
+    expect(Object.keys(body)).not.toContain('gitlab_username')
   })
 
   it('si solo falla la disponibilidad responde 503 code_host_unavailable', async () => {
@@ -334,7 +391,6 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
       candidateName: 'Host Down',
       candidateEmail: 'host-down@example.com',
       githubUsername: MOCK_CODE_HOST_USERNAMES.unavailable,
-      gitlabUsername: null,
       repoAnalysisConsent: true,
       preferredLanguage: 'es',
       stage: 'received',
@@ -476,6 +532,70 @@ describe('handlers MSW: panel de postulaciones (T-FE-20.07, T-FE-20.08)', () => 
       code: 'validation_error',
       fields: { reasons: ['duplicate_value'] },
     })
+  })
+
+  it('T-FE-27.04 ni el listado ni el detalle llevan gitlab_username', async () => {
+    const headers = { Authorization: `Bearer ${MOCK_TOKEN}` }
+    const list = await fetch(`${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications`, {
+      headers,
+    })
+    const detail = await fetch(`${API_URL}/v1/recruiter/applications/${seeded('received').id}`, {
+      headers,
+    })
+
+    expect(JSON.stringify(await list.json())).not.toContain('gitlab')
+    expect(JSON.stringify(await detail.json())).not.toContain('gitlab')
+  })
+
+  it('T-FE-27.04 un id de postulación mal formado es un 404, no un 422', async () => {
+    const response = await fetch(`${API_URL}/v1/recruiter/applications/no-es-un-uuid`, {
+      headers: { Authorization: `Bearer ${MOCK_TOKEN}` },
+    })
+
+    expect(response.status).toBe(404)
+    expect((await errorOf(response)).code).toBe('application_not_found')
+  })
+
+  it('T-FE-27.04 un ?stage= desconocido lleva el motivo enum en fields.stage', async () => {
+    const response = await fetch(
+      `${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications?stage=foo`,
+      { headers: { Authorization: `Bearer ${MOCK_TOKEN}` } },
+    )
+
+    expect(await errorOf(response)).toMatchObject({
+      code: 'validation_error',
+      fields: { stage: ['enum'] },
+    })
+  })
+
+  it('T-FE-27.04 HTML en la nota interna da html_not_allowed en internal_note', async () => {
+    const response = await recruiterPost(`${seeded('received').id}/reject`, {
+      reasons: ['other'],
+      internal_note: '<script>alert(1)</script>',
+    })
+
+    expect(response.status).toBe(422)
+    expect(await errorOf(response)).toMatchObject({
+      code: 'html_not_allowed',
+      fields: { internal_note: ['html_not_allowed'] },
+    })
+  })
+
+  it('T-FE-27.04 sin motivos da rejection_reason_required antes de buscar la postulación', async () => {
+    const response = await recruiterPost(`${UNKNOWN_ID}/reject`, { reasons: [] })
+
+    expect(response.status).toBe(422)
+    expect((await errorOf(response)).code).toBe('rejection_reason_required')
+  })
+
+  it('T-FE-27.04 un campo desconocido en /stage o /reject da extra_forbidden', async () => {
+    const id = seeded('received').id
+    const stage = await recruiterPost(`${id}/stage`, { stage: 'in_review', note: 'x' })
+    const reject = await recruiterPost(`${id}/reject`, { reasons: ['other'], extra: true })
+
+    expect((await errorOf(stage)).fields).toEqual({ note: ['extra_forbidden'] })
+    expect((await errorOf(reject)).fields).toEqual({ extra: ['extra_forbidden'] })
+    expect(getMockApplication(id)?.stage).toBe('received')
   })
 
   it('los cambios se ven en el detalle y en el listado', async () => {

@@ -146,7 +146,6 @@ describe('resultados parciales por cuenta (T-FE-46, CA-F1-06-03, CA-F1-06-05)', 
       id: '20000000-0000-4000-8000-0000000000f1',
       trackingToken: 'all-verified-token',
       githubUsername: 'verified-dev',
-      gitlabUsername: null,
       analysisStatus: 'completed',
       verifiedProfile: {
         accounts: [

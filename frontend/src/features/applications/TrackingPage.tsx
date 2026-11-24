@@ -72,9 +72,21 @@ function useLocationHash(): string {
   return hash
 }
 
-function SummaryField({ term, children }: { term: string; children: ReactNode }) {
+/**
+ * Un par término/valor del resumen. Va directamente dentro del `dl`: un `div`
+ * más en medio rompe la lista para los lectores de pantalla (T-FE-26.04).
+ */
+function SummaryField({
+  term,
+  children,
+  className = '',
+}: {
+  term: string
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className={`flex flex-col gap-1 ${className}`.trim()}>
       <dt className="text-sm font-medium text-fg-muted">{term}</dt>
       <dd className="text-lg text-fg">{children}</dd>
     </div>
@@ -250,32 +262,28 @@ export function TrackingPage() {
           <SummaryField term={t('tracking.appliedAt')}>
             <time dateTime={tracking.appliedAt}>{formatDate(tracking.appliedAt)}</time>
           </SummaryField>
-          <div className="sm:col-span-2">
-            <SummaryField term={t('tracking.stage')}>
-              <span className="font-semibold">{t(`tracking.stages.${tracking.stage}`)}</span>
-              <span className="mt-1 block text-base text-fg-soft">
-                {t(`tracking.stageDescriptions.${tracking.stage}`)}
-              </span>
-            </SummaryField>
-          </div>
-          <div className="sm:col-span-2">
-            <SummaryField term={t('tracking.declaredSkills')}>
-              {tracking.declaredSkills.length > 0 ? (
-                <ul className="flex flex-wrap gap-2">
-                  {tracking.declaredSkills.map((skill) => (
-                    <li
-                      key={skill.slug}
-                      className="rounded-full border border-line-strong px-3 py-1 text-sm text-fg"
-                    >
-                      {skill.name}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <span className="text-base text-fg-soft">{t('tracking.noDeclaredSkills')}</span>
-              )}
-            </SummaryField>
-          </div>
+          <SummaryField term={t('tracking.stage')} className="sm:col-span-2">
+            <span className="font-semibold">{t(`tracking.stages.${tracking.stage}`)}</span>
+            <span className="mt-1 block text-base text-fg-soft">
+              {t(`tracking.stageDescriptions.${tracking.stage}`)}
+            </span>
+          </SummaryField>
+          <SummaryField term={t('tracking.declaredSkills')} className="sm:col-span-2">
+            {tracking.declaredSkills.length > 0 ? (
+              <ul className="flex flex-wrap gap-2">
+                {tracking.declaredSkills.map((skill) => (
+                  <li
+                    key={skill.slug}
+                    className="rounded-full border border-line-strong px-3 py-1 text-sm text-fg"
+                  >
+                    {skill.name}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="text-base text-fg-soft">{t('tracking.noDeclaredSkills')}</span>
+            )}
+          </SummaryField>
         </dl>
 
         <h2 className="text-xl font-semibold text-fg">{t('tracking.analysisTitle')}</h2>

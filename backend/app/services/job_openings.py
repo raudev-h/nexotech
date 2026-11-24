@@ -1,5 +1,5 @@
 """Job opening rules: creation, edits by status, lifecycle and visibility
-(RF-B-03 to RF-B-06, RF-B-08).
+(RF-B-03 to RF-B-06, RF-B-11).
 
 Every operation validates everything before touching the session, and saves
 the job opening and its requirements in one transaction.
@@ -56,10 +56,17 @@ def _parse_id(raw_id: str) -> uuid.UUID:
 
 
 async def _get_or_404(
-    session: AsyncSession, raw_id: str, *, for_update: bool = False
+    session: AsyncSession,
+    raw_id: str,
+    *,
+    for_update: bool = False,
+    with_requirements: bool = True,
 ) -> JobOpening:
     job_opening = await job_openings_repository.get(
-        session, _parse_id(raw_id), for_update=for_update
+        session,
+        _parse_id(raw_id),
+        for_update=for_update,
+        with_requirements=with_requirements,
     )
     if job_opening is None:
         raise JobOpeningNotFoundException()
@@ -150,6 +157,17 @@ async def get_for_recruiter(session: AsyncSession, raw_id: str) -> JobOpening:
     return await _get_or_404(session, raw_id)
 
 
+async def get_existing_id(session: AsyncSession, raw_id: str) -> uuid.UUID:
+    """Id of an existing job opening in any status, without loading it.
+
+    Raises ``JobOpeningNotFoundException`` (404) for a missing or malformed id.
+    """
+    job_opening_id = _parse_id(raw_id)
+    if not await job_openings_repository.exists(session, job_opening_id):
+        raise JobOpeningNotFoundException()
+    return job_opening_id
+
+
 async def list_for_recruiter(
     session: AsyncSession,
     *,
@@ -235,9 +253,13 @@ async def delete(session: AsyncSession, raw_id: str) -> None:
 # --- Public landing ------------------------------------------------------------
 
 
-async def get_public(session: AsyncSession, raw_id: str) -> JobOpening:
+async def get_public(
+    session: AsyncSession, raw_id: str, *, with_requirements: bool = True
+) -> JobOpening:
     """Published and closed openings; a draft does not exist publicly."""
-    job_opening = await _get_or_404(session, raw_id)
+    job_opening = await _get_or_404(
+        session, raw_id, with_requirements=with_requirements
+    )
     if job_opening.status not in PUBLICLY_VISIBLE_STATUSES:
         raise JobOpeningNotFoundException()
     return job_opening

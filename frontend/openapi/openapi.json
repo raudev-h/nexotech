@@ -407,6 +407,163 @@
         }
       }
     },
+    "/v1/job-openings/{job_opening_id}/applications": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Create Application",
+        "description": "Apply to a published opening (RF-B-07). The tracking token is shown once.",
+        "operationId": "create_application_v1_job_openings__job_opening_id__applications_post",
+        "parameters": [
+          {
+            "name": "job_opening_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Job opening id (UUID)",
+              "title": "Job Opening Id"
+            },
+            "description": "Job opening id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationCreated"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/applications/tracking": {
+      "get": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Get Application Tracking",
+        "description": "Candidate view of an application by its tracking token (RF-B-08).",
+        "operationId": "get_application_tracking_v1_applications_tracking_get",
+        "parameters": [
+          {
+            "name": "X-Tracking-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tracking token received when applying",
+              "title": "X-Tracking-Token"
+            },
+            "description": "Tracking token received when applying"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationTracking"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/recruiter/job-openings": {
       "get": {
         "tags": [
@@ -577,7 +734,7 @@
           "recruiter job openings"
         ],
         "summary": "Get Job Opening",
-        "description": "Any status, drafts included (RF-B-08).",
+        "description": "Any status, drafts included (RF-B-11).",
         "operationId": "get_job_opening_v1_recruiter_job_openings__job_opening_id__get",
         "security": [
           {
@@ -1009,10 +1166,696 @@
           }
         }
       }
+    },
+    "/v1/recruiter/job-openings/{job_opening_id}/applications": {
+      "get": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "List Applications",
+        "description": "Applications of a job opening, newest first, any stage (RF-B-09).",
+        "operationId": "list_applications_v1_recruiter_job_openings__job_opening_id__applications_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_opening_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Job opening id (UUID)",
+              "title": "Job Opening Id"
+            },
+            "description": "Job opening id (UUID)"
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ApplicationStage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ApplicationSummary_"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}": {
+      "get": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Get Application",
+        "description": "Detail of an application, whatever its opening status (RF-B-09).",
+        "operationId": "get_application_v1_recruiter_applications__application_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}/stage": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Change Application Stage",
+        "description": "Moves the application forward; skipping stages is allowed (RF-B-09, RF-F3-04).",
+        "operationId": "change_application_stage_v1_recruiter_applications__application_id__stage_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}/reject": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Reject Application",
+        "description": "Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01).",
+        "operationId": "reject_application_v1_recruiter_applications__application_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ApplicationCreate": {
+        "properties": {
+          "candidate_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Candidate Name"
+          },
+          "candidate_email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "title": "Candidate Email"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 39,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          },
+          "declared_skill_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Declared Skill Ids",
+            "default": []
+          },
+          "preferred_language": {
+            "$ref": "#/components/schemas/PreferredLanguage"
+          },
+          "repo_analysis_consent": {
+            "type": "boolean",
+            "title": "Repo Analysis Consent",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "candidate_name",
+          "candidate_email",
+          "preferred_language"
+        ],
+        "title": "ApplicationCreate",
+        "description": "Candidate application form. Unknown fields are rejected."
+      },
+      "ApplicationCreated": {
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Application Id"
+          },
+          "tracking_token": {
+            "type": "string",
+            "title": "Tracking Token"
+          },
+          "job_opening": {
+            "$ref": "#/components/schemas/JobOpeningRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "application_id",
+          "tracking_token",
+          "job_opening"
+        ],
+        "title": "ApplicationCreated",
+        "description": "Confirmation shown once: the plain tracking token is never stored."
+      },
+      "ApplicationDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "job_opening": {
+            "$ref": "#/components/schemas/TrackedJobOpening"
+          },
+          "candidate_name": {
+            "type": "string",
+            "title": "Candidate Name"
+          },
+          "candidate_email": {
+            "type": "string",
+            "title": "Candidate Email"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          },
+          "repo_analysis_consent": {
+            "type": "boolean",
+            "title": "Repo Analysis Consent"
+          },
+          "preferred_language": {
+            "$ref": "#/components/schemas/PreferredLanguage"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ApplicationStage"
+          },
+          "declared_skills": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "type": "array",
+            "title": "Declared Skills"
+          },
+          "rejection_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/RejectionReason"
+            },
+            "type": "array",
+            "title": "Rejection Reasons"
+          },
+          "rejection_internal_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Internal Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "job_opening",
+          "candidate_name",
+          "candidate_email",
+          "github_username",
+          "repo_analysis_consent",
+          "preferred_language",
+          "stage",
+          "declared_skills",
+          "rejection_reasons",
+          "rejection_internal_note",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ApplicationDetail",
+        "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
+      },
+      "ApplicationStage": {
+        "type": "string",
+        "enum": [
+          "received",
+          "in_review",
+          "interview",
+          "offer",
+          "rejected"
+        ],
+        "title": "ApplicationStage"
+      },
+      "ApplicationSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "candidate_name": {
+            "type": "string",
+            "title": "Candidate Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ApplicationStage"
+          },
+          "github_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "candidate_name",
+          "created_at",
+          "stage",
+          "github_username"
+        ],
+        "title": "ApplicationSummary",
+        "description": "Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."
+      },
+      "ApplicationTracking": {
+        "properties": {
+          "job_opening": {
+            "$ref": "#/components/schemas/TrackedJobOpening"
+          },
+          "applied_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Applied At"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/CandidateVisibleStage"
+          },
+          "declared_skills": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "type": "array",
+            "title": "Declared Skills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_opening",
+          "applied_at",
+          "stage",
+          "declared_skills"
+        ],
+        "title": "ApplicationTracking",
+        "description": "What the candidate sees with the tracking token (spec 002 §9.1): no\npersonal data, reasons, notes or scores."
+      },
+      "CandidateVisibleStage": {
+        "type": "string",
+        "enum": [
+          "received",
+          "in_review",
+          "rejected"
+        ],
+        "title": "CandidateVisibleStage",
+        "description": "Stage as the candidate sees it (spec 002 §8.1). Derived, never stored."
+      },
+      "DeclaredSkill": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "DeclaredSkill"
+      },
       "ErrorResponse": {
         "properties": {
           "code": {
@@ -1205,6 +2048,26 @@
         ],
         "title": "JobOpeningDetail"
       },
+      "JobOpeningRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "JobOpeningRef",
+        "description": "The opening an application was sent to."
+      },
       "JobOpeningStatus": {
         "type": "string",
         "enum": [
@@ -1351,6 +2214,37 @@
         ],
         "title": "LoginRequest"
       },
+      "Page_ApplicationSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicationSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "Page[ApplicationSummary]"
+      },
       "Page_JobOpeningSummary_": {
         "properties": {
           "items": {
@@ -1382,6 +2276,14 @@
         ],
         "title": "Page[JobOpeningSummary]"
       },
+      "PreferredLanguage": {
+        "type": "string",
+        "enum": [
+          "es",
+          "en"
+        ],
+        "title": "PreferredLanguage"
+      },
       "RecruiterOut": {
         "properties": {
           "id": {
@@ -1405,6 +2307,46 @@
           "full_name"
         ],
         "title": "RecruiterOut"
+      },
+      "RejectRequest": {
+        "properties": {
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/RejectionReason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "internal_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internal Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reasons"
+        ],
+        "title": "RejectRequest",
+        "description": "Recruiter rejects an application (spec 002 §10.1). An empty ``reasons``\nlist is valid here: the service answers ``rejection_reason_required``."
+      },
+      "RejectionReason": {
+        "type": "string",
+        "enum": [
+          "missing_required_skills",
+          "seniority_mismatch",
+          "position_filled",
+          "other"
+        ],
+        "title": "RejectionReason"
       },
       "RequirementIn": {
         "properties": {
@@ -1549,6 +2491,50 @@
         ],
         "title": "SkillRef",
         "description": "A skill inside another resource (e.g. a job opening requirement)."
+      },
+      "StageChangeRequest": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "in_review",
+              "interview",
+              "offer"
+            ],
+            "title": "Stage"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "StageChangeRequest",
+        "description": "Recruiter moves an application forward (spec 002 §9.2). ``rejected`` is\nnot a valid target: rejecting has its own flow."
+      },
+      "TrackedJobOpening": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobOpeningStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "title": "TrackedJobOpening",
+        "description": "The opening as shown on the tracking page and the recruiter detail (its\nstatus can change)."
       },
       "WorkMode": {
         "type": "string",

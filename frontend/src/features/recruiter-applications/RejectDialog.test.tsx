@@ -76,7 +76,7 @@ describe('RejectDialog', () => {
     expect(within(dialog).getByRole('button', { name: label('common.cancel') })).toHaveFocus()
   })
 
-  it('T-FE-25.06 confirmar sin motivos muestra rejection_reason_required sin hacer ninguna petición', async () => {
+  it('T-FE-25.06 CA-F6-01-02 confirmar sin motivos muestra rejection_reason_required sin hacer ninguna petición', async () => {
     const bodies = watchRejectRequests()
     const { user, dialog } = await openRejectDialog()
 

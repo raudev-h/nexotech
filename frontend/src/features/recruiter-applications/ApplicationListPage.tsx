@@ -82,24 +82,18 @@ function StageFilter({ selected, onSelect }: StageFilterProps) {
   )
 }
 
+/** Desde la spec v0.5 la única cuenta es la de GitHub. */
 function Accounts({ application }: { application: ApplicationSummary }) {
   const { t } = useTranslation()
-  const accounts = [
-    [t('recruiterApplications.detail.githubUsername'), application.githubUsername],
-    [t('recruiterApplications.detail.gitlabUsername'), application.gitlabUsername],
-  ].filter((pair): pair is [string, string] => Boolean(pair[1]))
 
-  if (accounts.length === 0) {
+  if (!application.githubUsername) {
     return <span className="text-fg-muted">{t('recruiterApplications.detail.noAccount')}</span>
   }
 
   return (
-    <span className="flex flex-col">
-      {accounts.map(([provider, username]) => (
-        <span key={provider}>
-          <span className="text-fg-muted">{provider}</span> <span className="font-mono">{username}</span>
-        </span>
-      ))}
+    <span>
+      <span className="text-fg-muted">{t('recruiterApplications.detail.githubUsername')}</span>{' '}
+      <span className="font-mono">{application.githubUsername}</span>
     </span>
   )
 }

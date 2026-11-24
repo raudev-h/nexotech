@@ -270,7 +270,10 @@ export interface components {
             /** Ownership Check */
             ownership_check: components["schemas"]["OwnershipCheck"][];
         };
-        /** ApplicationCreate */
+        /**
+         * ApplicationCreate
+         * @description Candidate application form. Unknown fields are rejected.
+         */
         ApplicationCreate: {
             /** Candidate Name */
             candidate_name: string;
@@ -281,8 +284,6 @@ export interface components {
             candidate_email: string;
             /** Github Username */
             github_username?: string | null;
-            /** Gitlab Username */
-            gitlab_username?: string | null;
             /**
              * Declared Skill Ids
              * @default []
@@ -295,7 +296,10 @@ export interface components {
              */
             repo_analysis_consent: boolean;
         };
-        /** ApplicationCreated */
+        /**
+         * ApplicationCreated
+         * @description Confirmation shown once: the plain tracking token is never stored.
+         */
         ApplicationCreated: {
             /**
              * Application Id
@@ -308,9 +312,13 @@ export interface components {
             /** Ownership Challenge Code */
             ownership_challenge_code: string | null;
         };
-        /** ApplicationTracking */
+        /**
+         * ApplicationTracking
+         * @description What the candidate sees with the tracking token (spec 002 §9.1): no
+         *     personal data, reasons, notes or scores.
+         */
         ApplicationTracking: {
-            job_opening: components["schemas"]["ApplicationJobOpening"];
+            job_opening: components["schemas"]["TrackedJobOpening"];
             /**
              * Applied At
              * Format: date-time
@@ -326,7 +334,10 @@ export interface components {
             ownership_challenge_code: string | null;
             verified_profile: components["schemas"]["VerifiedProfileCandidate"];
         };
-        /** ApplicationSummary */
+        /**
+         * ApplicationSummary
+         * @description Row of the recruiter list (spec 002 §9.2). No email: it is in the detail.
+         */
         ApplicationSummary: {
             /**
              * Id
@@ -343,29 +354,26 @@ export interface components {
             stage: components["schemas"]["ApplicationStage"];
             /** Github Username */
             github_username: string | null;
-            /** Gitlab Username */
-            gitlab_username: string | null;
             analysis_status: components["schemas"]["AnalysisStatus"];
         };
-        /** ApplicationDetail */
+        /**
+         * ApplicationDetail
+         * @description Recruiter detail (spec 002 §9.2): personal data, real stage and rejection
+         *     reasons, unlike what the candidate sees in tracking.
+         */
         ApplicationDetail: {
             /**
              * Id
              * Format: uuid
              */
             id: string;
-            job_opening: components["schemas"]["ApplicationJobOpening"];
+            job_opening: components["schemas"]["TrackedJobOpening"];
             /** Candidate Name */
             candidate_name: string;
-            /**
-             * Candidate Email
-             * Format: email
-             */
+            /** Candidate Email */
             candidate_email: string;
             /** Github Username */
             github_username: string | null;
-            /** Gitlab Username */
-            gitlab_username: string | null;
             /** Repo Analysis Consent */
             repo_analysis_consent: boolean;
             preferred_language: components["schemas"]["PreferredLanguage"];
@@ -397,14 +405,18 @@ export interface components {
         Page_ApplicationSummary_: {
             /** Items */
             items: components["schemas"]["ApplicationSummary"][];
+            /** Total */
+            total: number;
             /** Page */
             page: number;
             /** Page Size */
             page_size: number;
-            /** Total */
-            total: number;
         };
-        /** StageChangeRequest */
+        /**
+         * StageChangeRequest
+         * @description Recruiter moves an application forward (spec 002 §9.2). ``rejected`` is
+         *     not a valid target: rejecting has its own flow.
+         */
         StageChangeRequest: {
             /**
              * Stage
@@ -412,17 +424,21 @@ export interface components {
              */
             stage: "in_review" | "interview" | "offer";
         };
-        /** RejectRequest */
+        /**
+         * RejectRequest
+         * @description Recruiter rejects an application (spec 002 §10.1). An empty ``reasons``
+         *     list is valid here: the service answers ``rejection_reason_required``.
+         */
         RejectRequest: {
             /** Reasons */
             reasons: components["schemas"]["RejectionReason"][];
-            /**
-             * Internal Note
-             * @default null
-             */
-            internal_note: string | null;
+            /** Internal Note */
+            internal_note?: string | null;
         };
-        /** JobOpeningRef */
+        /**
+         * JobOpeningRef
+         * @description The opening an application was sent to.
+         */
         JobOpeningRef: {
             /**
              * Id
@@ -431,17 +447,6 @@ export interface components {
             id: string;
             /** Title */
             title: string;
-        };
-        /** ApplicationJobOpening */
-        ApplicationJobOpening: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Title */
-            title: string;
-            status: components["schemas"]["JobOpeningStatus"];
         };
         /** DeclaredSkill */
         DeclaredSkill: {
@@ -457,6 +462,7 @@ export interface components {
         ApplicationStage: "received" | "in_review" | "interview" | "offer" | "rejected";
         /**
          * CandidateVisibleStage
+         * @description Stage as the candidate sees it (spec 002 §8.1). Derived, never stored.
          * @enum {string}
          */
         CandidateVisibleStage: "received" | "in_review" | "rejected";
@@ -475,7 +481,14 @@ export interface components {
          * @enum {string}
          */
         JobOpeningStatus: "draft" | "published" | "closed";
-        /** ErrorResponse */
+        /**
+         * ErrorResponse
+         * @description Body of every error response (RNF-BE-22).
+         *
+         *     ``code`` is a stable English identifier the frontend translates;
+         *     ``message`` is a developer hint and is never shown to users.
+         *     ``fields`` maps an input field to codes (not texts) describing what failed.
+         */
         ErrorResponse: {
             /**
              * Code
@@ -488,6 +501,21 @@ export interface components {
             fields?: {
                 [key: string]: string[];
             } | null;
+        };
+        /**
+         * TrackedJobOpening
+         * @description The opening as shown on the tracking page and the recruiter detail (its
+         *     status can change).
+         */
+        TrackedJobOpening: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            status: components["schemas"]["JobOpeningStatus"];
         };
     };
     responses: never;

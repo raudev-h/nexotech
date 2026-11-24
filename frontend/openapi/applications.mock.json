@@ -685,14 +685,14 @@
     "schemas": {
       "SkillCategory": {
         "type": "string",
-        "title": "SkillCategory",
         "enum": [
           "language",
           "framework",
           "database",
           "tool",
           "cloud"
-        ]
+        ],
+        "title": "SkillCategory"
       },
       "CodeHostProvider": {
         "type": "string",
@@ -1062,27 +1062,26 @@
         ]
       },
       "ApplicationCreate": {
-        "type": "object",
-        "title": "ApplicationCreate",
-        "additionalProperties": false,
         "properties": {
           "candidate_name": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 100,
+            "minLength": 1,
             "title": "Candidate Name"
           },
           "candidate_email": {
             "type": "string",
-            "format": "email",
             "maxLength": 254,
+            "format": "email",
             "title": "Candidate Email"
           },
           "github_username": {
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9-]{1,39}$"
+                "maxLength": 39,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9-]+$"
               },
               {
                 "type": "null"
@@ -1090,24 +1089,12 @@
             ],
             "title": "Github Username"
           },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9_.-]{2,255}$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
-          },
           "declared_skill_ids": {
-            "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             },
+            "type": "array",
             "title": "Declared Skill Ids",
             "default": []
           },
@@ -1120,15 +1107,17 @@
             "default": false
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "candidate_name",
           "candidate_email",
           "preferred_language"
-        ]
+        ],
+        "title": "ApplicationCreate",
+        "description": "Candidate application form. Unknown fields are rejected."
       },
       "ApplicationCreated": {
-        "type": "object",
-        "title": "ApplicationCreated",
         "properties": {
           "application_id": {
             "type": "string",
@@ -1154,19 +1143,20 @@
             "title": "Ownership Challenge Code"
           }
         },
+        "type": "object",
         "required": [
           "application_id",
           "tracking_token",
           "job_opening",
           "ownership_challenge_code"
-        ]
+        ],
+        "title": "ApplicationCreated",
+        "description": "Confirmation shown once: the plain tracking token is never stored."
       },
       "ApplicationTracking": {
-        "type": "object",
-        "title": "ApplicationTracking",
         "properties": {
           "job_opening": {
-            "$ref": "#/components/schemas/ApplicationJobOpening"
+            "$ref": "#/components/schemas/TrackedJobOpening"
           },
           "applied_at": {
             "type": "string",
@@ -1177,10 +1167,10 @@
             "$ref": "#/components/schemas/CandidateVisibleStage"
           },
           "declared_skills": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeclaredSkill"
             },
+            "type": "array",
             "title": "Declared Skills"
           },
           "analysis_status": {
@@ -1212,6 +1202,7 @@
             "$ref": "#/components/schemas/VerifiedProfileCandidate"
           }
         },
+        "type": "object",
         "required": [
           "job_opening",
           "applied_at",
@@ -1221,11 +1212,11 @@
           "analysis_error",
           "ownership_challenge_code",
           "verified_profile"
-        ]
+        ],
+        "title": "ApplicationTracking",
+        "description": "What the candidate sees with the tracking token (spec 002 §9.1): no\npersonal data, reasons, notes or scores."
       },
       "ApplicationSummary": {
-        "type": "object",
-        "title": "ApplicationSummary",
         "properties": {
           "id": {
             "type": "string",
@@ -1255,34 +1246,23 @@
             ],
             "title": "Github Username"
           },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
-          },
           "analysis_status": {
             "$ref": "#/components/schemas/AnalysisStatus"
           }
         },
+        "type": "object",
         "required": [
           "id",
           "candidate_name",
           "created_at",
           "stage",
           "github_username",
-          "gitlab_username",
           "analysis_status"
-        ]
+        ],
+        "title": "ApplicationSummary",
+        "description": "Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."
       },
       "ApplicationDetail": {
-        "type": "object",
-        "title": "ApplicationDetail",
         "properties": {
           "id": {
             "type": "string",
@@ -1290,7 +1270,7 @@
             "title": "Id"
           },
           "job_opening": {
-            "$ref": "#/components/schemas/ApplicationJobOpening"
+            "$ref": "#/components/schemas/TrackedJobOpening"
           },
           "candidate_name": {
             "type": "string",
@@ -1298,7 +1278,6 @@
           },
           "candidate_email": {
             "type": "string",
-            "format": "email",
             "title": "Candidate Email"
           },
           "github_username": {
@@ -1312,17 +1291,6 @@
             ],
             "title": "Github Username"
           },
-          "gitlab_username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gitlab Username"
-          },
           "repo_analysis_consent": {
             "type": "boolean",
             "title": "Repo Analysis Consent"
@@ -1334,17 +1302,17 @@
             "$ref": "#/components/schemas/ApplicationStage"
           },
           "declared_skills": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeclaredSkill"
             },
+            "type": "array",
             "title": "Declared Skills"
           },
           "rejection_reasons": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/RejectionReason"
             },
+            "type": "array",
             "title": "Rejection Reasons"
           },
           "rejection_internal_note": {
@@ -1398,13 +1366,13 @@
             "$ref": "#/components/schemas/VerifiedProfileRecruiter"
           }
         },
+        "type": "object",
         "required": [
           "id",
           "job_opening",
           "candidate_name",
           "candidate_email",
           "github_username",
-          "gitlab_username",
           "repo_analysis_consent",
           "preferred_language",
           "stage",
@@ -1417,18 +1385,22 @@
           "analysis_error",
           "analysis_finished_at",
           "verified_profile"
-        ]
+        ],
+        "title": "ApplicationDetail",
+        "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
       },
       "Page_ApplicationSummary_": {
-        "type": "object",
-        "title": "Page[ApplicationSummary]",
         "properties": {
           "items": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/ApplicationSummary"
             },
+            "type": "array",
             "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
           },
           "page": {
             "type": "integer",
@@ -1437,23 +1409,18 @@
           "page_size": {
             "type": "integer",
             "title": "Page Size"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
           }
         },
+        "type": "object",
         "required": [
           "items",
+          "total",
           "page",
-          "page_size",
-          "total"
-        ]
+          "page_size"
+        ],
+        "title": "Page[ApplicationSummary]"
       },
       "StageChangeRequest": {
-        "type": "object",
-        "title": "StageChangeRequest",
-        "additionalProperties": false,
         "properties": {
           "stage": {
             "type": "string",
@@ -1465,20 +1432,21 @@
             "title": "Stage"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "stage"
-        ]
+        ],
+        "title": "StageChangeRequest",
+        "description": "Recruiter moves an application forward (spec 002 §9.2). ``rejected`` is\nnot a valid target: rejecting has its own flow."
       },
       "RejectRequest": {
-        "type": "object",
-        "title": "RejectRequest",
-        "additionalProperties": false,
         "properties": {
           "reasons": {
-            "type": "array",
             "items": {
               "$ref": "#/components/schemas/RejectionReason"
             },
+            "type": "array",
             "title": "Reasons"
           },
           "internal_note": {
@@ -1491,17 +1459,18 @@
                 "type": "null"
               }
             ],
-            "title": "Internal Note",
-            "default": null
+            "title": "Internal Note"
           }
         },
+        "additionalProperties": false,
+        "type": "object",
         "required": [
           "reasons"
-        ]
+        ],
+        "title": "RejectRequest",
+        "description": "Recruiter rejects an application (spec 002 §10.1). An empty ``reasons``\nlist is valid here: the service answers ``rejection_reason_required``."
       },
       "JobOpeningRef": {
-        "type": "object",
-        "title": "JobOpeningRef",
         "properties": {
           "id": {
             "type": "string",
@@ -1513,37 +1482,15 @@
             "title": "Title"
           }
         },
+        "type": "object",
         "required": [
           "id",
           "title"
-        ]
-      },
-      "ApplicationJobOpening": {
-        "type": "object",
-        "title": "ApplicationJobOpening",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "status": {
-            "$ref": "#/components/schemas/JobOpeningStatus"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "status"
-        ]
+        ],
+        "title": "JobOpeningRef",
+        "description": "The opening an application was sent to."
       },
       "DeclaredSkill": {
-        "type": "object",
-        "title": "DeclaredSkill",
         "properties": {
           "slug": {
             "type": "string",
@@ -1554,10 +1501,12 @@
             "title": "Name"
           }
         },
+        "type": "object",
         "required": [
           "slug",
           "name"
-        ]
+        ],
+        "title": "DeclaredSkill"
       },
       "ApplicationStage": {
         "type": "string",
@@ -1577,7 +1526,8 @@
           "in_review",
           "rejected"
         ],
-        "title": "CandidateVisibleStage"
+        "title": "CandidateVisibleStage",
+        "description": "Stage as the candidate sees it (spec 002 §8.1). Derived, never stored."
       },
       "RejectionReason": {
         "type": "string",
@@ -1607,8 +1557,6 @@
         "title": "JobOpeningStatus"
       },
       "ErrorResponse": {
-        "type": "object",
-        "title": "ErrorResponse",
         "properties": {
           "code": {
             "type": "string",
@@ -1624,13 +1572,13 @@
           "fields": {
             "anyOf": [
               {
-                "type": "object",
                 "additionalProperties": {
-                  "type": "array",
                   "items": {
                     "type": "string"
-                  }
-                }
+                  },
+                  "type": "array"
+                },
+                "type": "object"
               },
               {
                 "type": "null"
@@ -1639,10 +1587,37 @@
             "title": "Fields"
           }
         },
+        "type": "object",
         "required": [
           "code",
           "message"
-        ]
+        ],
+        "title": "ErrorResponse",
+        "description": "Body of every error response (RNF-BE-22).\n\n``code`` is a stable English identifier the frontend translates;\n``message`` is a developer hint and is never shown to users.\n``fields`` maps an input field to codes (not texts) describing what failed."
+      },
+      "TrackedJobOpening": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobOpeningStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "title": "TrackedJobOpening",
+        "description": "The opening as shown on the tracking page and the recruiter detail (its\nstatus can change)."
       }
     },
     "securitySchemes": {

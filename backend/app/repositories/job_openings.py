@@ -1,5 +1,5 @@
-"""Queries on job openings. Requirements and their skills are always loaded
-with ``selectinload`` (never one query per job opening, RNF-BE-09)."""
+"""Queries on job openings. When requirements and their skills are loaded, it
+is always with ``selectinload`` (never one query per job opening, RNF-BE-09)."""
 
 import uuid
 from collections.abc import Sequence
@@ -20,9 +20,14 @@ def _with_requirements() -> Any:
 
 
 async def get(
-    session: AsyncSession, job_opening_id: uuid.UUID, *, for_update: bool = False
+    session: AsyncSession,
+    job_opening_id: uuid.UUID,
+    *,
+    for_update: bool = False,
+    with_requirements: bool = True,
 ) -> JobOpening | None:
-    """Fresh copy from the database, requirements included.
+    """Fresh copy from the database, requirements included unless
+    ``with_requirements`` is false (applying only needs id, title and status).
 
     ``for_update`` locks the row until the transaction ends, so two clicks on
     "publish" cannot both see a draft (CA-B-04-08).
@@ -30,12 +35,20 @@ async def get(
     statement = (
         select(JobOpening)
         .where(JobOpening.id == job_opening_id)
-        .options(_with_requirements())
         .execution_options(populate_existing=True)
     )
+    if with_requirements:
+        statement = statement.options(_with_requirements())
     if for_update:
         statement = statement.with_for_update(of=JobOpening)
     return await session.scalar(statement)
+
+
+async def exists(session: AsyncSession, job_opening_id: uuid.UUID) -> bool:
+    row = await session.scalar(
+        select(1).where(JobOpening.id == job_opening_id).limit(1)
+    )
+    return row is not None
 
 
 async def get_id_by_title(session: AsyncSession, title: str) -> uuid.UUID | None:
