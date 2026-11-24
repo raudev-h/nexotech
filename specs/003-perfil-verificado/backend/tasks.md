@@ -106,7 +106,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 2 · Lectura de GitHub
 
-- [ ] **T-BE-02.01 · `GitHubReader`, `GitHubReadError` y el doble**
+- [x] **T-BE-02.01 · `GitHubReader`, `GitHubReadError` y el doble**
   - RF: spec §10; plan P-01.
   - Depende de: T-BE-01.01.
   - Hecho cuando: `core/ports.py` define el `Protocol` con `rate_limit_remaining`, `list_repositories`, `list_pinned_repositories`, `get_languages`, `get_tree`, `get_file` y `get_bio`, y `GitHubReadError(kind)` con `repository`, `transient`, `rate_limited`, `token_rejected` y `unexpected` (el `404` del usuario no es error: el listado devuelve `[]` y la bio `None`, spec §6.3 H-10); `tests/fakes.py` define `FakeGitHubReader` con respuestas y errores por llamada, retraso opcional, `remaining` por respuesta y registro de llamadas; test del doble.

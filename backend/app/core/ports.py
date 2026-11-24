@@ -81,3 +81,82 @@ class CodeHostVerifier(Protocol):
         ...
 
     async def verify(self, username: str) -> AccountCheck: ...
+
+
+class GitHubReadErrorKind(StrEnum):
+    """Class of failure of a GitHub read (plan 003 P-01, spec 003 §6.3).
+
+    The service decides what to do with each class (spec §6.3).
+    """
+
+    # 404, 409 or redirect when reading the tree, the languages or a file
+    # (empty, deleted or renamed repo). The service skips the repo or file.
+    REPOSITORY = "repository"
+    # Network error, timeout or 5xx.
+    TRANSIENT = "transient"
+    # Rate limit exhausted (403/429 with no quota left).
+    RATE_LIMITED = "rate_limited"
+    # 401: the server token was rejected.
+    TOKEN_REJECTED = "token_rejected"
+    # Anything else, including a 403 that is not the rate limit and malformed
+    # responses. On the pinned repositories the service goes on with a WARNING.
+    UNEXPECTED = "unexpected"
+
+
+class GitHubReadError(Exception):
+    """A GitHub read failed (plan 003 P-01).
+
+    The message only carries the class and the status code, never the
+    username, repository or file (spec 003 §14).
+    """
+
+    def __init__(self, kind: GitHubReadErrorKind, *, status_code: int | None = None):
+        super().__init__(f"GitHub read failed: kind={kind.value} status={status_code}")
+        self.kind = kind
+        self.status_code = status_code
+
+
+class GitHubReader(Protocol):
+    """Fine-grained, one-request-per-method reads of GitHub (plan 003 P-01).
+
+    The service applies retries, budget and deadline (spec §6.3), so every
+    method raises ``GitHubReadError`` on failure. A user that does not exist
+    is not an error for ``list_repositories`` (404: empty list) nor for
+    ``get_bio`` (``None``). In ``list_pinned_repositories`` it raises
+    ``unexpected`` (GraphQL ``200`` with ``errors`` ``NOT_FOUND``).
+    """
+
+    @property
+    def last_rate_limit_remaining(self) -> int | None:
+        """``x-ratelimit-remaining`` of the last response, ``None`` if none yet
+        (spec §6.5)."""
+        ...
+
+    async def rate_limit_remaining(self) -> int:
+        """Requests left in the quota; this call does not spend any."""
+        ...
+
+    async def list_repositories(self, username: str) -> list[RepositoryInfo]:
+        """Public repositories owned by the user, most recently pushed first."""
+        ...
+
+    async def list_pinned_repositories(self, username: str) -> list[RepositoryInfo]:
+        """Repositories pinned in the profile (GraphQL, plan P-11)."""
+        ...
+
+    async def get_languages(self, full_name: str) -> LanguageShares:
+        """Share of code per language, in percent."""
+        ...
+
+    async def get_tree(self, full_name: str, branch: str) -> list[TreeEntry]:
+        """Recursive tree of the branch."""
+        ...
+
+    async def get_file(self, full_name: str, branch: str, path: str) -> str | None:
+        """Text of a file, or ``None`` if it cannot be decoded."""
+        ...
+
+    async def get_bio(self, username: str) -> str | None:
+        """Profile bio: ``None`` if the user does not exist (404), ``""`` if
+        the user has no bio."""
+        ...
