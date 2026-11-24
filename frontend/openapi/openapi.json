@@ -1265,7 +1265,7 @@
           "recruiter applications"
         ],
         "summary": "List Applications",
-        "description": "Applications of a job opening, newest first, any stage (RF-B-09).",
+        "description": "Applications of a job opening, newest first by default, any stage (RF-B-09).",
         "operationId": "list_applications_v1_recruiter_job_openings__job_opening_id__applications_get",
         "security": [
           {
@@ -1298,6 +1298,29 @@
                 }
               ],
               "title": "Stage"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ApplicationSort",
+              "default": "newest"
+            }
+          },
+          {
+            "name": "only_covering_required_skills",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "default": "false",
+              "title": "Only Covering Required Skills"
             }
           },
           {
@@ -1966,6 +1989,16 @@
           },
           "verified_profile": {
             "$ref": "#/components/schemas/RecruiterVerifiedProfile"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1986,10 +2019,19 @@
           "analysis_status",
           "analysis_error",
           "analysis_finished_at",
-          "verified_profile"
+          "verified_profile",
+          "fit"
         ],
         "title": "ApplicationDetail",
         "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
+      },
+      "ApplicationSort": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "best_fit"
+        ],
+        "title": "ApplicationSort"
       },
       "ApplicationStage": {
         "type": "string",
@@ -2032,6 +2074,28 @@
             ],
             "title": "Github Username"
           },
+          "fit_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Score"
+          },
+          "covers_all_required_skills": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers All Required Skills"
+          },
           "analysis_status": {
             "$ref": "#/components/schemas/AnalysisStatus"
           }
@@ -2043,6 +2107,8 @@
           "created_at",
           "stage",
           "github_username",
+          "fit_score",
+          "covers_all_required_skills",
           "analysis_status"
         ],
         "title": "ApplicationSummary",
@@ -2312,6 +2378,117 @@
           "weak"
         ],
         "title": "EvidenceLevel"
+      },
+      "FitCount": {
+        "properties": {
+          "covered": {
+            "type": "integer",
+            "title": "Covered"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "covered",
+          "total"
+        ],
+        "title": "FitCount"
+      },
+      "FitDetail": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "covers_all_required_skills": {
+            "type": "boolean",
+            "title": "Covers All Required Skills"
+          },
+          "computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Computed At"
+          },
+          "required": {
+            "$ref": "#/components/schemas/FitCount"
+          },
+          "preferred": {
+            "$ref": "#/components/schemas/FitCount"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/FitRequirement"
+            },
+            "type": "array",
+            "title": "Requirements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "covers_all_required_skills",
+          "computed_at",
+          "required",
+          "preferred",
+          "requirements"
+        ],
+        "title": "FitDetail",
+        "description": "Fit of the application (spec 004 §8.2); ``score`` and\n``covers_all_required_skills`` are the cached ones."
+      },
+      "FitRequirement": {
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/ProfileSkill"
+          },
+          "requirement_type": {
+            "$ref": "#/components/schemas/RequirementType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchExplanation"
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "latest_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Activity At"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "title": "Evidence Count"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "requirement_type",
+          "status",
+          "repository_count",
+          "latest_activity_at",
+          "evidence_count",
+          "evidence"
+        ],
+        "title": "FitRequirement",
+        "description": "One requirement of the opening against the candidate (spec 004 §8.2)."
       },
       "JobOpeningCreate": {
         "properties": {
@@ -2631,6 +2808,16 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "MatchExplanation": {
+        "type": "string",
+        "enum": [
+          "met",
+          "partial",
+          "declared",
+          "no_evidence"
+        ],
+        "title": "MatchExplanation"
       },
       "OwnershipCheck": {
         "properties": {

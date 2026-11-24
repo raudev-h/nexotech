@@ -168,6 +168,10 @@ export const PENDING_FEEDBACK_OPERATIONS = {
 //
 // Opcionales a propósito: el backend todavía no los publica. `wire.ts` les da
 // un valor por defecto.
+//
+// El backend de la 004 ya los publica con otra forma (backend/plan.md §6.3):
+// hasta T-FE-101/102, los tipos de aquí sustituyen a los generados (`Omit`)
+// en lugar de intersectarse con ellos.
 // ---------------------------------------------------------------------------
 
 export type ApplicationCreated = Generated['ApplicationCreated']
@@ -188,13 +192,16 @@ export type OwnershipVerificationResponse = Generated['OwnershipVerification'] &
   feedback?: PublishedFeedback | null
 }
 
-export type ApplicationSummary = Generated['ApplicationSummary'] & {
+export type ApplicationSummary = Omit<
+  Generated['ApplicationSummary'],
+  'fit_score' | 'covers_all_required_skills'
+> & {
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
   feedback_overdue?: boolean
 }
 
-export type ApplicationDetail = Generated['ApplicationDetail'] & {
+export type ApplicationDetail = Omit<Generated['ApplicationDetail'], 'fit'> & {
   fit_score?: number | null
   covers_all_required_skills?: boolean | null
   fit?: ApplicationFit | null

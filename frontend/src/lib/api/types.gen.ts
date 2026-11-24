@@ -320,7 +320,7 @@ export interface paths {
         };
         /**
          * List Applications
-         * @description Applications of a job opening, newest first, any stage (RF-B-09).
+         * @description Applications of a job opening, newest first by default, any stage (RF-B-09).
          */
         get: operations["list_applications_v1_recruiter_job_openings__job_opening_id__applications_get"];
         put?: never;
@@ -511,7 +511,13 @@ export interface components {
             /** Analysis Finished At */
             analysis_finished_at: string | null;
             verified_profile: components["schemas"]["RecruiterVerifiedProfile"];
+            fit: components["schemas"]["FitDetail"] | null;
         };
+        /**
+         * ApplicationSort
+         * @enum {string}
+         */
+        ApplicationSort: "newest" | "best_fit";
         /**
          * ApplicationStage
          * @enum {string}
@@ -537,6 +543,10 @@ export interface components {
             stage: components["schemas"]["ApplicationStage"];
             /** Github Username */
             github_username: string | null;
+            /** Fit Score */
+            fit_score: number | null;
+            /** Covers All Required Skills */
+            covers_all_required_skills: boolean | null;
             analysis_status: components["schemas"]["AnalysisStatus"];
         };
         /**
@@ -635,6 +645,50 @@ export interface components {
          * @enum {string}
          */
         EvidenceLevel: "strong" | "weak";
+        /** FitCount */
+        FitCount: {
+            /** Covered */
+            covered: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * FitDetail
+         * @description Fit of the application (spec 004 §8.2); ``score`` and
+         *     ``covers_all_required_skills`` are the cached ones.
+         */
+        FitDetail: {
+            /** Score */
+            score: number;
+            /** Covers All Required Skills */
+            covers_all_required_skills: boolean;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            required: components["schemas"]["FitCount"];
+            preferred: components["schemas"]["FitCount"];
+            /** Requirements */
+            requirements: components["schemas"]["FitRequirement"][];
+        };
+        /**
+         * FitRequirement
+         * @description One requirement of the opening against the candidate (spec 004 §8.2).
+         */
+        FitRequirement: {
+            skill: components["schemas"]["ProfileSkill"];
+            requirement_type: components["schemas"]["RequirementType"];
+            status: components["schemas"]["MatchExplanation"];
+            /** Repository Count */
+            repository_count: number;
+            /** Latest Activity At */
+            latest_activity_at: string | null;
+            /** Evidence Count */
+            evidence_count: number;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceItem"][];
+        };
         /** JobOpeningCreate */
         JobOpeningCreate: {
             /** Title */
@@ -754,6 +808,11 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * MatchExplanation
+         * @enum {string}
+         */
+        MatchExplanation: "met" | "partial" | "declared" | "no_evidence";
         /** OwnershipCheck */
         OwnershipCheck: {
             result: components["schemas"]["OwnershipCheckResult"];
@@ -1924,6 +1983,8 @@ export interface operations {
         parameters: {
             query?: {
                 stage?: components["schemas"]["ApplicationStage"] | null;
+                sort?: components["schemas"]["ApplicationSort"];
+                only_covering_required_skills?: "true" | "false";
                 page?: number;
                 page_size?: number;
             };

@@ -1,12 +1,12 @@
 """Recruiter panel: applications of a job opening, the detail of one and its
 stage change and rejection. Every route needs a session."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
 from app.api.dependencies import PaginationDep, SessionDep, get_current_recruiter
-from app.models.enums import ApplicationStage
+from app.models.enums import ApplicationSort, ApplicationStage
 from app.schemas.applications import (
     ApplicationDetail,
     ApplicationSummary,
@@ -36,14 +36,20 @@ async def list_applications(
     session: SessionDep,
     pagination: PaginationDep,
     stage: Annotated[ApplicationStage | None, Query()] = None,
+    sort: Annotated[ApplicationSort, Query()] = ApplicationSort.NEWEST,
+    only_covering_required_skills: Annotated[
+        Literal["true", "false"], Query()
+    ] = "false",
 ) -> Page[ApplicationSummary]:
-    """Applications of a job opening, newest first, any stage (RF-B-09)."""
+    """Applications of a job opening, newest first by default, any stage (RF-B-09)."""
     items, total = await applications_service.list_for_job_opening(
         session,
         job_opening_id,
         offset=pagination.offset,
         limit=pagination.page_size,
         stage=stage,
+        sort=sort,
+        only_covering=only_covering_required_skills == "true",
     )
     return Page[ApplicationSummary](
         items=[ApplicationSummary.from_model(item) for item in items],
@@ -64,7 +70,9 @@ async def get_application(
     """Detail of an application, whatever its opening status (RF-B-09)."""
     application = await applications_service.get_for_recruiter(session, application_id)
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )
 
 
@@ -82,7 +90,9 @@ async def change_application_stage(
         session, application_id, ApplicationStage(body.stage)
     )
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )
 
 
@@ -98,7 +108,9 @@ async def reject_application(
     """Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01)."""
     application = await applications_service.reject(session, application_id, body)
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )
 
 
@@ -115,5 +127,7 @@ async def relaunch_application_analysis(
     ``running`` (spec 003 §6.4, CA-API-36)."""
     application = await analysis_service.relaunch(session, application_id)
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )

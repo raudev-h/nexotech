@@ -119,7 +119,7 @@ Por la regla de `rf.md` §8, el análisis, la caché del matching y la retroalim
 | `feedback_published_at` | timestamptz | `CHECK`: solo con `stage = rejected` y `feedback_text` presente. Una vez fijada, el servicio no permite editar (RF-F6-04) |
 | `created_at`, `updated_at` | timestamptz | NN. `created_at` es la fecha de postulación |
 
-Índice `(job_opening_id, fit_score DESC NULLS LAST)` para RF-B-09 y RF-F3-03.
+Índices `(job_opening_id, fit_score DESC NULLS LAST)` para RF-B-09 y RF-F3-03, y `(job_opening_id, covers_all_required_skills, fit_score DESC NULLS LAST)` para el filtro combinado de la spec 004 (M-37).
 **En el servicio:** una cuenta de GitHub o al menos una habilidad declarada (RF-B-07); máximo 15 declaradas (RF-F1-07); las transiciones de etapa de RF-B-09.
 
 ### 3.6 `skill_evidence` — evidencias de habilidad (RF-F1-02, RF-F1-07)
@@ -179,6 +179,7 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 | `1fac88b50e12` | `create recruiter sessions`: tabla `recruiter_sessions` con RLS y sin permisos para `anon` ni `authenticated` |
 | `d968fa97e96f` | `drop gitlab username`: GitLab sale del MVP (spec 002 v0.5). Borra `applications.gitlab_username`, los `CHECK` de consentimiento y `not_applicable` miran solo `github_username`, y `skill_evidence.provider` solo admite `github`. Un solo paso: la versión anterior (`main`) no lee ni escribe `applications` |
 | `a3c5e7f19b24` | `add verified profile columns` (spec 003): `applications.ownership_challenge_code` (`NOT NULL`, con valor por defecto aleatorio en la base), `github_ownership_verified_at` con su `CHECK` (`ck_applications_github_ownership_requires_username`) y `analysis_attempts` (`NOT NULL`, 0). Un solo paso: las `NOT NULL` tienen valor por defecto en la base y el `CHECK` se cumple con `NULL` (`github_ownership_verified_at` queda `NULL`), así que el `INSERT` de la versión anterior sigue valiendo (H-01) |
+| `b7d2f4a68c13` | `add fit filter index` (spec 004, M-37): índice `ix_applications_job_opening_id_covers_fit` sobre `applications (job_opening_id, covers_all_required_skills, fit_score DESC NULLS LAST)` para el filtro `only_covering_required_skills` combinado con el orden `best_fit`. Sin cambios de columnas, así que la regla de despliegue no se ve afectada |
 
 - `DATABASE_URL` sale solo del entorno; `alembic.ini` no guarda ninguna URL. En Supabase: session pooler (puerto 5432) con `?ssl=require`.
 - Nombres de archivo con fecha (`2026_11_16_2041-<rev>_<slug>.py`) para que el orden se lea en el árbol.
