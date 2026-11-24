@@ -31,7 +31,7 @@ Las de `specs/003-perfil-verificado/backend/tasks.md`, y además:
   - Depende de: —.
   - Hecho cuando: `models/enums.py` define `ApplicationSort` (`newest`, `best_fit`) y `MatchExplanation` (`met`, `partial`, `declared`, `no_evidence`); test de sus valores.
 
-- [ ] **T-BE-00.02 · Índice del filtro combinado**
+- [x] **T-BE-00.02 · Índice del filtro combinado**
   - RF: CA-F3-03-08; spec §15 (M-37); plan §7.1.
   - Depende de: —.
   - Hecho cuando: la migración `add fit filter index` crea `ix_applications_job_opening_id_covers_fit` sobre `(job_opening_id, covers_all_required_skills, fit_score DESC NULLS LAST)` y `downgrade` lo borra; cuelga de la última migración de la 003; el modelo lo declara en `__table_args__`; `alembic check` limpio; test de que el índice existe tras `upgrade` y `upgrade → downgrade → upgrade` funciona.
