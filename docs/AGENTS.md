@@ -2,7 +2,7 @@
 
 ## Proyecto
 
-NEXOTECH es el módulo de reclutamiento técnico de Avangenio y Yarey Tech (AvanCode Challenge 2026). Su tesis es **contratar por evidencia, no por CV**. Sobre un ATS mínimo (vacantes y postulaciones), el MVP añade tres funcionalidades: perfil verificado desde GitHub/GitLab (F1), matching explicable (F3) y retroalimentación al candidato descartado (F6). La interfaz está en español e inglés.
+NEXOTECH es el módulo de reclutamiento técnico de Avangenio y Yarey Tech (AvanCode Challenge 2026). Su tesis es **contratar por evidencia, no por CV**. Sobre un ATS mínimo (vacantes y postulaciones), el MVP añade tres funcionalidades: perfil verificado desde GitHub (F1), matching explicable (F3) y retroalimentación al candidato descartado (F6). La interfaz está en español e inglés.
 
 Monorepo:
 
@@ -50,14 +50,14 @@ backend/app/
 ├── repositories/    # Único sitio con consultas SQLAlchemy. No contienen reglas de negocio
 ├── models/          # Modelos ORM (ya existen)
 ├── core/            # Configuración, seguridad, errores comunes
-├── integrations/    # Clientes de servicios externos (GitHub, GitLab, LLM). Implementan los `Protocol` de `core/ports.py`
+├── integrations/    # Clientes de servicios externos (GitHub, LLM). Implementan los `Protocol` de `core/ports.py`
 └── db/              # Base, engine y sesión
 
 Flujo obligatorio: router → service → repository → model.
 Un router nunca llama a un repository directamente; un repository nunca lanza errores HTTP.
 
 ## Dependencias
-- Lo externo (LLM, API de GitHub/GitLab) se usa siempre a través de un `Protocol`
+- Lo externo (LLM, API de GitHub) se usa siempre a través de un `Protocol`
   en `app/core/ports.py` (o junto a su servicio), con una implementación real y una falsa para tests.
   Los servicios reciben la interfaz, nunca la clase concreta.
   Las implementaciones reales van en `app/integrations/` y los dobles de prueba en `tests/fakes.py`.

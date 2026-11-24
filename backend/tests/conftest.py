@@ -4,7 +4,10 @@ Database tests run against ``TEST_DATABASE_URL`` (or ``DATABASE_URL`` when it
 is not set, as in CI). The database name must end in ``_test``: the schema is
 dropped and recreated once per test session. Each test runs inside a
 transaction that is rolled back at the end; ``commit()`` inside services only
-releases a savepoint.
+releases a savepoint. The exception are the ``committed_*`` fixtures: they make
+real commits (one connection per session), truncate the data tables at
+teardown and cannot be combined with ``db_session`` (or the fixtures built on
+it: ``client``, ``recruiter``, ``skills``, ``auth_headers``).
 
 Locally, put ``TEST_DATABASE_URL`` in the root ``.env`` (see ``.env.example``).
 VS Code loads it for the test explorer; from a terminal::
@@ -12,6 +15,7 @@ VS Code loads it for the test explorer; from a terminal::
     uv run --env-file ../.env pytest
 """
 
+import logging
 import os
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -21,17 +25,26 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import NullPool
 
+from app.api.dependencies import get_code_host_verifier
 from app.core.rate_limit import login_rate_limiter
-from app.db.session import get_database_url, get_session
+from app.db.base import Base
+from app.db.session import build_engine, get_database_url, get_session
 from app.main import app
 from app.models import Recruiter
 from app.repositories import skills as skills_repository
 from app.seed.loader import load_catalog, seed_catalog
 from app.services import recruiters as recruiters_service
+from tests.fakes import FakeCodeHostVerifier
+from tests.helpers import SQLALCHEMY_LOGGERS, seed_published_opening
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 TEST_DATABASE_SUFFIX = "_test"
@@ -112,6 +125,136 @@ async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
             yield http
     finally:
         app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+async def committed_session_factory(
+    request: pytest.FixtureRequest, migrated_database: str
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """Sessions that really commit, each on its own connection.
+
+    For tests that need several connections at once (concurrency). The tables
+    are truncated at the end, so the next test starts empty.
+    """
+    if "db_session" in request.fixturenames:
+        # Its open transaction would only end after the TRUNCATE below (LIFO
+        # teardown), which would wait for it forever.
+        pytest.fail(
+            "committed_* fixtures cannot be combined with "
+            "db_session/client/recruiter/skills"
+        )
+    engine = build_engine()
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        yield factory
+    finally:
+        try:
+            # Derived from the models so a new table is never forgotten
+            # (alembic_version is not part of the metadata).
+            tables = ", ".join(
+                f'"{table.name}"' for table in Base.metadata.sorted_tables
+            )
+            async with engine.begin() as connection:
+                # An orphan request holding a lock becomes an error, not a hang.
+                await connection.execute(text("SET LOCAL lock_timeout = '10s'"))
+                await connection.execute(text(f"TRUNCATE {tables} CASCADE"))
+        finally:
+            await engine.dispose()
+
+
+@pytest.fixture
+async def committed_client(
+    committed_session_factory: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncClient]:
+    """HTTP client whose requests each get their own committing session.
+
+    Same as the production ``get_session``: no extra rollback, the session
+    closes (and rolls back what was not committed) when the request ends.
+    """
+
+    async def override_get_session() -> AsyncIterator[AsyncSession]:
+        async with committed_session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override_get_session
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://test") as http:
+            yield http
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+async def committed_auth_headers(
+    committed_client: AsyncClient,
+    committed_session_factory: async_sessionmaker[AsyncSession],
+) -> dict[str, str]:
+    async with committed_session_factory() as session:
+        await recruiters_service.create_or_update(
+            session,
+            email="ana@example.com",
+            full_name="Ana Pérez",
+            password=RECRUITER_PASSWORD,
+        )
+        await session.commit()
+    response = await committed_client.post(
+        "/v1/auth/login",
+        json={"email": "ana@example.com", "password": RECRUITER_PASSWORD},
+    )
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+@pytest.fixture
+async def committed_opening(
+    committed_auth_headers: dict[str, str],
+    committed_session_factory: async_sessionmaker[AsyncSession],
+) -> dict:
+    """Committed catalog and published opening: its applications URL, a declared
+    skill id and the recruiter's headers."""
+    async with committed_session_factory() as session:
+        opening, slugs = await seed_published_opening(session)
+        await session.commit()
+    return {
+        "url": f"/v1/job-openings/{opening.id}/applications",
+        "skill_id": str(slugs["fastapi"]),
+        "headers": committed_auth_headers,
+    }
+
+
+@pytest.fixture
+def verifier() -> Iterator[FakeCodeHostVerifier]:
+    """The double behind ``get_code_host_verifier``; override removed afterwards."""
+    fake = FakeCodeHostVerifier()
+    app.dependency_overrides[get_code_host_verifier] = lambda: fake
+    try:
+        yield fake
+    finally:
+        app.dependency_overrides.pop(get_code_host_verifier, None)
+
+
+@pytest.fixture
+def debug_logging(caplog) -> dict[str, int]:
+    """Root and capture handler at DEBUG, SQLAlchemy statements lifted to INFO.
+
+    Returns the SQLAlchemy loggers' effective levels before the lift.
+    """
+    caplog.set_level(logging.DEBUG)
+    defaults = {
+        name: logging.getLogger(name).getEffectiveLevel() for name in SQLALCHEMY_LOGGERS
+    }
+    # SQLAlchemy pins its loggers to WARNING, so a root DEBUG alone hides its
+    # statements. INFO shows each statement and its (hidden) parameters, which
+    # is what ``hide_parameters`` protects. Result rows are DEBUG: see the
+    # guard test ``test_sqlalchemy_loggers_stay_above_debug...``.
+    # httpx/httpcore are NOT lifted: their level is under test.
+    caplog.set_level(logging.DEBUG, logger="sqlalchemy")
+    caplog.set_level(logging.INFO, logger="sqlalchemy.engine.Engine")
+    # ``set_level(..., logger=...)`` also sets the capture handler level: put it
+    # back to DEBUG or the app's own DEBUG records would never reach caplog.
+    caplog.handler.setLevel(logging.DEBUG)
+    return defaults
 
 
 @pytest.fixture(autouse=True)
