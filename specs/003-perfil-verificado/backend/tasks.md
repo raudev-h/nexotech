@@ -161,7 +161,12 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [x] **T-BE-03.06 · Log final y `on_analysis_completed`**
   - RF: CA-F1-01-19, CA-F1-01-20; spec §4, §6.3.
   - Depende de: T-BE-03.05.
-  - Hecho cuando: un INFO con id, duración, peticiones, repos y archivos saltados, sin usuario, repos ni rutas; test de que los archivos saltados cuentan por fallo del repo, por `None` y por tamaño (revisión de T-BE-03.04); `on_analysis_completed` se llama tras el `commit` solo con `completed`; si lanza, el análisis sigue `completed` y el error va al log sin datos del candidato.
+  - Hecho cuando: un INFO con id, duración, peticiones, repos y archivos saltados, sin usuario, repos ni rutas; test de que los archivos saltados cuentan por fallo del repo, por `None` y por tamaño (revisión de T-BE-03.04); `on_analysis_completed` se llama tras el `commit` solo con `completed`; si lanza, el análisis sigue `completed` y el error va al log sin datos del candidato. *Sustituido por T-BE-03.07 (spec v0.6).*
+
+- [ ] **T-BE-03.07 · `on_analysis_saved` en la transacción del guardado**
+  - RF: CA-F1-01-02, CA-F1-01-20; spec v0.6 §4, §6.1; spec 004 Q-10; plan §7.3.
+  - Depende de: T-BE-03.06.
+  - Hecho cuando: `on_analysis_completed` desaparece; `on_analysis_saved(session, application_id)` (vacío, en `app/services/applications.py`) se llama desde `save_analysis_result` con la sesión del guardado, antes del `commit`, con `completed` y con `failed`, y no si se descarta; si lanza, se revierte todo (estado, motivo, evidencias detectadas) y la fila sigue `running` con su `started_at`; `run_analysis` no relanza: ERROR solo con el id e INFO final con `saved=False`; tests de cada caso, incluido que el hook ve dentro de la transacción las evidencias nuevas.
 
 ## Fase 4 · Lanzador y barrido
 

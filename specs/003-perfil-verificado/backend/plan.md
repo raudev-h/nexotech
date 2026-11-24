@@ -107,7 +107,7 @@ backend/app/
     skill_detection.py              # nuevo: funciones puras de selección y detección
     verified_profile.py             # nuevo: niveles y perfil
     ownership.py                    # nuevo: verificación de propiedad
-    applications.py                 # on_application_created relleno; on_analysis_completed
+    applications.py                 # on_application_created relleno; on_analysis_saved
   repositories/
     applications.py                 # + reclamar, guardar con FOR UPDATE, barrido; carga de todas las evidencias
   seed/
@@ -202,7 +202,7 @@ Forma según V-04 (sección 4). `EvidenceLevel` y `OwnershipStatus` se publican 
 6. Usuario `404` al listar → la cuenta cuenta como sin repos (spec §6.3, H-10).
 7. `detect_skills` con lo leído y el catálogo (cargado una vez por análisis).
 
-El resultado y el guardado siguen spec §6.3 y P-08. Después del `commit`, si es `completed`, se llama a `on_analysis_completed` dentro de `try/except`, como `on_application_created` en 002.
+El resultado y el guardado siguen spec §6.3 y P-08. Si el guardado no se descarta, `save_analysis_result` llama a `on_analysis_saved(session, application_id)` dentro de la transacción, antes del `commit`, con `completed` y con `failed` (spec v0.6). Si lanza, la sesión revierte todo; `run_analysis` lo captura, registra un ERROR solo con el id y escribe el INFO final con `saved=False`, sin relanzar la excepción. El análisis sigue `running` y lo recoge el barrido.
 
 ### 7.4 Catálogo (alias de detección)
 
