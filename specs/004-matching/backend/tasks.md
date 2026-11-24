@@ -82,7 +82,7 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
   - Depende de: T-BE-02.01.
   - Hecho cuando: la 003 ya llama a `on_analysis_saved(session, application_id)` dentro de la transacción del guardado, con `completed` y con `failed` (su T-BE-03.07, 24 nov); la 004 lo rellena: lee la postulación con `session.get` y llama a `recompute_fit` con `now = analysis_finished_at`; tests: un `completed` deja `fit_computed_at == analysis_finished_at` y la puntuación con las detectadas; un `failed` tras un `completed` baja la puntuación a la de solo declaradas; si `recompute_fit` lanza, ni las evidencias, ni el estado (`running`), ni la caché cambian y el error va al log sin datos del candidato.
 
-- [ ] **T-BE-02.04 · Verificar la cuenta no cambia la puntuación** (espera a la 003, T-BE-07.03)
+- [x] **T-BE-02.04 · Verificar la cuenta no cambia la puntuación** (espera a la 003, T-BE-07.03)
   - RF: CA-F3-01-13; spec §6 (Q-09).
   - Depende de: T-BE-02.03.
   - Hecho cuando: tras un análisis guardado, verificar la cuenta por `POST /v1/applications/tracking/ownership-verification` deja `fit_score`, `covers_all_required_skills` y `fit_computed_at` como estaban.
