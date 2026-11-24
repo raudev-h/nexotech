@@ -277,7 +277,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 10 · Cierre (espera a 002 en `main`)
 
-- [ ] **T-BE-10.01 · Contrato y aviso al frontend**
+- [x] **T-BE-10.01 · Contrato y aviso al frontend**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: todas las anteriores.
   - Hecho cuando: las rutas nuevas declaran modelo y `ErrorResponse`; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de campos, esquemas y códigos (plan §6 y §9) para el plan del frontend.
