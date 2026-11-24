@@ -27,6 +27,7 @@ from pydantic_core import PydanticCustomError
 from app.models import Application, JobOpening
 from app.models.enums import (
     ApplicationStage,
+    EvidenceSource,
     JobOpeningStatus,
     PreferredLanguage,
     RejectionReason,
@@ -198,7 +199,11 @@ class DeclaredSkill(BaseModel):
 
 def _declared_skills(application: Application) -> list[DeclaredSkill]:
     skills = sorted(
-        (evidence.skill for evidence in application.skill_evidence),
+        (
+            evidence.skill
+            for evidence in application.skill_evidence
+            if evidence.source == EvidenceSource.DECLARED
+        ),
         key=name_sort_key,
     )
     return [DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills]

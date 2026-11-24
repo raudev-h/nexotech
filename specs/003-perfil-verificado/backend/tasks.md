@@ -192,10 +192,10 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 5 · Perfil en las respuestas
 
-- [ ] **T-BE-05.01 · Cargar todas las evidencias**
+- [x] **T-BE-05.01 · Cargar todas las evidencias**
   - RF: plan P-14; spec §21.
   - Depende de: T-BE-01.09, T-BE-00.01.
-  - Hecho cuando: `_with_detail_relations()` carga todas las evidencias con su habilidad (`selectinload`); `declared_skills` del seguimiento y del detalle sigue con solo las declaradas (test); sin N+1 (número de consultas fijo con 1 y con 20 evidencias).
+  - Hecho cuando: `_with_detail_relations()` carga todas las evidencias con su habilidad (`joinedload`, no `selectinload`: T-BE-07.03 de 002 dejó una sola ida y vuelta y se conserva); `declared_skills` del seguimiento y del detalle sigue con solo las declaradas (test); sin N+1 (exactamente 1 sentencia, con 1 y con 20 evidencias).
 
 - [ ] **T-BE-05.02 · Esquemas del perfil** (contrato)
   - RF: spec §11.1, §11.2; plan §6.3.

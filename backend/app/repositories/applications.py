@@ -33,20 +33,19 @@ ClaimMode = Literal["created", "sweep"]
 
 
 def _with_detail_relations() -> list[Any]:
-    """Job opening plus declared skills with their skill (plan §7.2); shared
-    by the tracking and detail lookups.
+    """Job opening plus all the evidence (declared and detected) with its skill
+    (spec 003 plan P-14); shared by the tracking and detail lookups.
 
     All joined, so the lookup is one round trip: each one costs ~63 ms in
-    production (T-BE-07.03). An application has at most ``MAX_DECLARED_SKILLS``
-    (services) declared skills, so the repeated application columns are cheap. Read the result through
+    production (T-BE-07.03). The repeated application columns are repeated per
+    row: at most ``max(1, D + E)`` with D <= 15 declared and E detected (no hard
+    cap: ~100-300 with 10 repos, tens in the demo). Measured in production; if
+    it goes over 300 ms, ``skill_evidence`` moves to ``selectinload`` (plan
+    P-14). Read the result through
     ``_one_or_none`` (joined collections need ``unique()``)."""
     return [
         joinedload(Application.job_opening),
-        joinedload(
-            Application.skill_evidence.and_(
-                SkillEvidence.source == EvidenceSource.DECLARED
-            )
-        ).joinedload(SkillEvidence.skill),
+        joinedload(Application.skill_evidence).joinedload(SkillEvidence.skill),
     ]
 
 
@@ -78,7 +77,7 @@ async def add(session: AsyncSession, application: Application) -> None:
 async def get(
     session: AsyncSession, application_id: uuid.UUID, *, for_update: bool = False
 ) -> Application | None:
-    """Fresh copy with the job opening and declared skills (plan §7.2).
+    """Fresh copy with the job opening and all the evidence (plan P-14).
 
     ``for_update`` locks only the application row (``of=Application``): the
     joined opening is not locked.
