@@ -130,7 +130,7 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
 
 ## Fase 6 · Concurrencia, logs y cierre (espera a la 003 en `main`)
 
-- [ ] **T-BE-06.01 · Guardar el análisis y cambiar la etapa a la vez**
+- [x] **T-BE-06.01 · Guardar el análisis y cambiar la etapa a la vez**
   - RF: CA-F3-04-03; spec §13.2.
   - Depende de: T-BE-02.03.
   - Hecho cuando: con `committed_client`, un guardado de análisis que mantiene la fila bloqueada y un `/stage` simultáneo terminan los dos: el `/stage` espera y aplica su cambio, y la caché queda la del análisis; el bloqueo no abarca las llamadas a GitHub (el doble del lector se detiene antes del guardado sin bloquear el `/stage`).
