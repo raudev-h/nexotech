@@ -89,10 +89,10 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-01.02 a T-BE-01.05.
   - Hecho cuando: con lenguajes (umbral `EVIDENCE_LANGUAGE_MIN_SHARE` como parámetro), rutas, contenidos leídos y el catálogo, devuelve evidencias `(skill, repo, file_path | None, evidence_url, last_activity_at)` sin duplicados (misma habilidad, repo y archivo); el enlace al archivo es `…/blob/<rama>/<ruta>` codificado por segmentos (rama con `/`, ruta con espacios) y el del lenguaje es el repo; una prueba que no cabe en su columna (255/500/1000) se salta; coincidencias exactas, nunca subcadenas; misma entrada → misma salida; el lenguaje `Dockerfile` que informa GitHub no cuenta como lenguaje (spec §7.2), aunque `dockerfile` sea alias de `docker` (que se detecta por el archivo). Ordena las evidencias (los analizadores devuelven `set`) para que el resultado no dependa de `PYTHONHASHSEED` (CA-F1-02-10; revisión de T-BE-01.04).
 
-- [ ] **T-BE-01.07 · Datos de la demo**
-  - RF: CA-F1-02-11; plan §3 (C-04).
-  - Depende de: T-BE-01.06, T-BE-00.06.
-  - Hecho cuando: `tests/data/demo_repositories.json` copia los fijados de `raudev-h` (lenguajes, árbol y archivos leídos, sin contenido personal) y la detección devuelve al menos FastAPI, PostgreSQL y Docker. La parte de Aniel se añade cuando fije sus repos.
+- [x] **T-BE-01.07 · Datos de la demo**
+  - RF: CA-F1-02-11 (spec v0.5); plan §3 (C-04).
+  - Depende de: T-BE-01.06, T-BE-01.09, T-BE-00.06.
+  - Hecho cuando: `tests/data/demo_repositories.json` copia lo que lee la detección de los repos fijados de `raudev-h` y `printaniel` (lenguajes, rutas de la raíz, del primer nivel y de `.github/workflows/`, y los archivos que elige `select_files_to_read`; nada más); con el catálogo real, la detección devuelve FastAPI y PostgreSQL, y en el perfil con Docker declarado, Docker sale en `declared_only_skills` (no hay prueba de Docker en esos repos).
 
 - [x] **T-BE-01.08 · `evidence_level`**
   - RF: RF-F1-03 (CA-F1-03-01 a 03); spec §9.
