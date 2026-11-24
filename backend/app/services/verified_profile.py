@@ -83,7 +83,9 @@ def _detected(evidences: Iterable[ProfileEvidence]) -> list[ProfileEvidence]:
     return [e for e in evidences if e.source == EvidenceSource.DETECTED]
 
 
-def _repository_key(evidence: ProfileEvidence) -> str:
+def repository_key(evidence: ProfileEvidence) -> str:
+    """Case-insensitive repository identity (spec 003 §9); shared with the fit
+    calculation."""
     # The detected_has_repository_data CHECK guarantees the repository name.
     return (evidence.repository_full_name or "").casefold()
 
@@ -105,7 +107,7 @@ def evidence_level(
     repositories: set[str] = set()
     has_recent = False
     for evidence in _detected(evidences):
-        repositories.add(_repository_key(evidence))
+        repositories.add(repository_key(evidence))
         if (
             evidence.last_activity_at is not None
             and evidence.last_activity_at >= cutoff
@@ -144,7 +146,7 @@ def _detected_skill(
     links = sorted(evidences, key=_link_sort_key)[:MAX_EVIDENCE_LINKS]
     return DetectedSkillProfile(
         skill=skill,
-        repository_count=len({_repository_key(e) for e in evidences}),
+        repository_count=len({repository_key(e) for e in evidences}),
         last_activity_at=max(dates) if dates else None,
         evidence_level=level,
         verified_evidence_level=level if is_verified else None,

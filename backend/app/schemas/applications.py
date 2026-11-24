@@ -32,10 +32,12 @@ from app.models.enums import (
     EvidenceLevel,
     EvidenceSource,
     JobOpeningStatus,
+    MatchExplanation,
     OwnershipCheckResult,
     OwnershipStatus,
     PreferredLanguage,
     RejectionReason,
+    RequirementType,
     SkillCategory,
 )
 from app.schemas.common import (
@@ -266,6 +268,8 @@ class ApplicationSummary(BaseModel):
     created_at: datetime
     stage: ApplicationStage
     github_username: str | None
+    fit_score: float | None
+    covers_all_required_skills: bool | None
     analysis_status: AnalysisStatus
 
     @classmethod
@@ -276,6 +280,10 @@ class ApplicationSummary(BaseModel):
             created_at=application.created_at,
             stage=application.stage,
             github_username=application.github_username,
+            fit_score=(
+                None if application.fit_score is None else float(application.fit_score)
+            ),
+            covers_all_required_skills=application.covers_all_required_skills,
             analysis_status=application.analysis_status,
         )
 
@@ -301,13 +309,17 @@ class ApplicationDetail(BaseModel):
     analysis_error: AnalysisError | None
     analysis_finished_at: datetime | None
     verified_profile: "RecruiterVerifiedProfile"
+    fit: "FitDetail | None"
 
     @classmethod
     def from_model(
-        cls, application: Application, verified_profile: "RecruiterVerifiedProfile"
+        cls,
+        application: Application,
+        verified_profile: "RecruiterVerifiedProfile",
+        fit: "FitDetail | None",
     ) -> Self:
-        """``verified_profile`` comes built from the service (schemas do not
-        import services)."""
+        """``verified_profile`` and ``fit`` come built from the service (schemas
+        do not import services)."""
         return cls(
             id=application.id,
             job_opening=TrackedJobOpening.from_model(application.job_opening),
@@ -326,6 +338,7 @@ class ApplicationDetail(BaseModel):
             analysis_error=application.analysis_error,
             analysis_finished_at=application.analysis_finished_at,
             verified_profile=verified_profile,
+            fit=fit,
         )
 
 
@@ -405,6 +418,41 @@ class CandidateVerifiedProfile(BaseModel):
     account: CandidateAccount | None
     detected_skills: list[CandidateDetectedSkill]
     declared_only_skills: list[ProfileSkill]
+
+
+class FitCount(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    covered: int
+    total: int
+
+
+class FitRequirement(BaseModel):
+    """One requirement of the opening against the candidate (spec 004 §8.2)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: ProfileSkill
+    requirement_type: RequirementType
+    status: MatchExplanation
+    repository_count: int
+    latest_activity_at: datetime | None
+    evidence_count: int
+    evidence: list[EvidenceItem]
+
+
+class FitDetail(BaseModel):
+    """Fit of the application (spec 004 §8.2); ``score`` and
+    ``covers_all_required_skills`` are the cached ones."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    score: float
+    covers_all_required_skills: bool
+    computed_at: datetime
+    required: FitCount
+    preferred: FitCount
+    requirements: list[FitRequirement]
 
 
 class OwnershipCheck(BaseModel):
