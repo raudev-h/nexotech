@@ -114,6 +114,23 @@ Sin rutas nuevas, así que `contract.test.ts` no cambia; sí se regeneran `opena
 
 Los de P-15. `ApplicationSort`, `MatchExplanation` y `EvidenceLevel` se publican como enums en OpenAPI (CA-API-47).
 
+### 6.3 Diferencias con el contrato provisional del frontend (para T-FE-101 y T-FE-102)
+
+Anotado el 24 de noviembre de 2026 al cerrar T-BE-06.03. El frontend de la 004 (fases 0 a 4) tipa F3 a mano en `frontend/src/lib/api/pendingContract.ts`, a partir de una v0.3 de la spec que el merge `c95c90c` dejó en `main` en lugar de la v0.3 de !41. El contrato real, el que publica este backend en `frontend/openapi/openapi.json`, es el de la spec v0.3 de !41 (alineada con el código de la 003). Las diferencias son estas, y cada una debe tener su cambio en `wire.ts`, en los handlers de MSW o en `fitFixtures.ts` (T-FE-102):
+
+| Concepto | Contrato real (backend) | `pendingContract.ts` | Qué cambia en el frontend |
+|---|---|---|---|
+| Fecha de la última actividad del requisito | `FitRequirement.latest_activity_at` | `last_activity_at` | Renombrar en el mapeo de `wire.ts` y en los fixtures |
+| Filas de cuentas sin verificar | No hay campo. La puntuación y el estado usan el `evidence_level` de la 003 (spec Q-09); `evidence` lleva las filas detectadas sin filtrar por verificación | `unverified_evidence_count`, y esas filas no cuentan | Quitar `unverified_evidence_count`, `unverifiedEvidenceCount` y el aviso `fit.unverifiedEvidenceNotice`, salvo que Raúl y Aniel decidan otra regla (pendiente, ver abajo) |
+| Nombres de esquema | `FitDetail`, `FitCount`, `FitRequirement` | `ApplicationFit`, `FitCoverageCount`, `FitRequirement` | Derivar los tipos de `types.gen.ts`; los tipos de dominio (`camelCase`) pueden conservar sus nombres |
+| Puntuación en el detalle | Solo dentro de `fit` (`fit.score`, `fit.covers_all_required_skills`); `ApplicationDetail` no tiene `fit_score` ni `covers_all_required_skills` | Los dos campos también en el nivel superior del detalle, opcionales | Leerlos de `fit` |
+| Obligatoriedad | `fit_score` y `covers_all_required_skills` del resumen y `fit` del detalle son obligatorios y nulables | Opcionales (`?`) con valor por defecto en `wire.ts` | Quitar los valores por defecto |
+| `only_covering_required_skills` | Solo los literales `true` y `false`; cualquier otro valor, `422` con `fields.only_covering_required_skills = ['literal_error']` | El panel solo envía `true` | Nada |
+
+Sin rutas ni códigos de error nuevos: `contract.test.ts` no cambia.
+
+**Pendiente de decidir entre Raúl y Aniel:** si el código de una cuenta sin verificar cuenta para la puntuación (Q-09 de la v0.3 de !41: sí, con su `evidence_level`) o no cuenta (D1 de la otra v0.3). Si se adopta la segunda, cambia el backend (`calculate_fit`, `FitRequirement`) y esta tabla, no el frontend.
+
 ## 7. Persistencia y consultas
 
 ### 7.1 Migración

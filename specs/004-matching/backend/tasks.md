@@ -140,7 +140,7 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
   - Depende de: T-BE-05.02.
   - Hecho cuando: con `debug_logging`, crear, guardar un análisis, un fallo de `recompute_fit` y el comando (con una vacante que falla) no dejan nombres, emails, usuarios ni URLs de evidencia.
 
-- [ ] **T-BE-06.03 · Contrato y aviso al frontend**
+- [x] **T-BE-06.03 · Contrato y aviso al frontend**
   - RF: CA-API-47; RNF-BE-21; constitución XI.
   - Depende de: T-BE-03.02, T-BE-04.02.
   - Hecho cuando: `/openapi.json` declara `ApplicationSort`, `EvidenceLevel`, `MatchExplanation`, `fit` y sus modelos; el contrato versionado coincide y `frontend-contract` pasa; Aniel tiene la lista de parámetros, campos y esquemas (plan §6) para el plan del frontend.
