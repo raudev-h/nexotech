@@ -183,6 +183,21 @@ class Application(TimestampMixin, Base):
     feedback_published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
+    # Spec 005 section 6. Plain strings, no CHECK (R-05, R-06): a new value
+    # needs no migration.
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    feedback_source: Mapped[str | None] = mapped_column(String(20))
+    feedback_fallback_reason: Mapped[str | None] = mapped_column(String(30))
+    feedback_generated_without_analysis: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false")
+    )
+    feedback_learning_path_shortened: Mapped[bool] = mapped_column(
+        Boolean, server_default=text("false")
+    )
+    feedback_edited: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    feedback_generated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
 
     job_opening: Mapped[JobOpening] = relationship(lazy="raise")
     skill_evidence: Mapped[list["SkillEvidence"]] = relationship(  # noqa: F821
