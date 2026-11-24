@@ -411,3 +411,19 @@ class OwnershipCheck(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     result: OwnershipCheckResult
+
+
+class OwnershipVerification(ApplicationTracking):
+    """The tracking plus the outcome of the check (spec 003 §11.4). ``null`` when
+    the account was already verified and GitHub was not called."""
+
+    ownership_check: OwnershipCheck | None
+
+    @classmethod
+    def from_tracking(
+        cls, tracking: ApplicationTracking, check: OwnershipCheckResult | None
+    ) -> Self:
+        return cls(
+            **dict(tracking),
+            ownership_check=None if check is None else OwnershipCheck(result=check),
+        )

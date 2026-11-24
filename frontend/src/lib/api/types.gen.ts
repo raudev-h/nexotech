@@ -198,6 +198,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/applications/tracking/ownership-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Account Ownership
+         * @description Check that the challenge code is in the bio of the GitHub account (spec 003
+         *     §8.2). ``ownership_check`` is null when the account was already verified.
+         */
+        post: operations["verify_account_ownership_v1_applications_tracking_ownership_verification_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recruiter/job-openings": {
         parameters: {
             query?: never;
@@ -733,11 +754,42 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** OwnershipCheck */
+        OwnershipCheck: {
+            result: components["schemas"]["OwnershipCheckResult"];
+        };
+        /**
+         * OwnershipCheckResult
+         * @enum {string}
+         */
+        OwnershipCheckResult: "verified" | "code_not_found" | "user_not_found" | "unavailable";
         /**
          * OwnershipStatus
          * @enum {string}
          */
         OwnershipStatus: "verified" | "not_verified";
+        /**
+         * OwnershipVerification
+         * @description The tracking plus the outcome of the check (spec 003 §11.4). ``null`` when
+         *     the account was already verified and GitHub was not called.
+         */
+        OwnershipVerification: {
+            job_opening: components["schemas"]["TrackedJobOpening"];
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            stage: components["schemas"]["CandidateVisibleStage"];
+            /** Declared Skills */
+            declared_skills: components["schemas"]["DeclaredSkill"][];
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
+            verified_profile: components["schemas"]["CandidateVerifiedProfile"];
+            ownership_check: components["schemas"]["OwnershipCheck"] | null;
+        };
         /** Page[ApplicationSummary] */
         Page_ApplicationSummary_: {
             /** Items */
@@ -1347,6 +1399,74 @@ export interface operations {
             };
             /** @description Validation Error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    verify_account_ownership_v1_applications_tracking_ownership_verification_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tracking token received when applying */
+                "X-Tracking-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnershipVerification"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

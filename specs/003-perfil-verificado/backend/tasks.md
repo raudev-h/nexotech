@@ -231,17 +231,17 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 7 · Verificación de propiedad
 
-- [ ] **T-BE-07.01 · Límite de comprobaciones**
+- [x] **T-BE-07.01 · Límite de comprobaciones**
   - RF: CA-F1-06-06; spec §8.2; plan P-10.
   - Depende de: T-BE-00.03.
   - Hecho cuando: segunda instancia de `LoginRateLimiter` (5 en 10 min, bloqueo 10 min, clave `(str(id), "ownership")`) con su getter y un fixture `autouse` que la limpia; la sexta comprobación → `TooManyOwnershipChecksException`; el bloqueo de 10 min sale de una constante y un test comprueba que el mensaje de la excepción la cita (revisión de T-BE-00.03).
 
-- [ ] **T-BE-07.02 · `ownership.verify` en el servicio**
+- [x] **T-BE-07.02 · `ownership.verify` en el servicio**
   - RF: CA-F1-06-02, 03, 04, 05, 07, 10; spec §8.2, §8.3.
   - Depende de: T-BE-07.01, T-BE-02.05, T-BE-00.01.
   - Hecho cuando: sigue el orden de §8.2 (token → sin cuenta `409` → límite → ya verificada `200` sin llamar → bio); bio con el código → `verify_ownership` (solo si la fecha es `NULL`) y `verified`; sin código → `code_not_found`; usuario inexistente → `user_not_found`; no se pudo leer → `503 code_host_unavailable`; los pasos que no llaman a GitHub no cuentan para el límite; verificar una postulación deja `not_verified` otra con la misma cuenta; la bio no se guarda ni sale en el log.
 
-- [ ] **T-BE-07.03 · `POST /v1/applications/tracking/ownership-verification`** (contrato)
+- [x] **T-BE-07.03 · `POST /v1/applications/tracking/ownership-verification`** (contrato)
   - RF: CA-API-37; spec §11.4.
   - Depende de: T-BE-07.02, T-BE-05.03.
   - Hecho cuando: lee `X-Tracking-Token`; `200 OwnershipVerification` (seguimiento + `ownership_check`, `null` si no se llamó a GitHub); token ausente, vacío o inexistente → `404 application_not_found`; sin cuenta → `409`; todas con `Cache-Control: no-store`; ruta añadida a `contract.test.ts`.

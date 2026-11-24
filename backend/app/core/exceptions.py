@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.rate_limit import OWNERSHIP_BLOCK_DURATION
 from app.schemas.common import HTML_NOT_ALLOWED_ERROR_TYPE, ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -127,7 +128,11 @@ class TooManyAttemptsException(AppException):
 class TooManyOwnershipChecksException(AppException):
     status_code = 429
     code = "too_many_ownership_checks"
-    message = "Too many ownership checks, wait 10 minutes before trying again"
+    message = (
+        "Too many ownership checks, wait "
+        f"{int(OWNERSHIP_BLOCK_DURATION.total_seconds() // 60)} minutes "
+        "before trying again"
+    )
 
 
 class NotFoundException(AppException):

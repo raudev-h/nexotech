@@ -564,6 +564,98 @@
         }
       }
     },
+    "/v1/applications/tracking/ownership-verification": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Verify Account Ownership",
+        "description": "Check that the challenge code is in the bio of the GitHub account (spec 003\n§8.2). ``ownership_check`` is null when the account was already verified.",
+        "operationId": "verify_account_ownership_v1_applications_tracking_ownership_verification_post",
+        "parameters": [
+          {
+            "name": "X-Tracking-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tracking token received when applying",
+              "title": "X-Tracking-Token"
+            },
+            "description": "Tracking token received when applying"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnershipVerification"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/recruiter/job-openings": {
       "get": {
         "tags": [
@@ -2540,6 +2632,28 @@
         ],
         "title": "LoginRequest"
       },
+      "OwnershipCheck": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/OwnershipCheckResult"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "OwnershipCheck"
+      },
+      "OwnershipCheckResult": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "code_not_found",
+          "user_not_found",
+          "unavailable"
+        ],
+        "title": "OwnershipCheckResult"
+      },
       "OwnershipStatus": {
         "type": "string",
         "enum": [
@@ -2547,6 +2661,79 @@
           "not_verified"
         ],
         "title": "OwnershipStatus"
+      },
+      "OwnershipVerification": {
+        "properties": {
+          "job_opening": {
+            "$ref": "#/components/schemas/TrackedJobOpening"
+          },
+          "applied_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Applied At"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/CandidateVisibleStage"
+          },
+          "declared_skills": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "type": "array",
+            "title": "Declared Skills"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/CandidateVerifiedProfile"
+          },
+          "ownership_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnershipCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_opening",
+          "applied_at",
+          "stage",
+          "declared_skills",
+          "analysis_status",
+          "analysis_error",
+          "ownership_challenge_code",
+          "verified_profile",
+          "ownership_check"
+        ],
+        "title": "OwnershipVerification",
+        "description": "The tracking plus the outcome of the check (spec 003 §11.4). ``null`` when\nthe account was already verified and GitHub was not called."
       },
       "Page_ApplicationSummary_": {
         "properties": {

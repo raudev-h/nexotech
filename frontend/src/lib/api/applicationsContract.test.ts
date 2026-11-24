@@ -37,7 +37,7 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
     expect(contract.info.version).not.toContain('mock')
   })
 
-  it('expone las siete operaciones de plan backend §6 y spec 003', () => {
+  it('expone las ocho operaciones de plan backend §6 y spec 003', () => {
     const operations = Object.entries(paths).flatMap(([path, item]) =>
       Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
     )
@@ -46,6 +46,8 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
       [
         'POST /v1/job-openings/{job_opening_id}/applications',
         'GET /v1/applications/tracking',
+        // Spec 003: verificar la propiedad de la cuenta con el código de la bio.
+        'POST /v1/applications/tracking/ownership-verification',
         'GET /v1/recruiter/job-openings/{job_opening_id}/applications',
         'GET /v1/recruiter/applications/{application_id}',
         'POST /v1/recruiter/applications/{application_id}/stage',

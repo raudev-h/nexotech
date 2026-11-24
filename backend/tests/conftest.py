@@ -43,7 +43,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from app.api.dependencies import get_code_host_verifier
-from app.core.rate_limit import login_rate_limiter
+from app.core.rate_limit import get_ownership_rate_limiter, login_rate_limiter
 from app.db.base import Base
 from app.db.session import build_engine, get_database_url, get_session
 from app.main import app
@@ -338,6 +338,13 @@ def debug_logging(caplog) -> dict[str, int]:
 def reset_login_rate_limiter() -> Iterator[None]:
     yield
     login_rate_limiter.clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_ownership_rate_limiter() -> Iterator[None]:
+    """Plan 003 P-10: the ownership limiter is process-wide, like the login one."""
+    yield
+    get_ownership_rate_limiter().clear()
 
 
 @pytest.fixture(autouse=True)

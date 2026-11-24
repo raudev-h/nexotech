@@ -4,14 +4,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Path, Response, status
 
-from app.api.dependencies import CodeHostVerifierDep, SessionDep
+from app.api.dependencies import CodeHostVerifierDep, GitHubReaderDep, SessionDep
 from app.schemas.applications import (
     ApplicationCreate,
     ApplicationCreated,
     ApplicationTracking,
+    OwnershipVerification,
 )
 from app.schemas.common import error_responses
 from app.services import applications as applications_service
+from app.services import ownership as ownership_service
 
 router = APIRouter(tags=["applications"])
 
@@ -54,3 +56,32 @@ async def get_application_tracking(
         applications_service.candidate_visible_stage(application),
         applications_service.candidate_verified_profile(application),
     )
+
+
+@router.post(
+    "/applications/tracking/ownership-verification",
+    responses=error_responses(404, 409, 429, 503),
+)
+async def verify_account_ownership(
+    session: SessionDep,
+    reader: GitHubReaderDep,
+    response: Response,
+    x_tracking_token: Annotated[
+        str | None,
+        Header(
+            alias="X-Tracking-Token",
+            description="Tracking token received when applying",
+        ),
+    ] = None,
+) -> OwnershipVerification:
+    """Check that the challenge code is in the bio of the GitHub account (spec 003
+    §8.2). ``ownership_check`` is null when the account was already verified."""
+    outcome = await ownership_service.verify(session, reader, x_tracking_token)
+    response.headers["Cache-Control"] = "no-store"
+    application = outcome.application
+    tracking = ApplicationTracking.from_model(
+        application,
+        applications_service.candidate_visible_stage(application),
+        applications_service.candidate_verified_profile(application),
+    )
+    return OwnershipVerification.from_tracking(tracking, outcome.check)

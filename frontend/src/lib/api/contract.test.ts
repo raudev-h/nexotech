@@ -24,6 +24,7 @@ describe('contrato real de /openapi.json (T-FE-13.01)', () => {
   it('expone las rutas del backend con el prefijo /v1', () => {
     expect(Object.keys(paths).filter((path) => path.startsWith('/v1')).sort()).toEqual([
       '/v1/applications/tracking',
+      '/v1/applications/tracking/ownership-verification',
       '/v1/auth/login',
       '/v1/auth/logout',
       '/v1/auth/session',

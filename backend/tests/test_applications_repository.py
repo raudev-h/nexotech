@@ -3,6 +3,7 @@
 (T-BE-04.01) and ``get`` (T-BE-04.03), plan §7.2."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import inspect, select
@@ -422,3 +423,18 @@ async def test_repository_tracking_lookup_runs_one_round_trip(
         )
     assert len(statements) == 1
     assert [e.skill.slug for e in found.skill_evidence] == ["fastapi"]
+
+
+async def test_verify_ownership_keeps_the_first_date(db_session, recruiter, skills):
+    # spec 003 §8.2: the first verification wins
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(
+        db_session, opening.id, "lucia@example.com", github_username="octocat"
+    )
+    first = datetime(2026, 1, 1, tzinfo=UTC)
+    await applications_repository.verify_ownership(db_session, application.id, first)
+    await applications_repository.verify_ownership(
+        db_session, application.id, first + timedelta(days=1)
+    )
+    await db_session.refresh(application)
+    assert application.github_ownership_verified_at == first

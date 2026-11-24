@@ -311,3 +311,18 @@ async def replace_detected_evidence(
     )
     session.add_all(rows)
     await session.flush()
+
+
+async def verify_ownership(
+    session: AsyncSession, application_id: uuid.UUID, now: datetime
+) -> None:
+    """Sets the date only when it is NULL: the first verification wins (spec 003
+    §8.2). The caller commits."""
+    await session.execute(
+        update(Application)
+        .where(
+            Application.id == application_id,
+            Application.github_ownership_verified_at.is_(None),
+        )
+        .values(github_ownership_verified_at=now)
+    )
