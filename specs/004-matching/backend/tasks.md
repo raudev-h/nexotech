@@ -89,12 +89,12 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
 
 ## Fase 3 · Listado
 
-- [ ] **T-BE-03.01 · Orden y filtro en el repositorio**
+- [x] **T-BE-03.01 · Orden y filtro en el repositorio**
   - RF: CA-F3-03-01, CA-F3-03-02, CA-F3-03-03; spec §8.1; plan P-11.
   - Depende de: T-BE-00.01.
   - Hecho cuando: `list_for_job_opening` recibe `sort` y `only_covering`; `best_fit` ordena por `fit_score` desc con `NULL` al final, luego `created_at` desc e `id` desc; `newest` mantiene el orden de 002; el filtro deja solo `covers_all_required_skills = true`, combinado con `stage`, y `total` cuenta solo esas; sigue siendo una consulta por página (test que cuenta las sentencias, como T-BE-07.03 de 002).
 
-- [ ] **T-BE-03.02 · Parámetros y campos del listado** (contrato)
+- [x] **T-BE-03.02 · Parámetros y campos del listado** (contrato)
   - RF: CA-API-43, CA-API-44, CA-API-49; spec §8.1; plan P-12, P-13.
   - Depende de: T-BE-03.01.
   - Hecho cuando: el router acepta `sort: ApplicationSort = newest` y `only_covering_required_skills: Literal["true", "false"] = "false"`; `ApplicationSummary` añade `fit_score: float | None` y `covers_all_required_skills: bool | None`; en el JSON, `fit_score` es un número (`25.0`, no `"25.00"`) y `null` sin caché; un `sort` desconocido y `1`, `0`, `yes`, `no`, `on`, `off` responden `422 validation_error` con el motivo en `fields.sort` o `fields.only_covering_required_skills`.

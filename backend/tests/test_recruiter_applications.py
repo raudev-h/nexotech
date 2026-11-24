@@ -34,6 +34,8 @@ ITEM_KEYS = {
     "created_at",
     "stage",
     "github_username",
+    "fit_score",
+    "covers_all_required_skills",
 }
 BASE = datetime(2026, 11, 1, tzinfo=UTC)
 

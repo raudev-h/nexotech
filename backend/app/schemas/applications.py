@@ -231,6 +231,8 @@ class ApplicationSummary(BaseModel):
     created_at: datetime
     stage: ApplicationStage
     github_username: str | None
+    fit_score: float | None
+    covers_all_required_skills: bool | None
 
     @classmethod
     def from_model(cls, application: Application) -> Self:
@@ -240,6 +242,10 @@ class ApplicationSummary(BaseModel):
             created_at=application.created_at,
             stage=application.stage,
             github_username=application.github_username,
+            fit_score=(
+                None if application.fit_score is None else float(application.fit_score)
+            ),
+            covers_all_required_skills=application.covers_all_required_skills,
         )
 
 

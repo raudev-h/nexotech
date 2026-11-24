@@ -299,7 +299,7 @@ export interface paths {
         };
         /**
          * List Applications
-         * @description Applications of a job opening, newest first, any stage (RF-B-09).
+         * @description Applications of a job opening, newest first by default, any stage (RF-B-09).
          */
         get: operations["list_applications_v1_recruiter_job_openings__job_opening_id__applications_get"];
         put?: never;
@@ -454,6 +454,11 @@ export interface components {
             updated_at: string;
         };
         /**
+         * ApplicationSort
+         * @enum {string}
+         */
+        ApplicationSort: "newest" | "best_fit";
+        /**
          * ApplicationStage
          * @enum {string}
          */
@@ -478,6 +483,10 @@ export interface components {
             stage: components["schemas"]["ApplicationStage"];
             /** Github Username */
             github_username: string | null;
+            /** Fit Score */
+            fit_score: number | null;
+            /** Covers All Required Skills */
+            covers_all_required_skills: boolean | null;
         };
         /**
          * ApplicationTracking
@@ -1674,6 +1683,8 @@ export interface operations {
         parameters: {
             query?: {
                 stage?: components["schemas"]["ApplicationStage"] | null;
+                sort?: components["schemas"]["ApplicationSort"];
+                only_covering_required_skills?: "true" | "false";
                 page?: number;
                 page_size?: number;
             };

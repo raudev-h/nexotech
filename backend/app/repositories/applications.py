@@ -13,6 +13,7 @@ from app.models import Application, JobOpeningRequirement, SkillEvidence
 from app.models.enums import (
     AnalysisError,
     AnalysisStatus,
+    ApplicationSort,
     ApplicationStage,
     EvidenceSource,
 )
@@ -113,8 +114,11 @@ async def list_for_job_opening(
     stage: ApplicationStage | None,
     offset: int,
     limit: int,
+    sort: ApplicationSort = ApplicationSort.NEWEST,
+    only_covering: bool = False,
 ) -> tuple[list[Application], int]:
-    """Newest first (``id`` breaks ties); no relationships loaded (plan §7.2).
+    """Newest first by default; ``best_fit`` puts the highest ``fit_score`` first
+    with ``NULL`` last; ``created_at`` then ``id`` break ties.
 
     The total comes with each row (``COUNT(*) OVER ()``, computed before
     ``LIMIT``), so a page is one round trip (T-BE-07.03). Only a page past the
@@ -122,11 +126,16 @@ async def list_for_job_opening(
     filters = [Application.job_opening_id == job_opening_id]
     if stage is not None:
         filters.append(Application.stage == stage)
+    if only_covering:
+        filters.append(Application.covers_all_required_skills.is_(True))
+    order = [Application.created_at.desc(), Application.id.desc()]
+    if sort == ApplicationSort.BEST_FIT:
+        order.insert(0, Application.fit_score.desc().nulls_last())
     rows = (
         await session.execute(
             select(Application, func.count().over())
             .where(*filters)
-            .order_by(Application.created_at.desc(), Application.id.desc())
+            .order_by(*order)
             .offset(offset)
             .limit(limit)
         )

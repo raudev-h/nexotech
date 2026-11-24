@@ -1,12 +1,12 @@
 """Recruiter panel: applications of a job opening, the detail of one and its
 stage change and rejection. Every route needs a session."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query
 
 from app.api.dependencies import PaginationDep, SessionDep, get_current_recruiter
-from app.models.enums import ApplicationStage
+from app.models.enums import ApplicationSort, ApplicationStage
 from app.schemas.applications import (
     ApplicationDetail,
     ApplicationSummary,
@@ -35,14 +35,20 @@ async def list_applications(
     session: SessionDep,
     pagination: PaginationDep,
     stage: Annotated[ApplicationStage | None, Query()] = None,
+    sort: Annotated[ApplicationSort, Query()] = ApplicationSort.NEWEST,
+    only_covering_required_skills: Annotated[
+        Literal["true", "false"], Query()
+    ] = "false",
 ) -> Page[ApplicationSummary]:
-    """Applications of a job opening, newest first, any stage (RF-B-09)."""
+    """Applications of a job opening, newest first by default, any stage (RF-B-09)."""
     items, total = await applications_service.list_for_job_opening(
         session,
         job_opening_id,
         offset=pagination.offset,
         limit=pagination.page_size,
         stage=stage,
+        sort=sort,
+        only_covering=only_covering_required_skills == "true",
     )
     return Page[ApplicationSummary](
         items=[ApplicationSummary.from_model(item) for item in items],

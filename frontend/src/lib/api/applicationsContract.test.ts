@@ -123,7 +123,9 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
   it('el listado no lleva el email; el detalle sí', () => {
     expect(properties('ApplicationSummary')).toEqual([
       'candidate_name',
+      'covers_all_required_skills',
       'created_at',
+      'fit_score',
       'github_username',
       'id',
       'stage',

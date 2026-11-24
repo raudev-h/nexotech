@@ -1173,7 +1173,7 @@
           "recruiter applications"
         ],
         "summary": "List Applications",
-        "description": "Applications of a job opening, newest first, any stage (RF-B-09).",
+        "description": "Applications of a job opening, newest first by default, any stage (RF-B-09).",
         "operationId": "list_applications_v1_recruiter_job_openings__job_opening_id__applications_get",
         "security": [
           {
@@ -1206,6 +1206,29 @@
                 }
               ],
               "title": "Stage"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ApplicationSort",
+              "default": "newest"
+            }
+          },
+          {
+            "name": "only_covering_required_skills",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "default": "false",
+              "title": "Only Covering Required Skills"
             }
           },
           {
@@ -1744,6 +1767,14 @@
         "title": "ApplicationDetail",
         "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
       },
+      "ApplicationSort": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "best_fit"
+        ],
+        "title": "ApplicationSort"
+      },
       "ApplicationStage": {
         "type": "string",
         "enum": [
@@ -1784,6 +1815,28 @@
               }
             ],
             "title": "Github Username"
+          },
+          "fit_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Score"
+          },
+          "covers_all_required_skills": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers All Required Skills"
           }
         },
         "type": "object",
@@ -1792,7 +1845,9 @@
           "candidate_name",
           "created_at",
           "stage",
-          "github_username"
+          "github_username",
+          "fit_score",
+          "covers_all_required_skills"
         ],
         "title": "ApplicationSummary",
         "description": "Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."

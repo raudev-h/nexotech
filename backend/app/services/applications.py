@@ -27,6 +27,7 @@ from app.models import Application, Skill, SkillEvidence
 from app.models.application import UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT
 from app.models.enums import (
     AnalysisStatus,
+    ApplicationSort,
     ApplicationStage,
     EvidenceSource,
     JobOpeningStatus,
@@ -235,6 +236,8 @@ async def list_for_job_opening(
     offset: int,
     limit: int,
     stage: ApplicationStage | None = None,
+    sort: ApplicationSort = ApplicationSort.NEWEST,
+    only_covering: bool = False,
 ) -> tuple[list[Application], int]:
     """Spec §9.2: any opening status (a draft just has none); only a missing or
     malformed id is a 404."""
@@ -242,7 +245,13 @@ async def list_for_job_opening(
         session, raw_job_opening_id
     )
     return await applications_repository.list_for_job_opening(
-        session, job_opening_id, stage=stage, offset=offset, limit=limit
+        session,
+        job_opening_id,
+        stage=stage,
+        offset=offset,
+        limit=limit,
+        sort=sort,
+        only_covering=only_covering,
     )
 
 
