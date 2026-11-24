@@ -138,7 +138,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-00.01.
   - Hecho cuando: `repositories/applications.claim_for_analysis(id, mode, now)` con el `UPDATE … RETURNING analysis_started_at` condicional (`created` exige `pending`; `sweep` exige atascado); fija `running`, `started_at`, borra `finished_at` y `error` y suma `analysis_attempts`; si no hay fila devuelve `None`; tests de cada modo y de que un segundo reclamo de `created` devuelve `None`.
 
-- [ ] **T-BE-03.02 · Guardar con comprobación**
+- [x] **T-BE-03.02 · Guardar con comprobación**
   - RF: CA-F1-01-17; spec §6.1; plan P-08.
   - Depende de: T-BE-03.01.
   - Hecho cuando: `get_for_analysis_save` con `FOR UPDATE` solo de `applications` y `replace_detected_evidence`; el servicio guarda en un solo `commit` si sigue `running` con el mismo `started_at` (borra las `detected`, inserta las nuevas, fija `finished_at`, estado y motivo) y, si no, descarta y deja un log sin datos del candidato; las `declared` no se tocan; test de reclamar dos veces y guardar el primero.

@@ -4,7 +4,7 @@ import asyncio
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -14,6 +14,7 @@ from app.models import Application, JobOpening, Recruiter, Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
+    CodeHostingProvider,
     EvidenceSource,
     PreferredLanguage,
 )
@@ -194,3 +195,18 @@ def logged(caplog) -> str:
         parts.append(str(record.args))
         parts.append(str(record.exc_text or ""))
     return "\n".join(parts).lower()
+
+
+def detected(application_id, skill_id, repo="zq-owner/zq-repo", path="req.txt"):
+    """Detected ``SkillEvidence`` row (the CHECK needs provider and urls)."""
+    return SkillEvidence(
+        application_id=application_id,
+        skill_id=skill_id,
+        source=EvidenceSource.DETECTED,
+        provider=CodeHostingProvider.GITHUB,
+        repository_full_name=repo,
+        repository_url=f"https://github.com/{repo}",
+        file_path=path,
+        evidence_url=f"https://github.com/{repo}/blob/main/{path}",
+        last_activity_at=datetime(2030, 6, 1, 12, 0, tzinfo=UTC),
+    )

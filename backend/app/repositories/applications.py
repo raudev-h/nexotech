@@ -1,10 +1,11 @@
 """Queries on applications."""
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -174,3 +175,39 @@ async def claim_for_analysis(
         .returning(Application.analysis_started_at)
         .execution_options(synchronize_session=False)
     )
+
+
+async def get_for_analysis_save(
+    session: AsyncSession, application_id: uuid.UUID
+) -> Application | None:
+    """Fresh, locked copy of the application row only (plan P-08, §7.2): no
+    relationships, so the lock covers just ``applications``. Serializes the
+    save against a concurrent claim."""
+    return await session.scalar(
+        select(Application)
+        .where(Application.id == application_id)
+        .with_for_update(of=Application)
+        .execution_options(populate_existing=True)
+    )
+
+
+async def replace_detected_evidence(
+    session: AsyncSession,
+    application_id: uuid.UUID,
+    rows: Sequence[SkillEvidence],
+) -> None:
+    """Delete the application's ``detected`` evidence and add ``rows`` (may be
+    empty). Declared evidence is untouched. Does not commit.
+
+    Bulk ``DELETE`` without session sync: do not use it in a session that
+    already has ``SkillEvidence`` of this application loaded."""
+    await session.execute(
+        delete(SkillEvidence)
+        .where(
+            SkillEvidence.application_id == application_id,
+            SkillEvidence.source == EvidenceSource.DETECTED,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    session.add_all(rows)
+    await session.flush()
