@@ -128,17 +128,17 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 ## Fase 3 · Componentes de `features/feedback`
 
-- [ ] **T-FE-119 · `FeedbackOverdueBadge`**
+- [x] **T-FE-119 · `FeedbackOverdueBadge`**
   - RF: RF-F6-05.1 (CA-F6-05-01). D-FE-64.
   - Depende de: T-FE-105.
   - Hecho cuando: un test comprueba que, con `overdue = true`, se ve el texto de `feedback.overdueBadge` en `es` y en `en`, y que con `false` no se pinta nada. La marca es texto visible, no solo color.
 
-- [ ] **T-FE-120 · `FeedbackNotices`**
+- [x] **T-FE-120 · `FeedbackNotices`**
   - RF: RF-F6-02.17, .18, RF-F6-03.5 (CA-F6-02-12, 13, 14, CA-F6-03-04).
   - Depende de: T-FE-111.
   - Hecho cuando: un test de componente pinta cada combinación de avisos en los dos idiomas y comprueba que el aviso de `output_rejected` no menciona URL, habilidad, JSON ni longitud.
 
-- [ ] **T-FE-121 · `FeedbackEditor`: campo, contador y validación**
+- [x] **T-FE-121 · `FeedbackEditor`: campo, contador y validación**
   - RF: RF-F6-04.1, .2 (CA-F6-04-02). D-FE-60.
   - Depende de: T-FE-105, T-FE-109.
   - Hecho cuando: un test de componente comprueba lo siguiente:
@@ -149,7 +149,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
   Un `errorKey` que llega como prop (por ejemplo, `html_not_allowed`) se muestra sin borrar lo escrito.
 
-- [ ] **T-FE-122 · `FeedbackEditor`: acciones y estado ocupado**
+- [x] **T-FE-122 · `FeedbackEditor`: acciones y estado ocupado**
   - RF: RF-F6-02.20, RF-F6-04.4. D-FE-59, D-FE-61, D-FE-67.
   - Depende de: T-FE-121.
   - Hecho cuando: un test comprueba lo siguiente:
@@ -157,7 +157,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
     - Regenerar llama a `onGenerate({ hasUnsavedChanges })` con `true` solo si el texto local difiere del base;
     - con `busy`, los tres botones están deshabilitados y el pulsado muestra su texto de espera.
 
-- [ ] **T-FE-123 · `PublishFeedbackDialog` y `DiscardEditsDialog`**
+- [x] **T-FE-123 · `PublishFeedbackDialog` y `DiscardEditsDialog`**
   - RF: RF-F6-04.5 (CA-F6-04-05), RF-F6-02.21. D-FE-66.
   - Depende de: T-FE-105.
   - Hecho cuando: un test `CA-F6-04-05` comprueba lo siguiente en `es` y en `en`:
@@ -168,12 +168,12 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
   El diálogo de descartar cambios hace lo mismo con sus claves.
 
-- [ ] **T-FE-124 · `FeedbackPublishedView` y `FeedbackGenerationFailed`**
+- [x] **T-FE-124 · `FeedbackPublishedView` y `FeedbackGenerationFailed`**
   - RF: RF-F6-02.10, .11, RF-F6-04.6, .12. D-FE-65.
   - Depende de: T-FE-105, T-FE-121.
   - Hecho cuando: un test comprueba que la vista publicada muestra el texto con `whitespace-pre-wrap` y la fecha formateada, sin botones ni avisos, y que no recibe props de avisos. También comprueba que la vista de fallo muestra `feedback.generationFailed`, el botón Generar (que llama a `onGenerate`) y un editor vacío que permite guardar.
 
-- [ ] **T-FE-125 · `FeedbackSection`: elección de vista y reinicio del editor**
+- [x] **T-FE-125 · `FeedbackSection`: elección de vista y reinicio del editor**
   - RF: RF-F6-02, RF-F6-04.1, RF-F6-04.12. D-FE-62.
   - Depende de: T-FE-110, T-FE-120, T-FE-122, T-FE-124.
   - Hecho cuando: un test pinta los tres modos con su vista; los avisos aparecen en `draft` y `generationFailed` y no en `published`. Además comprueba lo siguiente sobre el texto local del editor:
