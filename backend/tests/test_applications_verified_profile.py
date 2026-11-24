@@ -13,6 +13,7 @@ from app.main import app
 from app.models.enums import AnalysisError, AnalysisStatus
 from tests.helpers import (
     NAME,
+    RECENT_ACTIVITY,
     OpeningRef,
     body,
     detected,
@@ -199,9 +200,7 @@ async def test_tracking_completed_returns_levels_and_order_of_the_candidate_prof
     assert python["evidence_level"] == "strong"  # 2 repos, recent activity
     assert python["verified_evidence_level"] is None  # account not verified
     assert python["repository_count"] == 2
-    assert datetime.fromisoformat(python["last_activity_at"]) == datetime(
-        2030, 6, 1, 12, 0, tzinfo=UTC
-    )
+    assert datetime.fromisoformat(python["last_activity_at"]) == RECENT_ACTIVITY
     assert fastapi["skill"]["slug"] == "fastapi"
     assert fastapi["evidence_level"] == "weak"  # one repo
     assert fastapi["repository_count"] == 1

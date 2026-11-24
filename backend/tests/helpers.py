@@ -243,6 +243,10 @@ def logged(caplog) -> str:
     return "\n".join(parts).lower()
 
 
+# Relative to now so the 12-month "recent activity" window never expires (spec 003 §9).
+RECENT_ACTIVITY = datetime.now(UTC).replace(microsecond=0) - timedelta(days=10)
+
+
 def detected(application_id, skill_id, repo="zq-owner/zq-repo", path="req.txt"):
     """Detected ``SkillEvidence`` row (the CHECK needs provider and urls)."""
     return SkillEvidence(
@@ -254,7 +258,7 @@ def detected(application_id, skill_id, repo="zq-owner/zq-repo", path="req.txt"):
         repository_url=f"https://github.com/{repo}",
         file_path=path,
         evidence_url=f"https://github.com/{repo}/blob/main/{path}",
-        last_activity_at=datetime(2030, 6, 1, 12, 0, tzinfo=UTC),
+        last_activity_at=RECENT_ACTIVITY,
     )
 
 

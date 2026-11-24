@@ -212,7 +212,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-05.02.
   - Hecho cuando: `ApplicationSummary` añade `analysis_status`; `ApplicationDetail` añade `analysis_status`, `analysis_error`, `analysis_finished_at` y `verified_profile` del reclutador; con evidencias sembradas en `completed`, el detalle devuelve el orden, los niveles y como mucho 5 pruebas.
 
-- [ ] **T-BE-05.05 · `/stage` y `/reject`** (espera a 002, fase 5)
+- [x] **T-BE-05.05 · `/stage` y `/reject`** (espera a 002, fase 5)
   - RF: CA-F1-04-06.
   - Depende de: T-BE-05.04 y T-BE-05.04 de 002.
   - Hecho cuando: las dos rutas devuelven el detalle con los campos nuevos (test de cada una).

@@ -19,6 +19,7 @@ from app.models.enums import (
 )
 from tests.helpers import (
     DETAIL_KEYS,
+    RECENT_ACTIVITY,
     add_application,
     count_statements,
     logged,
@@ -27,8 +28,8 @@ from tests.helpers import (
 
 USERNAME = "zq-pat-user"
 VERIFIED_AT = datetime(2031, 2, 3, 4, 5, 6, tzinfo=UTC)
-FINISHED_AT = datetime(2030, 6, 1, 11, 0, tzinfo=UTC)
-ACTIVITY = datetime(2030, 6, 1, 12, 0, tzinfo=UTC)
+ACTIVITY = RECENT_ACTIVITY  # relative to now: the 12-month window must not expire
+FINISHED_AT = ACTIVITY - timedelta(hours=1)
 PROFILE_KEYS = {"account", "detected_skills", "declared_only_skills"}
 DETECTED_KEYS = {
     "skill",
@@ -426,6 +427,81 @@ async def test_detail_without_account_has_a_profile_with_null_account(
     assert profile["account"] is None
     assert profile["detected_skills"] == []
     assert [s["slug"] for s in profile["declared_only_skills"]] == ["docker"]
+
+
+# --- /stage and /reject carry the same fields (T-BE-05.05) ------------------------
+
+ACTIONS = [
+    pytest.param("stage", {"stage": "in_review"}, id="stage"),
+    pytest.param("reject", {"reasons": ["other"]}, id="reject"),
+]
+
+
+async def act(client, auth_headers, application_id, action, body) -> dict:
+    response = await client.post(
+        f"/v1/recruiter/applications/{application_id}/{action}",
+        json=body,
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.parametrize(("action", "body"), ACTIONS)
+async def test_stage_and_reject_return_the_completed_analysis_and_detected_skills(
+    client, auth_headers, db_session, opening, skills, action, body
+):
+    # spec 003 §11.1, §11.3 · CA-F1-04-06
+    application_id = await make(
+        db_session,
+        opening,
+        skills,
+        verified_at=VERIFIED_AT,
+        declared=["docker"],
+        rows=[("python", "zq-owner/zq-one", "requirements.txt")],
+    )
+    data = await act(client, auth_headers, application_id, action, body)
+    assert data["analysis_status"] == "completed"
+    assert data["analysis_error"] is None
+    assert datetime.fromisoformat(data["analysis_finished_at"]) == FINISHED_AT
+    profile = data["verified_profile"]
+    assert profile["account"]["username"] == USERNAME
+    assert profile["account"]["ownership_status"] == "verified"
+    [python] = profile["detected_skills"]
+    assert python["skill"]["slug"] == "python"
+    assert python["evidence_level"] == "weak"  # one repository
+    assert python["verified_evidence_level"] == "weak"
+    assert python["repository_count"] == 1
+    assert datetime.fromisoformat(python["last_activity_at"]) == ACTIVITY
+    assert python["evidence"] == [
+        {
+            "repository_full_name": "zq-owner/zq-one",
+            "repository_url": "https://github.com/zq-owner/zq-one",
+            "file_path": "requirements.txt",
+            "evidence_url": "https://github.com/zq-owner/zq-one/blob/main/requirements.txt",
+        }
+    ]
+    assert [s["slug"] for s in profile["declared_only_skills"]] == ["docker"]
+
+
+@pytest.mark.parametrize(("action", "body"), ACTIONS)
+async def test_stage_and_reject_return_the_failed_analysis_reason(
+    client, auth_headers, db_session, opening, skills, action, body
+):
+    # spec 003 §6.3, §11.3 · CA-F1-04-06. Stray evidence stays hidden.
+    application_id = await make(
+        db_session,
+        opening,
+        skills,
+        status=AnalysisStatus.FAILED,
+        error=AnalysisError.RATE_LIMITED,
+        rows=[("python", "zq-owner/zq-one", "requirements.txt")],
+    )
+    data = await act(client, auth_headers, application_id, action, body)
+    assert data["analysis_status"] == "failed"
+    assert data["analysis_error"] == "rate_limited"
+    assert datetime.fromisoformat(data["analysis_finished_at"]) == FINISHED_AT
+    assert data["verified_profile"]["detected_skills"] == []
 
 
 # --- detail: queries and logs -------------------------------------------------------
