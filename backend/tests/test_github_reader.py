@@ -1,10 +1,11 @@
 """HttpGitHubReader: listing and rate limit (T-BE-02.02); languages, tree and
-file (T-BE-02.03).
+file (T-BE-02.03); pinned repositories by GraphQL (T-BE-02.04); bio (T-BE-02.05).
 
 spec 003 §6.3, §6.5, §10, §14; plan P-01, P-13, P-16; CA-API-38, CA-F1-01-07,
 CA-F1-01-08, CA-API-39.
 """
 
+import json
 import logging
 from datetime import UTC, datetime
 
@@ -1533,3 +1534,1016 @@ async def test_malformed_200_logs_http_code_without_body_or_repo(
     )
     _assert_no_repo_data(caplog)
     assert "Secret-Lang" not in caplog.text
+
+
+# === T-BE-02.04: pinned repositories (GraphQL) ============================
+# CA-API-38 (GraphQL), CA-F1-01-11; plan P-11, P-16; spec 003 §7.1, §10.
+
+GRAPHQL_URL = "https://api.github.com/graphql"
+PINNED_FIELDS = (
+    "nameWithOwner",
+    "url",
+    "isFork",
+    "isArchived",
+    "pushedAt",
+    "owner",
+    "login",
+    "defaultBranchRef",
+    "name",
+)
+
+
+def _node(**overrides) -> dict:
+    node = {
+        "nameWithOwner": f"{USERNAME}/{REPO_NAME}",
+        "url": f"https://github.com/{USERNAME}/{REPO_NAME}",
+        "isFork": False,
+        "isArchived": False,
+        "pushedAt": "2025-03-04T05:06:07Z",
+        "owner": {"login": USERNAME},
+        "defaultBranchRef": {"name": "main"},
+    }
+    node.update(overrides)
+    return node
+
+
+def _pinned_body(nodes) -> dict:
+    return {"data": {"user": {"pinnedItems": {"nodes": nodes}}}}
+
+
+async def _pinned(handler, username: str = USERNAME):
+    async with _client(handler) as client:
+        return await HttpGitHubReader(client).list_pinned_repositories(username)
+
+
+def _node_info(**overrides) -> RepositoryInfo:
+    values = {
+        "full_name": f"{USERNAME}/{REPO_NAME}",
+        "url": f"https://github.com/{USERNAME}/{REPO_NAME}",
+        "default_branch": "main",
+        "last_activity_at": datetime(2025, 3, 4, 5, 6, 7, tzinfo=UTC),
+        "is_fork": False,
+        "is_archived": False,
+        "owner": USERNAME,
+    }
+    values.update(overrides)
+    return RepositoryInfo(**values)
+
+
+async def test_list_pinned_repositories_request_is_a_graphql_post_with_token_and_timeout():
+    # CA-API-38 (GraphQL), plan P-11, P-16
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_pinned_body([]))
+
+    await _pinned(handler, "laura-dev")
+
+    assert len(captured) == 1
+    request = captured[0]
+    assert request.method == "POST"
+    assert str(request.url) == GRAPHQL_URL
+    assert request.headers["Authorization"] == f"Bearer {TOKEN}"
+    assert request.headers["Accept"] == "application/vnd.github+json"
+    assert request.headers["X-GitHub-Api-Version"] == "2022-11-28"
+    assert request.headers["User-Agent"] == "nexotech-backend"
+    assert request.headers["Content-Type"].startswith("application/json")
+    assert request.extensions["timeout"] == {
+        "connect": 10,
+        "read": 10,
+        "write": 10,
+        "pool": 10,
+    }
+
+
+async def test_list_pinned_repositories_sends_the_p11_query_with_login_as_variable():
+    # plan P-11: the query of the plan, the user only as a variable
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_pinned_body([]))
+
+    await _pinned(handler, "laura-dev")
+
+    body = json.loads(captured[0].content)
+    assert set(body) == {"query", "variables"}
+    assert body["variables"] == {"login": "laura-dev"}
+    query = body["query"]
+    assert "laura-dev" not in query
+    squashed = "".join(query.split())
+    assert "user(login:$login)" in squashed
+    assert "pinnedItems(first:6,types:REPOSITORY)" in squashed
+    assert "...onRepository" in squashed
+    for field in PINNED_FIELDS:
+        assert field in query
+    assert "owner{login}" in squashed
+    assert "defaultBranchRef{name}" in squashed
+    assert "$login:String!" in squashed
+
+
+@pytest.mark.parametrize(
+    "username",
+    [
+        'x") { id } } #',
+        "../orgs/x?y#z",
+        "a\"b\\c'd",
+        "línea\nnueva",
+        "${login}{{x}}",
+        "",
+    ],
+)
+async def test_list_pinned_repositories_user_is_never_interpolated_in_the_query(
+    username,
+):
+    # spec 003 §14: no GraphQL injection through the username
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_pinned_body([]))
+
+    await _pinned(handler, username)
+
+    request = captured[0]
+    assert str(request.url) == GRAPHQL_URL
+    body = json.loads(request.content)
+    assert body["variables"] == {"login": username}
+    if username:
+        assert username not in body["query"]
+
+
+async def test_list_pinned_repositories_token_is_per_request_and_stripped(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["Authorization"])
+        return httpx.Response(200, json=_pinned_body([]))
+
+    async with _client(handler) as client:
+        reader = HttpGitHubReader(client)
+        monkeypatch.setenv("GITHUB_TOKEN", "first\n")
+        await reader.list_pinned_repositories("a")
+        monkeypatch.setenv("GITHUB_TOKEN", " second ")
+        await reader.list_pinned_repositories("a")
+        assert "authorization" not in client.headers
+
+    assert seen == ["Bearer first", "Bearer second"]
+
+
+async def test_list_pinned_repositories_maps_nodes_to_repository_info():
+    # CA-API-38 (GraphQL), spec 003 §7.1, §7.4
+    nodes = [
+        _node(),
+        _node(
+            nameWithOwner="other/forked",
+            url="https://github.com/other/forked",
+            defaultBranchRef={"name": "dev"},
+            pushedAt="2024-01-02T03:04:05+02:00",
+            isFork=True,
+            isArchived=True,
+            owner={"login": "other"},
+        ),
+    ]
+
+    result = await _pinned(_respond(200, _pinned_body(nodes)))
+
+    assert result == [
+        _node_info(),
+        _node_info(
+            full_name="other/forked",
+            url="https://github.com/other/forked",
+            default_branch="dev",
+            last_activity_at=datetime(2024, 1, 2, 1, 4, 5, tzinfo=UTC),
+            is_fork=True,
+            is_archived=True,
+            owner="other",
+        ),
+    ]
+    assert result[0].last_activity_at.utcoffset().total_seconds() == 0
+
+
+async def test_list_pinned_repositories_url_is_the_web_url():
+    # spec 003 §7.4
+    (info,) = await _pinned(_respond(200, _pinned_body([_node()])))
+    assert info.url.startswith("https://github.com/")
+    assert "api.github.com" not in info.url
+
+
+async def test_list_pinned_repositories_keeps_order_and_does_not_filter_by_owner():
+    # plan P-11: the owner filter belongs to select_repositories
+    nodes = [_node(nameWithOwner=f"x/r{i}", owner={"login": "x"}) for i in (3, 1, 2)]
+    result = await _pinned(_respond(200, _pinned_body(nodes)))
+    assert [r.full_name for r in result] == ["x/r3", "x/r1", "x/r2"]
+
+
+async def test_list_pinned_repositories_empty_nodes_returns_empty_list():
+    assert await _pinned(_respond(200, _pinned_body([]))) == []
+
+
+async def test_list_pinned_repositories_ignores_empty_object_nodes():
+    # a pinned gist (or anything that is not a repo) arrives as {}
+    body = _pinned_body(
+        [{}, _node(nameWithOwner="u/a"), {}, _node(nameWithOwner="u/b")]
+    )
+    result = await _pinned(_respond(200, body))
+    assert [r.full_name for r in result] == ["u/a", "u/b"]
+
+
+async def test_list_pinned_repositories_only_empty_nodes_returns_empty_list():
+    assert await _pinned(_respond(200, _pinned_body([{}, {}]))) == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"pushedAt": None},
+        {"defaultBranchRef": None},
+        {"pushedAt": None, "defaultBranchRef": None},
+    ],
+)
+async def test_list_pinned_repositories_drops_empty_repos_with_null_fields(overrides):
+    # review of T-BE-01.01, spec 003 §7.1
+    body = _pinned_body([_node(nameWithOwner="u/empty", **overrides), _node()])
+    result = await _pinned(_respond(200, body))
+    assert [r.full_name for r in result] == [f"{USERNAME}/{REPO_NAME}"]
+
+
+@pytest.mark.parametrize("missing", ["pushedAt", "defaultBranchRef"])
+async def test_list_pinned_repo_node_with_missing_key_is_unexpected(missing):
+    # only an explicit null means "empty repo" (as in 02.02)
+    node = _node()
+    del node[missing]
+    error = await _raises(_pinned, _respond(200, _pinned_body([node])))
+    assert error.kind is KIND.UNEXPECTED
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"nameWithOwner": ""},
+        {"nameWithOwner": None},
+        {"nameWithOwner": 7},
+        {"url": ""},
+        {"url": None},
+        {"isFork": None},
+        {"isFork": "false"},
+        {"isFork": 0},
+        {"isArchived": None},
+        {"isArchived": 1},
+        {"owner": None},
+        {"owner": {}},
+        {"owner": {"login": ""}},
+        {"owner": {"login": 5}},
+        {"owner": "u"},
+        {"pushedAt": ""},
+        {"pushedAt": "yesterday"},
+        {"pushedAt": 1700000000},
+        {"pushedAt": 0},
+        {"pushedAt": []},
+        {"defaultBranchRef": {}},
+        {"defaultBranchRef": {"name": None}},
+        {"defaultBranchRef": {"name": ""}},
+        {"defaultBranchRef": "main"},
+        {"defaultBranchRef": []},
+    ],
+    ids=repr,
+)
+async def test_list_pinned_malformed_node_is_unexpected(overrides):
+    error = await _raises(_pinned, _respond(200, _pinned_body([_node(**overrides)])))
+    assert error.kind is KIND.UNEXPECTED
+    assert error.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "key", ["nameWithOwner", "url", "isFork", "isArchived", "owner"]
+)
+async def test_list_pinned_node_with_missing_required_key_is_unexpected(key):
+    node = _node()
+    del node[key]
+    error = await _raises(_pinned, _respond(200, _pinned_body([node])))
+    assert error.kind is KIND.UNEXPECTED
+
+
+@pytest.mark.parametrize("node", [None, "repo", 0, False, [], ["x"], 3.5], ids=repr)
+async def test_list_pinned_node_that_is_not_an_object_is_unexpected(node):
+    # a falsy non-object (0, False, [], null) is malformed, not an empty node
+    error = await _raises(_pinned, _respond(200, _pinned_body([node])))
+    assert error.kind is KIND.UNEXPECTED
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {
+            "errors": [{"type": "NOT_FOUND", "message": "Could not resolve"}],
+            "data": {"user": None},
+        },
+        {"errors": [{"type": "NOT_FOUND"}], "data": None},
+        {"errors": [{"message": "boom"}]},
+        {"errors": [{"type": "RATE_LIMITED", "message": "limit"}]},
+        {"errors": [{"message": "x"}], "data": _pinned_body([_node()])["data"]},
+        {"errors": ["x"], "data": _pinned_body([])["data"]},
+        {"errors": "boom", "data": _pinned_body([_node()])["data"]},
+        {"errors": {"message": "boom"}, "data": _pinned_body([_node()])["data"]},
+    ],
+    ids=lambda b: (
+        f"errors-{type(b['errors']).__name__}-{'data' if b.get('data') else 'nodata'}"
+    ),
+)
+async def test_list_pinned_200_with_errors_is_unexpected(body):
+    # plan P-11: GraphQL answers 200 on failure; `errors` is a failure
+    error = await _raises(_pinned, _respond(200, body))
+    assert error.kind is KIND.UNEXPECTED
+    assert error.status_code == 200
+
+
+async def test_list_pinned_200_with_empty_errors_list_is_not_a_failure():
+    # AMBIGUOUS in plan P-11 ("cualquier error"): an empty list means no errors
+    body = {**_pinned_body([_node()]), "errors": []}
+    assert await _pinned(_respond(200, body)) == [_node_info()]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"data": None},
+        {"data": {}},
+        {"data": []},
+        {"data": "x"},
+        {"data": {"user": None}},
+        {"data": {"user": {}}},
+        {"data": {"user": []}},
+        {"data": {"user": {"pinnedItems": None}}},
+        {"data": {"user": {"pinnedItems": {}}}},
+        {"data": {"user": {"pinnedItems": []}}},
+        {"data": {"user": {"pinnedItems": {"nodes": None}}}},
+        {"data": {"user": {"pinnedItems": {"nodes": {}}}}},
+        {"data": {"user": {"pinnedItems": {"nodes": "x"}}}},
+        {"data": {"user": {"pinnedItems": {"nodes": 0}}}},
+        {"data": {"user": {"pinnedItems": {"nodes": False}}}},
+        [],
+        [_node()],
+        "text",
+        None,
+        0,
+    ],
+    ids=repr,
+)
+async def test_list_pinned_unexpected_response_shape_is_unexpected(body):
+    # no `errors`, but not the shape of plan P-11 either
+    error = await _raises(_pinned, _respond(200, body))
+    assert error.kind is KIND.UNEXPECTED
+    assert error.status_code == 200
+
+
+@pytest.mark.parametrize("content", [b"", b"<html>", b"{", b"\xff\xfe"])
+async def test_list_pinned_unparseable_body_is_unexpected(content):
+    error = await _raises(_pinned, lambda r: httpx.Response(200, content=content))
+    assert error.kind is KIND.UNEXPECTED
+
+
+# --- failure classes ------------------------------------------------------
+
+
+@pytest.mark.parametrize(("status", "headers", "kind"), FAILURES)
+async def test_list_pinned_error_status_maps_to_failure_class(status, headers, kind):
+    # same table as 02.02
+    error = await _raises(_pinned, _respond(status, {"message": "x"}, headers))
+    assert error.kind is kind
+    assert error.status_code == status
+
+
+async def test_list_pinned_404_is_unexpected_not_an_empty_list():
+    # unlike the REST listing, GraphQL has no "unknown user" 404
+    error = await _raises(_pinned, _respond(404, {"message": "Not Found"}))
+    assert error.kind is KIND.UNEXPECTED
+    assert error.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        httpx.ConnectTimeout("t"),
+        httpx.ReadTimeout("t"),
+        httpx.PoolTimeout("t"),
+        httpx.WriteTimeout("t"),
+        httpx.ConnectError("c"),
+        httpx.ReadError("r"),
+        httpx.RemoteProtocolError("p"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+async def test_list_pinned_network_errors_and_timeouts_map_to_transient(exc):
+    error = await _raises(_pinned, _raiser(exc))
+    assert error.kind is KIND.TRANSIENT
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        httpx.DecodingError("bad gzip"),
+        httpx.InvalidURL("bad url"),
+        httpx.UnsupportedProtocol("proto"),
+        httpx.TooManyRedirects("m"),
+        ValueError("odd"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+async def test_list_pinned_non_transport_errors_map_to_unexpected(exc):
+    error = await _raises(_pinned, _raiser(exc))
+    assert error.kind is KIND.UNEXPECTED
+
+
+@pytest.mark.parametrize("value", [None, "", "   ", "\t\n", "tökén"])
+async def test_list_pinned_missing_or_unusable_token_raises_without_request(
+    monkeypatch: pytest.MonkeyPatch, value
+):
+    if value is None:
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("GITHUB_TOKEN", value)
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=_pinned_body([]))
+
+    error = await _raises(_pinned, handler)
+
+    assert error.kind is KIND.TOKEN_REJECTED
+    assert requests == []
+
+
+async def test_list_pinned_never_follows_redirects_with_the_token():
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        return httpx.Response(307, headers={"Location": "https://evil.example/x"})
+
+    error = await _raises(_pinned, handler)
+
+    assert error.kind is KIND.UNEXPECTED
+    assert seen == ["api.github.com"]
+
+
+async def test_list_pinned_401_logs_the_rejected_token_error(
+    caplog: pytest.LogCaptureFixture,
+):
+    # as in 002: ERROR "GitHub rejected GITHUB_TOKEN"
+    caplog.set_level(logging.DEBUG)
+    await _raises(_pinned, _respond(401, {"message": "Bad credentials"}))
+    assert any(
+        r.levelno == logging.ERROR and "GitHub rejected GITHUB_TOKEN" in r.getMessage()
+        for r in caplog.records
+    )
+
+
+# --- last_rate_limit_remaining -------------------------------------------
+
+
+async def test_list_pinned_does_not_update_last_rate_limit_remaining():
+    # spec 003 §6.5: the reserve protects REST `core`; GraphQL has its own bucket
+    response = httpx.Response(
+        200,
+        json=_pinned_body([]),
+        headers={"x-ratelimit-remaining": "4321", "x-ratelimit-resource": "graphql"},
+    )
+    async with _client(lambda r: response) as client:
+        reader = HttpGitHubReader(client)
+        assert reader.last_rate_limit_remaining is None
+        await reader.list_pinned_repositories(USERNAME)
+        assert reader.last_rate_limit_remaining is None
+
+
+async def test_rest_response_with_core_resource_updates_last_rate_limit_remaining():
+    response = httpx.Response(
+        200,
+        json=[],
+        headers={"x-ratelimit-remaining": "4321", "x-ratelimit-resource": "core"},
+    )
+    async with _client(lambda r: response) as client:
+        reader = HttpGitHubReader(client)
+        await reader.list_repositories(USERNAME)
+        assert reader.last_rate_limit_remaining == 4321
+
+
+@pytest.mark.parametrize("status", [200, 401, 403, 500])
+async def test_list_pinned_updates_last_rate_limit_remaining_on_failures(status):
+    headers = {"x-ratelimit-remaining": "0"}
+    body = {"errors": [{"type": "NOT_FOUND"}]} if status == 200 else {}
+    async with _client(_respond(status, body, headers)) as client:
+        reader = HttpGitHubReader(client)
+        with pytest.raises(GitHubReadError):
+            await reader.list_pinned_repositories(USERNAME)
+        assert reader.last_rate_limit_remaining == 0
+
+
+# --- logs ----------------------------------------------------------------
+
+
+def _assert_no_pinned_data(caplog: pytest.LogCaptureFixture) -> None:
+    for secret in (USERNAME, REPO_NAME, TOKEN, "api.github.com", "github.com/"):
+        assert secret not in caplog.text
+
+
+async def test_list_pinned_success_logs_no_user_repo_url_or_token_at_debug(
+    caplog: pytest.LogCaptureFixture,
+):
+    # CA-API-39, spec 003 §14: real client on MockTransport
+    caplog.set_level(logging.DEBUG)
+    await _pinned(_respond(200, _pinned_body([_node()])))
+    _assert_no_pinned_data(caplog)
+
+
+async def test_list_pinned_200_with_errors_logs_no_user_or_graphql_message(
+    caplog: pytest.LogCaptureFixture,
+):
+    caplog.set_level(logging.DEBUG)
+    body = {
+        "data": {"user": None},
+        "errors": [
+            {
+                "type": "NOT_FOUND",
+                "message": f"Could not resolve to a User with the login of '{USERNAME}'.",
+            }
+        ],
+    }
+
+    error = await _raises(_pinned, _respond(200, body))
+
+    assert error.kind is KIND.UNEXPECTED
+    _assert_no_pinned_data(caplog)
+    assert "Could not resolve" not in caplog.text
+    assert "Could not resolve" not in str(error)
+    assert USERNAME not in str(error)
+    assert any(
+        "200" in r.getMessage() for r in caplog.records if r.levelno == logging.ERROR
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "headers"),
+    [(401, None), (403, {"Retry-After": "5"}), (500, None), (422, None)],
+)
+async def test_list_pinned_failures_log_without_user_repo_or_body(
+    caplog: pytest.LogCaptureFixture, status, headers
+):
+    caplog.set_level(logging.DEBUG)
+    body = {"message": f"{USERNAME}/{REPO_NAME}"}
+    await _raises(_pinned, _respond(status, body, headers))
+    _assert_no_pinned_data(caplog)
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        httpx.ConnectError(f"cannot reach https://api.github.com/graphql {USERNAME}"),
+        httpx.ReadTimeout(f"timeout {USERNAME}"),
+        httpx.DecodingError(f"decoding {REPO_NAME}"),
+        httpx.InvalidURL(f"invalid {USERNAME} {TOKEN}"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+async def test_list_pinned_exceptions_log_only_the_class_name(
+    caplog: pytest.LogCaptureFixture, exc
+):
+    caplog.set_level(logging.DEBUG)
+    await _raises(_pinned, _raiser(exc))
+    assert any(type(exc).__name__ in r.getMessage() for r in caplog.records)
+    _assert_no_pinned_data(caplog)
+
+
+async def test_list_pinned_malformed_node_logs_no_repo_data(
+    caplog: pytest.LogCaptureFixture,
+):
+    caplog.set_level(logging.DEBUG)
+    node = _node(isFork="secret-not-a-bool")
+    await _raises(_pinned, _respond(200, _pinned_body([node])))
+    _assert_no_pinned_data(caplog)
+    assert "secret-not-a-bool" not in caplog.text
+
+
+# === T-BE-02.05: bio ======================================================
+# RF-F1-06 (CA-F1-06-10); spec 003 §8.2; plan P-12, P-16.
+
+BIO = "Mi bio secreta: nexotech-verify-ABC123"
+
+
+async def _bio(handler, username: str = USERNAME):
+    async with _client(handler) as client:
+        return await HttpGitHubReader(client).get_bio(username)
+
+
+def _user_body(**overrides) -> dict:
+    body = {"login": USERNAME, "type": "User", "bio": BIO}
+    body.update(overrides)
+    return body
+
+
+async def test_get_bio_request_url_headers_and_default_verify_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # spec 003 §8.2, plan P-12, P-16
+    monkeypatch.delenv("CODE_HOST_VERIFY_TIMEOUT_SECONDS", raising=False)
+    from app.integrations.code_hosts import get_verify_timeout_seconds
+
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_user_body())
+
+    await _bio(handler, "laura-dev")
+
+    assert len(captured) == 1
+    request = captured[0]
+    assert request.method == "GET"
+    assert str(request.url) == "https://api.github.com/users/laura-dev"
+    assert request.headers["Authorization"] == f"Bearer {TOKEN}"
+    assert request.headers["Accept"] == "application/vnd.github+json"
+    assert request.headers["X-GitHub-Api-Version"] == "2022-11-28"
+    assert request.headers["User-Agent"] == "nexotech-backend"
+    expected = get_verify_timeout_seconds()
+    assert expected != 10
+    assert request.extensions["timeout"] == {
+        "connect": expected,
+        "read": expected,
+        "write": expected,
+        "pool": expected,
+    }
+
+
+async def test_get_bio_uses_the_timeout_from_the_environment_on_every_call(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # plan P-16: `get_bio` uses the 002 timeout, not the 10 s of the reader
+    timeouts: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        timeouts.append(request.extensions["timeout"]["read"])
+        return httpx.Response(200, json=_user_body())
+
+    async with _client(handler) as client:
+        reader = HttpGitHubReader(client)
+        monkeypatch.setenv("CODE_HOST_VERIFY_TIMEOUT_SECONDS", "3.5")
+        await reader.get_bio(USERNAME)
+        monkeypatch.setenv("CODE_HOST_VERIFY_TIMEOUT_SECONDS", "0.7")
+        await reader.get_bio(USERNAME)
+
+    assert timeouts == [3.5, 0.7]
+
+
+@pytest.mark.parametrize(
+    "username",
+    ["../orgs/x?y#z", "a/b", "línea\nnueva", "a b", "%2e%2e", "x%2Fy"],
+)
+async def test_get_bio_username_is_percent_encoded(username):
+    # spec 003 §14: the token must not go to another path
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_user_body())
+
+    await _bio(handler, username)
+
+    request = captured[0]
+    assert request.url.host == "api.github.com"
+    assert request.url.query == b""
+    assert request.url.fragment == ""
+    raw_path = request.url.raw_path.decode("ascii")
+    assert raw_path.startswith("/users/")
+    assert "/" not in raw_path[len("/users/") :]
+    assert "?" not in raw_path and "#" not in raw_path
+
+
+async def test_get_bio_special_characters_exact_encoding():
+    captured: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request)
+        return httpx.Response(200, json=_user_body())
+
+    await _bio(handler, "../orgs/x?y#z")
+
+    assert captured[0].url.raw_path == b"/users/..%2Forgs%2Fx%3Fy%23z"
+
+
+async def test_get_bio_token_is_per_request_and_stripped(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["Authorization"])
+        return httpx.Response(200, json=_user_body())
+
+    async with _client(handler) as client:
+        reader = HttpGitHubReader(client)
+        monkeypatch.setenv("GITHUB_TOKEN", "first\n")
+        await reader.get_bio("a")
+        monkeypatch.setenv("GITHUB_TOKEN", " second ")
+        await reader.get_bio("a")
+        assert "authorization" not in client.headers
+
+    assert seen == ["Bearer first", "Bearer second"]
+
+
+@pytest.mark.parametrize(
+    "bio",
+    [
+        "hola",
+        "  padded with spaces \n",
+        "   ",
+        "\t\n",
+        "línea 1\nlínea 2 ñ ✓",
+        "a" * 5000,
+    ],
+    ids=lambda b: repr(b[:12]),
+)
+async def test_get_bio_returns_the_bio_text_untouched(bio):
+    # spec 003 §8.2: the service looks for the code; the reader does not trim
+    assert await _bio(_respond(200, _user_body(bio=bio))) == bio
+
+
+async def test_get_bio_empty_string_bio_is_empty_string():
+    assert await _bio(_respond(200, _user_body(bio=""))) == ""
+
+
+async def test_get_bio_null_bio_is_empty_string():
+    # plan P-12
+    assert await _bio(_respond(200, _user_body(bio=None))) == ""
+
+
+@pytest.mark.parametrize("body", [{}, {"login": USERNAME, "type": "User"}])
+async def test_get_bio_missing_bio_key_is_unexpected(body):
+    error = await _raises(_bio, _respond(200, body))
+    assert error.kind is KIND.UNEXPECTED
+    assert error.status_code == 200
+
+
+async def test_get_bio_invalid_timeout_setting_raises_runtime_error_without_request(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # a misconfigured variable propagates as in 002 (configuration error)
+    monkeypatch.setenv("CODE_HOST_VERIFY_TIMEOUT_SECONDS", "abc")
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=_user_body())
+
+    with pytest.raises(RuntimeError):
+        await _bio(handler)
+
+    assert requests == []
+
+
+async def test_get_bio_user_without_extra_fields_still_returns_the_bio():
+    assert await _bio(_respond(200, {"bio": BIO})) == BIO
+
+
+@pytest.mark.parametrize("bio", [0, 1, False, True, [], ["x"], {}, {"a": 1}, 3.5])
+async def test_get_bio_non_string_bio_is_unexpected(bio):
+    # falsy non-strings (0, False, [], {}) are malformed, not an empty bio
+    error = await _raises(_bio, _respond(200, _user_body(bio=bio)))
+    assert error.kind is KIND.UNEXPECTED
+    assert error.status_code == 200
+
+
+@pytest.mark.parametrize("body", [[], [_user_body()], "text", None, 0, False])
+async def test_get_bio_body_that_is_not_an_object_is_unexpected(body):
+    error = await _raises(_bio, _respond(200, body))
+    assert error.kind is KIND.UNEXPECTED
+
+
+@pytest.mark.parametrize("content", [b"", b"<html>", b"{", b"\xff\xfe"])
+async def test_get_bio_unparseable_body_is_unexpected(content):
+    error = await _raises(_bio, lambda r: httpx.Response(200, content=content))
+    assert error.kind is KIND.UNEXPECTED
+
+
+@pytest.mark.parametrize("body", [{"message": "Not Found"}, {}, None])
+async def test_get_bio_404_returns_none_not_an_error(body):
+    # spec 003 §6.3 (H-10): unknown user is not an error
+    assert await _bio(_respond(404, body)) is None
+
+
+async def test_get_bio_404_with_non_json_body_returns_none():
+    assert await _bio(lambda r: httpx.Response(404, content=b"<html>")) is None
+
+
+# --- failure classes ------------------------------------------------------
+
+
+@pytest.mark.parametrize(("status", "headers", "kind"), FAILURES)
+async def test_get_bio_error_status_maps_to_failure_class(status, headers, kind):
+    # same table as 02.02 (404 is the `None` case above)
+    error = await _raises(_bio, _respond(status, {"message": "x"}, headers))
+    assert error.kind is kind
+    assert error.status_code == status
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        httpx.ConnectTimeout("t"),
+        httpx.ReadTimeout("t"),
+        httpx.PoolTimeout("t"),
+        httpx.ConnectError("c"),
+        httpx.ReadError("r"),
+        httpx.RemoteProtocolError("p"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+async def test_get_bio_network_errors_and_timeouts_map_to_transient(exc):
+    error = await _raises(_bio, _raiser(exc))
+    assert error.kind is KIND.TRANSIENT
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        httpx.DecodingError("bad gzip"),
+        httpx.InvalidURL("bad url"),
+        httpx.UnsupportedProtocol("proto"),
+        httpx.TooManyRedirects("m"),
+        ValueError("odd"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+async def test_get_bio_non_transport_errors_map_to_unexpected(exc):
+    error = await _raises(_bio, _raiser(exc))
+    assert error.kind is KIND.UNEXPECTED
+
+
+@pytest.mark.parametrize("value", [None, "", "   ", "\t\n", "tökén"])
+async def test_get_bio_missing_or_unusable_token_raises_without_request(
+    monkeypatch: pytest.MonkeyPatch, value
+):
+    if value is None:
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("GITHUB_TOKEN", value)
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json=_user_body())
+
+    error = await _raises(_bio, handler)
+
+    assert error.kind is KIND.TOKEN_REJECTED
+    assert requests == []
+
+
+async def test_get_bio_never_follows_redirects_with_the_token():
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        return httpx.Response(301, headers={"Location": "https://evil.example/x"})
+
+    error = await _raises(_bio, handler)
+
+    assert error.kind is KIND.UNEXPECTED
+    assert seen == ["api.github.com"]
+
+
+async def test_get_bio_401_logs_the_rejected_token_error(
+    caplog: pytest.LogCaptureFixture,
+):
+    caplog.set_level(logging.DEBUG)
+    await _raises(_bio, _respond(401, {"message": "Bad credentials"}))
+    assert any(
+        r.levelno == logging.ERROR and "GitHub rejected GITHUB_TOKEN" in r.getMessage()
+        for r in caplog.records
+    )
+
+
+async def test_get_bio_updates_last_rate_limit_remaining():
+    response = httpx.Response(
+        200, json=_user_body(), headers={"x-ratelimit-remaining": "77"}
+    )
+    async with _client(lambda r: response) as client:
+        reader = HttpGitHubReader(client)
+        assert reader.last_rate_limit_remaining is None
+        await reader.get_bio(USERNAME)
+        assert reader.last_rate_limit_remaining == 77
+
+
+@pytest.mark.parametrize("status", [404, 403, 500])
+async def test_get_bio_updates_last_rate_limit_remaining_when_not_ok(status):
+    headers = {"x-ratelimit-remaining": "0"}
+    async with _client(_respond(status, {}, headers)) as client:
+        reader = HttpGitHubReader(client)
+        try:
+            await reader.get_bio(USERNAME)
+        except GitHubReadError:
+            pass
+        assert reader.last_rate_limit_remaining == 0
+
+
+# --- logs: the bio never appears (CA-F1-06-10, spec 003 §14) --------------
+
+
+def _assert_no_bio_data(caplog: pytest.LogCaptureFixture) -> None:
+    for secret in (
+        BIO,
+        "secreta",
+        "nexotech-verify",
+        "ABC123",
+        USERNAME,
+        TOKEN,
+        "api.github.com",
+        "github.com/",
+    ):
+        assert secret not in caplog.text
+
+
+async def test_get_bio_success_logs_no_bio_user_or_token_at_debug(
+    caplog: pytest.LogCaptureFixture,
+):
+    caplog.set_level(logging.DEBUG)
+    assert await _bio(_respond(200, _user_body())) == BIO
+    _assert_no_bio_data(caplog)
+
+
+async def test_get_bio_not_found_logs_no_user_at_debug(
+    caplog: pytest.LogCaptureFixture,
+):
+    caplog.set_level(logging.DEBUG)
+    assert await _bio(_respond(404, {"message": f"{USERNAME} {BIO}"})) is None
+    _assert_no_bio_data(caplog)
+
+
+@pytest.mark.parametrize(
+    ("status", "headers"),
+    [(401, None), (403, {"Retry-After": "5"}), (500, None), (422, None), (301, None)],
+)
+async def test_get_bio_failures_log_and_raise_without_bio(
+    caplog: pytest.LogCaptureFixture, status, headers
+):
+    caplog.set_level(logging.DEBUG)
+    body = {"message": BIO, "bio": BIO}
+
+    error = await _raises(_bio, _respond(status, body, headers))
+
+    _assert_no_bio_data(caplog)
+    assert BIO not in str(error)
+    assert BIO not in repr(error)
+    assert "secreta" not in str(error)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        _user_body(bio=[BIO]),
+        _user_body(bio={"text": BIO}),
+        _user_body(bio=12345),
+        [BIO],
+    ],
+    ids=["list", "object", "number", "array-body"],
+)
+async def test_get_bio_malformed_200_logs_http_code_without_the_bio(
+    caplog: pytest.LogCaptureFixture, body
+):
+    caplog.set_level(logging.DEBUG)
+
+    error = await _raises(_bio, _respond(200, body))
+
+    assert error.kind is KIND.UNEXPECTED
+    assert any(
+        "200" in r.getMessage() for r in caplog.records if r.levelno == logging.ERROR
+    )
+    _assert_no_bio_data(caplog)
+    assert BIO not in str(error)
+    assert "secreta" not in str(error)
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        httpx.ConnectError(f"cannot reach https://api.github.com/users/{USERNAME}"),
+        httpx.ReadTimeout(f"timeout {USERNAME}"),
+        httpx.DecodingError(f"decoding {BIO}"),
+        httpx.InvalidURL(f"invalid {USERNAME} {TOKEN} {BIO}"),
+    ],
+    ids=lambda e: type(e).__name__,
+)
+async def test_get_bio_exceptions_log_only_the_class_name(
+    caplog: pytest.LogCaptureFixture, exc
+):
+    caplog.set_level(logging.DEBUG)
+
+    error = await _raises(_bio, _raiser(exc))
+
+    assert any(type(exc).__name__ in r.getMessage() for r in caplog.records)
+    _assert_no_bio_data(caplog)
+    assert BIO not in str(error)

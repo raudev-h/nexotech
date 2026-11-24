@@ -121,12 +121,12 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-02.02.
   - Hecho cuando: `get_languages` pasa bytes a porcentaje; `get_tree` (`recursive=1`) devuelve rutas y tamaños y acepta `truncated`; `get_file` usa `Accept: application/vnd.github.raw+json`; `404`, `409` y `3xx` → `repository`; resto de clases como en 02.02; rutas codificadas por segmentos; ningún log con repo, ruta ni URL. El contenido se decodifica con `utf-8` (no `utf-8-sig`) y un `UnicodeDecodeError` cuenta como archivo no interpretable (se salta), no como `unexpected` (revisión de T-BE-01.04).
 
-- [ ] **T-BE-02.04 · Fijados por GraphQL**
+- [x] **T-BE-02.04 · Fijados por GraphQL**
   - RF: CA-API-38 (GraphQL); CA-F1-01-11; plan P-11.
   - Depende de: T-BE-02.02.
   - Hecho cuando: `POST https://api.github.com/graphql` con la consulta de P-11 y el token; `200` con `errors` (p. ej. `NOT_FOUND`) → `unexpected`; nodos → `RepositoryInfo`; un nodo con `pushedAt` o `defaultBranchRef` a `null` (p. ej. repo vacío) se descarta en el cliente, con un caso en su tabla de tests (revisión de T-BE-01.01); resto de clases como en 02.02.
 
-- [ ] **T-BE-02.05 · Bio y dependencia**
+- [x] **T-BE-02.05 · Bio y dependencia**
   - RF: RF-F1-06 (CA-F1-06-10); spec §8.2; plan P-12.
   - Depende de: T-BE-02.02.
   - Hecho cuando: `get_bio` usa `GET /users/{login}` con el timeout de 002 (`null` → `""`, `404` → `None`); la bio no aparece en ningún log; `get_github_reader` y `GitHubReaderDep` en `api/dependencies.py`, sustituibles con `app.dependency_overrides` (test).

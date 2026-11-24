@@ -251,8 +251,85 @@ def _tree_from_json(body: object) -> list[TreeEntry]:
     return [_tree_entry_from_json(item) for item in body["tree"]]
 
 
+_PINNED_QUERY = """
+query($login: String!) {
+  user(login: $login) {
+    pinnedItems(first: 6, types: REPOSITORY) {
+      nodes {
+        ... on Repository {
+          nameWithOwner
+          url
+          isFork
+          isArchived
+          pushedAt
+          owner { login }
+          defaultBranchRef { name }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+def _pinned_repository_from_json(node: object) -> RepositoryInfo | None:
+    """Map one pinned node; ``None`` for an empty repo (spec 003 §7.1).
+
+    ``_pinned_nodes_from_json`` skips the ``{}`` nodes before calling this.
+    """
+    if not isinstance(node, dict):
+        raise _MalformedResponseError("not an object")
+    owner = node.get("owner")
+    if not isinstance(owner, dict):
+        raise _MalformedResponseError("no owner")
+    full_name = _non_empty_str(node.get("nameWithOwner"))
+    url = _non_empty_str(node.get("url"))
+    owner_login = _non_empty_str(owner.get("login"))
+    is_fork = _bool(node.get("isFork"))
+    is_archived = _bool(node.get("isArchived"))
+    if "pushedAt" not in node or "defaultBranchRef" not in node:
+        raise _MalformedResponseError("missing key")
+    pushed_at = node["pushedAt"]
+    branch_ref = node["defaultBranchRef"]
+    if pushed_at is None or branch_ref is None:
+        return None
+    if not isinstance(branch_ref, dict):
+        raise _MalformedResponseError("bad default branch")
+    return RepositoryInfo(
+        full_name=full_name,
+        url=url,
+        default_branch=_non_empty_str(branch_ref.get("name")),
+        last_activity_at=_parse_datetime_utc(pushed_at),
+        is_fork=is_fork,
+        is_archived=is_archived,
+        owner=owner_login,
+    )
+
+
+def _pinned_nodes_from_json(body: object) -> list[RepositoryInfo]:
+    """Repositories of a GraphQL answer; GitHub answers 200 even on failure."""
+    if not isinstance(body, dict):
+        raise _MalformedResponseError("not an object")
+    if "errors" in body and (not isinstance(body["errors"], list) or body["errors"]):
+        raise _MalformedResponseError("graphql errors")
+    try:
+        nodes = body["data"]["user"]["pinnedItems"]["nodes"]
+    except (KeyError, TypeError):
+        raise _MalformedResponseError("no nodes") from None
+    if not isinstance(nodes, list):
+        raise _MalformedResponseError("nodes is not a list")
+    # A pinned gist (or anything that is not a repository) arrives as ``{}``.
+    repositories = [
+        _pinned_repository_from_json(node)
+        for node in nodes
+        if not (isinstance(node, dict) and not node)
+    ]
+    return [repository for repository in repositories if repository is not None]
+
+
 class HttpGitHubReader:
-    """``GitHubReader`` over the GitHub REST API (listing, rate limit, repo reads).
+    """``GitHubReader`` over GitHub: REST (listing, rate limit, repo reads, bio)
+    and GraphQL (pinned repositories).
 
     Every failure is a ``GitHubReadError``; logs carry the HTTP status or the
     exception class only, never the user, repository, URL or token (spec §14).
@@ -267,7 +344,7 @@ class HttpGitHubReader:
         return self._last_rate_limit_remaining
 
     async def rate_limit_remaining(self) -> int:
-        response = await self._get("/rate_limit")
+        response = await self._request("/rate_limit")
         try:
             return _remaining_from_rate_limit_json(response.json())
         except (ValueError, _MalformedResponseError):
@@ -275,7 +352,7 @@ class HttpGitHubReader:
 
     async def list_repositories(self, username: str) -> list[RepositoryInfo]:
         # Quoting keeps "../" or "?" from changing the path the token goes to.
-        response = await self._get(
+        response = await self._request(
             f"/users/{quote(username, safe='')}/repos",
             params={"type": "owner", "sort": "pushed", "per_page": "100"},
             not_found_ok=True,
@@ -291,8 +368,42 @@ class HttpGitHubReader:
             raise self._unexpected_body(response) from None
         return [repository for repository in repositories if repository is not None]
 
+    async def list_pinned_repositories(self, username: str) -> list[RepositoryInfo]:
+        # The user travels as a GraphQL variable, never inside the query text.
+        response = await self._request(
+            "/graphql",
+            method="POST",
+            json_body={"query": _PINNED_QUERY, "variables": {"login": username}},
+        )
+        try:
+            return _pinned_nodes_from_json(response.json())
+        except (ValueError, _MalformedResponseError):
+            raise self._unexpected_body(response) from None
+
+    async def get_bio(self, username: str) -> str | None:
+        # Imported here: code_hosts imports this module at load time.
+        from app.integrations.code_hosts import get_verify_timeout_seconds
+
+        response = await self._request(
+            f"/users/{quote(username, safe='')}",
+            not_found_ok=True,
+            timeout=get_verify_timeout_seconds(),
+        )
+        if response.status_code == 404:
+            return None  # Unknown user: not an error (spec 003 §6.3).
+        try:
+            body = response.json()
+            if not isinstance(body, dict) or "bio" not in body:
+                raise _MalformedResponseError("no bio")
+            bio = body["bio"]
+            if bio is not None and not isinstance(bio, str):
+                raise _MalformedResponseError("bio is not a string")
+        except (ValueError, _MalformedResponseError):
+            raise self._unexpected_body(response) from None
+        return "" if bio is None else bio
+
     async def get_languages(self, full_name: str) -> LanguageShares:
-        response = await self._get(
+        response = await self._request(
             f"{_repo_path(full_name)}/languages", repository_failures=True
         )
         try:
@@ -303,7 +414,7 @@ class HttpGitHubReader:
     async def get_tree(self, full_name: str, branch: str) -> list[TreeEntry]:
         repo_path = _repo_path(full_name)
         _reject_unsafe_segments(branch)
-        response = await self._get(
+        response = await self._request(
             f"{repo_path}/git/trees/{quote(branch, safe='')}",
             params={"recursive": "1"},
             repository_failures=True,
@@ -318,7 +429,7 @@ class HttpGitHubReader:
         segments = path.split("/")
         _reject_unsafe_segments(*segments)
         encoded_path = "/".join(quote(segment, safe="") for segment in segments)
-        response = await self._get(
+        response = await self._request(
             f"{repo_path}/contents/{encoded_path}",
             params={"ref": branch},
             accept=GITHUB_RAW_ACCEPT_HEADER,
@@ -336,7 +447,7 @@ class HttpGitHubReader:
             GitHubReadErrorKind.UNEXPECTED, status_code=response.status_code
         )
 
-    async def _get(
+    async def _request(
         self,
         path: str,
         *,
@@ -344,8 +455,11 @@ class HttpGitHubReader:
         not_found_ok: bool = False,
         accept: str = GITHUB_ACCEPT_HEADER,
         repository_failures: bool = False,
+        method: str = "GET",
+        json_body: dict[str, object] | None = None,
+        timeout: float = GITHUB_READ_TIMEOUT_SECONDS,
     ) -> httpx.Response:
-        """GET ``path``; return the 200 (or accepted 404), else raise.
+        """GET (or POST with a JSON body) ``path``; return the 200 (or accepted 404), else raise.
 
         With ``repository_failures``, 404, 409 and any 3xx raise ``REPOSITORY``.
         """
@@ -358,11 +472,13 @@ class HttpGitHubReader:
             raise GitHubReadError(GitHubReadErrorKind.TOKEN_REJECTED)
 
         try:
-            response = await self._client.get(
+            response = await self._client.request(
+                method,
                 f"{GITHUB_API_URL}{path}",
                 params=params,
+                json=json_body,
                 headers=_request_headers(token, accept),
-                timeout=GITHUB_READ_TIMEOUT_SECONDS,
+                timeout=timeout,
             )
         except httpx.UnsupportedProtocol as exc:  # A bad URL, not a network failure.
             logger.error("Unexpected GitHub failure: %s", type(exc).__name__)
@@ -385,6 +501,11 @@ class HttpGitHubReader:
         raise GitHubReadError(self._classify_failure(response), status_code=status)
 
     def _remember_rate_limit(self, response: httpx.Response) -> None:
+        # The spec §6.5 reserve protects the REST ``core`` bucket: GraphQL
+        # (and any other resource) has its own quota, so it is ignored here.
+        resource = response.headers.get("x-ratelimit-resource")
+        if resource is not None and resource != "core":
+            return
         value = response.headers.get("x-ratelimit-remaining", "")
         # A missing or odd header keeps the previous value.
         if value.isascii() and value.isdigit():
