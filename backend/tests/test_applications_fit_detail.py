@@ -429,7 +429,7 @@ async def test_repository_get_issues_one_more_statement_than_before_for_requirem
     # The fixture session opens a SAVEPOINT on the first statement after the
     # commit of big_application: it is not a query of the repository.
     queries = [s for s in statements if not s.lstrip().upper().startswith("SAVEPOINT")]
-    assert len(queries) == 2, statements
+    assert len(queries) == 3, statements  # 003 P-14 alternative: 2, +1 here
 
 
 async def test_detail_statements_do_not_grow_with_requirements_or_evidence(
