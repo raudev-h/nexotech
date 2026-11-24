@@ -170,6 +170,7 @@ function Pagination({ page, totalPages, onPageChange }: PaginationProps) {
   )
 }
 
+/** Desde la spec v0.5 la única cuenta es la de GitHub. */
 function Accounts({ application }: { application: ApplicationSummary }) {
   const { t } = useTranslation()
 

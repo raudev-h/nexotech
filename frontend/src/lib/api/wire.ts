@@ -1,3 +1,4 @@
+import type { components as ApplicationComponents } from './applications.mock.gen'
 import type { components } from './types.gen'
 import type { ApiSchemas } from './pendingContract'
 
@@ -205,12 +206,15 @@ export function fromWireFieldKey(key: string): string {
 // ---------------------------------------------------------------------------
 // 002 · Postulaciones
 //
-// Tipos del contrato real (`types.gen.ts`, T-FE-27.03) más los campos de 003 y
-// 004 que el backend aún no publica (`pendingContract.ts`). Desde la spec 002
-// v0.5 y la 003 v0.4 la única cuenta es la de GitHub: sin GitLab ni `provider`.
+// La parte de 002 coincide con el contrato real (`types.gen.ts`, T-FE-27.03).
+// Los campos y endpoints de 003 y 004 aún no están en el `/openapi.json` del
+// backend, así que se tipan con `applications.mock.gen.ts`, que es un
+// superconjunto aditivo del contrato real. Cuando el backend los publique, este
+// alias vuelve a `Schemas` y se borra el mock. Desde la spec 002 v0.5 la única
+// cuenta es la de GitHub: GitLab salió del MVP y del contrato.
 // ---------------------------------------------------------------------------
 
-type AppSchemas = ApiSchemas
+type AppSchemas = ApplicationComponents['schemas']
 
 export type ApplicationStage = AppSchemas['ApplicationStage']
 export type CandidateVisibleStage = AppSchemas['CandidateVisibleStage']
@@ -503,6 +507,7 @@ export function fromWireOwnershipCheck(
   return check ? { result: check.result } : null
 }
 
+/** El contrato real la llama `TrackedJobOpening`; el dominio sigue con su nombre. */
 function fromWireApplicationJobOpening(
   jobOpening: AppSchemas['TrackedJobOpening'],
 ): ApplicationJobOpening {
@@ -546,7 +551,7 @@ export function fromWireApplicationSummary(
     createdAt: summary.created_at,
     stage: summary.stage,
     githubUsername: summary.github_username ?? null,
-    analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
+    analysisStatus: summary.analysis_status,
     fitScore: summary.fit_score ?? null,
     coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
   }

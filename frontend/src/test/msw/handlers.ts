@@ -1,7 +1,8 @@
 import { http } from 'msw'
 import { API_URL } from '../../lib/api'
 import { containsHtmlTag } from '../../features/job-postings/jobPostingValidation'
-import type { ApiComponents as components } from '../../lib/api/pendingContract'
+import type { components as ApplicationComponents } from '../../lib/api/applications.mock.gen'
+import type { components } from '../../lib/api/types.gen'
 import type {
   ApplicationFit,
   ApplicationStage,
@@ -170,10 +171,11 @@ function readPagination(params: URLSearchParams): { page: number; pageSize: numb
 // Orden de comprobaciones y motivos de `fields` de
 // `backend/app/services/applications.py` y `app/schemas/applications.py`.
 // Desde la spec v0.5 solo hay cuenta de GitHub: `gitlab_username` es un campo
-// desconocido (`extra="forbid"`).
+// desconocido (`extra="forbid"`). Los campos de 003 y 004 se tipan con el mock
+// (superconjunto aditivo del contrato real) hasta que el backend los publique.
 // ---------------------------------------------------------------------------
 
-type AppSchemas = Schemas
+type AppSchemas = ApplicationComponents['schemas']
 
 const APPLICATION_STAGES: readonly ApplicationStage[] = [
   'received',
@@ -325,7 +327,7 @@ function syntheticTrackingToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
 }
 
-function profileAccount(username: string) {
+function profileAccount(provider: 'github', username: string) {
   return {
     username,
     ownershipStatus: 'not_verified' as const,
@@ -564,7 +566,7 @@ const applicationHandlers = [
       analysisError: null,
       analysisFinishedAt: null,
       verifiedProfile: {
-        account: github ? profileAccount(github) : null,
+        accounts: github ? [profileAccount('github', github)] : [],
         detectedSkills: [],
         declaredOnlySkills: [],
       },

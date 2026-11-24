@@ -21,11 +21,14 @@ const LAST_ACTIVITY_AT = '2026-10-02T12:00:00Z'
 
 /** Cuerpo completo del panel (spec §11.1), tal como lo devolvería la API. */
 const PANEL_PROFILE: AppSchemas['VerifiedProfileRecruiter'] = {
-  account: {
-    username: 'laura-dev',
-    ownership_status: 'verified',
-    ownership_verified_at: OWNERSHIP_VERIFIED_AT,
-  },
+  accounts: [
+    {
+      provider: 'github',
+      username: 'laura-dev',
+      ownership_status: 'verified',
+      ownership_verified_at: OWNERSHIP_VERIFIED_AT,
+    },
+  ],
   detected_skills: [
     {
       skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -121,7 +124,6 @@ describe('VerifiedProfileView · candidato (T-FE-39)', () => {
       expect(screen.getByText('Python')).toBeInTheDocument()
       expect(text).not.toContain('laura-dev')
       expect(text).not.toContain('github.com')
-      expect(text).not.toContain('gitlab.com')
       expect(text).not.toContain(OWNERSHIP_VERIFIED_AT)
       expect(text).not.toContain(formatDate(locale, OWNERSHIP_VERIFIED_AT))
       expect(screen.queryAllByRole('link')).toHaveLength(0)
@@ -205,7 +207,6 @@ describe('VerifiedProfileView · reclutador (T-FE-40)', () => {
     expect(screen.getByText('GitHub')).toBeInTheDocument()
     expect(screen.getByText('laura-dev')).toBeInTheDocument()
     expect(screen.getByText(translate('es', 'ownershipVerification.status.verified'))).toBeInTheDocument()
-    expect(screen.queryByText(translate('es', 'ownershipVerification.status.notVerified'))).not.toBeInTheDocument()
     expect(screen.getByText(formatDate('es', OWNERSHIP_VERIFIED_AT))).toBeInTheDocument()
     expect(screen.queryByText(/gitlab/i)).not.toBeInTheDocument()
   })

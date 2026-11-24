@@ -449,11 +449,14 @@ describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-
       trackingToken: 'mock-tracking-51-000000000000000000000000000000051',
       verifiedProfile: {
         ...LAURA.verifiedProfile,
-        account: {
-          username: 'laura-dev',
-          ownershipStatus: 'verified',
-          ownershipVerifiedAt: '2026-11-19T08:00:00.000Z',
-        },
+        accounts: [
+          {
+            provider: 'github',
+            username: 'laura-dev',
+            ownershipStatus: 'verified',
+            ownershipVerifiedAt: '2026-11-19T08:00:00.000Z',
+          },
+        ],
       },
     })
     await openDetail(id)
@@ -462,10 +465,10 @@ describe('perfil verificado en el detalle (T-FE-51, CA-F1-04-01/04/08, CA-F1-06-
     expect(within(region).getByText(label('analysis.status.completed'))).toBeInTheDocument()
 
     const accounts = within(region).getByRole('region', { name: label('verifiedProfile.accountsTitle') })
-    expect(accounts).toHaveTextContent('GitHub')
-    expect(accounts).toHaveTextContent('laura-dev')
-    expect(accounts).toHaveTextContent(label('ownershipVerification.status.verified'))
-    expect(accounts).not.toHaveTextContent(/gitlab/i)
+    const accountItems = within(accounts).getAllByRole('listitem')
+    expect(accountItems[0]).toHaveTextContent('laura-dev')
+    expect(accountItems[0]).toHaveTextContent(label('ownershipVerification.status.verified'))
+    expect(accountItems).toHaveLength(1)
 
     const detected = within(region).getByRole('region', { name: label('verifiedProfile.detectedSkillsTitle') })
     expect(detected).toHaveTextContent('Python')

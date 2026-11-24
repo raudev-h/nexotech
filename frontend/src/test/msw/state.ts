@@ -562,7 +562,11 @@ function profileSkill(slug: string): VerifiedProfileSkill {
   return { slug: skill.slug, name: skill.name, category: skill.category }
 }
 
-function profileEvidence(repositoryFullName: string, filePath: string) {
+function profileEvidence(
+  provider: CodeHostProvider,
+  repositoryFullName: string,
+  filePath: string,
+) {
   const repositoryUrl = `https://github.com/${repositoryFullName}`
   return {
     repositoryFullName,
@@ -710,7 +714,7 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisStatus: 'running',
     analysisError: null,
     analysisFinishedAt: null,
-    verifiedProfile: emptyProfile(profileAccount('marco-dev')),
+    verifiedProfile: emptyProfile([profileAccount('github', 'marco-dev')]),
     // Análisis en curso y nada declarado: 0 provisional (marca de §10.1).
     fit: dataAnalystFit(
       0,
@@ -809,7 +813,7 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisStatus: 'failed',
     analysisError: 'rate_limited',
     analysisFinishedAt: '2026-09-20T10:02:00.000Z',
-    verifiedProfile: emptyProfile(profileAccount('elena-m')),
+    verifiedProfile: emptyProfile([profileAccount('github', 'elena-m')]),
     // Sin calcular (CA-F3-02-05): el listado la pone al final con best_fit.
     fit: null,
   },

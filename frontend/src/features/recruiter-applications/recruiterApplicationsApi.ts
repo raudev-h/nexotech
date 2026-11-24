@@ -1,5 +1,5 @@
 import { request } from '../../lib/api/client'
-import type { ApiComponents as components } from '../../lib/api/pendingContract'
+import type { components } from '../../lib/api/applications.mock.gen'
 import {
   fromWireApplicationDetail,
   fromWireApplicationPage,
