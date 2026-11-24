@@ -94,12 +94,12 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-01.06, T-BE-00.06.
   - Hecho cuando: `tests/data/demo_repositories.json` copia los fijados de `raudev-h` (lenguajes, árbol y archivos leídos, sin contenido personal) y la detección devuelve al menos FastAPI, PostgreSQL y Docker. La parte de Aniel se añade cuando fije sus repos.
 
-- [ ] **T-BE-01.08 · `evidence_level`**
+- [x] **T-BE-01.08 · `evidence_level`**
   - RF: RF-F1-03 (CA-F1-03-01 a 03); spec §9.
   - Depende de: T-BE-00.02.
   - Hecho cuando: recibe las evidencias de una habilidad, la fecha actual y los umbrales; `strong` con ≥ N repos distintos y alguno con actividad en los últimos M meses, si no `weak`; varias evidencias del mismo repo cuentan una vez; tabla de casos con los umbrales por defecto y con otros, incluidos los bordes de la fecha.
 
-- [ ] **T-BE-01.09 · `build_verified_profile`**
+- [x] **T-BE-01.09 · `build_verified_profile`**
   - RF: RF-F1-03 (CA-F1-03-04); RF-F1-04 (CA-F1-04-01, 02, 05); RF-F1-07 (CA-F1-07-03, 04); spec §9, §11.1, §11.2.
   - Depende de: T-BE-01.08.
   - Hecho cuando: con el estado del análisis, la cuenta (o ninguna), si está verificada, las evidencias detectadas y declaradas y los umbrales, devuelve una estructura interna con `account`, `detected_skills` (ordenadas por categoría y nombre, con `repository_count`, `last_activity_at`, los dos niveles y como mucho 5 pruebas de los repos más recientes) y `declared_only_skills`; `verified_evidence_level` es `null` sin verificar e igual a `evidence_level` verificada; sin `completed` → `detected_skills: []`; sin cuenta → `account: None`; una declarada detectada solo sale en `detected_skills`.

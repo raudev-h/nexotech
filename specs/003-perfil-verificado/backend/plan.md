@@ -220,6 +220,8 @@ Decisiones de T-BE-01.04: líneas URL/VCS de requirements sin trato especial; `p
 
 Decisiones de T-BE-01.05 y 01.06: cuentan los archivos de la raíz, de primer nivel y los de `.github/workflows/` (profundidad como máximo 1, o 2 bajo esa carpeta); `files` no se vuelve a comprobar en profundidad ni en tamaño (eso ya lo hizo `select_files_to_read`); el repo se salta entero si su `full_name` o su URL no caben en la columna; la salida se ordena por `skill_slug`, `repository_full_name` y `file_path`, con `None` primero; el árbol se filtra una vez por repo antes del bucle de alias, por rendimiento (árboles de 100.000 entradas).
 
+Decisiones de T-BE-01.08 y 01.09: "últimos M meses" son meses de calendario (corte = `now` en UTC menos M meses, mismo día y hora; si el día no existe, el último del mes; inclusivo; `now` naive da `ValueError`); las "como mucho 5 pruebas" son 5 filas de evidencia (no 5 repos), ordenadas por `last_activity_at` desc, `repository_full_name` y `file_path` con `None` primero; se agrupa por `slug`; una actividad futura cuenta como reciente; una evidencia detectada sin `last_activity_at` no cuenta como reciente y va al final del orden; las categorías siguen el orden de declaración de `SkillCategory` y el nombre se compara sin distinguir mayúsculas (desempate por `slug`).
+
 ## 8. Seguridad y privacidad
 
 | Qué | Cómo | Requisito |
