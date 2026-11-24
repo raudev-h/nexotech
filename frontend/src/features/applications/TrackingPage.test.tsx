@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import { API_URL } from '../../lib/api'
 import { server } from '../../test/msw/server'
-import { MOCK_APPLICATIONS } from '../../test/msw/state'
+import { MOCK_APPLICATIONS, publishMockFeedback } from '../../test/msw/state'
 import { formatDate } from '../i18n/format'
 import { translate, type Locale, type TranslationKey } from '../i18n/i18n'
 
@@ -304,5 +304,86 @@ describe('el seguimiento no muestra nada de F3 (T-FE-97, RF-B-08)', () => {
       expect(page).not.toContain(fitText)
     }
     expect(screen.queryByRole('region', { name: /encaje|fit/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('retroalimentación en el seguimiento (T-FE-134, RF-F6-04.3, .8, .10)', () => {
+  const IVAN = MOCK_APPLICATIONS.find((item) => item.stage === 'rejected')!
+  const feedbackHeading = (locale: Locale = 'es') =>
+    screen.queryByRole('heading', { level: 2, name: text('tracking.feedback.title', locale) })
+
+  it('CA-F6-04-03 con in_review y feedback: null no aparece la sección', async () => {
+    renderAt(`/tracking#${IVAN.trackingToken}`)
+
+    await screen.findByText('Data analyst')
+    expect(field('tracking.stage')).toHaveTextContent(text('tracking.stages.in_review'))
+    expect(feedbackHeading()).toBeNull()
+    // El borrador sin publicar no llega al candidato.
+    expect(screen.queryByText(/Gracias por tu interés/)).toBeNull()
+  })
+
+  it('CA-F6-04-08 después de publicar se ven la etapa "Descartada", el texto y la fecha', async () => {
+    const result = publishMockFeedback(IVAN.id, 'Gracias, Iván.\nTe recomendamos https://www.postgresql.org/docs/')
+    if (typeof result === 'string') throw new Error(result)
+    const publishedAt = result.feedback!.publishedAt!
+    renderAt(`/tracking#${IVAN.trackingToken}`)
+
+    expect(await screen.findByRole('heading', { level: 2, name: text('tracking.feedback.title') })).toBeVisible()
+    expect(field('tracking.stage')).toHaveTextContent(text('tracking.stages.rejected'))
+    expect(screen.getByTestId('published-feedback-text').textContent).toBe(
+      'Gracias, Iván.\nTe recomendamos https://www.postgresql.org/docs/',
+    )
+    expect(screen.getByRole('link', { name: 'https://www.postgresql.org/docs/' })).toHaveAttribute(
+      'rel',
+      'noopener noreferrer',
+    )
+    expect(screen.getByText(formatDate('es', publishedAt))).toBeVisible()
+  })
+
+  it('CA-F6-04-08 la sección cambia de idioma con la interfaz, pero el texto no se traduce', async () => {
+    publishMockFeedback(IVAN.id, 'Texto en español')
+    renderAt(`/tracking#${IVAN.trackingToken}`)
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { level: 2, name: text('tracking.feedback.title') })
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Idioma' }), 'en')
+
+    expect(feedbackHeading('en')).toBeVisible()
+    expect(screen.getByTestId('published-feedback-text')).toHaveTextContent('Texto en español')
+  })
+
+  it('CA-F6-04-10 si la API devuelve campos internos en feedback, el DOM no muestra nota, avisos, origen ni puntuación', async () => {
+    respondWith({
+      ...tracking('rejected'),
+      feedback: {
+        text: 'Texto publicado.',
+        published_at: '2026-11-24T12:00:00.000Z',
+        source: 'template',
+        fallback_reason: 'output_rejected',
+        generated_without_analysis: true,
+        learning_path_shortened: true,
+        internal_note: 'NOTA-INTERNA-SECRETA',
+        fit_score: 42.5,
+      },
+    })
+    renderAt('/tracking#un-token')
+
+    await screen.findByRole('heading', { level: 2, name: text('tracking.feedback.title') })
+    const page = document.body.textContent ?? ''
+    expect(screen.getByText('Texto publicado.')).toBeVisible()
+    expect(page).not.toContain('NOTA-INTERNA-SECRETA')
+    expect(page).not.toContain('42.5')
+    expect(page).not.toContain('42,5')
+    expect(page).not.toMatch(/template|output_rejected|llm/)
+    for (const locale of ['es', 'en'] as const) {
+      for (const key of [
+        'feedback.notices.fallback.output_rejected',
+        'feedback.notices.withoutAnalysis',
+        'feedback.notices.learningPathShortened',
+        'feedback.draftHint',
+      ] as const) {
+        expect(page).not.toContain(text(key, locale))
+      }
+    }
   })
 })

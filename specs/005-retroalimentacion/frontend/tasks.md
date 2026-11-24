@@ -238,7 +238,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 ## Fase 5 · Seguimiento del candidato
 
-- [ ] **T-FE-133 · `PublishedFeedback`**
+- [x] **T-FE-133 · `PublishedFeedback`**
   - RF: RF-F6-04.8, .9 (CA-F6-04-08, CA-F6-04-09). D-FE-56, D-FE-63.
   - Depende de: T-FE-106, T-FE-112.
   - Hecho cuando: los tests de componente comprueban lo siguiente:
@@ -247,7 +247,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
   El componente no importa nada de `features/feedback`.
 
-- [ ] **T-FE-134 · Retroalimentación en `TrackingPage`**
+- [x] **T-FE-134 · Retroalimentación en `TrackingPage`**
   - RF: RF-F6-04.3, .8, .10 (CA-F6-04-03, CA-F6-04-08, CA-F6-04-10).
   - Depende de: T-FE-114, T-FE-117, T-FE-133.
   - Hecho cuando: los tests de `TrackingPage` comprueban lo siguiente:
