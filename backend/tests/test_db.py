@@ -4,7 +4,9 @@ import traceback
 from pathlib import Path
 
 import pytest
+from alembic.autogenerate import compare_metadata
 from alembic.config import Config
+from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -292,3 +294,24 @@ async def test_gitlab_evidence_provider_is_rejected(migrated_database):
         " 'a/b', 'https://gitlab.com/a/b', 'https://gitlab.com/a/b')"
     )
     assert constraint == "ck_skill_evidence_provider"
+
+
+# --- models vs migrations (RNF-BE-23, T-BE-07.04) ---------------------------------
+
+
+def models_vs_database(connection) -> list:
+    context = MigrationContext.configure(connection, opts={"compare_type": True})
+    return compare_metadata(context, Base.metadata)
+
+
+async def test_models_match_the_migrated_database(migrated_database):
+    # T-BE-07.04 (RNF-BE-23, constitution VII): what `alembic check` does in CI,
+    # with the same `compare_type=True` as migrations/env.py, so a model changed
+    # without its migration (or the other way round) also fails in local pytest.
+    engine = build_engine()
+    try:
+        async with engine.connect() as connection:
+            differences = await connection.run_sync(models_vs_database)
+    finally:
+        await engine.dispose()
+    assert differences == []
