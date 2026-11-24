@@ -1,14 +1,25 @@
 import type {
+  AnalysisError,
+  AnalysisStatus,
+  ApplicationFit,
   ApplicationStage,
+  FitRequirement,
   CandidateVisibleStage,
+  EvidenceLevel,
   JobPostingDetail,
+  OwnershipCheck,
+  OwnershipCheckResult,
+  OwnershipStatus,
   PreferredLanguage,
   RejectionReason,
   JobPostingSummary,
   JobPostingUpdateRequest,
   Skill,
   SkillRef,
+  VerifiedProfileRecruiter,
+  VerifiedProfileSkill,
 } from '../../lib/api/wire'
+import { ANALYSIS_STATUSES } from '../../features/verified-profile/analysisLabels'
 
 export type { JobPostingDetail, JobPostingSummary, JobPostingUpdateRequest, Skill, SkillRef }
 
@@ -409,9 +420,85 @@ export function importMockDatabase(snapshot: unknown): boolean {
   panelJobPostings = structuredClone(candidate.panelJobPostings as JobPostingSummary[])
   jobPostingDetails = structuredClone(candidate.jobPostingDetails as JobPostingDetail[])
   if (Array.isArray(candidate.applications)) {
-    applications = structuredClone(candidate.applications as MockApplication[])
+    applications = structuredClone(candidate.applications as unknown[]).map(normalizeMockApplication)
   }
   return true
+}
+
+const VALID_ANALYSIS_STATUSES: readonly string[] = ANALYSIS_STATUSES
+
+type StoredAccount = {
+  provider?: string
+  username?: string
+  ownershipStatus?: OwnershipStatus
+  ownershipVerifiedAt?: string | null
+}
+type StoredProfile = Partial<VerifiedProfileRecruiter> & { accounts?: StoredAccount[] }
+
+/**
+ * Copia guardada en `sessionStorage` por una versión anterior: la de 002 no
+ * tiene los campos de 003/004 y la de 003 v0.3 guardaba `accounts` con
+ * `provider`. Sin normalizar, el listado recibe `analysis_status` vacío y la
+ * pantalla se cae al pintar el estado. Se completan como lo haría el backend.
+ */
+function normalizeMockApplication(raw: unknown): MockApplication {
+  const stored = raw as Partial<MockApplication> & { verifiedProfile?: StoredProfile }
+  const github = stored.githubUsername ?? null
+  const analysisStatus =
+    stored.analysisStatus && VALID_ANALYSIS_STATUSES.includes(stored.analysisStatus)
+      ? stored.analysisStatus
+      : github && stored.repoAnalysisConsent
+        ? 'pending'
+        : 'not_applicable'
+
+  return {
+    ...(stored as MockApplication),
+    githubUsername: github,
+    ownershipChallengeCode:
+      stored.ownershipChallengeCode !== undefined
+        ? stored.ownershipChallengeCode
+        : github
+          ? syntheticChallengeCode()
+          : null,
+    analysisStatus,
+    analysisError: stored.analysisError ?? null,
+    analysisFinishedAt: stored.analysisFinishedAt ?? null,
+    verifiedProfile: normalizeStoredProfile(stored.verifiedProfile, github),
+    fit: stored.fit ?? null,
+  }
+}
+
+function normalizeStoredProfile(
+  profile: StoredProfile | undefined,
+  github: string | null,
+): VerifiedProfileRecruiter {
+  let account: VerifiedProfileRecruiter['account'] = null
+  if (profile && 'account' in profile) {
+    account = profile.account ?? null
+  } else if (Array.isArray(profile?.accounts)) {
+    const old = profile.accounts.find((item) => (item.provider ?? 'github') === 'github')
+    account = old?.username
+      ? profileAccount(old.username, old.ownershipStatus, old.ownershipVerifiedAt ?? null)
+      : null
+  } else if (github) {
+    account = profileAccount(github)
+  }
+
+  return {
+    account,
+    detectedSkills: (profile?.detectedSkills ?? []).map((detected) => ({
+      ...detected,
+      evidence: (detected.evidence ?? [])
+        .filter((item) => !item.repositoryUrl.startsWith('https://gitlab.com/'))
+        .map(({ repositoryFullName, repositoryUrl, filePath, evidenceUrl }) => ({
+          repositoryFullName,
+          repositoryUrl,
+          filePath,
+          evidenceUrl,
+        })),
+    })),
+    declaredOnlySkills: profile?.declaredOnlySkills ?? [],
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -427,10 +514,15 @@ export const MOCK_CLOSED_JOB_OPENING_ID = '10000000-0000-4000-8000-000000000003'
  * comprobación externa. Cualquier otro usuario existe y es personal.
  */
 export const MOCK_CODE_HOST_USERNAMES = {
+  /** El mock simula que la bio contiene el código de verificación. */
+  verified: 'verified-dev',
   userNotFound: 'no-such-user',
   organization: 'nexotech-org',
   unavailable: 'host-down',
 } as const
+
+/** Comprobaciones que llaman al proveedor por postulación y ventana (spec §8.2). */
+export const MOCK_OWNERSHIP_CHECK_LIMIT = 5
 
 /** Postulación tal como la guardaría el backend (con el token en claro, solo en el mock). */
 export interface MockApplication {
@@ -448,10 +540,109 @@ export interface MockApplication {
   createdAt: string
   updatedAt: string
   trackingToken: string
+  ownershipChallengeCode: string | null
+  analysisStatus: AnalysisStatus
+  analysisError: AnalysisError | null
+  analysisFinishedAt: string | null
+  verifiedProfile: VerifiedProfileRecruiter
+  /**
+   * Encaje ya calculado, como lo guarda la caché del backend (spec 004 §7.2). El
+   * mock no reproduce `calculate_fit`: lo fija cada postulación. `null` = sin calcular.
+   */
+  fit: ApplicationFit | null
 }
 
 function skillId(slug: string): string {
   return skillRef(slug).id
+}
+
+function profileSkill(slug: string): VerifiedProfileSkill {
+  const skill = MOCK_SKILLS.find((item) => item.slug === slug)
+  if (!skill) throw new Error(`Falta la habilidad ${slug} en el mock`)
+  return { slug: skill.slug, name: skill.name, category: skill.category }
+}
+
+function profileEvidence(repositoryFullName: string, filePath: string) {
+  const repositoryUrl = `https://github.com/${repositoryFullName}`
+  return {
+    repositoryFullName,
+    repositoryUrl,
+    filePath,
+    evidenceUrl: `${repositoryUrl}/blob/main/${filePath}`,
+  }
+}
+
+/** La cuenta de GitHub: desde la spec 003 v0.4 hay como mucho una. */
+function profileAccount(
+  username: string,
+  ownershipStatus: OwnershipStatus = 'not_verified',
+  ownershipVerifiedAt: string | null = null,
+) {
+  return { username, ownershipStatus, ownershipVerifiedAt }
+}
+
+function emptyProfile(
+  account: VerifiedProfileRecruiter['account'] = null,
+): VerifiedProfileRecruiter {
+  return { account, detectedSkills: [], declaredOnlySkills: [] }
+}
+
+function detectedSkill(
+  slug: string,
+  evidenceLevel: EvidenceLevel,
+  verifiedEvidenceLevel: EvidenceLevel,
+  repositoryCount: number,
+  lastActivityAt: string | null,
+  evidence: VerifiedProfileRecruiter['detectedSkills'][number]['evidence'],
+): VerifiedProfileRecruiter['detectedSkills'][number] {
+  return {
+    skill: profileSkill(slug),
+    evidenceLevel,
+    verifiedEvidenceLevel,
+    repositoryCount,
+    lastActivityAt,
+    evidence,
+  }
+}
+
+function fitRequirement(
+  slug: string,
+  requirementType: FitRequirement['requirementType'],
+  status: FitRequirement['status'],
+  extra: Partial<FitRequirement> = {},
+): FitRequirement {
+  return {
+    skill: profileSkill(slug),
+    requirementType,
+    status,
+    repositoryCount: 0,
+    lastActivityAt: null,
+    evidenceCount: 0,
+    unverifiedEvidenceCount: 0,
+    evidence: [],
+    ...extra,
+  }
+}
+
+/**
+ * Encaje con la vacante "Data analyst": PostgreSQL obligatorio (peso 3) y
+ * Docker deseable (peso 1), máximo 4 (spec 004 §7.1). Puntuaciones fijadas a mano.
+ */
+function dataAnalystFit(
+  score: number,
+  computedAt: string,
+  postgresql: FitRequirement,
+  docker: FitRequirement,
+): ApplicationFit {
+  const covered = (item: FitRequirement) => item.status === 'met' || item.status === 'partial'
+  return {
+    score,
+    coversAllRequiredSkills: covered(postgresql),
+    computedAt,
+    required: { covered: covered(postgresql) ? 1 : 0, total: 1 },
+    preferred: { covered: covered(docker) ? 1 : 0, total: 1 },
+    requirements: [postgresql, docker],
+  }
 }
 
 export const MOCK_APPLICATIONS: readonly MockApplication[] = [
@@ -470,6 +661,35 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-18T10:00:00.000Z',
     updatedAt: '2026-11-18T10:00:00.000Z',
     trackingToken: 'mock-tracking-received-0000000000000000000000000001',
+    ownershipChallengeCode: '7f3a-9c0d-a2',
+    analysisStatus: 'completed',
+    analysisError: null,
+    analysisFinishedAt: '2026-11-18T10:01:00.000Z',
+    verifiedProfile: {
+      account: profileAccount('laura-dev'),
+      detectedSkills: [
+        detectedSkill('python', 'strong', 'weak', 3, '2026-10-02T12:00:00.000Z', [
+          profileEvidence('laura-dev/api', 'pyproject.toml'),
+          profileEvidence('laura-dev/worker', 'requirements.txt'),
+        ]),
+        detectedSkill('postgresql', 'weak', 'weak', 1, '2026-09-12T12:00:00.000Z', [
+          profileEvidence('laura-dev/api', 'migrations/0001.sql'),
+        ]),
+      ],
+      declaredOnlySkills: [profileSkill('docker')],
+    },
+    // PostgreSQL parcial (1 repo) y Docker declarada: (1,5 + 0,25) / 4.
+    fit: dataAnalystFit(
+      43.75,
+      '2026-11-18T10:01:00.000Z',
+      fitRequirement('postgresql', 'required', 'partial', {
+        repositoryCount: 1,
+        lastActivityAt: '2026-09-12T12:00:00.000Z',
+        evidenceCount: 1,
+        evidence: [profileEvidence('laura-dev/api', 'migrations/0001.sql')],
+      }),
+      fitRequirement('docker', 'preferred', 'declared'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000002',
@@ -486,6 +706,18 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-17T10:00:00.000Z',
     updatedAt: '2026-11-18T12:00:00.000Z',
     trackingToken: 'mock-tracking-in-review-000000000000000000000000002',
+    ownershipChallengeCode: '1b2c-3d4e-5f',
+    analysisStatus: 'running',
+    analysisError: null,
+    analysisFinishedAt: null,
+    verifiedProfile: emptyProfile(profileAccount('marco-dev')),
+    // Análisis en curso y nada declarado: 0 provisional (marca de §10.1).
+    fit: dataAnalystFit(
+      0,
+      '2026-11-17T10:00:00.000Z',
+      fitRequirement('postgresql', 'required', 'no_evidence'),
+      fitRequirement('docker', 'preferred', 'no_evidence'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000003',
@@ -502,6 +734,30 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-16T10:00:00.000Z',
     updatedAt: '2026-11-19T09:00:00.000Z',
     trackingToken: 'mock-tracking-interview-000000000000000000000000003',
+    ownershipChallengeCode: 'a1b2-c3d4-e5',
+    analysisStatus: 'completed',
+    analysisError: null,
+    analysisFinishedAt: '2026-11-16T10:01:30.000Z',
+    verifiedProfile: {
+      account: profileAccount('sofia-g'),
+      detectedSkills: [
+        detectedSkill('react', 'strong', 'strong', 4, '2026-11-01T12:00:00.000Z', [
+          profileEvidence('sofia-g/dashboard', 'package.json'),
+          profileEvidence('sofia-g/landing', 'src/App.tsx'),
+        ]),
+        detectedSkill('javascript', 'weak', 'weak', 1, '2026-08-20T12:00:00.000Z', [
+          profileEvidence('sofia-g/landing', 'src/main.tsx'),
+        ]),
+      ],
+      declaredOnlySkills: [profileSkill('docker')],
+    },
+    // Las dos declaradas, sin código que las pruebe: (0,75 + 0,25) / 4.
+    fit: dataAnalystFit(
+      25,
+      '2026-11-16T10:01:30.000Z',
+      fitRequirement('postgresql', 'required', 'declared'),
+      fitRequirement('docker', 'preferred', 'declared'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000004',
@@ -518,6 +774,21 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-15T10:00:00.000Z',
     updatedAt: '2026-11-17T10:00:00.000Z',
     trackingToken: 'mock-tracking-rejected-0000000000000000000000000004',
+    ownershipChallengeCode: null,
+    analysisStatus: 'not_applicable',
+    analysisError: null,
+    analysisFinishedAt: null,
+    verifiedProfile: {
+      account: null,
+      detectedSkills: [],
+      declaredOnlySkills: [profileSkill('javascript')],
+    },
+    fit: dataAnalystFit(
+      0,
+      '2026-11-15T10:00:00.000Z',
+      fitRequirement('postgresql', 'required', 'no_evidence'),
+      fitRequirement('docker', 'preferred', 'no_evidence'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000005',
@@ -534,31 +805,81 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-09-20T10:00:00.000Z',
     updatedAt: '2026-10-05T10:00:00.000Z',
     trackingToken: 'mock-tracking-offer-0000000000000000000000000000005',
+    ownershipChallengeCode: 'ffee-0011-22',
+    analysisStatus: 'failed',
+    analysisError: 'rate_limited',
+    analysisFinishedAt: '2026-09-20T10:02:00.000Z',
+    verifiedProfile: emptyProfile(profileAccount('elena-m')),
+    // Sin calcular (CA-F3-02-05): el listado la pone al final con best_fit.
+    fit: null,
   },
 ]
 
 let applications: MockApplication[] = structuredClone([...MOCK_APPLICATIONS])
 
+/**
+ * Comprobaciones que han llamado al proveedor en la ventana simulada. En el
+ * mock no corre el reloj de 10 minutos: se vacía con `resetMockApplications`.
+ */
+let ownershipChecksUsed = new Map<string, number>()
+
 export function resetMockApplications(): void {
   applications = structuredClone([...MOCK_APPLICATIONS])
+  ownershipChecksUsed = new Map<string, number>()
+  analysisStartedAt = new Map<string, number>()
 }
 
 /** Postulaciones de una vacante con el orden del backend: `created_at` DESC, `id` DESC (P-08). */
+export type MockApplicationSort = 'newest' | 'best_fit'
+
+export interface MockApplicationQuery {
+  stage?: ApplicationStage | null
+  sort?: MockApplicationSort
+  onlyCoveringRequiredSkills?: boolean
+}
+
+function byNewest(a: MockApplication, b: MockApplication): number {
+  return b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)
+}
+
+/** `fit_score DESC NULLS LAST`, luego `created_at DESC` e `id DESC` (spec 004 §8.1). */
+function byBestFit(a: MockApplication, b: MockApplication): number {
+  const scoreA = a.fit?.score ?? null
+  const scoreB = b.fit?.score ?? null
+  if (scoreA !== scoreB) {
+    if (scoreA === null) return 1
+    if (scoreB === null) return -1
+    return scoreB - scoreA
+  }
+  return byNewest(a, b)
+}
+
+/**
+ * Postulaciones de una vacante con el orden y los filtros del backend. Sin
+ * `sort`, `newest`, como la API (spec 004 §8.1). Con la casilla, las que no
+ * cubren o están sin calcular quedan fuera (M-69).
+ */
 export function getMockApplicationsOf(
   jobOpeningId: string,
-  stage?: ApplicationStage | null,
+  query: ApplicationStage | null | MockApplicationQuery = {},
 ): MockApplication[] {
+  const { stage = null, sort = 'newest', onlyCoveringRequiredSkills = false } =
+    typeof query === 'object' && query !== null ? query : { stage: query }
+  advanceMockAnalyses()
   return applications
     .filter((item) => item.jobOpeningId === jobOpeningId)
     .filter((item) => !stage || item.stage === stage)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+    .filter((item) => !onlyCoveringRequiredSkills || item.fit?.coversAllRequiredSkills === true)
+    .sort(sort === 'best_fit' ? byBestFit : byNewest)
 }
 
 export function getMockApplication(applicationId: string): MockApplication | undefined {
+  advanceMockAnalyses()
   return applications.find((item) => item.id === applicationId)
 }
 
 export function findMockApplicationByToken(token: string): MockApplication | undefined {
+  advanceMockAnalyses()
   return token === '' ? undefined : applications.find((item) => item.trackingToken === token)
 }
 
@@ -571,6 +892,7 @@ export function mockEmailExists(jobOpeningId: string, email: string): boolean {
 
 export function addMockApplication(application: MockApplication): void {
   applications = [application, ...applications]
+  if (isInProgress(application)) analysisStartedAt.set(application.id, Date.now())
 }
 
 function replaceMockApplication(updated: MockApplication): MockApplication {
@@ -618,10 +940,195 @@ export function rejectMockApplication(
   })
 }
 
+/** Código de 10 caracteres hex en grupos, como el que genera la base (spec §8.1). */
+export function syntheticChallengeCode(): string {
+  const hex = crypto.randomUUID().replaceAll('-', '').slice(0, 10)
+  return `${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 10)}`
+}
+
+function ownershipResult(username: string): OwnershipCheckResult {
+  switch (username) {
+    case MOCK_CODE_HOST_USERNAMES.verified:
+      return 'verified'
+    case MOCK_CODE_HOST_USERNAMES.userNotFound:
+      return 'user_not_found'
+    case MOCK_CODE_HOST_USERNAMES.unavailable:
+      return 'unavailable'
+    default:
+      return 'code_not_found'
+  }
+}
+
+export type MockOwnershipOutcome =
+  /** `check` es `null` si la cuenta ya estaba verificada y no se llamó a GitHub. */
+  | { status: 'ok'; check: OwnershipCheck | null }
+  | { status: 'no_accounts' }
+  | { status: 'rate_limited' }
+  | { status: 'unavailable' }
+
+/**
+ * Simula `POST /tracking/ownership-verification` (spec §8.2): primero el
+ * límite, después una llamada a GitHub si la cuenta no está verificada. El
+ * resultado se decide por el usuario.
+ */
+export function verifyMockOwnership(application: MockApplication): MockOwnershipOutcome {
+  const account = application.verifiedProfile.account
+  if (!account) {
+    return { status: 'no_accounts' }
+  }
+  if (account.ownershipStatus === 'verified') {
+    return { status: 'ok', check: null }
+  }
+
+  const used = ownershipChecksUsed.get(application.id) ?? 0
+  if (used + 1 > MOCK_OWNERSHIP_CHECK_LIMIT) {
+    return { status: 'rate_limited' }
+  }
+  ownershipChecksUsed.set(application.id, used + 1)
+
+  const check: OwnershipCheck = { result: ownershipResult(account.username) }
+  if (check.result === 'unavailable') {
+    return { status: 'unavailable' }
+  }
+
+  if (check.result === 'verified') {
+    const now = new Date().toISOString()
+    replaceMockApplication({
+      ...application,
+      updatedAt: now,
+      verifiedProfile: {
+        ...application.verifiedProfile,
+        account: { ...account, ownershipStatus: 'verified', ownershipVerifiedAt: now },
+      },
+    })
+  }
+
+  return { status: 'ok', check }
+}
+
+/** Solo un análisis `failed` se relanza (spec §6.4); el resto da `409`. */
+export function relaunchMockAnalysis(
+  applicationId: string,
+): MockApplication | 'not_found' | 'conflict' {
+  const current = getMockApplication(applicationId)
+  if (!current) return 'not_found'
+  if (current.analysisStatus !== 'failed') return 'conflict'
+
+  analysisStartedAt.set(applicationId, Date.now())
+  return replaceMockApplication({
+    ...current,
+    analysisStatus: 'running',
+    analysisError: null,
+    analysisFinishedAt: null,
+    updatedAt: new Date().toISOString(),
+  })
+}
+
 /**
  * Etapa que ve el candidato (spec §8.1, H-05). En 002 no se publica
  * retroalimentación, así que un descarte se sigue viendo como `in_review`.
  */
 export function mockCandidateVisibleStage(stage: ApplicationStage): CandidateVisibleStage {
   return stage === 'received' ? 'received' : 'in_review'
+}
+
+// ---------------------------------------------------------------------------
+// 003 · Simulación del worker de análisis (T-FE-56). Sin backend nadie termina
+// un análisis: aquí se completa con un perfil sintético. En los tests está
+// apagada y se usa `completeMockAnalysis` a mano; `browser.ts` la enciende.
+// ---------------------------------------------------------------------------
+
+/** Habilidades que el análisis simulado sabe detectar, con el fichero que lo prueba. */
+const DETECTABLE_SKILL_FILES: Record<string, string> = {
+  python: 'pyproject.toml',
+  javascript: 'src/main.js',
+  react: 'package.json',
+  postgresql: 'migrations/0001.sql',
+  docker: 'Dockerfile',
+}
+
+const SEED_APPLICATION_IDS = new Set(MOCK_APPLICATIONS.map((item) => item.id))
+
+let analysisSimulationMs: number | null = null
+/** Cuándo empezó cada análisis de esta sesión (alta o relanzamiento). */
+let analysisStartedAt = new Map<string, number>()
+
+export function enableMockAnalysisSimulation(delayMs: number): void {
+  analysisSimulationMs = delayMs
+}
+
+export function disableMockAnalysisSimulation(): void {
+  analysisSimulationMs = null
+}
+
+function isInProgress(application: MockApplication): boolean {
+  return application.analysisStatus === 'pending' || application.analysisStatus === 'running'
+}
+
+/**
+ * Termina un análisis `pending`/`running` como lo haría el worker: detecta
+ * las declaradas que sabe reconocer (o Python si no hay ninguna), con una
+ * prueba de la cuenta. El nivel verificado es fuerte solo si la cuenta está
+ * verificada (spec §6, CA-F1-03-04).
+ */
+export function completeMockAnalysis(applicationId: string): MockApplication | undefined {
+  const current = getMockApplication(applicationId)
+  if (!current || !isInProgress(current)) return undefined
+
+  const account = current.verifiedProfile.account
+  const declared = current.declaredSkillIds
+    .map((id) => MOCK_SKILLS.find((skill) => skill.id === id))
+    .filter((skill): skill is Skill => skill !== undefined)
+  const detectable = declared.filter((skill) => skill.slug in DETECTABLE_SKILL_FILES)
+  const detectedSlugs = detectable.length > 0 ? detectable.map((skill) => skill.slug) : ['python']
+  const verified = account?.ownershipStatus === 'verified'
+  const now = new Date().toISOString()
+
+  analysisStartedAt.delete(applicationId)
+  return replaceMockApplication({
+    ...current,
+    analysisStatus: 'completed',
+    analysisError: null,
+    analysisFinishedAt: now,
+    updatedAt: now,
+    verifiedProfile: {
+      account,
+      detectedSkills: detectedSlugs.map((slug) =>
+        detectedSkill(
+          slug,
+          'strong',
+          verified ? 'strong' : 'weak',
+          account ? 1 : 0,
+          now,
+          account
+            ? [profileEvidence(`${account.username}/portfolio`, DETECTABLE_SKILL_FILES[slug])]
+            : [],
+        ),
+      ),
+      declaredOnlySkills: declared
+        .filter((skill) => !detectedSlugs.includes(skill.slug))
+        .map((skill) => profileSkill(skill.slug)),
+    },
+  })
+}
+
+/**
+ * Con la simulación encendida, termina los análisis de esta sesión que llevan
+ * en curso al menos el retraso. Un `running` de los datos de ejemplo no se
+ * toca salvo que se relance (así se sigue viendo el aviso de los 2 minutos).
+ */
+export function advanceMockAnalyses(now: number = Date.now()): void {
+  if (analysisSimulationMs === null) return
+
+  for (const application of applications) {
+    if (!isInProgress(application)) continue
+    const startedAt = analysisStartedAt.get(application.id)
+    if (startedAt === undefined) {
+      // Un `running` de ejemplo no se toca; uno relanzado sí está en el mapa.
+      // Tras recargar el navegador el mapa se pierde: el reloj vuelve a empezar.
+      if (!SEED_APPLICATION_IDS.has(application.id)) analysisStartedAt.set(application.id, now)
+    } else if (now - startedAt >= analysisSimulationMs) {
+      completeMockAnalysis(application.id)
+    }
+  }
 }

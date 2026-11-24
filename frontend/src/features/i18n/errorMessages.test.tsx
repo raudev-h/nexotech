@@ -23,6 +23,9 @@ const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
   invalid_status_transition: 409,
   invalid_job_requirements: 422,
   service_unavailable: 503,
+  analysis_not_relaunchable: 409,
+  application_has_no_accounts: 409,
+  too_many_ownership_checks: 429,
   application_requires_evidence_source: 422,
   repo_analysis_consent_required: 422,
   invalid_declared_skills: 422,
@@ -41,8 +44,8 @@ function internalMessage(code: string): string {
 }
 
 describe('mapeo de todos los errores (T-FE-12.01, CA-10-06)', () => {
-  it('cubre los 21 code del contrato (11 de 001 y 10 de 002) más network, unknown y sessionExpired', () => {
-    expect(API_ERROR_CODES).toHaveLength(21)
+  it('cubre los 24 code del contrato (11 de 001, 10 de 002 y 3 de 003) más network, unknown y sessionExpired (T-FE-33)', () => {
+    expect(API_ERROR_CODES).toHaveLength(24)
     expect([...ERROR_MESSAGE_CODES].sort()).toEqual(
       [...API_ERROR_CODES, 'network', 'unknown', 'sessionExpired'].sort(),
     )
@@ -62,6 +65,14 @@ describe('mapeo de todos los errores (T-FE-12.01, CA-10-06)', () => {
   it('cada code tiene un texto propio y no reutiliza el genérico', () => {
     const keys = ERROR_MESSAGE_CODES.map((code) => ERROR_MESSAGE_KEYS[code])
     expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it.each([
+    ['analysis_not_relaunchable', 'errors.analysisNotRelaunchable'],
+    ['application_has_no_accounts', 'errors.applicationHasNoAccounts'],
+    ['too_many_ownership_checks', 'errors.tooManyOwnershipChecks'],
+  ] as const)('el código nuevo %s usa su clave propia (T-FE-33)', (code, key) => {
+    expect(errorMessageKey(code)).toBe(key)
   })
 
   it('un code desconocido cae en errors.unknown', () => {

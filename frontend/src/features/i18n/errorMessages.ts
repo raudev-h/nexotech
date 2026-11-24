@@ -1,7 +1,7 @@
 import type { ApiFailureCode } from '../../lib/api/errors'
 import type { TranslationKey } from './i18n'
 
-/** Todo error que puede ver el usuario: los 21 `code` de la API, los locales y la caducidad. */
+/** Todo error que puede ver el usuario: los 24 `code` de la API, los locales y la caducidad. */
 export type ErrorMessageCode = ApiFailureCode | 'sessionExpired'
 
 /**
@@ -30,6 +30,9 @@ export const ERROR_MESSAGE_KEYS: Record<ErrorMessageCode, TranslationKey> = {
   application_not_found: 'errors.applicationNotFound',
   invalid_stage_transition: 'errors.invalidStageTransition',
   rejection_reason_required: 'errors.rejectionReasonRequired',
+  analysis_not_relaunchable: 'errors.analysisNotRelaunchable',
+  application_has_no_accounts: 'errors.applicationHasNoAccounts',
+  too_many_ownership_checks: 'errors.tooManyOwnershipChecks',
   network: 'errors.network',
   unknown: 'errors.unknown',
   sessionExpired: 'errors.sessionExpired',

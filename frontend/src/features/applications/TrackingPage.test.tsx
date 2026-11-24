@@ -35,6 +35,10 @@ function tracking(stage: string, declaredSkills: { slug: string; name: string }[
     applied_at: '2026-11-18T10:00:00.000Z',
     stage,
     declared_skills: declaredSkills,
+    analysis_status: 'pending',
+    analysis_error: null,
+    ownership_challenge_code: null,
+    verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
   }
 }
 
@@ -215,5 +219,90 @@ describe('seguimiento: 404, errores y cambio de fragmento (T-FE-23.03, CA-B-08-0
 
     expect(await screen.findByRole('heading', { level: 1, name: text('tracking.invalidLinkTitle') })).toBeInTheDocument()
     expect(tokens).toEqual([RECEIVED.trackingToken])
+  })
+})
+
+describe('el seguimiento no muestra nada de F3 (T-FE-97, RF-B-08)', () => {
+  /** Todos los textos de `fit.*` del idioma, sin la parte variable de las plantillas. */
+  function fitTexts(locale: Locale): string[] {
+    const keys: TranslationKey[] = [
+      'fit.scoreColumn',
+      'fit.coversRequired',
+      'fit.sortBestFit',
+      'fit.sortNewest',
+      'fit.onlyCovering',
+      'fit.requiredSummary.one',
+      'fit.requiredSummary.other',
+      'fit.preferredSummary.one',
+      'fit.preferredSummary.other',
+      'fit.statusMet',
+      'fit.statusPartial',
+      'fit.statusDeclared',
+      'fit.statusNoEvidence',
+      'fit.provisionalScoreNotice',
+      'fit.analysisFailedScoreNotice',
+      'fit.unverifiedEvidenceNotice',
+      'fit.evidenceTruncated',
+      'fit.computedAt',
+      'fit.notComputed',
+      'fit.emptyState',
+      'fit.emptyFilteredState',
+      'fit.errorState',
+      'fit.retry',
+    ] as TranslationKey[]
+    return keys.map((key) => text(key, locale).split('{{')[0]!.trim()).filter((value) => value.length > 0)
+  }
+
+  /** Por error, la API devuelve los campos de F3 del panel al candidato. */
+  const leakedFit = {
+    ...tracking('in_review', [{ slug: 'python', name: 'Python' }]),
+    fit_score: 67.86,
+    covers_all_required_skills: true,
+    fit: {
+      score: 67.86,
+      covers_all_required_skills: true,
+      computed_at: '2026-11-20T10:00:00Z',
+      required: { covered: 2, total: 2 },
+      preferred: { covered: 0, total: 1 },
+      requirements: [
+        {
+          skill: { slug: 'fastapi', name: 'FastAPI', category: 'framework' },
+          requirement_type: 'required',
+          status: 'met',
+          repository_count: 4,
+          last_activity_at: '2026-10-02T12:00:00Z',
+          evidence_count: 7,
+          unverified_evidence_count: 0,
+          evidence: [
+            {
+              repository_full_name: 'laura-dev/fastapi-1',
+              repository_url: 'https://github.com/laura-dev/fastapi-1',
+              file_path: 'pyproject.toml',
+              evidence_url: 'https://github.com/laura-dev/fastapi-1/blob/main/pyproject.toml',
+            },
+          ],
+        },
+      ],
+    },
+  }
+
+  it.each(['es', 'en'] as const)('CA-API-45 (%s) no pinta la puntuación, los requisitos ni textos fit.*', async (locale) => {
+    respondWith(leakedFit)
+    window.localStorage.setItem('nexotech.locale', locale)
+    renderAt('/tracking#un-token')
+
+    await screen.findByText('Data analyst')
+    await waitFor(() => expect(screen.getByText('Python')).toBeInTheDocument())
+    expect(field('tracking.stage', locale)).toHaveTextContent(text('tracking.stages.in_review', locale))
+    const page = document.body.textContent ?? ''
+
+    expect(page).not.toMatch(/67([.,]86)?/)
+    expect(page).not.toContain('FastAPI')
+    expect(page).not.toContain('laura-dev')
+    expect(document.querySelector('a[href*="laura-dev"]')).toBeNull()
+    for (const fitText of [...fitTexts('es'), ...fitTexts('en')]) {
+      expect(page).not.toContain(fitText)
+    }
+    expect(screen.queryByRole('region', { name: /encaje|fit/i })).not.toBeInTheDocument()
   })
 })

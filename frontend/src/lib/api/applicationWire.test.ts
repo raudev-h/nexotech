@@ -1,11 +1,12 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { components } from './types.gen'
+import type { ApiComponents as components } from './pendingContract'
 import {
   fromWireApplicationCreated,
   fromWireApplicationDetail,
   fromWireApplicationPage,
   fromWireApplicationSummary,
   fromWireFieldKey,
+  fromWireOwnershipVerification,
   fromWireTracking,
   toWireApplicationCreate,
   toWireReject,
@@ -25,13 +26,41 @@ const baseRequest: ApplicationCreateRequest = {
   repoAnalysisConsent: false,
 }
 
+const wireProfile: Schemas['VerifiedProfileRecruiter'] = {
+  account: {
+    username: 'laura-dev',
+    ownership_status: 'verified',
+    ownership_verified_at: '2026-11-18T10:02:00Z',
+  },
+  detected_skills: [
+    {
+      skill: { slug: 'python', name: 'Python', category: 'language' },
+      evidence_level: 'strong',
+      verified_evidence_level: 'weak',
+      repository_count: 2,
+      last_activity_at: '2026-10-02T12:00:00Z',
+      evidence: [
+        {
+          repository_full_name: 'laura-dev/api',
+          repository_url: 'https://github.com/laura-dev/api',
+          file_path: 'pyproject.toml',
+          evidence_url: 'https://github.com/laura-dev/api/blob/main/pyproject.toml',
+        },
+      ],
+    },
+  ],
+  declared_only_skills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
+}
+
 const wireSummary: Schemas['ApplicationSummary'] = {
   id: 'a-1',
   candidate_name: 'Laura Pérez',
   created_at: '2026-11-18T09:00:00Z',
   stage: 'interview',
   github_username: 'laura-dev',
-  analysis_status: 'pending',
+  analysis_status: 'completed',
+  fit_score: null,
+  covers_all_required_skills: null,
 }
 
 const wireDetail: Schemas['ApplicationDetail'] = {
@@ -48,18 +77,13 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   rejection_internal_note: 'Buscamos más experiencia',
   created_at: '2026-11-18T09:00:00Z',
   updated_at: '2026-11-19T09:00:00Z',
-  analysis_status: 'pending',
+  analysis_status: 'completed',
   analysis_error: null,
-  analysis_finished_at: null,
-  verified_profile: {
-    account: {
-      username: 'laura-dev',
-      ownership_status: 'not_verified',
-      ownership_verified_at: null,
-    },
-    detected_skills: [],
-    declared_only_skills: [{ slug: 'python', name: 'Python', category: 'language' }],
-  },
+  analysis_finished_at: '2026-11-18T10:01:00Z',
+  verified_profile: wireProfile,
+  fit_score: null,
+  covers_all_required_skills: null,
+  fit: null,
 }
 
 describe('mapeo de la postulación (T-FE-20.03)', () => {
@@ -110,13 +134,25 @@ describe('mapeo de la postulación (T-FE-20.03)', () => {
         application_id: 'a-1',
         tracking_token: 'tok',
         job_opening: { id: 'j-1', title: 'Data analyst' },
-        ownership_challenge_code: 'a1b2-c3d4-e5',
+        ownership_challenge_code: '7f3a-9c0d-a2',
       }),
     ).toEqual({
       applicationId: 'a-1',
       trackingToken: 'tok',
       jobOpening: { id: 'j-1', title: 'Data analyst' },
+      ownershipChallengeCode: '7f3a-9c0d-a2',
     })
+  })
+
+  it('sin cuentas el código de propiedad llega como null', () => {
+    expect(
+      fromWireApplicationCreated({
+        application_id: 'a-1',
+        tracking_token: 'tok',
+        job_opening: { id: 'j-1', title: 'Data analyst' },
+        ownership_challenge_code: null,
+      }).ownershipChallengeCode,
+    ).toBeNull()
   })
 
   it.each([
@@ -174,11 +210,19 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       declared_skills: [{ slug: 'python', name: 'Python' }],
       analysis_status: 'completed',
       analysis_error: null,
-      ownership_challenge_code: 'a1b2-c3d4-e5',
+      ownership_challenge_code: '7f3a-9c0d-a2',
       verified_profile: {
-        account: { ownership_status: 'not_verified' },
-        detected_skills: [],
-        declared_only_skills: [{ slug: 'python', name: 'Python', category: 'language' }],
+        account: { ownership_status: 'verified' },
+        detected_skills: [
+          {
+            skill: { slug: 'python', name: 'Python', category: 'language' },
+            evidence_level: 'strong',
+            verified_evidence_level: 'weak',
+            repository_count: 2,
+            last_activity_at: null,
+          },
+        ],
+        declared_only_skills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
       },
     })
 
@@ -187,7 +231,59 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       appliedAt: '2026-11-18T09:00:00Z',
       stage: 'in_review',
       declaredSkills: [{ slug: 'python', name: 'Python' }],
+      analysisStatus: 'completed',
+      analysisError: null,
+      ownershipChallengeCode: '7f3a-9c0d-a2',
+      verifiedProfile: {
+        account: { ownershipStatus: 'verified' },
+        detectedSkills: [
+          {
+            skill: { slug: 'python', name: 'Python', category: 'language' },
+            evidenceLevel: 'strong',
+            verifiedEvidenceLevel: 'weak',
+            repositoryCount: 2,
+            lastActivityAt: null,
+          },
+        ],
+        declaredOnlySkills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
+      },
     })
+    expect(JSON.stringify(tracking)).not.toContain('laura-dev')
+  })
+
+  it('el error de análisis se conserva y puede ser null', () => {
+    const tracking = fromWireTracking({
+      job_opening: { id: 'j-1', title: 'Data analyst', status: 'closed' },
+      applied_at: '2026-11-18T09:00:00Z',
+      stage: 'in_review',
+      declared_skills: [],
+      analysis_status: 'failed',
+      analysis_error: 'rate_limited',
+      ownership_challenge_code: null,
+      verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
+    })
+    expect(tracking.analysisStatus).toBe('failed')
+    expect(tracking.analysisError).toBe('rate_limited')
+  })
+
+  it('la verificación de propiedad añade los resultados por proveedor', () => {
+    const response = fromWireOwnershipVerification({
+      job_opening: { id: 'j-1', title: 'Data analyst', status: 'closed' },
+      applied_at: '2026-11-18T09:00:00Z',
+      stage: 'in_review',
+      declared_skills: [],
+      analysis_status: 'pending',
+      analysis_error: null,
+      ownership_challenge_code: '7f3a-9c0d-a2',
+      verified_profile: {
+        account: { ownership_status: 'verified' },
+        detected_skills: [],
+        declared_only_skills: [],
+      },
+      ownership_check: { result: 'verified' },
+    })
+    expect(response.ownershipCheck).toEqual({ result: 'verified' })
+    expect(response.verifiedProfile.account?.ownershipStatus).toBe('verified')
   })
 })
 
@@ -199,6 +295,9 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       createdAt: '2026-11-18T09:00:00Z',
       stage: 'interview',
       githubUsername: 'laura-dev',
+      analysisStatus: 'completed',
+      fitScore: null,
+      coversAllRequiredSkills: null,
     })
   })
 
@@ -217,6 +316,37 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       rejectionInternalNote: 'Buscamos más experiencia',
       createdAt: '2026-11-18T09:00:00Z',
       updatedAt: '2026-11-19T09:00:00Z',
+      analysisStatus: 'completed',
+      analysisError: null,
+      analysisFinishedAt: '2026-11-18T10:01:00Z',
+      fitScore: null,
+      coversAllRequiredSkills: null,
+      fit: null,
+      verifiedProfile: {
+        account: {
+          username: 'laura-dev',
+          ownershipStatus: 'verified',
+          ownershipVerifiedAt: '2026-11-18T10:02:00Z',
+        },
+        detectedSkills: [
+          {
+            skill: { slug: 'python', name: 'Python', category: 'language' },
+            evidenceLevel: 'strong',
+            verifiedEvidenceLevel: 'weak',
+            repositoryCount: 2,
+            lastActivityAt: '2026-10-02T12:00:00Z',
+            evidence: [
+              {
+                repositoryFullName: 'laura-dev/api',
+                repositoryUrl: 'https://github.com/laura-dev/api',
+                filePath: 'pyproject.toml',
+                evidenceUrl: 'https://github.com/laura-dev/api/blob/main/pyproject.toml',
+              },
+            ],
+          },
+        ],
+        declaredOnlySkills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
+      },
     })
   })
 
@@ -245,5 +375,134 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
     expect(
       toWireReject({ reasons: ['other'], internalNote: '  Sin experiencia en Python \n' }),
     ).toEqual({ reasons: ['other'], internal_note: 'Sin experiencia en Python' })
+  })
+})
+
+const wireFit: Schemas['ApplicationFit'] = {
+  score: 67.86,
+  covers_all_required_skills: true,
+  computed_at: '2026-11-25T10:00:00Z',
+  required: { covered: 2, total: 2 },
+  preferred: { covered: 0, total: 1 },
+  requirements: [
+    {
+      skill: { slug: 'fastapi', name: 'FastAPI', category: 'framework' },
+      requirement_type: 'required',
+      status: 'met',
+      repository_count: 3,
+      last_activity_at: '2026-10-02T08:00:00Z',
+      evidence_count: 7,
+      unverified_evidence_count: 0,
+      evidence: [
+        {
+          repository_full_name: 'laura-dev/tasks-api',
+          repository_url: 'https://github.com/laura-dev/tasks-api',
+          file_path: 'pyproject.toml',
+          evidence_url: 'https://github.com/laura-dev/tasks-api/blob/main/pyproject.toml',
+        },
+      ],
+    },
+    {
+      skill: { slug: 'docker', name: 'Docker', category: 'tool' },
+      requirement_type: 'preferred',
+      status: 'declared',
+      repository_count: 0,
+      last_activity_at: null,
+      evidence_count: 0,
+      unverified_evidence_count: 2,
+      evidence: [],
+    },
+  ],
+}
+
+describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
+  it('el resumen traduce fit_score y covers_all_required_skills', () => {
+    const summary = fromWireApplicationSummary({
+      ...wireSummary,
+      fit_score: 25.0,
+      covers_all_required_skills: false,
+    })
+
+    expect(summary.fitScore).toBe(25)
+    expect(summary.coversAllRequiredSkills).toBe(false)
+    expect(summary).not.toHaveProperty('fit_score')
+  })
+
+  it('el resumen sin calcular conserva los null (no los convierte en 0 ni false)', () => {
+    const summary = fromWireApplicationSummary(wireSummary)
+
+    expect(summary.fitScore).toBeNull()
+    expect(summary.coversAllRequiredSkills).toBeNull()
+  })
+
+  it('el detalle traduce fit completo de snake_case a camelCase, en el orden recibido', () => {
+    const detail = fromWireApplicationDetail({
+      ...wireDetail,
+      fit_score: 67.86,
+      covers_all_required_skills: true,
+      fit: wireFit,
+    })
+
+    expect(detail.fitScore).toBe(67.86)
+    expect(detail.coversAllRequiredSkills).toBe(true)
+    expect(detail.fit).toEqual({
+      score: 67.86,
+      coversAllRequiredSkills: true,
+      computedAt: '2026-11-25T10:00:00Z',
+      required: { covered: 2, total: 2 },
+      preferred: { covered: 0, total: 1 },
+      requirements: [
+        {
+          skill: { slug: 'fastapi', name: 'FastAPI', category: 'framework' },
+          requirementType: 'required',
+          status: 'met',
+          repositoryCount: 3,
+          lastActivityAt: '2026-10-02T08:00:00Z',
+          evidenceCount: 7,
+          unverifiedEvidenceCount: 0,
+          evidence: [
+            {
+              repositoryFullName: 'laura-dev/tasks-api',
+              repositoryUrl: 'https://github.com/laura-dev/tasks-api',
+              filePath: 'pyproject.toml',
+              evidenceUrl: 'https://github.com/laura-dev/tasks-api/blob/main/pyproject.toml',
+            },
+          ],
+        },
+        {
+          skill: { slug: 'docker', name: 'Docker', category: 'tool' },
+          requirementType: 'preferred',
+          status: 'declared',
+          repositoryCount: 0,
+          lastActivityAt: null,
+          evidenceCount: 0,
+          unverifiedEvidenceCount: 2,
+          evidence: [],
+        },
+      ],
+    })
+  })
+
+  it('el detalle con fit: null lo deja en null', () => {
+    expect(fromWireApplicationDetail(wireDetail).fit).toBeNull()
+  })
+
+  it('el seguimiento no tiene campos de F3 aunque la API los enviara por error', () => {
+    const tracking = fromWireTracking({
+      job_opening: { id: 'j-1', title: 'Data analyst', status: 'published' },
+      applied_at: '2026-11-18T09:00:00Z',
+      stage: 'in_review',
+      declared_skills: [],
+      analysis_status: 'completed',
+      analysis_error: null,
+      ownership_challenge_code: null,
+      verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
+      ...({ fit_score: 67.86, covers_all_required_skills: true, fit: wireFit } as object),
+    } as Schemas['ApplicationTracking'])
+
+    expect(tracking).not.toHaveProperty('fitScore')
+    expect(tracking).not.toHaveProperty('coversAllRequiredSkills')
+    expect(tracking).not.toHaveProperty('fit')
+    expect(JSON.stringify(tracking)).not.toContain('67.86')
   })
 })

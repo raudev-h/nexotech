@@ -13,15 +13,21 @@ import { DateValue } from '../../components/ui/JobPostingDetailParts'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import { useAuth } from '../auth/useAuth'
+import { FitExplanation } from '../fit/FitExplanation'
 import type { TranslationKey } from '../i18n/i18n'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { useTranslation } from '../i18n/useTranslation'
 import { BackToPanelLink } from '../job-postings/BackToPanelLink'
+import { AnalysisRelaunchButton } from '../verified-profile/AnalysisRelaunchButton'
+import { useAnalysisPolling } from '../verified-profile/useAnalysisPolling'
+import { VerifiedProfileView } from '../verified-profile/VerifiedProfileView'
+import { listSearchFromReturnState } from './applicationListParams'
 import { RejectDialog } from './RejectDialog'
 import {
   changeStageRequest,
   getApplicationRequest,
   rejectRequest,
+  relaunchAnalysisRequest,
   type AdvanceStage,
   type ApplicationDetail,
   type RejectApplicationRequest,
@@ -34,9 +40,14 @@ import { reachableStages, skipsStages } from './stageTransitions'
 /** Errores tras los que lo mostrado puede estar desfasado: se recarga en su sitio (D-FE-28). */
 const RELOAD_ON_ERROR = new Set(['invalid_stage_transition', 'application_not_found'])
 
-const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
+const RELAUNCH_ERROR_CODES = [
+  'analysis_not_relaunchable',
+  'service_unavailable',
+  'network',
+] as const satisfies readonly ErrorMessageCode[]
 
-type Pending = AdvanceStage | 'reject' | null
+type StageAction = AdvanceStage | 'reject'
+type Pending = StageAction | 'relaunch' | null
 
 type Notice = { tone: 'success' | 'error'; key: TranslationKey }
 
@@ -62,12 +73,18 @@ function DetailItem({ term, children }: { term: TranslationKey; children: ReactN
  * Detalle de una postulación del panel (RF-B-09) con avance de etapa
  * (CA-B-09-03/07) y descarte (RF-F6-01). Sin estado optimista: lo que se ve
  * es lo que devuelve la API, y un `409` recarga en su sitio y avisa (D-FE-28).
+ * Incluye el perfil verificado (RF-F1-04), el relanzamiento de un análisis
+ * `failed` (CA-F1-01-12) y el sondeo mientras el análisis no termina
+ * (CA-F1-04-07). La verificación de propiedad nunca se lanza desde aquí.
+ * El bloque de encaje (004, D-FE-44) sale del mismo detalle: se sustituye con
+ * la respuesta de `/stage` y `/reject` (D-FE-53) y con cada sondeo (D-FE-54).
  */
 export function ApplicationDetailPage() {
   const { t } = useTranslation()
   const { session } = useAuth()
   const token = session?.token ?? null
-  const { pathname } = useRouter()
+  const { pathname, state: routerState } = useRouter()
+  const listSearch = listSearchFromReturnState(routerState)
   const applicationId = matchRoute(pathname).params.id ?? ''
   const [attempt, setAttempt] = useState(0)
   const loadKey = `${applicationId}#${attempt}`
@@ -80,8 +97,12 @@ export function ApplicationDetailPage() {
   const [focusTick, setFocusTick] = useState(0)
   // Evita una segunda petición antes de que React pinte los botones deshabilitados.
   const pendingRef = useRef(false)
+  // Cada acción invalida las respuestas de sondeo que ya estaban en vuelo.
+  const actionSeqRef = useRef(0)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const skillsId = useId()
+  const profileId = useId()
+  const fitId = useId()
 
   useEffect(() => {
     if (!token || !applicationId) return
@@ -107,6 +128,12 @@ export function ApplicationDetailPage() {
   const detail = current?.detail ?? null
   useDocumentTitle(detail ? `${detail.candidateName} · ${t('recruiterApplications.title')}` : undefined)
 
+  // Sin detalle cargado el estado es terminal: solo se sondea con datos.
+  const pollingState = useAnalysisPolling({
+    status: detail?.analysisStatus ?? 'not_applicable',
+    onPoll: () => void pollInPlace(),
+  })
+
   function showDetail(next: ApplicationDetail) {
     setState({ key: loadKey, detail: next, errorCode: null })
   }
@@ -120,9 +147,49 @@ export function ApplicationDetailPage() {
     }
   }
 
-  async function run(action: Exclude<Pending, null>, body?: RejectApplicationRequest) {
+  // Un fallo puntual del sondeo no tapa el detalle: el siguiente tick reintenta.
+  async function pollInPlace() {
+    if (!token || pendingRef.current) return
+    const seq = actionSeqRef.current
+    try {
+      const next = await getApplicationRequest(token, applicationId)
+      if (seq === actionSeqRef.current && !pendingRef.current) showDetail(next)
+    } catch {
+      // Se ignora a propósito.
+    }
+  }
+
+  async function relaunch() {
     if (!token || pendingRef.current) return
     pendingRef.current = true
+    actionSeqRef.current += 1
+    setPending('relaunch')
+    setNotice(null)
+
+    try {
+      showDetail(await relaunchAnalysisRequest(token, applicationId))
+      setNotice({ tone: 'success', key: 'analysis.relaunched' })
+      setFocusTick((tick) => tick + 1)
+    } catch (reason) {
+      const { code } = normalizeError(reason)
+      if (code === 'application_not_found') {
+        setState({ key: loadKey, detail: null, errorCode: code })
+      } else {
+        // Con `409` el estado ya cambió en el servidor: se recarga en su sitio.
+        if (code === 'analysis_not_relaunchable') await reloadInPlace(token)
+        setNotice({ tone: 'error', key: errorMessageKey(code, RELAUNCH_ERROR_CODES) })
+        setFocusTick((tick) => tick + 1)
+      }
+    } finally {
+      pendingRef.current = false
+      setPending(null)
+    }
+  }
+
+  async function run(action: StageAction, body?: RejectApplicationRequest) {
+    if (!token || pendingRef.current) return
+    pendingRef.current = true
+    actionSeqRef.current += 1
     setPending(action)
     setNotice(null)
     setRejectErrorKey(null)
@@ -173,17 +240,14 @@ export function ApplicationDetailPage() {
 
   if (current?.errorCode) {
     const notFound = current.errorCode === 'application_not_found'
+    // Un fallo de carga nunca se presenta como "encaje sin calcular" (CA-F3-02-09).
     return (
       <section data-route="panelApplicationDetail" className={SECTION_CLASS}>
         <BackToPanelLink />
         <ErrorState
           title={notFound ? t('common.notFoundTitle') : t('common.errorTitle')}
-          description={
-            notFound
-              ? t('recruiterApplications.notFound')
-              : t(errorMessageKey(current.errorCode, LOAD_ERROR_CODES))
-          }
-          retryLabel={t('common.retry')}
+          description={notFound ? t('recruiterApplications.notFound') : t('fit.errorState')}
+          retryLabel={notFound ? t('common.retry') : t('fit.retry')}
           onRetry={() => {
             setNotice(null)
             setAttempt((value) => value + 1)
@@ -209,7 +273,7 @@ export function ApplicationDetailPage() {
   return (
     <section data-route="panelApplicationDetail" className={SECTION_CLASS}>
       <Link
-        to={`/panel/jobs/${detail.jobOpening.id}/applications`}
+        to={`/panel/jobs/${detail.jobOpening.id}/applications${listSearch}`}
         className="self-start text-link underline hover:text-link-hover"
       >
         <span aria-hidden="true">← </span>
@@ -336,6 +400,40 @@ export function ApplicationDetailPage() {
           <p className="text-fg-muted">{t('recruiterApplications.detail.noDeclaredSkills')}</p>
         )}
       </div>
+
+      <section aria-labelledby={fitId} className="flex flex-col gap-4">
+        <h2 id={fitId} className="text-lg font-semibold text-fg">
+          {t('recruiterApplications.detail.fitTitle')}
+        </h2>
+        <FitExplanation fit={detail.fit} analysisStatus={detail.analysisStatus} />
+      </section>
+
+      <section aria-labelledby={profileId} className="flex flex-col gap-4">
+        <h2 id={profileId} className="text-lg font-semibold text-fg">
+          {t('recruiterApplications.detail.verifiedProfileTitle')}
+        </h2>
+        <VerifiedProfileView
+          variant="recruiter"
+          analysisStatus={detail.analysisStatus}
+          analysisError={detail.analysisError}
+          profile={detail.verifiedProfile}
+        />
+        <div className="self-start">
+          <AnalysisRelaunchButton
+            status={detail.analysisStatus}
+            busy={pending === 'relaunch'}
+            onRelaunch={() => void relaunch()}
+          />
+        </div>
+        {pollingState === 'timedOut' ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-fg-muted">{t('analysis.polling.timedOut')}</p>
+            <Button variant="secondary" onClick={() => token && void reloadInPlace(token)}>
+              {t('analysis.polling.reload')}
+            </Button>
+          </div>
+        ) : null}
+      </section>
 
       {confirmingStage ? (
         <ConfirmDialog

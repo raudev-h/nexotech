@@ -209,6 +209,11 @@ export function ApplicationForm({
           </p>
         ) : null}
 
+        <div className="flex flex-col gap-1 rounded-md bg-sunken p-3 text-xs text-fg-muted">
+          <p>{t('ownershipVerification.application.pinnedReposNotice')}</p>
+          <p>{t('ownershipVerification.application.personalReposNotice')}</p>
+        </div>
+
         <Field
           id={ids.github}
           label={t('applications.fields.githubUsername')}
@@ -243,7 +248,7 @@ export function ApplicationForm({
                 className="mt-1 h-4 w-4 shrink-0 accent-brand"
               />
               <label htmlFor={ids.consent} className="text-fg">
-                {t('applications.consent.label')}
+                {t('ownershipVerification.application.consentLabel')}
               </label>
             </div>
             <p id={`${ids.consent}-help`} className="text-xs text-fg-subtle">

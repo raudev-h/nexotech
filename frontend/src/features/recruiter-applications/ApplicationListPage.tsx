@@ -5,20 +5,37 @@ import { useDocumentTitle } from '../../app/useDocumentTitle'
 import { useRouter } from '../../app/useRouter'
 import { Button } from '../../components/ui/Button'
 import { ErrorState } from '../../components/ui/ErrorState'
-import { FormError } from '../../components/ui/FormError'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import { useAuth } from '../auth/useAuth'
+import { CoversRequiredBadge } from '../fit/CoversRequiredBadge'
+import { FitScore } from '../fit/FitScore'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
 import { useTranslation } from '../i18n/useTranslation'
 import { getJobPostingRequest } from '../job-postings/panelApi'
-import { listApplicationsRequest, type ApplicationSummary } from './recruiterApplicationsApi'
+import { AnalysisStatusBadge } from '../verified-profile/AnalysisStatusBadge'
+import {
+  APPLICATIONS_PAGE_SIZE,
+  listApplicationsRequest,
+  type ApplicationSort,
+  type ApplicationSummary,
+} from './recruiterApplicationsApi'
 import { StageBadge } from './StageBadge'
-import { applicationFiltersFromSearch, searchFromApplicationFilters } from './stageFilterParams'
+import {
+  parseApplicationListParams,
+  searchFromApplicationListParams,
+  updateApplicationListParams,
+  type ApplicationListParams,
+} from './applicationListParams'
 import { STAGE_LABEL_KEYS } from './stageLabels'
 import { STAGES, type Stage } from './stageTransitions'
 
 const LOAD_ERROR_CODES = ['service_unavailable', 'network'] as const satisfies readonly ErrorMessageCode[]
+
+/** Lo que el listado deja en `history.state` al abrir un detalle (plan §4.2, D-FE-47). */
+export interface ListReturnState {
+  listSearch: string
+}
 
 interface JobState {
   key: string
@@ -26,18 +43,14 @@ interface JobState {
   errorCode: string | null
 }
 
+/** Una página ya cargada, ligada a la búsqueda que la pidió (plan §4.2). */
 interface ListState {
   key: string
   items: ApplicationSummary[]
   page: number
+  pageSize: number
   total: number
   errorCode: string | null
-}
-
-/** Añade una página sin repetir filas, por si el listado cambió entre peticiones. */
-function appendUnique(current: ApplicationSummary[], next: ApplicationSummary[]) {
-  const seen = new Set(current.map((item) => item.id))
-  return [...current, ...next.filter((item) => !seen.has(item.id))]
 }
 
 interface StageFilterProps {
@@ -81,7 +94,82 @@ function StageFilter({ selected, onSelect }: StageFilterProps) {
   )
 }
 
-/** Desde la spec v0.5 la única cuenta es la de GitHub. */
+interface SortAndCoverageProps {
+  sort: ApplicationSort
+  onlyCovering: boolean
+  onSortChange: (sort: ApplicationSort) => void
+  onOnlyCoveringChange: (value: boolean) => void
+}
+
+/** Selector de orden y casilla "Solo quienes cubren los obligatorios" (spec 004 §10.1). */
+function SortAndCoverage({ sort, onlyCovering, onSortChange, onOnlyCoveringChange }: SortAndCoverageProps) {
+  const { t } = useTranslation()
+  const sortId = useId()
+  const sortOptions: { value: ApplicationSort; label: string }[] = [
+    { value: 'best_fit', label: t('fit.sortBestFit') },
+    { value: 'newest', label: t('fit.sortNewest') },
+  ]
+
+  return (
+    <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+      <div className="flex flex-col gap-2">
+        <label htmlFor={sortId} className="text-sm font-semibold text-fg-muted">
+          {t('recruiterApplications.sort.label')}
+        </label>
+        <select
+          id={sortId}
+          value={sort}
+          onChange={(event) => onSortChange(event.target.value as ApplicationSort)}
+          className="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          {sortOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-fg">
+        <input
+          type="checkbox"
+          checked={onlyCovering}
+          onChange={(event) => onOnlyCoveringChange(event.target.checked)}
+          className="size-5 accent-brand"
+        />
+        {t('fit.onlyCovering')}
+      </label>
+    </div>
+  )
+}
+
+interface PaginationProps {
+  page: number
+  totalPages: number
+  onPageChange: (page: number) => void
+}
+
+/** Anterior / siguiente con "Página N de M"; `page` vive en la URL (D-FE-48). */
+function Pagination({ page, totalPages, onPageChange }: PaginationProps) {
+  const { t, translateWithValues } = useTranslation()
+
+  return (
+    <nav
+      aria-label={t('recruiterApplications.pagination.label')}
+      className="flex flex-wrap items-center gap-3"
+    >
+      <Button variant="secondary" onClick={() => onPageChange(page - 1)} disabled={page <= 1}>
+        {t('recruiterApplications.pagination.previous')}
+      </Button>
+      <p className="text-sm text-fg-muted">
+        {translateWithValues('recruiterApplications.pagination.pageOf', { page, totalPages })}
+      </p>
+      <Button variant="secondary" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages}>
+        {t('recruiterApplications.pagination.next')}
+      </Button>
+    </nav>
+  )
+}
+
 function Accounts({ application }: { application: ApplicationSummary }) {
   const { t } = useTranslation()
 
@@ -98,9 +186,12 @@ function Accounts({ application }: { application: ApplicationSummary }) {
 }
 
 /**
- * Postulaciones de una vacante (RF-B-09, CA-B-09-01/02): de la más reciente a
- * la más antigua, con filtro por etapa en la URL y "Cargar más". Sin email en
- * las filas: solo se ve en el detalle.
+ * Postulaciones de una vacante (RF-B-09, RF-F3-01, RF-F3-03). Los cuatro
+ * parámetros (`sort`, `only_covering_required_skills`, `stage`, `page`) viven
+ * en la URL; sin `sort` se pide `best_fit` (D-FE-49) y un valor no válido se
+ * quita de la URL con `replace` antes de pedir nada (D-FE-46). El orden y la
+ * puntuación los decide el backend: aquí solo se pintan (D-FE-45). Sin email
+ * en las filas y sin pedir el perfil completo (CA-F1-04-03).
  */
 export function ApplicationListPage() {
   const { t, formatDate } = useTranslation()
@@ -108,15 +199,21 @@ export function ApplicationListPage() {
   const token = session?.token ?? null
   const { pathname, search, navigate } = useRouter()
   const jobOpeningId = matchRoute(pathname).params.id ?? ''
-  const { stage = null } = applicationFiltersFromSearch(search)
-  const [attempt, setAttempt] = useState(0)
-  const jobKey = `${jobOpeningId}#${attempt}`
-  const listKey = `${jobOpeningId}#${stage ?? ''}#${attempt}`
+  const { params: listParams, hadInvalidValues } = parseApplicationListParams(search)
+  const { stage, sort, onlyCoveringRequiredSkills, page } = listParams
+  const listSearch = searchFromApplicationListParams(listParams)
+  const [jobAttempt, setJobAttempt] = useState(0)
+  const [listAttempt, setListAttempt] = useState(0)
+  const jobKey = `${jobOpeningId}#${jobAttempt}`
+  const listKey = `${jobOpeningId}#${listSearch}#${jobAttempt}#${listAttempt}`
   const [job, setJob] = useState<JobState | null>(null)
   const [list, setList] = useState<ListState | null>(null)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null)
   const captionId = useId()
+
+  // Una URL con valores no válidos se reescribe sin ellos y sin entrada nueva en el historial.
+  useEffect(() => {
+    if (hadInvalidValues) navigate(`${pathname}${listSearch}`, { replace: true })
+  }, [hadInvalidValues, navigate, pathname, listSearch])
 
   useEffect(() => {
     if (!token) return
@@ -133,25 +230,39 @@ export function ApplicationListPage() {
     }
   }, [token, jobOpeningId, jobKey])
 
-  // Cambiar el filtro vuelve a la página 1 (CA-B-09-02).
   useEffect(() => {
-    if (!token) return
+    // Mientras la URL tenga un valor no válido no se llama a la API (CA-F3-03-05).
+    if (!token || hadInvalidValues) return
     let active = true
-    listApplicationsRequest(token, jobOpeningId, { stage, page: 1 })
-      .then((page) => {
+    listApplicationsRequest(token, jobOpeningId, { stage, sort, onlyCoveringRequiredSkills, page })
+      .then((result) => {
         if (active) {
-          setList({ key: listKey, items: page.items, page: page.page, total: page.total, errorCode: null })
+          setList({
+            key: listKey,
+            items: result.items,
+            page: result.page,
+            pageSize: result.pageSize,
+            total: result.total,
+            errorCode: null,
+          })
         }
       })
       .catch((reason: unknown) => {
         if (active) {
-          setList({ key: listKey, items: [], page: 0, total: 0, errorCode: normalizeError(reason).code })
+          setList({
+            key: listKey,
+            items: [],
+            page,
+            pageSize: APPLICATIONS_PAGE_SIZE,
+            total: 0,
+            errorCode: normalizeError(reason).code,
+          })
         }
       })
     return () => {
       active = false
     }
-  }, [token, jobOpeningId, stage, listKey])
+  }, [token, hadInvalidValues, jobOpeningId, stage, sort, onlyCoveringRequiredSkills, page, listKey])
 
   const currentJob = job?.key === jobKey ? job : null
   const currentList = list?.key === listKey ? list : null
@@ -159,72 +270,39 @@ export function ApplicationListPage() {
     currentJob?.title ? `${t('recruiterApplications.title')} · ${currentJob.title}` : undefined,
   )
 
-  async function loadMore() {
-    if (!token || !currentList || loadingMore) return
-    setLoadingMore(true)
-    setLoadMoreError(null)
-    try {
-      const next = await listApplicationsRequest(token, jobOpeningId, {
-        stage,
-        page: currentList.page + 1,
-      })
-      setList((current) =>
-        current && current.key === listKey
-          ? { ...current, items: appendUnique(current.items, next.items), page: next.page, total: next.total }
-          : current,
-      )
-    } catch (reason) {
-      setLoadMoreError(normalizeError(reason).code)
-    } finally {
-      setLoadingMore(false)
-    }
-  }
-
-  function selectStage(next: Stage | 'all') {
-    setLoadMoreError(null)
-    navigate(`${pathname}${searchFromApplicationFilters(next === 'all' ? {} : { stage: next })}`)
+  /** Cambiar orden, casilla o etapa vuelve a la página 1 (CA-F3-03-05). */
+  function updateParams(change: Partial<ApplicationListParams>) {
+    const next = updateApplicationListParams(listParams, change)
+    navigate(`${pathname}${searchFromApplicationListParams(next)}`)
   }
 
   const notFound =
     currentJob?.errorCode === 'job_opening_not_found' || currentList?.errorCode === 'job_opening_not_found'
-  const errorCode = currentJob?.errorCode ?? currentList?.errorCode ?? null
+  const hasFilters = stage !== null || onlyCoveringRequiredSkills
+  const returnState: ListReturnState = { listSearch }
 
-  let body
-  if (notFound) {
-    body = (
+  function results() {
+    if (!currentList) {
+      return <LoadingState message={t('common.loading')} />
+    }
+    if (currentList.errorCode) {
+      return (
+        <ErrorState
+          title={t('fit.errorState')}
+          description={t(errorMessageKey(currentList.errorCode, LOAD_ERROR_CODES))}
+          retryLabel={t('fit.retry')}
+          onRetry={() => setListAttempt((value) => value + 1)}
+        />
+      )
+    }
+
+    const { items, total, pageSize } = currentList
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+    return (
       <>
-        <h1 className="text-2xl font-bold text-fg">{t('publicJobs.notFoundTitle')}</h1>
-        <p className="text-fg-muted">{t('errors.jobPostingNotFound')}</p>
-      </>
-    )
-  } else if (errorCode) {
-    body = (
-      <ErrorState
-        title={t('common.errorTitle')}
-        description={t(errorMessageKey(errorCode, LOAD_ERROR_CODES))}
-        retryLabel={t('common.retry')}
-        onRetry={() => setAttempt((value) => value + 1)}
-      />
-    )
-  } else if (!currentJob || !currentList) {
-    body = <LoadingState message={t('common.loading')} />
-  } else {
-    const { items, total } = currentList
-    body = (
-      <>
-        <header className="flex flex-col gap-1">
-          <p className="text-sm font-semibold tracking-wide text-fg-muted uppercase">
-            {t('recruiterApplications.title')}
-          </p>
-          <h1 className="text-2xl font-bold break-words text-fg">{currentJob.title}</h1>
-        </header>
-
-        <StageFilter selected={stage ?? 'all'} onSelect={selectStage} />
-
         {items.length === 0 ? (
-          <p className="text-fg-muted">
-            {t(stage ? 'recruiterApplications.emptyFiltered' : 'recruiterApplications.empty')}
-          </p>
+          <p className="text-fg-muted">{t(hasFilters ? 'fit.emptyFilteredState' : 'fit.emptyState')}</p>
         ) : (
           // Región con nombre y enfocable: con el teclado se puede desplazar si no cabe.
           <div
@@ -243,6 +321,9 @@ export function ApplicationListPage() {
                     {t('recruiterApplications.columns.candidate')}
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t('fit.scoreColumn')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t('recruiterApplications.columns.appliedAt')}
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
@@ -250,6 +331,9 @@ export function ApplicationListPage() {
                   </th>
                   <th scope="col" className="px-4 py-3 text-start font-semibold">
                     {t('recruiterApplications.columns.accounts')}
+                  </th>
+                  <th scope="col" className="px-4 py-3 text-start font-semibold">
+                    {t('recruiterApplications.columns.analysis')}
                   </th>
                 </tr>
               </thead>
@@ -259,11 +343,18 @@ export function ApplicationListPage() {
                     <th scope="row" className="px-4 py-3 text-start font-semibold">
                       <Link
                         to={`/panel/applications/${application.id}`}
+                        state={returnState}
                         className="text-link underline underline-offset-4 hover:text-link-hover"
                       >
                         {application.candidateName}
                       </Link>
                     </th>
+                    <td data-label={t('fit.scoreColumn')} className="px-4 py-3">
+                      <span className="flex flex-col items-start gap-1">
+                        <FitScore score={application.fitScore} analysisStatus={application.analysisStatus} />
+                        <CoversRequiredBadge covers={application.coversAllRequiredSkills} />
+                      </span>
+                    </td>
                     <td data-label={t('recruiterApplications.columns.appliedAt')} className="px-4 py-3 text-fg">
                       <time dateTime={application.createdAt}>{formatDate(application.createdAt)}</time>
                     </td>
@@ -273,6 +364,9 @@ export function ApplicationListPage() {
                     <td data-label={t('recruiterApplications.columns.accounts')} className="px-4 py-3 text-sm text-fg">
                       <Accounts application={application} />
                     </td>
+                    <td data-label={t('recruiterApplications.columns.analysis')} className="px-4 py-3">
+                      <AnalysisStatusBadge status={application.analysisStatus} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -280,15 +374,56 @@ export function ApplicationListPage() {
           </div>
         )}
 
-        {loadMoreError ? (
-          <FormError>{t(errorMessageKey(loadMoreError, LOAD_ERROR_CODES))}</FormError>
+        {totalPages > 1 || page > 1 ? (
+          <Pagination page={page} totalPages={totalPages} onPageChange={(next) => updateParams({ page: next })} />
         ) : null}
+      </>
+    )
+  }
 
-        {items.length < total ? (
-          <Button variant="secondary" onClick={loadMore} disabled={loadingMore} className="self-start">
-            {loadingMore ? t('recruiterApplications.loadingMore') : t('recruiterApplications.loadMore')}
-          </Button>
-        ) : null}
+  let body
+  if (notFound) {
+    body = (
+      <>
+        <h1 className="text-2xl font-bold text-fg">{t('publicJobs.notFoundTitle')}</h1>
+        <p className="text-fg-muted">{t('errors.jobPostingNotFound')}</p>
+      </>
+    )
+  } else if (currentJob?.errorCode) {
+    body = (
+      <ErrorState
+        title={t('common.errorTitle')}
+        description={t(errorMessageKey(currentJob.errorCode, LOAD_ERROR_CODES))}
+        retryLabel={t('common.retry')}
+        onRetry={() => setJobAttempt((value) => value + 1)}
+      />
+    )
+  } else if (!currentJob) {
+    body = <LoadingState message={t('common.loading')} />
+  } else {
+    body = (
+      <>
+        <header className="flex flex-col gap-1">
+          <p className="text-sm font-semibold tracking-wide text-fg-muted uppercase">
+            {t('recruiterApplications.title')}
+          </p>
+          <h1 className="text-2xl font-bold break-words text-fg">{currentJob.title}</h1>
+        </header>
+
+        <div className="flex flex-col gap-4">
+          <StageFilter
+            selected={stage ?? 'all'}
+            onSelect={(next) => updateParams({ stage: next === 'all' ? null : next })}
+          />
+          <SortAndCoverage
+            sort={sort}
+            onlyCovering={onlyCoveringRequiredSkills}
+            onSortChange={(next) => updateParams({ sort: next })}
+            onOnlyCoveringChange={(next) => updateParams({ onlyCoveringRequiredSkills: next })}
+          />
+        </div>
+
+        {results()}
       </>
     )
   }

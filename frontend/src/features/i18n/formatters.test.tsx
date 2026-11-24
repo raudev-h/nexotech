@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatNumber } from './format'
+import { formatDate, formatFitScore, formatNumber } from './format'
 import { I18nProvider } from './I18nProvider'
 import { useTranslation } from './useTranslation'
 
@@ -77,5 +77,21 @@ describe('formato con Intl (CA-10-07)', () => {
     expect(
       screen.getByText(`${formatDate('en', INSTANT)}|${formatNumber('en', AMOUNT)}`),
     ).toBeInTheDocument()
+  })
+})
+
+describe('formatFitScore trunca sin redondear (CA-F3-03-07)', () => {
+  const CASES: Array<[number, string]> = [
+    [99.5, '99'],
+    [67.86, '67'],
+    [100, '100'],
+    [0, '0'],
+    [3.57, '3'],
+  ]
+
+  it.each(['es', 'en'] as const)('CA-F3-03-07 da el mismo texto en %s', (locale) => {
+    for (const [score, expected] of CASES) {
+      expect(formatFitScore(locale, score)).toBe(expected)
+    }
   })
 })

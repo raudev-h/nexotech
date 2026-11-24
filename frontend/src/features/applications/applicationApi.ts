@@ -1,17 +1,24 @@
 import { request } from '../../lib/api/client'
-import type { components } from '../../lib/api/types.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import {
   fromWireApplicationCreated,
+  fromWireOwnershipVerification,
   fromWireTracking,
   toWireApplicationCreate,
   type ApplicationCreated,
   type ApplicationCreateRequest,
   type ApplicationTracking,
+  type OwnershipVerificationResponse,
 } from '../../lib/api/wire'
 
 type Schemas = components['schemas']
 
-export type { ApplicationCreated, ApplicationCreateRequest, ApplicationTracking }
+export type {
+  ApplicationCreated,
+  ApplicationCreateRequest,
+  ApplicationTracking,
+  OwnershipVerificationResponse,
+}
 
 /**
  * Cabecera del token de seguimiento. El token nunca va en la ruta ni en la
@@ -41,5 +48,23 @@ export async function getTrackingRequest(token: string): Promise<ApplicationTrac
     await request<Schemas['ApplicationTracking']>('/v1/applications/tracking', {
       headers: { [TRACKING_TOKEN_HEADER]: token },
     }),
+  )
+}
+
+/**
+ * Verificación de propiedad (RF-F1-06). Público: viaja con el token de
+ * seguimiento, sin `Bearer`, y el token nunca se añade a la ruta ni a la query.
+ */
+export async function verifyOwnershipRequest(
+  token: string,
+): Promise<OwnershipVerificationResponse> {
+  return fromWireOwnershipVerification(
+    await request<Schemas['OwnershipVerificationResponse']>(
+      '/v1/applications/tracking/ownership-verification',
+      {
+        method: 'POST',
+        headers: { [TRACKING_TOKEN_HEADER]: token },
+      },
+    ),
   )
 }

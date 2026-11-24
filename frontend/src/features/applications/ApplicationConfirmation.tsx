@@ -4,10 +4,13 @@ import { Field } from '../../components/ui/Field'
 import { controlClassName } from '../../components/ui/control'
 import type { TranslationKey } from '../i18n/i18n'
 import { useTranslation } from '../i18n/useTranslation'
+import { OwnershipCodeCopy } from './OwnershipCodeCopy'
 
 interface ApplicationConfirmationProps {
   /** `<origin>/tracking#<token>`. Solo vive en memoria: no se guarda en ningún sitio. */
   trackingLink: string
+  /** Código de verificación de la `201`; `null` si la postulación no tiene cuentas. */
+  ownershipChallengeCode?: string | null
   /** Id del título, para que la sección que lo contiene tome su nombre. */
   headingId?: string
 }
@@ -20,7 +23,11 @@ const COPIED_VISIBLE_MS = 4000
  * campo de solo lectura, un botón para copiarlo y el aviso de que no se puede
  * recuperar. Sustituye al formulario, así no hay doble envío.
  */
-export function ApplicationConfirmation({ trackingLink, headingId }: ApplicationConfirmationProps) {
+export function ApplicationConfirmation({
+  trackingLink,
+  ownershipChallengeCode = null,
+  headingId,
+}: ApplicationConfirmationProps) {
   const { t } = useTranslation()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const fieldRef = useRef<HTMLInputElement>(null)
@@ -29,6 +36,7 @@ export function ApplicationConfirmation({ trackingLink, headingId }: Application
   const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const fieldId = useId()
   const warningId = useId()
+  const codeHeadingId = useId()
 
   // El formulario acaba de desaparecer: el foco no puede quedarse en él.
   useEffect(() => {
@@ -115,6 +123,21 @@ export function ApplicationConfirmation({ trackingLink, headingId }: Application
           {message}
         </p>
       </div>
+
+      {ownershipChallengeCode ? (
+        <section
+          aria-labelledby={codeHeadingId}
+          className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
+        >
+          <h2 id={codeHeadingId} className="text-xl font-semibold text-fg">
+            {t('ownershipVerification.confirmation.title')}
+          </h2>
+          <p className="max-w-[65ch] text-fg-soft">
+            {t('ownershipVerification.confirmation.description')}
+          </p>
+          <OwnershipCodeCopy code={ownershipChallengeCode} />
+        </section>
+      ) : null}
     </div>
   )
 }

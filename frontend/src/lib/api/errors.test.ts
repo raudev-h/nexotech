@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { API_ERROR_CODES, ApiHttpError, normalizeError } from './errors'
 
 /** Los 10 códigos nuevos de 002 (plan frontend §8). */
+const NEW_VERIFIED_PROFILE_CODES = [
+  'analysis_not_relaunchable',
+  'application_has_no_accounts',
+  'too_many_ownership_checks',
+] as const
+
 const NEW_APPLICATION_CODES = [
   'application_requires_evidence_source',
   'repo_analysis_consent_required',
@@ -16,9 +22,10 @@ const NEW_APPLICATION_CODES = [
 ] as const
 
 describe('normalizeError', () => {
-  it('reconoce los 11 códigos de 001 y los 10 de 002 (T-FE-13.02, T-FE-20.02)', () => {
+  it('reconoce los 11 códigos de 001, los 10 de 002 y los 3 de 003 (T-FE-33)', () => {
     expect([...API_ERROR_CODES].sort()).toEqual(
       [
+        ...NEW_VERIFIED_PROFILE_CODES,
         ...NEW_APPLICATION_CODES,
         'authentication_required',
         'html_not_allowed',
@@ -80,6 +87,24 @@ describe('normalizeError', () => {
   it.each(NEW_APPLICATION_CODES)('el código nuevo %s no sale como unknown (T-FE-20.02)', (code) => {
     expect(normalizeError(new ApiHttpError(409, { code, message: 'x' })).code).toBe(code)
   })
+
+  it.each(NEW_VERIFIED_PROFILE_CODES)(
+    'el código de perfil verificado %s no sale como unknown y conserva fieldErrors (T-FE-33)',
+    (code) => {
+      const failure = normalizeError(
+        new ApiHttpError(409, {
+          code,
+          message: 'MENSAJE_INTERNO_DEL_BACKEND',
+          fieldErrors: { owner: ['not_mine'] },
+          fields: { title: ['required'] },
+        }),
+      )
+
+      expect(failure.code).toBe(code)
+      expect(failure.fieldErrors).toEqual({ title: ['required'] })
+      expect(JSON.stringify(failure)).not.toContain('MENSAJE_INTERNO_DEL_BACKEND')
+    },
+  )
 
   it('guarda unknown_skill_ids aparte y no entre los códigos de campo (T-FE-20.02)', () => {
     const failure = normalizeError(
