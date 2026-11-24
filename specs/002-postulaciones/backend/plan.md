@@ -40,7 +40,7 @@ Lo que la spec deja al plan. Cada fila dice si es algo nuevo frente a la spec y,
 | ID | Qué | Por qué | Recomendación |
 |---|---|---|---|
 | A-01 | **`docker-compose.yml`**: añadir `GITHUB_TOKEN: ${GITHUB_TOKEN}` (y `GITLAB_BASE_URL`, `CODE_HOST_VERIFY_TIMEOUT_SECONDS` con su valor por defecto) al servicio `api` | Hoy `api` solo recibe `DATABASE_URL`. Sin el token, la primera postulación con GitHub en `docker compose up` da `500`, y eso rompe el plan B (RNF-BE-27, constitución XII). `docs/AGENTS.md` exige preguntar antes de tocar este archivo | **Aprobada y hecha (20 nov)**, solo `GITHUB_TOKEN`. Sin valor en `.env`, Compose avisa y pasa `""`: el cliente trata la cadena vacía como token ausente |
-| A-02 | **`GITHUB_TOKEN` en FastAPI Cloud** (paso manual, Raúl) | Token *fine-grained* de solo lectura de repos públicos desde una cuenta del equipo (§6.6). Tiene que estar antes del merge a `main`: `smoke-prod` no lo detecta | **En curso (20 nov)**: `fastapi cloud env set GITHUB_TOKEN --value-stdin --secret` |
+| A-02 | **`GITHUB_TOKEN` en FastAPI Cloud** (paso manual, Raúl) | Token *fine-grained* de solo lectura de repos públicos desde una cuenta del equipo (§6.6). Tiene que estar antes del merge a `main`: `smoke-prod` no lo detecta | **Hecha (23 nov)**: `fastapi cloud env set GITHUB_TOKEN --value-stdin --secret` |
 
 `httpx` a `dependencies` ya está aprobado (spec §16, constitución 0.4); no se pide de nuevo.
 
