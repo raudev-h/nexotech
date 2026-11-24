@@ -27,10 +27,14 @@ from pydantic_core import PydanticCustomError
 from app.models import Application, JobOpening
 from app.models.enums import (
     ApplicationStage,
+    EvidenceLevel,
     EvidenceSource,
     JobOpeningStatus,
+    OwnershipCheckResult,
+    OwnershipStatus,
     PreferredLanguage,
     RejectionReason,
+    SkillCategory,
 )
 from app.schemas.common import (
     NoNullCharacter,
@@ -283,3 +287,87 @@ class ApplicationDetail(BaseModel):
             created_at=application.created_at,
             updated_at=application.updated_at,
         )
+
+
+# ---- Verified profile (spec 003 §11.1, §11.2). Order and the 5-proof limit are
+# the service's; these schemas only shape what it returns. ----
+
+
+class ProfileSkill(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    slug: str
+    name: str
+    category: SkillCategory
+
+
+class EvidenceItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    # Only file_path may be null (a language row has no file); spec 003 §7.4.
+    repository_full_name: str
+    repository_url: str
+    file_path: str | None
+    evidence_url: str
+
+
+class RecruiterDetectedSkill(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: ProfileSkill
+    evidence_level: EvidenceLevel
+    verified_evidence_level: EvidenceLevel | None
+    repository_count: int
+    last_activity_at: datetime | None
+    evidence: list[EvidenceItem]
+
+
+class CandidateDetectedSkill(BaseModel):
+    """No evidence links: the candidate does not see repositories (spec 003 §11.2)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: ProfileSkill
+    evidence_level: EvidenceLevel
+    verified_evidence_level: EvidenceLevel | None
+    repository_count: int
+    last_activity_at: datetime | None
+
+
+class RecruiterAccount(BaseModel):
+    """GitHub account in the profile; not ``schemas/auth.py:RecruiterAccount``
+    (recruiter sign-up)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    username: str
+    ownership_status: OwnershipStatus
+    ownership_verified_at: datetime | None
+
+
+class CandidateAccount(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    ownership_status: OwnershipStatus
+
+
+class RecruiterVerifiedProfile(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    account: RecruiterAccount | None
+    detected_skills: list[RecruiterDetectedSkill]
+    declared_only_skills: list[ProfileSkill]
+
+
+class CandidateVerifiedProfile(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    account: CandidateAccount | None
+    detected_skills: list[CandidateDetectedSkill]
+    declared_only_skills: list[ProfileSkill]
+
+
+class OwnershipCheck(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    result: OwnershipCheckResult
