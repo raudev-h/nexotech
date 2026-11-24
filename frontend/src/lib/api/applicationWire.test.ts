@@ -63,6 +63,8 @@ const wireSummary: Schemas['ApplicationSummary'] = {
   github_username: 'laura-dev',
   gitlab_username: null,
   analysis_status: 'completed',
+  fit_score: null,
+  covers_all_required_skills: null,
 }
 
 const wireDetail: Schemas['ApplicationDetail'] = {
@@ -84,6 +86,9 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   analysis_error: null,
   analysis_finished_at: '2026-11-18T10:01:00Z',
   verified_profile: wireProfile,
+  fit_score: null,
+  covers_all_required_skills: null,
+  fit: null,
 }
 
 describe('mapeo de la postulación (T-FE-20.03)', () => {
@@ -276,7 +281,6 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       githubUsername: 'laura-dev',
       gitlabUsername: null,
       analysisStatus: 'completed',
-      // F3 provisional (T-FE-70): el contrato simulado aún no lo trae.
       fitScore: null,
       coversAllRequiredSkills: null,
     })
@@ -361,5 +365,136 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
     expect(
       toWireReject({ reasons: ['other'], internalNote: '  Sin experiencia en Python \n' }),
     ).toEqual({ reasons: ['other'], internal_note: 'Sin experiencia en Python' })
+  })
+})
+
+const wireFit: Schemas['ApplicationFit'] = {
+  score: 67.86,
+  covers_all_required_skills: true,
+  computed_at: '2026-11-25T10:00:00Z',
+  required: { covered: 2, total: 2 },
+  preferred: { covered: 0, total: 1 },
+  requirements: [
+    {
+      skill: { slug: 'fastapi', name: 'FastAPI', category: 'framework' },
+      requirement_type: 'required',
+      status: 'met',
+      repository_count: 3,
+      last_activity_at: '2026-10-02T08:00:00Z',
+      evidence_count: 7,
+      unverified_evidence_count: 0,
+      evidence: [
+        {
+          provider: 'github',
+          repository_full_name: 'laura-dev/tasks-api',
+          repository_url: 'https://github.com/laura-dev/tasks-api',
+          file_path: 'pyproject.toml',
+          evidence_url: 'https://github.com/laura-dev/tasks-api/blob/main/pyproject.toml',
+        },
+      ],
+    },
+    {
+      skill: { slug: 'docker', name: 'Docker', category: 'tool' },
+      requirement_type: 'preferred',
+      status: 'declared',
+      repository_count: 0,
+      last_activity_at: null,
+      evidence_count: 0,
+      unverified_evidence_count: 2,
+      evidence: [],
+    },
+  ],
+}
+
+describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
+  it('el resumen traduce fit_score y covers_all_required_skills', () => {
+    const summary = fromWireApplicationSummary({
+      ...wireSummary,
+      fit_score: 25.0,
+      covers_all_required_skills: false,
+    })
+
+    expect(summary.fitScore).toBe(25)
+    expect(summary.coversAllRequiredSkills).toBe(false)
+    expect(summary).not.toHaveProperty('fit_score')
+  })
+
+  it('el resumen sin calcular conserva los null (no los convierte en 0 ni false)', () => {
+    const summary = fromWireApplicationSummary(wireSummary)
+
+    expect(summary.fitScore).toBeNull()
+    expect(summary.coversAllRequiredSkills).toBeNull()
+  })
+
+  it('el detalle traduce fit completo de snake_case a camelCase, en el orden recibido', () => {
+    const detail = fromWireApplicationDetail({
+      ...wireDetail,
+      fit_score: 67.86,
+      covers_all_required_skills: true,
+      fit: wireFit,
+    })
+
+    expect(detail.fitScore).toBe(67.86)
+    expect(detail.coversAllRequiredSkills).toBe(true)
+    expect(detail.fit).toEqual({
+      score: 67.86,
+      coversAllRequiredSkills: true,
+      computedAt: '2026-11-25T10:00:00Z',
+      required: { covered: 2, total: 2 },
+      preferred: { covered: 0, total: 1 },
+      requirements: [
+        {
+          skill: { slug: 'fastapi', name: 'FastAPI', category: 'framework' },
+          requirementType: 'required',
+          status: 'met',
+          repositoryCount: 3,
+          lastActivityAt: '2026-10-02T08:00:00Z',
+          evidenceCount: 7,
+          unverifiedEvidenceCount: 0,
+          evidence: [
+            {
+              provider: 'github',
+              repositoryFullName: 'laura-dev/tasks-api',
+              repositoryUrl: 'https://github.com/laura-dev/tasks-api',
+              filePath: 'pyproject.toml',
+              evidenceUrl: 'https://github.com/laura-dev/tasks-api/blob/main/pyproject.toml',
+            },
+          ],
+        },
+        {
+          skill: { slug: 'docker', name: 'Docker', category: 'tool' },
+          requirementType: 'preferred',
+          status: 'declared',
+          repositoryCount: 0,
+          lastActivityAt: null,
+          evidenceCount: 0,
+          unverifiedEvidenceCount: 2,
+          evidence: [],
+        },
+      ],
+    })
+  })
+
+  it('el detalle con fit: null lo deja en null', () => {
+    expect(fromWireApplicationDetail(wireDetail).fit).toBeNull()
+  })
+
+  it('el seguimiento no tiene campos de F3 aunque la API los enviara por error', () => {
+    const tracking = fromWireTracking({
+      job_opening: { id: 'j-1', title: 'Data analyst', status: 'published' },
+      applied_at: '2026-11-18T09:00:00Z',
+      stage: 'in_review',
+      declared_skills: [],
+      analysis_status: 'completed',
+      analysis_error: null,
+      ownership_challenge_code: null,
+      verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
+      ...({ fit_score: 67.86, covers_all_required_skills: true, fit: wireFit } as object),
+    } as Schemas['ApplicationTracking'])
+
+    expect(tracking).not.toHaveProperty('fitScore')
+    expect(tracking).not.toHaveProperty('coversAllRequiredSkills')
+    expect(tracking).not.toHaveProperty('fit')
+    expect(JSON.stringify(tracking)).not.toContain('67.86')
   })
 })

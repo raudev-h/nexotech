@@ -204,3 +204,75 @@ describe('contrato simulado de 002 (T-FE-20.01, D-FE-33)', () => {
     >()
   })
 })
+
+describe('contrato simulado ampliado con F3 (T-FE-81, spec 004 §8)', () => {
+  function queryParameter(name: string) {
+    const list = paths['/v1/recruiter/job-openings/{job_opening_id}/applications']?.get
+    return list?.parameters?.find((parameter) => parameter.name === name)
+  }
+
+  it('los enums de F3 coinciden con la spec', () => {
+    expect(schemas.ApplicationSort?.enum).toEqual(['newest', 'best_fit'])
+    expect(schemas.MatchExplanation?.enum).toEqual(['met', 'partial', 'declared', 'no_evidence'])
+    expect(schemas.RequirementType?.enum).toEqual(['required', 'preferred'])
+  })
+
+  it('el listado acepta sort y only_covering_required_skills en la query, opcionales', () => {
+    expect(queryParameter('sort')).toEqual(
+      expect.objectContaining({ in: 'query', required: false }),
+    )
+    expect(queryParameter('only_covering_required_skills')).toEqual(
+      expect.objectContaining({ in: 'query', required: false }),
+    )
+  })
+
+  it('el resumen añade fit_score y covers_all_required_skills, obligatorios y nulables', () => {
+    expect(properties('ApplicationSummary')).toEqual(
+      expect.arrayContaining(['fit_score', 'covers_all_required_skills']),
+    )
+    expect(schemas.ApplicationSummary?.required).toEqual(
+      expect.arrayContaining(['fit_score', 'covers_all_required_skills']),
+    )
+    expectTypeOf<Schemas['ApplicationSummary']['fit_score']>().toEqualTypeOf<number | null>()
+    expectTypeOf<Schemas['ApplicationSummary']['covers_all_required_skills']>().toEqualTypeOf<
+      boolean | null
+    >()
+  })
+
+  it('el detalle (y por tanto /stage, /reject y /analysis) añade fit nulable', () => {
+    expect(properties('ApplicationDetail')).toContain('fit')
+    expect(schemas.ApplicationDetail?.required).toContain('fit')
+    expectTypeOf<Schemas['ApplicationDetail']['fit']>().toEqualTypeOf<
+      Schemas['ApplicationFit'] | null
+    >()
+  })
+
+  it('fit y cada requisito tienen los campos de la spec §8.2', () => {
+    expect(properties('ApplicationFit')).toEqual([
+      'computed_at',
+      'covers_all_required_skills',
+      'preferred',
+      'required',
+      'requirements',
+      'score',
+    ])
+    expect(properties('FitCoverageCount')).toEqual(['covered', 'total'])
+    expect(properties('FitRequirement')).toEqual([
+      'evidence',
+      'evidence_count',
+      'last_activity_at',
+      'repository_count',
+      'requirement_type',
+      'skill',
+      'status',
+      'unverified_evidence_count',
+    ])
+    expect(schemas.FitRequirement?.required?.sort()).toEqual(properties('FitRequirement'))
+  })
+
+  it('el seguimiento no tiene nada de F3 (RF-B-08)', () => {
+    const tracking = JSON.stringify(schemas.ApplicationTracking)
+    expect(tracking).not.toContain('fit')
+    expect(tracking).not.toContain('covers_all_required_skills')
+  })
+})

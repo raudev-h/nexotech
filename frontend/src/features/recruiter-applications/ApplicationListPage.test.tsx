@@ -90,7 +90,8 @@ afterEach(() => {
 describe('listado de postulaciones (T-FE-24.02, CA-B-09-01)', () => {
   it('muestra el título de la vacante y una fila por postulación en el orden de la API', async () => {
     renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
-    const expected = getMockApplicationsOf(MOCK_PUBLISHED_JOB_OPENING_ID)
+    // Sin `sort` en la URL el panel pide `best_fit` (spec 004 §10.1, D-FE-49).
+    const expected = getMockApplicationsOf(MOCK_PUBLISHED_JOB_OPENING_ID, { sort: 'best_fit' })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Data analyst' })).toBeInTheDocument()
     await waitFor(() => expect(rows()).toHaveLength(expected.length))
@@ -233,12 +234,12 @@ describe('estado del análisis en el listado (T-FE-50, CA-F1-04-02)', () => {
   it('cada fila muestra el estado de análisis traducido', async () => {
     renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
 
-    // Orden: más reciente primero → LAURA, MARCO, SOFIA, IVAN
+    // Orden por encaje (best_fit): LAURA 43,75, SOFIA 25, MARCO 0 (más reciente), IVAN 0
     await waitFor(() => expect(rows()).toHaveLength(4))
 
     expect(rows()[0]).toHaveTextContent(label('analysis.status.completed')) // LAURA
-    expect(rows()[1]).toHaveTextContent(label('analysis.status.running')) // MARCO
-    expect(rows()[2]).toHaveTextContent(label('analysis.status.completed')) // SOFIA
+    expect(rows()[1]).toHaveTextContent(label('analysis.status.completed')) // SOFIA
+    expect(rows()[2]).toHaveTextContent(label('analysis.status.running')) // MARCO
     expect(rows()[3]).toHaveTextContent(label('analysis.status.not_applicable')) // IVAN
   })
 
@@ -250,7 +251,7 @@ describe('estado del análisis en el listado (T-FE-50, CA-F1-04-02)', () => {
     expect(
       screen.getByRole('columnheader', { name: label('recruiterApplications.columns.analysis') }),
     ).toBeInTheDocument()
-    const cell = rows()[1].querySelector(`[data-label="${label('recruiterApplications.columns.analysis')}"]`)
+    const cell = rows()[2].querySelector(`[data-label="${label('recruiterApplications.columns.analysis')}"]`) // MARCO
     expect(cell).toHaveTextContent(label('analysis.status.running'))
   })
 

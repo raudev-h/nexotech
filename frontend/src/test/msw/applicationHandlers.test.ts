@@ -3,6 +3,7 @@ import type { components as MockComponents } from '../../lib/api/applications.mo
 import { API_URL } from '../../lib/api'
 import {
   addMockApplication,
+  addMockJobPostingDetail,
   getMockApplication,
   getMockApplicationsOf,
   MOCK_APPLICATIONS,
@@ -12,6 +13,7 @@ import {
   MOCK_TOKEN,
   type MockApplication,
 } from './state'
+import { FIT_A, FIT_B, FIT_C } from './fitFixtures'
 
 /**
  * Handlers MSW de 002 sobre el contrato simulado (D-FE-33). Las respuestas se
@@ -360,6 +362,7 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
         detectedSkills: [],
         declaredOnlySkills: [],
       },
+      fit: null,
     }
     addMockApplication(unavailable)
 
@@ -487,5 +490,178 @@ describe('handlers MSW: panel de postulaciones (T-FE-20.07, T-FE-20.08)', () => 
     })
     expect(((await detail.json()) as Schemas['ApplicationDetail']).stage).toBe('in_review')
     expect(getMockApplication(id)?.stage).toBe('in_review')
+  })
+})
+
+describe('handlers MSW: orden, filtro y encaje de F3 (T-FE-83, spec 004 §8)', () => {
+  const F3_JOB = '10000000-0000-4000-8000-0000000000f3'
+  const HEADERS = { Authorization: `Bearer ${MOCK_TOKEN}` }
+
+  function f3Application(
+    n: number,
+    createdAt: string,
+    fit: MockApplication['fit'],
+    stage: MockApplication['stage'] = 'received',
+  ): MockApplication {
+    const base = structuredClone(MOCK_APPLICATIONS[0] as MockApplication)
+    return {
+      ...base,
+      id: `30000000-0000-4000-8000-00000000000${n}`,
+      jobOpeningId: F3_JOB,
+      candidateEmail: `f3-${n}@example.com`,
+      trackingToken: `mock-tracking-f3-${n}`,
+      stage,
+      createdAt,
+      updatedAt: createdAt,
+      fit,
+    }
+  }
+
+  /** Seis postulaciones con empates de puntuación y de fecha, y una sin calcular. */
+  function seedF3Job() {
+    const published = MOCK_JOB_POSTING_DETAILS.find((detail) => detail.status === 'published')
+    if (!published) throw new Error('Falta una vacante publicada en el mock')
+    addMockJobPostingDetail({ ...structuredClone(published), id: F3_JOB })
+    addMockApplication(f3Application(1, '2026-11-10T10:00:00.000Z', FIT_A, 'interview'))
+    addMockApplication(f3Application(2, '2026-11-12T10:00:00.000Z', FIT_C))
+    addMockApplication(f3Application(3, '2026-11-14T10:00:00.000Z', FIT_B))
+    addMockApplication(f3Application(4, '2026-11-14T10:00:00.000Z', FIT_B))
+    addMockApplication(f3Application(5, '2026-11-20T10:00:00.000Z', null))
+    addMockApplication(f3Application(6, '2026-11-11T10:00:00.000Z', FIT_A))
+  }
+
+  async function list(query = '') {
+    const response = await fetch(
+      `${API_URL}/v1/recruiter/job-openings/${F3_JOB}/applications${query}`,
+      { headers: HEADERS },
+    )
+    return { status: response.status, body: (await response.json()) as unknown }
+  }
+
+  async function listIds(query = '') {
+    const { body } = await list(query)
+    const page = body as Schemas['Page_ApplicationSummary_']
+    return { ids: page.items.map((item) => item.id.slice(-1)), total: page.total, page }
+  }
+
+  it('best_fit ordena por puntuación DESC, nulos al final, y desempata por created_at e id DESC', async () => {
+    seedF3Job()
+
+    const { ids, page } = await listIds('?sort=best_fit')
+
+    expect(ids).toEqual(['6', '1', '2', '4', '3', '5'])
+    expect(page.items.map((item) => item.fit_score)).toEqual([67.86, 67.86, 57.14, 25, 25, null])
+  })
+
+  it('newest ordena por created_at DESC e id DESC, y es el orden por defecto de la API', async () => {
+    seedF3Job()
+
+    expect((await listIds('?sort=newest')).ids).toEqual(['5', '4', '3', '2', '6', '1'])
+    expect((await listIds()).ids).toEqual(['5', '4', '3', '2', '6', '1'])
+  })
+
+  it('only_covering_required_skills=true deja fuera las que no cubren y las sin calcular', async () => {
+    seedF3Job()
+
+    const { ids, total, page } = await listIds('?sort=best_fit&only_covering_required_skills=true')
+
+    expect(ids).toEqual(['6', '1'])
+    expect(total).toBe(2)
+    expect(page.items.every((item) => item.covers_all_required_skills === true)).toBe(true)
+  })
+
+  it('la casilla se combina con stage y total cuenta tras los filtros', async () => {
+    seedF3Job()
+
+    const combined = await listIds('?only_covering_required_skills=true&stage=interview')
+    const unchecked = await listIds('?only_covering_required_skills=false')
+
+    expect(combined).toMatchObject({ ids: ['1'], total: 1 })
+    expect(unchecked.total).toBe(6)
+  })
+
+  it('pagina después de ordenar y filtrar', async () => {
+    seedF3Job()
+
+    const { ids, total, page } = await listIds('?sort=best_fit&page=2&page_size=2')
+
+    expect(ids).toEqual(['2', '4'])
+    expect(total).toBe(6)
+    expect(page).toMatchObject({ page: 2, page_size: 2 })
+  })
+
+  it.each([
+    ['?sort=foo', 'sort'],
+    ['?sort=', 'sort'],
+    ['?only_covering_required_skills=1', 'only_covering_required_skills'],
+    ['?only_covering_required_skills=yes', 'only_covering_required_skills'],
+  ])('%s responde 422 validation_error con el campo', async (query, field) => {
+    seedF3Job()
+
+    const { status, body } = await list(query)
+
+    expect(status).toBe(422)
+    expect(body).toMatchObject({ code: 'validation_error', fields: { [field]: ['validation_error'] } })
+  })
+
+  it('el resumen lleva fit_score y covers_all_required_skills, null si no está calculado', async () => {
+    seedF3Job()
+
+    const { page } = await listIds('?sort=best_fit')
+    const summaries = Object.fromEntries(page.items.map((item) => [item.id.slice(-1), item]))
+
+    expect(summaries['1']).toMatchObject({ fit_score: 67.86, covers_all_required_skills: true })
+    expect(summaries['3']).toMatchObject({ fit_score: 25, covers_all_required_skills: false })
+    expect(summaries['5']).toMatchObject({ fit_score: null, covers_all_required_skills: null })
+    expect(summaries['1']).not.toHaveProperty('fit')
+  })
+
+  it('el detalle, /stage y /reject devuelven fit', async () => {
+    seedF3Job()
+    const detail = await fetch(`${API_URL}/v1/recruiter/applications/30000000-0000-4000-8000-000000000001`, {
+      headers: HEADERS,
+    })
+    const staged = await recruiterPost('30000000-0000-4000-8000-000000000002/stage', {
+      stage: 'in_review',
+    })
+    const rejected = await recruiterPost('30000000-0000-4000-8000-000000000003/reject', {
+      reasons: ['other'],
+      internal_note: null,
+    })
+    const notComputed = await fetch(
+      `${API_URL}/v1/recruiter/applications/30000000-0000-4000-8000-000000000005`,
+      { headers: HEADERS },
+    )
+
+    const bodies = (await Promise.all(
+      [detail, staged, rejected, notComputed].map((response) => response.json()),
+    )) as Schemas['ApplicationDetail'][]
+    expect(bodies.map((body) => body.fit?.score ?? null)).toEqual([67.86, 57.14, 25, null])
+    expect(bodies[0]?.fit?.requirements[0]).toMatchObject({
+      requirement_type: 'required',
+      status: 'met',
+      evidence_count: 7,
+    })
+    expect(bodies[0]?.fit?.requirements[0]?.evidence).toHaveLength(5)
+    expect(bodies[0]).toMatchObject({ fit_score: 67.86, covers_all_required_skills: true })
+  })
+
+  it('el seguimiento no incluye nada de F3 (RF-B-08)', async () => {
+    seedF3Job()
+
+    const response = await track('mock-tracking-f3-1')
+    const body = JSON.stringify(await response.json())
+
+    expect(response.status).toBe(200)
+    expect(body).not.toContain('fit')
+    expect(body).not.toContain('covers_all_required_skills')
+  })
+
+  it('las postulaciones sembradas tienen encaje y la de la vacante cerrada está sin calcular', async () => {
+    const seeded = getMockApplicationsOf(PUBLISHED)
+
+    expect(seeded.every((item) => item.fit !== undefined)).toBe(true)
+    expect(seeded.some((item) => item.fit?.coversAllRequiredSkills === true)).toBe(true)
+    expect(MOCK_APPLICATIONS.find((item) => item.jobOpeningId !== PUBLISHED)?.fit).toBeNull()
   })
 })

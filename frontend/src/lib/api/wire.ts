@@ -326,14 +326,13 @@ export interface OwnershipVerificationResponse extends ApplicationTracking {
 // ---------------------------------------------------------------------------
 // 004 · Matching explicable (F3)
 //
-// Tipos PROVISIONALES escritos a mano a partir del plan §4.1, mientras el
-// contrato real del backend no está en `main`. Se sustituyen por los generados
-// de `types.gen.ts` en T-FE-82. `null` significa "todavía sin calcular", nunca
-// "sin encaje" (CA-F3-02-05).
+// Derivados del contrato SIMULADO ampliado con F3 (T-FE-81, spec 004 §8). En la
+// Fase 7 de la 004 (T-FE-102) pasan a `types.gen.ts`, como el resto de AppSchemas.
+// `null` significa "todavía sin calcular", nunca "sin encaje" (CA-F3-02-05).
 // ---------------------------------------------------------------------------
 
-export type ApplicationSort = 'newest' | 'best_fit'
-export type MatchExplanation = 'met' | 'partial' | 'declared' | 'no_evidence'
+export type ApplicationSort = AppSchemas['ApplicationSort']
+export type MatchExplanation = AppSchemas['MatchExplanation']
 
 export interface FitCoverageCount {
   covered: number
@@ -342,7 +341,7 @@ export interface FitCoverageCount {
 
 export interface FitRequirement {
   skill: VerifiedProfileSkill
-  requirementType: JobRequirementKind
+  requirementType: AppSchemas['RequirementType']
   status: MatchExplanation
   repositoryCount: number
   lastActivityAt: string | null
@@ -548,9 +547,34 @@ export function fromWireApplicationSummary(
     githubUsername: summary.github_username ?? null,
     gitlabUsername: summary.gitlab_username ?? null,
     analysisStatus: summary.analysis_status,
-    // El contrato simulado aún no trae F3: sin calcular hasta T-FE-82.
-    fitScore: null,
-    coversAllRequiredSkills: null,
+    fitScore: summary.fit_score ?? null,
+    coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
+  }
+}
+
+function fromWireFitRequirement(requirement: AppSchemas['FitRequirement']): FitRequirement {
+  return {
+    skill: fromWireProfileSkill(requirement.skill),
+    requirementType: requirement.requirement_type,
+    status: requirement.status,
+    repositoryCount: requirement.repository_count,
+    lastActivityAt: requirement.last_activity_at ?? null,
+    evidenceCount: requirement.evidence_count,
+    unverifiedEvidenceCount: requirement.unverified_evidence_count,
+    evidence: requirement.evidence.map(fromWireEvidence),
+  }
+}
+
+/** El orden de `requirements` y de `evidence` es el de la API: no se reordena (spec §7.1). */
+export function fromWireFit(fit: AppSchemas['ApplicationFit'] | null | undefined): ApplicationFit | null {
+  if (!fit) return null
+  return {
+    score: fit.score,
+    coversAllRequiredSkills: fit.covers_all_required_skills,
+    computedAt: fit.computed_at,
+    required: { covered: fit.required.covered, total: fit.required.total },
+    preferred: { covered: fit.preferred.covered, total: fit.preferred.total },
+    requirements: fit.requirements.map(fromWireFitRequirement),
   }
 }
 
@@ -576,10 +600,9 @@ export function fromWireApplicationDetail(
     analysisError: detail.analysis_error ?? null,
     analysisFinishedAt: detail.analysis_finished_at ?? null,
     verifiedProfile: fromWireVerifiedProfileRecruiter(detail.verified_profile),
-    // El contrato simulado aún no trae F3: sin calcular hasta T-FE-82.
-    fitScore: null,
-    coversAllRequiredSkills: null,
-    fit: null,
+    fitScore: detail.fit_score ?? null,
+    coversAllRequiredSkills: detail.covers_all_required_skills ?? null,
+    fit: fromWireFit(detail.fit),
   }
 }
 

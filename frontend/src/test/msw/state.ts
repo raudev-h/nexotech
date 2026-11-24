@@ -1,7 +1,9 @@
 import type {
   AnalysisError,
   AnalysisStatus,
+  ApplicationFit,
   ApplicationStage,
+  FitRequirement,
   CandidateVisibleStage,
   CodeHostProvider,
   EvidenceLevel,
@@ -468,6 +470,11 @@ export interface MockApplication {
   analysisError: AnalysisError | null
   analysisFinishedAt: string | null
   verifiedProfile: VerifiedProfileRecruiter
+  /**
+   * Encaje ya calculado, como lo guarda la caché del backend (spec 004 §7.2). El
+   * mock no reproduce `calculate_fit`: lo fija cada postulación. `null` = sin calcular.
+   */
+  fit: ApplicationFit | null
 }
 
 function skillId(slug: string): string {
@@ -529,6 +536,46 @@ function detectedSkill(
   }
 }
 
+function fitRequirement(
+  slug: string,
+  requirementType: FitRequirement['requirementType'],
+  status: FitRequirement['status'],
+  extra: Partial<FitRequirement> = {},
+): FitRequirement {
+  return {
+    skill: profileSkill(slug),
+    requirementType,
+    status,
+    repositoryCount: 0,
+    lastActivityAt: null,
+    evidenceCount: 0,
+    unverifiedEvidenceCount: 0,
+    evidence: [],
+    ...extra,
+  }
+}
+
+/**
+ * Encaje con la vacante "Data analyst": PostgreSQL obligatorio (peso 3) y
+ * Docker deseable (peso 1), máximo 4 (spec 004 §7.1). Puntuaciones fijadas a mano.
+ */
+function dataAnalystFit(
+  score: number,
+  computedAt: string,
+  postgresql: FitRequirement,
+  docker: FitRequirement,
+): ApplicationFit {
+  const covered = (item: FitRequirement) => item.status === 'met' || item.status === 'partial'
+  return {
+    score,
+    coversAllRequiredSkills: covered(postgresql),
+    computedAt,
+    required: { covered: covered(postgresql) ? 1 : 0, total: 1 },
+    preferred: { covered: covered(docker) ? 1 : 0, total: 1 },
+    requirements: [postgresql, docker],
+  }
+}
+
 export const MOCK_APPLICATIONS: readonly MockApplication[] = [
   {
     id: '20000000-0000-4000-8000-000000000001',
@@ -563,6 +610,18 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
       ],
       declaredOnlySkills: [profileSkill('docker')],
     },
+    // PostgreSQL parcial (1 repo) y Docker declarada: (1,5 + 0,25) / 4.
+    fit: dataAnalystFit(
+      43.75,
+      '2026-11-18T10:01:00.000Z',
+      fitRequirement('postgresql', 'required', 'partial', {
+        repositoryCount: 1,
+        lastActivityAt: '2026-09-12T12:00:00.000Z',
+        evidenceCount: 1,
+        evidence: [profileEvidence('github', 'laura-dev/api', 'migrations/0001.sql')],
+      }),
+      fitRequirement('docker', 'preferred', 'declared'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000002',
@@ -585,6 +644,13 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     analysisError: null,
     analysisFinishedAt: null,
     verifiedProfile: emptyProfile([profileAccount('gitlab', 'marco.gl')]),
+    // Análisis en curso y nada declarado: 0 provisional (marca de §10.1).
+    fit: dataAnalystFit(
+      0,
+      '2026-11-17T10:00:00.000Z',
+      fitRequirement('postgresql', 'required', 'no_evidence'),
+      fitRequirement('docker', 'preferred', 'no_evidence'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000003',
@@ -619,6 +685,13 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
       ],
       declaredOnlySkills: [profileSkill('docker')],
     },
+    // Las dos declaradas, sin código que las pruebe: (0,75 + 0,25) / 4.
+    fit: dataAnalystFit(
+      25,
+      '2026-11-16T10:01:30.000Z',
+      fitRequirement('postgresql', 'required', 'declared'),
+      fitRequirement('docker', 'preferred', 'declared'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000004',
@@ -645,6 +718,12 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
       detectedSkills: [],
       declaredOnlySkills: [profileSkill('javascript')],
     },
+    fit: dataAnalystFit(
+      0,
+      '2026-11-15T10:00:00.000Z',
+      fitRequirement('postgresql', 'required', 'no_evidence'),
+      fitRequirement('docker', 'preferred', 'no_evidence'),
+    ),
   },
   {
     id: '20000000-0000-4000-8000-000000000005',
@@ -670,6 +749,8 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
       profileAccount('github', 'elena-m'),
       profileAccount('gitlab', 'elena.m'),
     ]),
+    // Sin calcular (CA-F3-02-05): el listado la pone al final con best_fit.
+    fit: null,
   },
 ]
 
@@ -688,15 +769,47 @@ export function resetMockApplications(): void {
 }
 
 /** Postulaciones de una vacante con el orden del backend: `created_at` DESC, `id` DESC (P-08). */
+export type MockApplicationSort = 'newest' | 'best_fit'
+
+export interface MockApplicationQuery {
+  stage?: ApplicationStage | null
+  sort?: MockApplicationSort
+  onlyCoveringRequiredSkills?: boolean
+}
+
+function byNewest(a: MockApplication, b: MockApplication): number {
+  return b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)
+}
+
+/** `fit_score DESC NULLS LAST`, luego `created_at DESC` e `id DESC` (spec 004 §8.1). */
+function byBestFit(a: MockApplication, b: MockApplication): number {
+  const scoreA = a.fit?.score ?? null
+  const scoreB = b.fit?.score ?? null
+  if (scoreA !== scoreB) {
+    if (scoreA === null) return 1
+    if (scoreB === null) return -1
+    return scoreB - scoreA
+  }
+  return byNewest(a, b)
+}
+
+/**
+ * Postulaciones de una vacante con el orden y los filtros del backend. Sin
+ * `sort`, `newest`, como la API (spec 004 §8.1). Con la casilla, las que no
+ * cubren o están sin calcular quedan fuera (M-69).
+ */
 export function getMockApplicationsOf(
   jobOpeningId: string,
-  stage?: ApplicationStage | null,
+  query: ApplicationStage | null | MockApplicationQuery = {},
 ): MockApplication[] {
+  const { stage = null, sort = 'newest', onlyCoveringRequiredSkills = false } =
+    typeof query === 'object' && query !== null ? query : { stage: query }
   advanceMockAnalyses()
   return applications
     .filter((item) => item.jobOpeningId === jobOpeningId)
     .filter((item) => !stage || item.stage === stage)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+    .filter((item) => !onlyCoveringRequiredSkills || item.fit?.coversAllRequiredSkills === true)
+    .sort(sort === 'best_fit' ? byBestFit : byNewest)
 }
 
 export function getMockApplication(applicationId: string): MockApplication | undefined {

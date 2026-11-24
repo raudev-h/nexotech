@@ -121,10 +121,11 @@ export function ApplicationListPage() {
   const { pathname, search, navigate } = useRouter()
   const jobOpeningId = matchRoute(pathname).params.id ?? ''
   const listParams = parseApplicationListParams(search).params
-  const { stage } = listParams
+  // El orden viaja siempre a la API; sin `sort` en la URL, `best_fit` (D-FE-49).
+  const { stage, sort } = listParams
   const [attempt, setAttempt] = useState(0)
   const jobKey = `${jobOpeningId}#${attempt}`
-  const listKey = `${jobOpeningId}#${stage ?? ''}#${attempt}`
+  const listKey = `${jobOpeningId}#${stage ?? ''}#${sort}#${attempt}`
   const [job, setJob] = useState<JobState | null>(null)
   const [list, setList] = useState<ListState | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -150,7 +151,7 @@ export function ApplicationListPage() {
   useEffect(() => {
     if (!token) return
     let active = true
-    listApplicationsRequest(token, jobOpeningId, { stage, page: 1 })
+    listApplicationsRequest(token, jobOpeningId, { stage, sort, page: 1 })
       .then((page) => {
         if (active) {
           setList({ key: listKey, items: page.items, page: page.page, total: page.total, errorCode: null })
@@ -164,7 +165,7 @@ export function ApplicationListPage() {
     return () => {
       active = false
     }
-  }, [token, jobOpeningId, stage, listKey])
+  }, [token, jobOpeningId, stage, sort, listKey])
 
   const currentJob = job?.key === jobKey ? job : null
   const currentList = list?.key === listKey ? list : null
@@ -179,6 +180,7 @@ export function ApplicationListPage() {
     try {
       const next = await listApplicationsRequest(token, jobOpeningId, {
         stage,
+        sort,
         page: currentList.page + 1,
       })
       setList((current) =>

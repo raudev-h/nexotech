@@ -3,7 +3,7 @@
   "info": {
     "title": "NEXOTECH API - 002 postulaciones (MOCK)",
     "version": "0.0.0-mock",
-    "description": "Contrato SIMULADO de 002 a partir de specs/002-postulaciones/backend/plan.md §6 (D-FE-33). No es el /openapi.json del backend: se sustituye por el real en la fase 27 (T-FE-27.*)."
+    "description": "Contrato SIMULADO de 002 a partir de specs/002-postulaciones/backend/plan.md §6 (D-FE-33). No es el /openapi.json del backend: se sustituye por el real en la fase 27 (T-FE-27.*). Ampliado con F3 de specs/004-matching/spec.md §8 (T-FE-81); se sustituye por el real en la Fase 7 de la 004."
   },
   "paths": {
     "/v1/applications/tracking/ownership-verification": {
@@ -335,6 +335,25 @@
                 }
               ],
               "title": "Stage"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ApplicationSort",
+              "default": "newest"
+            }
+          },
+          {
+            "name": "only_covering_required_skills",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Only Covering Required Skills"
             }
           },
           {
@@ -1268,6 +1287,30 @@
           },
           "analysis_status": {
             "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "fit_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Score"
+          },
+          "covers_all_required_skills": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers All Required Skills"
           }
         },
         "required": [
@@ -1277,7 +1320,9 @@
           "stage",
           "github_username",
           "gitlab_username",
-          "analysis_status"
+          "analysis_status",
+          "fit_score",
+          "covers_all_required_skills"
         ]
       },
       "ApplicationDetail": {
@@ -1396,6 +1441,41 @@
           },
           "verified_profile": {
             "$ref": "#/components/schemas/VerifiedProfileRecruiter"
+          },
+          "fit_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Score"
+          },
+          "covers_all_required_skills": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covers All Required Skills"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationFit"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
           }
         },
         "required": [
@@ -1416,7 +1496,10 @@
           "analysis_status",
           "analysis_error",
           "analysis_finished_at",
-          "verified_profile"
+          "verified_profile",
+          "fit_score",
+          "covers_all_required_skills",
+          "fit"
         ]
       },
       "Page_ApplicationSummary_": {
@@ -1642,6 +1725,155 @@
         "required": [
           "code",
           "message"
+        ]
+      },
+      "ApplicationSort": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "best_fit"
+        ],
+        "title": "ApplicationSort"
+      },
+      "MatchExplanation": {
+        "type": "string",
+        "enum": [
+          "met",
+          "partial",
+          "declared",
+          "no_evidence"
+        ],
+        "title": "MatchExplanation"
+      },
+      "RequirementType": {
+        "type": "string",
+        "enum": [
+          "required",
+          "preferred"
+        ],
+        "title": "RequirementType"
+      },
+      "FitCoverageCount": {
+        "type": "object",
+        "title": "FitCoverageCount",
+        "properties": {
+          "covered": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Covered"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Total"
+          }
+        },
+        "required": [
+          "covered",
+          "total"
+        ]
+      },
+      "FitRequirement": {
+        "type": "object",
+        "title": "FitRequirement",
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/VerifiedProfileSkillRef"
+          },
+          "requirement_type": {
+            "$ref": "#/components/schemas/RequirementType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchExplanation"
+          },
+          "repository_count": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Repository Count"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Evidence Count"
+          },
+          "unverified_evidence_count": {
+            "type": "integer",
+            "minimum": 0,
+            "title": "Unverified Evidence Count"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidence"
+            },
+            "maxItems": 5,
+            "title": "Evidence"
+          }
+        },
+        "required": [
+          "skill",
+          "requirement_type",
+          "status",
+          "repository_count",
+          "last_activity_at",
+          "evidence_count",
+          "unverified_evidence_count",
+          "evidence"
+        ]
+      },
+      "ApplicationFit": {
+        "type": "object",
+        "title": "ApplicationFit",
+        "description": "Encaje explicable de la spec 004 §8.2. score y covers_all_required_skills son los de la caché.",
+        "properties": {
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "title": "Score"
+          },
+          "covers_all_required_skills": {
+            "type": "boolean",
+            "title": "Covers All Required Skills"
+          },
+          "computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Computed At"
+          },
+          "required": {
+            "$ref": "#/components/schemas/FitCoverageCount"
+          },
+          "preferred": {
+            "$ref": "#/components/schemas/FitCoverageCount"
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FitRequirement"
+            },
+            "title": "Requirements"
+          }
+        },
+        "required": [
+          "score",
+          "covers_all_required_skills",
+          "computed_at",
+          "required",
+          "preferred",
+          "requirements"
         ]
       }
     },

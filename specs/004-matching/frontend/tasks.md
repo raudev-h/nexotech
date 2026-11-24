@@ -107,24 +107,26 @@ Fuente: `specs/004-matching/frontend/plan.md` (v0.1) y `specs/004-matching/spec.
   - Depende de: —.
   - Hecho cuando: `RouterProvider.test.tsx` comprueba que `navigate(to, { state })` guarda el estado en `history.state`, que `useRouter` lo expone, que `replace` sigue funcionando y que las llamadas actuales sin `state` no cambian de comportamiento.
 
-## Fase 3 · Contrato real y acceso a la API ⛔
+## Fase 3 · Contrato y acceso a la API (sobre el contrato simulado)
 
-- [ ] **T-FE-81 · Regenerar los tipos con F3** ⛔
+Reescrita el 23 de noviembre de 2026: el backend de la 004 aún no existe y el `frontend/openapi/openapi.json` real tampoco tiene los endpoints de postulaciones (003, T-FE-58 a T-FE-61 pendientes). Igual que la 002 y la 003, esta fase se construye contra el contrato **simulado** `frontend/openapi/applications.mock.json`, ampliado con los campos de F3 de la spec §8, y sus tipos `applications.mock.gen.ts`. El paso al contrato real queda en la Fase 7 (⛔).
+
+- [x] **T-FE-81 · Ampliar el contrato simulado y regenerar sus tipos**
   - RF: transversal, constitución XI (CA-API-47).
-  - Depende de: backend de la 004 en `main` con `frontend/openapi/openapi.json` actualizado.
-  - Hecho cuando: `npm run generate:api` deja en `types.gen.ts` `ApplicationSort`, `MatchExplanation`, `fit` en el detalle, `/stage` y `/reject`, y `fit_score` y `covers_all_required_skills` en el resumen; una segunda ejecución no produce diff y `tsc -b` pasa.
+  - Depende de: —.
+  - Hecho cuando: `applications.mock.json` declara, según la spec §8, `ApplicationSort`, `MatchExplanation`, `RequirementType`, `FitCoverageCount`, `FitRequirement`, `ApplicationFit`, `fit_score` y `covers_all_required_skills` en el resumen, `fit` en el detalle (y por tanto en `/stage`, `/reject` y `/analysis`) y los parámetros `sort` y `only_covering_required_skills` del listado, sin tocar el seguimiento; `npm run generate:api:mock` los deja en `applications.mock.gen.ts`, una segunda ejecución no produce diff, `applicationsContract.test.ts` lo comprueba y `tsc -b` pasa.
 
-- [ ] **T-FE-82 · Mapeo de `fit` en `wire.ts` con los tipos generados** ⛔
+- [x] **T-FE-82 · Mapeo de `fit` en `wire.ts` con los tipos generados**
   - RF: RF-F3-01, RF-F3-02; constitución XI.
   - Depende de: T-FE-81, T-FE-70.
   - Hecho cuando: los tipos provisionales de T-FE-70 se derivan del contrato generado; `applicationWire.test.ts` comprueba el mapeo `snake_case` → `camelCase` del resumen y del detalle (con `fit` completo y con `fit: null`) y que el seguimiento no tiene campos de F3.
 
-- [ ] **T-FE-83 · Handlers de MSW con orden, filtro y validación** ⛔
+- [x] **T-FE-83 · Handlers de MSW con orden, filtro y validación**
   - RF: RF-F3-03 (apoyo a CA-F3-03-04 a CA-F3-03-06).
   - Depende de: T-FE-82, T-FE-73.
   - Hecho cuando: `applicationHandlers.test.ts` comprueba que el listado ordena por `best_fit` (nulos al final, desempate `created_at` e `id`) y por `newest`, filtra con `only_covering_required_skills=true` junto con `stage`, cuenta `total` tras los filtros, pagina y responde `422 validation_error` a un `sort` o una casilla no válidos; el detalle, `/stage` y `/reject` devuelven `fit`.
 
-- [ ] **T-FE-84 · `listApplicationsRequest` con `sort` y la casilla** ⛔
+- [x] **T-FE-84 · `listApplicationsRequest` con `sort` y la casilla**
   - RF: RF-F3-03. D-FE-49.
   - Depende de: T-FE-83.
   - Hecho cuando: `recruiterApplicationsApi.test.ts` comprueba que la petición lleva siempre `sort`, lleva `only_covering_required_skills=true` solo si la casilla está marcada (nunca `false` ni otro valor) y conserva `stage`, `page` y `page_size`.
@@ -202,7 +204,7 @@ Fuente: `specs/004-matching/frontend/plan.md` (v0.1) y `specs/004-matching/spec.
 
 - [ ] **T-FE-98 · Job `frontend-contract` en verde** ⛔
   - RF: CA-API-47, constitución XI.
-  - Depende de: T-FE-82 a T-FE-95.
+  - Depende de: T-FE-82 a T-FE-95 y T-FE-103 (Fase 7).
   - Hecho cuando: en el MR, `npm run generate:api` no produce diff, y `npm run test`, `npm run lint`, `npm run build` y el job `frontend-contract` pasan sin avisos nuevos (RNF-FE-02).
 
 - [ ] **T-FE-99 · Revisión adaptable y Lighthouse**
@@ -212,8 +214,27 @@ Fuente: `specs/004-matching/frontend/plan.md` (v0.1) y `specs/004-matching/spec.
 
 - [ ] **T-FE-100 · Paso 5 de la demo contra el backend real** ⛔
   - RF: RF-F3-01, RF-F3-02, RF-F3-03, RF-F3-04.
-  - Depende de: T-FE-99 y el backend de la 004 en local (`docker compose up` con el seed de demo).
+  - Depende de: T-FE-99, T-FE-103 (Fase 7) y el backend de la 004 en local (`docker compose up` con el seed de demo).
   - Hecho cuando: con `VITE_ENABLE_MOCKS` vacío, en `es` y en `en`, la vacante "Backend Python semi-senior" abre ordenada por encaje, la casilla filtra, el detalle explica cada requisito con enlaces que abren GitHub en pestaña nueva y volver conserva los filtros; el MR adjunta capturas y las peticiones de DevTools con `sort=best_fit`.
+
+## Fase 7 · Actualización al contrato real de la 004 ⛔
+
+Añadida el 23 de noviembre de 2026. Las Fases 3 a 6 se construyen contra el contrato simulado `frontend/openapi/applications.mock.json` (ampliado con F3 en T-FE-81) y contra los handlers de MSW. Esta fase lo cambia por el `/openapi.json` real cuando el backend de la 004 lo publique. Requiere antes la Fase 6 de la 003 (T-FE-58 a T-FE-61), que trae los endpoints de postulaciones al contrato real. Ninguna tarea se cierra antes.
+
+- [ ] **T-FE-101 · Regenerar los tipos reales con F3 y medir las diferencias** ⛔
+  - RF: transversal, constitución XI (CA-API-47).
+  - Depende de: backend de la 004 en `main` con `frontend/openapi/openapi.json` actualizado y T-FE-61 de la 003.
+  - Hecho cuando: `npm run generate:api` deja en `types.gen.ts` `ApplicationSort`, `MatchExplanation`, `fit` en el detalle, `/stage` y `/reject`, y `fit_score` y `covers_all_required_skills` en el resumen; una segunda ejecución no produce diff; el MR lista cada diferencia entre esos esquemas y los del simulado de T-FE-81 (nombres, nulabilidad, enums, parámetros y códigos de error).
+
+- [ ] **T-FE-102 · `wire.ts`, handlers y fixtures sobre los tipos reales** ⛔
+  - RF: RF-F3-01, RF-F3-02, RF-F3-03.
+  - Depende de: T-FE-101.
+  - Hecho cuando: los tipos de F3 de `wire.ts` y los handlers de MSW se derivan de `types.gen.ts` en lugar de `applications.mock.gen.ts`; cada diferencia de T-FE-101 tiene su cambio en `wire.ts`, en los handlers o en `fitFixtures.ts`; `applicationWire.test.ts`, `applicationsContract.test.ts`, `applicationHandlers.test.ts` y `recruiterApplicationsApi.test.ts` pasan contra los tipos reales y los tipos de dominio (`camelCase`) no cambian, salvo lo que la spec obligue.
+
+- [ ] **T-FE-103 · Retirar F3 del contrato simulado** ⛔
+  - RF: constitución XI.
+  - Depende de: T-FE-102.
+  - Hecho cuando: los esquemas y parámetros de F3 añadidos en T-FE-81 desaparecen de `applications.mock.json` (o el archivo entero, si T-FE-61 de la 003 ya lo retiró), `npm run generate:api:mock` no deja rastro de F3 y `npm run test`, `npm run lint` y `npm run build` pasan.
 
 ## Trazabilidad RF → tareas
 
@@ -225,5 +246,5 @@ Fuente: `specs/004-matching/frontend/plan.md` (v0.1) y `specs/004-matching/spec.
 | RF-F3-04 | T-FE-93, T-FE-96, T-FE-100 |
 | RF-B-08 | T-FE-97 |
 | RF-B-10 / RNF-FE-01 | T-FE-65 a T-FE-68 |
-| Contrato (CA-API-47) | T-FE-81, T-FE-82, T-FE-98 |
+| Contrato (CA-API-47) | T-FE-81, T-FE-82, T-FE-98, T-FE-101 a T-FE-103 |
 | RNF-FE-02 a RNF-FE-07 | T-FE-98, T-FE-99 |

@@ -346,6 +346,10 @@ export interface components {
             /** Gitlab Username */
             gitlab_username: string | null;
             analysis_status: components["schemas"]["AnalysisStatus"];
+            /** Fit Score */
+            fit_score: number | null;
+            /** Covers All Required Skills */
+            covers_all_required_skills: boolean | null;
         };
         /** ApplicationDetail */
         ApplicationDetail: {
@@ -392,6 +396,12 @@ export interface components {
             /** Analysis Finished At */
             analysis_finished_at: string | null;
             verified_profile: components["schemas"]["VerifiedProfileRecruiter"];
+            /** Fit Score */
+            fit_score: number | null;
+            /** Covers All Required Skills */
+            covers_all_required_skills: boolean | null;
+            /** Fit */
+            fit: components["schemas"]["ApplicationFit"] | null;
         };
         /** Page[ApplicationSummary] */
         Page_ApplicationSummary_: {
@@ -488,6 +498,63 @@ export interface components {
             fields?: {
                 [key: string]: string[];
             } | null;
+        };
+        /**
+         * ApplicationSort
+         * @enum {string}
+         */
+        ApplicationSort: "newest" | "best_fit";
+        /**
+         * MatchExplanation
+         * @enum {string}
+         */
+        MatchExplanation: "met" | "partial" | "declared" | "no_evidence";
+        /**
+         * RequirementType
+         * @enum {string}
+         */
+        RequirementType: "required" | "preferred";
+        /** FitCoverageCount */
+        FitCoverageCount: {
+            /** Covered */
+            covered: number;
+            /** Total */
+            total: number;
+        };
+        /** FitRequirement */
+        FitRequirement: {
+            skill: components["schemas"]["VerifiedProfileSkillRef"];
+            requirement_type: components["schemas"]["RequirementType"];
+            status: components["schemas"]["MatchExplanation"];
+            /** Repository Count */
+            repository_count: number;
+            /** Last Activity At */
+            last_activity_at: string | null;
+            /** Evidence Count */
+            evidence_count: number;
+            /** Unverified Evidence Count */
+            unverified_evidence_count: number;
+            /** Evidence */
+            evidence: components["schemas"]["SkillEvidence"][];
+        };
+        /**
+         * ApplicationFit
+         * @description Encaje explicable de la spec 004 §8.2. score y covers_all_required_skills son los de la caché.
+         */
+        ApplicationFit: {
+            /** Score */
+            score: number;
+            /** Covers All Required Skills */
+            covers_all_required_skills: boolean;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            required: components["schemas"]["FitCoverageCount"];
+            preferred: components["schemas"]["FitCoverageCount"];
+            /** Requirements */
+            requirements: components["schemas"]["FitRequirement"][];
         };
     };
     responses: never;
@@ -720,6 +787,8 @@ export interface operations {
         parameters: {
             query?: {
                 stage?: components["schemas"]["ApplicationStage"] | null;
+                sort?: components["schemas"]["ApplicationSort"];
+                only_covering_required_skills?: boolean;
                 page?: number;
                 page_size?: number;
             };

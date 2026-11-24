@@ -60,6 +60,9 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
       detected_skills: [],
       declared_only_skills: [],
     },
+    fit_score: null,
+    covers_all_required_skills: null,
+    fit: null,
   } as AppSchemas['ApplicationDetail']
 }
 
