@@ -18,22 +18,22 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 ## Fase 0 · Textos y códigos de error (sin contrato)
 
-- [ ] **T-FE-104 · Códigos de error de F6**
+- [x] **T-FE-104 · Códigos de error de F6**
   - RF: RF-F6-04.6, RF-F6-02.21, constitución IX.
   - Depende de: —.
   - Hecho cuando: `API_ERROR_CODES` incluye `feedback_already_published`, `feedback_has_edits` y `application_not_rejected`; `ERROR_MESSAGE_KEYS` tiene una clave `errors.*` para cada uno, redactada en `es.json` y `en.json`; `errors.test.ts` y `errorMessages.test.tsx` comprueban que `normalizeError` reconoce los tres códigos y que `errorMessageKey` devuelve su clave.
 
-- [ ] **T-FE-105 · Claves `feedback.*` del panel**
+- [x] **T-FE-105 · Claves `feedback.*` del panel**
   - RF: RF-F6-T.1 (CA-F6-T-01), RF-F6-02, RF-F6-04, RF-F6-05; plan §6.
   - Depende de: —.
   - Hecho cuando: `es.json` y `en.json` tienen todas las claves `feedback.*` de la tabla del plan §6 (título, ayuda, `generatedAt` con `{{date}}`, fallo de generación, los cuatro avisos `fallback.*`, `withoutAnalysis`, `learningPathShortened`, editor, `counter` con `{{count}}` y `{{max}}`, `issues.*`, `actions.*`, los dos diálogos, éxitos, vista publicada y `overdueBadge`), y ninguna está vacía. Además, `recruiterApplications.rejectDialog.rejecting` dice "Descartando y preparando el borrador…". `dictionaryParity.test.ts` pasa.
 
-- [ ] **T-FE-106 · Claves `tracking.feedback.*` del candidato**
+- [x] **T-FE-106 · Claves `tracking.feedback.*` del candidato**
   - RF: RF-F6-04.8, RF-F6-T.1.
   - Depende de: —.
   - Hecho cuando: existen `tracking.feedback.title` y `tracking.feedback.publishedOn` (con `{{date}}`) en los dos idiomas; `tracking.stageDescriptions.rejected` remite a la retroalimentación de debajo; pasan la paridad y `noHardcodedText.test.ts`.
 
-- [ ] **T-FE-107 · Palabras prohibidas en los textos de F6**
+- [x] **T-FE-107 · Palabras prohibidas en los textos de F6**
   - RF: CA-F6-T-01, RF-F6-02.6, constitución IV.
   - Depende de: T-FE-105, T-FE-106.
   - Hecho cuando: el test de la regex de la 004 se amplía a `feedback.*` y `tracking.feedback.*`; un caso del test mete a propósito "no sabe" en una copia del diccionario y comprueba que el test falla.

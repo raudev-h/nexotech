@@ -70,7 +70,10 @@
     "rejectionReasonRequired": "Choose at least one rejection reason.",
     "analysisNotRelaunchable": "This analysis can't be relaunched. Reload the detail.",
     "applicationHasNoAccounts": "This application has no accounts to verify.",
-    "tooManyOwnershipChecks": "You've reached the verification limit. Wait 10 minutes."
+    "tooManyOwnershipChecks": "You've reached the verification limit. Wait 10 minutes.",
+    "feedbackAlreadyPublished": "This feedback has already been published and can't be changed. We've loaded the published version.",
+    "feedbackHasEdits": "The draft has saved changes. If you regenerate it, they'll be lost.",
+    "applicationNotRejected": "This application is no longer rejected. We've loaded its current state."
   },
   "validation": {
     "emailInvalid": "Enter a valid email.",
@@ -295,11 +298,15 @@
     "stageDescriptions": {
       "received": "We've got your application. Nobody on the team has looked at it yet.",
       "in_review": "The hiring team is reviewing your application.",
-      "rejected": "The process for this job is over. We've left you an explanation."
+      "rejected": "The process for this job is over. You'll find the team's feedback below."
     },
     "invalidLinkTitle": "Invalid link",
     "invalidLink": "This tracking link isn't valid. Make sure you copied all of it.",
-    "analysisTitle": "Analysis of your repositories"
+    "analysisTitle": "Analysis of your repositories",
+    "feedback": {
+      "title": "Feedback from the team",
+      "publishedOn": "Published on {{date}}"
+    }
   },
   "verifiedProfile": {
     "noEvidence": "No evidence",
@@ -451,7 +458,7 @@
       "internalNote": "Internal note (optional)",
       "internalNoteHelp": "Only your team sees it. 2000 characters max.",
       "confirm": "Reject",
-      "rejecting": "Rejecting…",
+      "rejecting": "Rejecting and preparing the draft…",
       "reasonRequired": "Pick at least one reason.",
       "duplicateReason": "A reason was selected twice. Check your selection.",
       "noteTooLong": "The note can't be longer than 2000 characters."
@@ -500,5 +507,54 @@
     "emptyFilteredState": "No applications match the filters. Clear them to see all.",
     "errorState": "We could not load the applications.",
     "retry": "Retry"
+  },
+  "feedback": {
+    "title": "Feedback for the candidate",
+    "draftHint": "This is a draft. The candidate won't see it until you publish it.",
+    "generatedAt": "Draft prepared on {{date}}",
+    "generationFailed": "We couldn't prepare the draft. You can generate it again or write it yourself.",
+    "notices": {
+      "fallback": {
+        "no_llm_configured": "Draft made from the template: the writing assistant isn't set up. Review it before publishing.",
+        "llm_error": "Draft made from the template: the writing assistant failed. Review it before publishing.",
+        "llm_timeout": "Draft made from the template: the writing assistant took too long. Review it before publishing.",
+        "output_rejected": "Draft made from the template: the assistant's proposal didn't pass our checks. Review it before publishing."
+      },
+      "withoutAnalysis": "The draft was prepared without the repository analysis, which wasn't ready yet.",
+      "learningPathShortened": "The learning path was shortened to keep the text clear."
+    },
+    "editorLabel": "Text for the candidate",
+    "counter": "{{count}} / {{max}}",
+    "issues": {
+      "empty": "Write the feedback before saving or publishing.",
+      "tooLong": "The text can't be longer than 8000 characters.",
+      "nullCharacter": "The text contains an invalid character. Remove it and try again."
+    },
+    "actions": {
+      "generate": "Generate draft",
+      "save": "Save",
+      "saving": "Saving…",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "regenerate": "Regenerate",
+      "generating": "Generating…"
+    },
+    "publishDialog": {
+      "title": "Publish feedback",
+      "description": "The candidate will be able to read this text on their tracking link.",
+      "irreversible": "Once published, the feedback can't be edited.",
+      "confirm": "Publish"
+    },
+    "discardEditsDialog": {
+      "title": "Discard your changes",
+      "description": "Regenerating the draft will throw away the changes you made to the text.",
+      "confirm": "Discard and regenerate"
+    },
+    "saved": "Draft saved.",
+    "published": "Feedback published.",
+    "regenerated": "Draft regenerated.",
+    "publishedOn": "Published on {{date}}",
+    "publishedReadOnly": "It's published and the candidate can read it. It can't be edited.",
+    "overdueBadge": "Feedback pending"
   }
 }
