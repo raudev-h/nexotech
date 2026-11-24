@@ -367,7 +367,8 @@ async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) ->
     and ``failed`` outcomes; if it raises, the whole save is rolled back (spec
     003 §4, spec 004 Q-10). It must not raise with
     candidate data in the message, nor let a DB error carrying it bubble up:
-    ``run_analysis`` logs the traceback (spec 003 §14)."""
+    ``run_analysis`` logs the id, the exception type and the stack without the
+    message (plan 004 §8)."""
     application = await session.get(Application, application_id)
     await fit_scores.recompute_fit(
         session, application_id, now=application.analysis_finished_at

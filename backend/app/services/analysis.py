@@ -4,6 +4,7 @@
 import asyncio
 import logging
 import time
+import traceback
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -116,9 +117,18 @@ async def run_analysis(
         saved = await save_analysis_result(
             session_factory, application_id, started_at, outcome, datetime.now(UTC)
         )
-    except Exception:
-        # Whole save rolled back (hook included); log only the id (spec 003 §14).
-        logger.exception("analysis save failed (application=%s)", application_id)
+    except Exception as error:  # noqa: BLE001 - any save failure is logged and survived
+        # Whole save rolled back (hook included). Log the id, the exception
+        # type and the stack lines without the message: a background save
+        # failure is logged nowhere else, so file/line are kept to diagnose it,
+        # but the message could carry candidate data (spec 004 §9, RNF-BE-29).
+        # format_tb leaves out chained exceptions' messages too.
+        logger.error(
+            "analysis save failed (application=%s, error=%s)\n%s",
+            application_id,
+            type(error).__name__,
+            "".join(traceback.format_tb(error.__traceback__)),
+        )
         saved = False
     logger.info(
         "analysis finished (application=%s, duration_ms=%d, requests=%d, "

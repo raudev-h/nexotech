@@ -134,6 +134,7 @@ Los de P-15. `ApplicationSort`, `MatchExplanation` y `EvidenceLevel` se publican
 ## 8. Seguridad y privacidad
 
 - Logs de `recompute_fit` y del comando: solo ids y recuentos (RNF-BE-29, CA-API-46). El comando registra el id de la vacante que falla y el tipo de la excepción, no su mensaje: un error de Postgres puede traer datos en el `DETAIL` (precedente de 002 §12, punto 3).
+- El guardado del análisis (`run_analysis`) registra el id de la postulación, el tipo de la excepción y las líneas del stack sin el mensaje (`traceback.format_tb`); el comando registra solo el id y el tipo. El stack conserva fichero y línea para diagnosticar un guardado en segundo plano que nadie más registra; el mensaje podría llevar datos del candidato.
 - `fit` solo sale en endpoints de reclutador; el test de seguimiento comprueba que no está (CA-API-45).
 - RF-F3-04: `recompute_fit` solo asigna las tres columnas de la caché; un test compara el resto de columnas antes y después (CA-F3-04-01).
 

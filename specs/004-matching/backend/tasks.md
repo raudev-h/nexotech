@@ -135,7 +135,7 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
   - Depende de: T-BE-02.03.
   - Hecho cuando: con `committed_client`, un guardado de análisis que mantiene la fila bloqueada y un `/stage` simultáneo terminan los dos: el `/stage` espera y aplica su cambio, y la caché queda la del análisis; el bloqueo no abarca las llamadas a GitHub (el doble del lector se detiene antes del guardado sin bloquear el `/stage`).
 
-- [ ] **T-BE-06.02 · Logs sin datos del candidato**
+- [x] **T-BE-06.02 · Logs sin datos del candidato**
   - RF: CA-API-46; RNF-BE-29; plan §8.
   - Depende de: T-BE-05.02.
   - Hecho cuando: con `debug_logging`, crear, guardar un análisis, un fallo de `recompute_fit` y el comando (con una vacante que falla) no dejan nombres, emails, usuarios ni URLs de evidencia.
