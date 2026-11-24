@@ -1,6 +1,6 @@
 # Spec 003 · Perfil verificado desde GitHub (F1)
 
-Versión 0.4 · 23 de noviembre de 2026 · Raúl y Aniel
+Versión 0.5 · 23 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `specs/003-perfil-verificado/spec.md` (plan y tareas en `specs/003-perfil-verificado/backend/` y `specs/003-perfil-verificado/frontend/`)
 
 Estado: **en revisión** (pasa a *aprobada* cuando los dos la aprueben en el MR; constitución I)
@@ -8,6 +8,8 @@ Estado: **en revisión** (pasa a *aprobada* cuando los dos la aprueben en el MR;
 La v0.2 recoge las decisiones Q1 a Q6 (21 nov). La v0.3 aplica las decisiones de la revisión QA de la v0.2 (36 hallazgos, todos resueltos el 21 y 22 nov), que cambian Q2 y Q5. El informe completo, con el motivo de cada decisión, está en `specs/003-perfil-verificado/archive/findings-r1.md`; la sección 22 lo resume.
 
 La v0.4 quita GitLab del MVP (23 nov; `docs/decisions.md`). El plan de backend comprobó que GitLab.com no deja leer la bio sin token (`GET /api/v4/users/{id}` responde `403` sin autenticar), así que sus cuentas no se podrían verificar, y una evidencia que nunca se puede verificar va contra D1. La postulación tiene como mucho una cuenta, la de GitHub: desaparecen el análisis en paralelo, el resultado combinado y el resultado por cuenta, y el contrato pasa de `accounts` (lista) a `account` (objeto o `null`), sin `provider` (§11). La spec 002 v0.5 quita GitLab del formulario. Las tablas de §17 y §22 se dejan como se decidieron.
+
+La v0.5 cambia CA-F1-02-11 (23 nov, Raúl): ninguno de los repos fijados de las cuentas de la demo tiene Docker, porque se usó por primera vez en este proyecto, que no es público. La detección debe devolver FastAPI y PostgreSQL, y Docker se declara en el formulario y aparece como habilidad declarada sin prueba.
 
 Se escribe mientras se implementa el backend de la spec 002. Se apoya en la spec 002 y en lo que su rama ya tiene en commits (el puerto `CodeHostVerifier`, el cliente de GitHub y `on_application_created`). Si al cerrar 002 se aplaza algo a F1 (`rf.md` §10), se incorpora aquí antes de aprobarla.
 
@@ -535,7 +537,7 @@ Cada criterio tiene al menos un test (constitución VII, RNF-BE-19), con el id e
 - CA-F1-02-08 · Si un nombre de repo, una ruta o una URL de evidencia no cabe en su columna, entonces el análisis debe saltar esa prueba y seguir.
 - CA-F1-02-09 · La URL de evidencia debe llevar la rama y la ruta codificadas por segmentos (p. ej. una ruta con espacios o una rama con `/`).
 - CA-F1-02-10 · La selección de repos y archivos y la detección deben devolver siempre el mismo resultado para la misma entrada.
-- CA-F1-02-11 · Con una copia de los datos de los repos fijados de las cuentas de la demo, la detección debe devolver FastAPI, PostgreSQL y Docker.
+- CA-F1-02-11 · Con una copia de los datos de los repos fijados de las cuentas de la demo, la detección debe devolver FastAPI y PostgreSQL. Docker no tiene prueba en esos repos (se usó por primera vez en este proyecto, que no es público): el candidato de la demo lo declara y debe aparecer en `declared_only_skills`.
 
 ### RF-F1-03 · Nivel de evidencia por habilidad · I
 
