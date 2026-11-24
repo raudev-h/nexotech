@@ -282,7 +282,7 @@ async def create(
     verifier: CodeHostVerifier,
 ) -> CreatedApplication:
     """Steps 2 to 11 of plan §7.3 (order of spec §10.2): checks, then the application and its declared
-    skills in one transaction, then the post-commit hook when there are accounts.
+    skills and provisional fit score in one transaction, then the post-commit hook when there are accounts.
     The tracking token is returned in plain only here."""
     # Step 2: a malformed id, a missing opening and a draft are all a 404.
     # Requirements are not needed here: two round trips less on the endpoint
@@ -330,15 +330,25 @@ async def create(
             for skill in skills
         ],
     )
-    # Step 10: one transaction for the application and its evidence.
+    # Step 10: one transaction for the application, its evidence and its
+    # provisional fit score (spec 004 §7.2). ``created_at`` comes back from the
+    # flush (RETURNING), so the score needs no extra SELECT. A failure of the
+    # score rolls everything back and becomes a 500 (nothing saved, no hook).
     try:
         await applications_repository.add(session, application)
+        await fit_scores.recompute_fit(
+            session, application.id, now=application.created_at
+        )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
         # Not logged: the Postgres DETAIL contains the candidate's email.
         if _violated_constraint(error) == UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT:
             raise ApplicationAlreadyExistsException() from None
+        raise
+    except Exception:
+        # Not only IntegrityError: do not leave the failed transaction open.
+        await session.rollback()
         raise
     # Step 11. The application is already saved: a failure here must not become
     # a 500, or the candidate would lose the tracking token (spec §4).

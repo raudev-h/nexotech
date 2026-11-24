@@ -284,12 +284,13 @@ async def test_declared_skill_without_accounts_passes_steps_2_to_4(
     assert verifier.calls == []
 
 
-async def test_create_does_not_load_the_job_opening_requirements(
+async def test_create_reads_the_job_opening_requirements_only_for_the_fit_score(
     db_session, recruiter, skills
 ):
     # spec 002 §17 / RNF-BE-10 (final review of 002): create only needs the
     # opening's id, title and status; its requirements are two wasted round trips
-    # on the endpoint with the tightest budget (≤ 2 s).
+    # on the endpoint with the tightest budget (≤ 2 s). Spec 004 §7.2 adds one
+    # read of the requirements for the fit score (recompute_fit), and only that.
     opening = await published_opening(db_session, recruiter, skills)
     with count_statements(db_session) as statements:
         created = await apply(
@@ -298,7 +299,8 @@ async def test_create_does_not_load_the_job_opening_requirements(
             form(declared_skill_ids=[skills["fastapi"]]),
             FakeCodeHostVerifier(),
         )
-    assert not [s for s in statements if "job_opening_requirements" in s], statements
+    requirement_reads = [s for s in statements if "job_opening_requirements" in s]
+    assert len(requirement_reads) == 1, statements
     assert created.application.job_opening.title == opening.title
 
 

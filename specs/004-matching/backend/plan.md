@@ -189,7 +189,7 @@ Frontend: CA-F3-02-04, CA-F3-02-07, CA-F3-02-09 a 11 y CA-F3-03-04 a 07.
 ## 14. Riesgos
 
 1. **Detalle por encima de 300 ms (CA-F3-02-12).** Hoy son 264 ms; la 003 añade las evidencias detectadas y la 004 una consulta para los requisitos (~63 ms). Si en producción pasa de 300 ms, la alternativa es cargar los requisitos en la misma consulta con `joinedload` (producto cartesiano con las evidencias; con los volúmenes del MVP, unas cientos de filas). Se mide en la fase 6; si no basta, se propone añadirlo a la desviación aceptada del 23 nov.
-2. **Crear se alarga ~126 ms** por las dos consultas de `recompute_fit` (P-07). Crear está en ≤ 1,3 s frente a 2 s (RNF-BE-10), así que hay margen.
+2. **Crear se alarga ~190 ms**: las dos consultas de `recompute_fit` (P-07) y un `UPDATE` de la caché en el commit, porque las columnas se escriben después del `INSERT`. Crear está en ≤ 1,3 s frente a 2 s (RNF-BE-10), así que hay margen.
 3. **Rebase sobre la 003.** Los dos tocan `services/applications.py`, `repositories/applications.py`, `schemas/applications.py` y `analysis.py`. Mitigación: el código de la 004 empieza sobre la 003 ya rebasada, no a la vez.
 4. **Caché vieja con el paso del tiempo** (spec §7.3): aceptada; el comando la refresca.
 

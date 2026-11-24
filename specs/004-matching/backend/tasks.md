@@ -72,7 +72,7 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
   - Depende de: T-BE-01.03, T-BE-05.01.
   - Hecho cuando: `repositories/applications.get_fit_inputs` carga requisitos y evidencias con su habilidad en dos consultas (reutilizando las consultas de T-BE-05.01 si encajan); `fit_scores.recompute_fit(session, application_id, *, now)` escribe `fit_score`, `covers_all_required_skills` y `fit_computed_at = now` sin hacer commit (tras un `rollback` del test, nada queda guardado); no cambia `stage`, `rejection_reasons`, `rejection_internal_note`, `feedback_text` ni `feedback_published_at` (comparación de columnas antes y después); `updated_at` cambia por `onupdate` (cubierto en T-BE-05.02, que comparte la escritura de la caché); usa `fit_scores.thresholds()` de T-BE-05.01.
 
-- [ ] **T-BE-02.02 · Puntuación al crear**
+- [x] **T-BE-02.02 · Puntuación al crear**
   - RF: CA-F3-01-05; spec §7.2; plan P-08.
   - Depende de: T-BE-02.01.
   - Hecho cuando: `applications.create` llama a `recompute_fit` tras `add` y antes del commit, con `now = application.created_at`; con la vacante de demo, el candidato B (solo declaradas) queda con `25.00` y sin declaradas con `0.00`; `fit_computed_at == created_at`; con cuenta de GitHub queda la provisional (solo declaradas); un `IntegrityError` del email sigue respondiendo `409` sin caché a medias.
