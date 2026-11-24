@@ -433,6 +433,11 @@ async def test_tracking_response_has_no_fit_fields(
         "applied_at",
         "stage",
         "declared_skills",
+        # spec 003 §11.2
+        "analysis_status",
+        "analysis_error",
+        "verified_profile",
+        "ownership_challenge_code",
     }
     assert "fit" not in tracking.text.lower()
     assert "covers" not in tracking.text.lower()

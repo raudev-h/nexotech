@@ -3,7 +3,7 @@ stage change and rejection. Every route needs a session."""
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, status
 
 from app.api.dependencies import PaginationDep, SessionDep, get_current_recruiter
 from app.models.enums import ApplicationSort, ApplicationStage
@@ -14,6 +14,7 @@ from app.schemas.applications import (
     StageChangeRequest,
 )
 from app.schemas.common import Page, error_responses
+from app.services import analysis as analysis_service
 from app.services import applications as applications_service
 
 router = APIRouter(
@@ -68,7 +69,9 @@ async def get_application(
 ) -> ApplicationDetail:
     """Detail of an application, whatever its opening status (RF-B-09)."""
     application = await applications_service.get_for_recruiter(session, application_id)
-    return ApplicationDetail.from_model(application)
+    return ApplicationDetail.from_model(
+        application, applications_service.recruiter_verified_profile(application)
+    )
 
 
 @router.post(
@@ -84,7 +87,9 @@ async def change_application_stage(
     application = await applications_service.change_stage(
         session, application_id, ApplicationStage(body.stage)
     )
-    return ApplicationDetail.from_model(application)
+    return ApplicationDetail.from_model(
+        application, applications_service.recruiter_verified_profile(application)
+    )
 
 
 @router.post(
@@ -98,4 +103,23 @@ async def reject_application(
 ) -> ApplicationDetail:
     """Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01)."""
     application = await applications_service.reject(session, application_id, body)
-    return ApplicationDetail.from_model(application)
+    return ApplicationDetail.from_model(
+        application, applications_service.recruiter_verified_profile(application)
+    )
+
+
+@router.post(
+    "/applications/{application_id}/analysis",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(401, 404, 409, 503),
+)
+async def relaunch_application_analysis(
+    application_id: ApplicationId,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Relaunches a failed analysis; the response is the detail already in
+    ``running`` (spec 003 §6.4, CA-API-36)."""
+    application = await analysis_service.relaunch(session, application_id)
+    return ApplicationDetail.from_model(
+        application, applications_service.recruiter_verified_profile(application)
+    )

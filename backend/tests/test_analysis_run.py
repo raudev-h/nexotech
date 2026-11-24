@@ -50,8 +50,6 @@ from tests.helpers import (
     state,
 )
 
-pytestmark = pytest.mark.usefixtures("clean_analysis_settings")
-
 # --- sequence and result ----------------------------------------------------
 
 

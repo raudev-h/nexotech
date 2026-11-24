@@ -384,7 +384,6 @@ def _sweep_loop_alive() -> bool:
     )
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 async def test_lifespan_starts_the_loop_with_the_process_launcher(monkeypatch):
     # spec 003 §6.2, plan P-07: the sweep runs at startup with the real
     # launcher got through the module (so the suite's recording one is used)
@@ -400,7 +399,6 @@ async def test_lifespan_starts_the_loop_with_the_process_launcher(monkeypatch):
     assert launcher.launched == [(found, "sweep", None)]
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 async def test_lifespan_exit_cancels_the_loop_and_shuts_the_launcher_down(
     monkeypatch,
 ):
@@ -419,7 +417,6 @@ async def test_lifespan_exit_cancels_the_loop_and_shuts_the_launcher_down(
     assert _sweep_loop_alive() is False
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 async def test_lifespan_exit_does_not_log_errors(monkeypatch, caplog):
     # cancelling the loop on shutdown is normal, not an ERROR
     monkeypatch.setattr(
@@ -434,7 +431,6 @@ async def test_lifespan_exit_does_not_log_errors(monkeypatch, caplog):
     assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 async def test_lifespan_still_closes_the_http_client(monkeypatch):
     # the 002 shutdown side effects remain after adding the loop
     from app.integrations.code_hosts import get_http_client
@@ -454,7 +450,6 @@ async def test_lifespan_still_closes_the_http_client(monkeypatch):
 # --- settings validation at startup (extra B) --------------------------------------
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 async def test_lifespan_starts_with_default_settings(monkeypatch):
     # spec 003 §10.1: nothing set means defaults, startup works
     monkeypatch.setattr(
@@ -466,7 +461,6 @@ async def test_lifespan_starts_with_default_settings(monkeypatch):
         pass
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 async def test_lifespan_starts_with_valid_settings_including_reserve_zero(
     monkeypatch,
 ):
@@ -485,7 +479,6 @@ async def test_lifespan_starts_with_valid_settings_including_reserve_zero(
         pass
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 @pytest.mark.parametrize(
     ("name", "value"),
     [
@@ -522,7 +515,6 @@ async def test_lifespan_with_invalid_setting_raises_runtime_error_and_starts_not
     assert _sweep_loop_alive() is False
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 @pytest.mark.parametrize(
     "name",
     SETTING_NAMES,

@@ -192,97 +192,97 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 
 ## Fase 5 · Perfil en las respuestas
 
-- [ ] **T-BE-05.01 · Cargar todas las evidencias**
+- [x] **T-BE-05.01 · Cargar todas las evidencias**
   - RF: plan P-14; spec §21.
   - Depende de: T-BE-01.09, T-BE-00.01.
-  - Hecho cuando: `_with_detail_relations()` carga todas las evidencias con su habilidad (`selectinload`); `declared_skills` del seguimiento y del detalle sigue con solo las declaradas (test); sin N+1 (número de consultas fijo con 1 y con 20 evidencias).
+  - Hecho cuando: `_with_detail_relations()` carga todas las evidencias con su habilidad (`joinedload`, no `selectinload`: T-BE-07.03 de 002 dejó una sola ida y vuelta y se conserva); `declared_skills` del seguimiento y del detalle sigue con solo las declaradas (test); sin N+1 (exactamente 1 sentencia, con 1 y con 20 evidencias).
 
-- [ ] **T-BE-05.02 · Esquemas del perfil** (contrato)
+- [x] **T-BE-05.02 · Esquemas del perfil** (contrato)
   - RF: spec §11.1, §11.2; plan §6.3.
   - Depende de: T-BE-05.01.
   - Hecho cuando: `ProfileSkill`, `EvidenceItem`, `RecruiterDetectedSkill`, `CandidateDetectedSkill`, `RecruiterAccount`, `CandidateAccount`, `RecruiterVerifiedProfile`, `CandidateVerifiedProfile` y `OwnershipCheck`; `EvidenceLevel` y `OwnershipStatus` publicados como enums; las versiones del candidato no tienen `username`, `ownership_verified_at` ni `evidence`.
 
-- [ ] **T-BE-05.03 · Crear y seguimiento** (contrato)
+- [x] **T-BE-05.03 · Crear y seguimiento** (contrato)
   - RF: CA-F1-06-01; CA-F1-04-02, 04, 05; spec §11.3.
   - Depende de: T-BE-05.02.
   - Hecho cuando: el `201` devuelve `ownership_challenge_code` (`null` sin cuenta); el seguimiento añade `analysis_status`, `analysis_error`, `ownership_challenge_code` y `verified_profile` del candidato; un test comprueba que el cuerpo no tiene usuarios, nombres de repo, enlaces ni fechas de verificación.
 
-- [ ] **T-BE-05.04 · Listado y detalle** (contrato)
+- [x] **T-BE-05.04 · Listado y detalle** (contrato)
   - RF: CA-F1-04-01, 02, 03, 05; CA-F1-07-04.
   - Depende de: T-BE-05.02.
   - Hecho cuando: `ApplicationSummary` añade `analysis_status`; `ApplicationDetail` añade `analysis_status`, `analysis_error`, `analysis_finished_at` y `verified_profile` del reclutador; con evidencias sembradas en `completed`, el detalle devuelve el orden, los niveles y como mucho 5 pruebas.
 
-- [ ] **T-BE-05.05 · `/stage` y `/reject`** (espera a 002, fase 5)
+- [x] **T-BE-05.05 · `/stage` y `/reject`** (espera a 002, fase 5)
   - RF: CA-F1-04-06.
   - Depende de: T-BE-05.04 y T-BE-05.04 de 002.
   - Hecho cuando: las dos rutas devuelven el detalle con los campos nuevos (test de cada una).
 
 ## Fase 6 · Relanzar
 
-- [ ] **T-BE-06.01 · Relanzar en el servicio**
+- [x] **T-BE-06.01 · Relanzar en el servicio**
   - RF: CA-F1-01-12, CA-F1-01-13; spec §6.4; plan P-06, §7.2.
   - Depende de: T-BE-04.01, T-BE-05.04.
   - Hecho cuando: `claim_for_relaunch` con `FOR UPDATE`: `failed` → `attempts = 0` y reclamo; otro estado → `409 analysis_not_relaunchable`; después del `commit`, `launch(id, mode=relaunch, started_at)`; la tarea comprueba antes de leer que el `started_at` sigue siendo el suyo; al terminar, las `detected` son las nuevas y las `declared` siguen.
 
-- [ ] **T-BE-06.02 · `POST /v1/recruiter/applications/{id}/analysis`** (contrato)
+- [x] **T-BE-06.02 · `POST /v1/recruiter/applications/{id}/analysis`** (contrato)
   - RF: CA-F1-01-12; CA-API-36.
   - Depende de: T-BE-06.01.
   - Hecho cuando: `202 ApplicationDetail` en `running`; inexistente o id no UUID → `404 application_not_found`; sin sesión → `401` (el test parametrizado de `401` sube en 1); ruta añadida a `contract.test.ts`.
 
 ## Fase 7 · Verificación de propiedad
 
-- [ ] **T-BE-07.01 · Límite de comprobaciones**
+- [x] **T-BE-07.01 · Límite de comprobaciones**
   - RF: CA-F1-06-06; spec §8.2; plan P-10.
   - Depende de: T-BE-00.03.
   - Hecho cuando: segunda instancia de `LoginRateLimiter` (5 en 10 min, bloqueo 10 min, clave `(str(id), "ownership")`) con su getter y un fixture `autouse` que la limpia; la sexta comprobación → `TooManyOwnershipChecksException`; el bloqueo de 10 min sale de una constante y un test comprueba que el mensaje de la excepción la cita (revisión de T-BE-00.03).
 
-- [ ] **T-BE-07.02 · `ownership.verify` en el servicio**
+- [x] **T-BE-07.02 · `ownership.verify` en el servicio**
   - RF: CA-F1-06-02, 03, 04, 05, 07, 10; spec §8.2, §8.3.
   - Depende de: T-BE-07.01, T-BE-02.05, T-BE-00.01.
   - Hecho cuando: sigue el orden de §8.2 (token → sin cuenta `409` → límite → ya verificada `200` sin llamar → bio); bio con el código → `verify_ownership` (solo si la fecha es `NULL`) y `verified`; sin código → `code_not_found`; usuario inexistente → `user_not_found`; no se pudo leer → `503 code_host_unavailable`; los pasos que no llaman a GitHub no cuentan para el límite; verificar una postulación deja `not_verified` otra con la misma cuenta; la bio no se guarda ni sale en el log.
 
-- [ ] **T-BE-07.03 · `POST /v1/applications/tracking/ownership-verification`** (contrato)
+- [x] **T-BE-07.03 · `POST /v1/applications/tracking/ownership-verification`** (contrato)
   - RF: CA-API-37; spec §11.4.
   - Depende de: T-BE-07.02, T-BE-05.03.
   - Hecho cuando: lee `X-Tracking-Token`; `200 OwnershipVerification` (seguimiento + `ownership_check`, `null` si no se llamó a GitHub); token ausente, vacío o inexistente → `404 application_not_found`; sin cuenta → `409`; todas con `Cache-Control: no-store`; ruta añadida a `contract.test.ts`.
 
 ## Fase 8 · Seed de demo
 
-- [ ] **T-BE-08.01 · `--with-demo-applications`**
+- [x] **T-BE-08.01 · `--with-demo-applications`**
   - RF: spec §13.2; plan P-17; RNF-BE-31.
   - Depende de: T-BE-04.02.
   - Hecho cuando: crea en `pending` la postulación con `SEED_DEMO_GITHUB_USERNAME` (consentimiento `true`) y tres candidatos sintéticos solo con declaradas distintas; no marca nada verificado; si ya existe el email en la vacante, la deja y avisa; imprime con `print()` `{SEED_FRONTEND_URL}/tracking#<token>` una vez por postulación nueva y nunca con `logging`; idempotente; sin `SEED_DEMO_GITHUB_USERNAME` crea solo las tres declaradas y avisa.
 
 ## Fase 9 · Concurrencia y logs (espera a 002, fase 6)
 
-- [ ] **T-BE-09.01 · Relanzar a la vez**
+- [x] **T-BE-09.01 · Relanzar a la vez**
   - RF: CA-F1-01-14.
   - Depende de: T-BE-06.02 y `committed_client` (T-BE-06.01 de 002).
   - Hecho cuando: dos `POST …/analysis` con `asyncio.gather` → un `202` y un `409`, nunca `500`.
 
-- [ ] **T-BE-09.02 · Barrido en dos instancias**
+- [x] **T-BE-09.02 · Barrido en dos instancias**
   - RF: CA-F1-01-16.
   - Depende de: T-BE-04.03, `committed_client`.
   - Hecho cuando: dos barridos y reclamos con `mode=sweep` a la vez sobre los mismos atascados (sesiones distintas) → cada análisis se reclama una sola vez.
 
-- [ ] **T-BE-09.03 · Verificar a la vez**
+- [x] **T-BE-09.03 · Verificar a la vez**
   - RF: CA-F1-06-08.
   - Depende de: T-BE-07.03, `committed_client`.
   - Hecho cuando: dos verificaciones con `asyncio.Barrier(2)` en el doble → la fecha guardada es la de la primera y ninguna da `500`.
 
-- [ ] **T-BE-09.04 · Logs sin datos del candidato**
+- [x] **T-BE-09.04 · Logs sin datos del candidato**
   - RF: CA-API-39; CA-F1-06-10; spec §14.
   - Depende de: T-BE-07.03, T-BE-03.06.
   - Hecho cuando: con `caplog` en DEBUG, un análisis completo, uno fallido (con `HttpGitHubReader` sobre `MockTransport`, para cubrir los logs de `httpx`), una verificación con éxito y otra con `code_not_found` no dejan el usuario, nombres de repo, rutas, URL, la bio, el código de verificación ni el token.
 
 ## Fase 10 · Cierre (espera a 002 en `main`)
 
-- [ ] **T-BE-10.01 · Contrato y aviso al frontend**
+- [x] **T-BE-10.01 · Contrato y aviso al frontend**
   - RF: RNF-BE-21; constitución XI.
   - Depende de: todas las anteriores.
   - Hecho cuando: las rutas nuevas declaran modelo y `ErrorResponse`; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de campos, esquemas y códigos (plan §6 y §9) para el plan del frontend.
 
-- [ ] **T-BE-10.02 · Revisión final**
+- [x] **T-BE-10.02 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25.
   - Depende de: T-BE-10.01.
   - Hecho cuando: `.env.example` al día; `/security-review` y un code-reviewer sobre el diff completo contra `main` sin blockers; filas de `rf.md` §10 cerradas y añadidas (spec §19) y `data-model.md` §3.5, §5 y §6 al día, en un commit `docs:` aparte.
@@ -290,7 +290,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
 - [ ] **T-BE-10.03 · Rendimiento en producción**
   - RF: RNF-BE-09, RNF-BE-10, RNF-BE-11; spec §21; plan §14 (riesgos 2 y 5).
   - Depende de: despliegue de la rama.
-  - Hecho cuando: con el seed en producción, el log de §6.3 muestra análisis de 10 repos en ≤ 60 s y ≤ 150 peticiones; detalle y seguimiento ≤ 300 ms y crear ≤ 2 s en el p95 (`Server-Timing`); evidencia anotada aquí.
+  - Hecho cuando: con el seed en producción, el log de §6.3 muestra análisis de 10 repos en ≤ 60 s y ≤ 150 peticiones; detalle y seguimiento ≤ 300 ms y crear ≤ 2 s en el p95 (`Server-Timing`), también con una postulación sintética de unas 300 evidencias (la consulta del detalle es un solo JOIN con todas las evidencias: si pasa de 300 ms, `selectinload` para `skill_evidence`, alternativa de P-14; revisión final, 24 nov); evidencia anotada aquí.
 
 ## Cobertura
 

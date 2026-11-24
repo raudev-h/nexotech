@@ -36,6 +36,7 @@ ITEM_KEYS = {
     "github_username",
     "fit_score",
     "covers_all_required_skills",
+    "analysis_status",  # spec 003 §11.3
 }
 BASE = datetime(2026, 11, 1, tzinfo=UTC)
 

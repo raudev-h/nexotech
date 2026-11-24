@@ -34,20 +34,19 @@ ClaimMode = Literal["created", "sweep"]
 
 
 def _with_detail_relations() -> list[Any]:
-    """Job opening plus declared skills with their skill (plan §7.2); shared
-    by the tracking and detail lookups.
+    """Job opening plus all the evidence (declared and detected) with its skill
+    (spec 003 plan P-14); shared by the tracking and detail lookups.
 
     All joined, so the lookup is one round trip: each one costs ~63 ms in
-    production (T-BE-07.03). An application has at most ``MAX_DECLARED_SKILLS``
-    (services) declared skills, so the repeated application columns are cheap. Read the result through
+    production (T-BE-07.03). The repeated application columns are repeated per
+    row: at most ``max(1, D + E)`` with D <= 15 declared and E detected (no hard
+    cap: ~100-300 with 10 repos, tens in the demo). Measured in production; if
+    it goes over 300 ms, ``skill_evidence`` moves to ``selectinload`` (plan
+    P-14). Read the result through
     ``_one_or_none`` (joined collections need ``unique()``)."""
     return [
         joinedload(Application.job_opening),
-        joinedload(
-            Application.skill_evidence.and_(
-                SkillEvidence.source == EvidenceSource.DECLARED
-            )
-        ).joinedload(SkillEvidence.skill),
+        joinedload(Application.skill_evidence).joinedload(SkillEvidence.skill),
     ]
 
 
@@ -71,6 +70,19 @@ async def email_exists(
     return row is not None
 
 
+async def existing_emails(
+    session: AsyncSession, job_opening_id: uuid.UUID, emails: Sequence[str]
+) -> set[str]:
+    """Which of the (normalized) ``emails`` already applied to the opening."""
+    result = await session.scalars(
+        select(Application.candidate_email).where(
+            Application.job_opening_id == job_opening_id,
+            Application.candidate_email.in_(emails),
+        )
+    )
+    return set(result)
+
+
 async def add(session: AsyncSession, application: Application) -> None:
     session.add(application)
     await session.flush()
@@ -79,7 +91,7 @@ async def add(session: AsyncSession, application: Application) -> None:
 async def get(
     session: AsyncSession, application_id: uuid.UUID, *, for_update: bool = False
 ) -> Application | None:
-    """Fresh copy with the job opening and declared skills (plan §7.2).
+    """Fresh copy with the job opening and all the evidence (plan P-14).
 
     ``for_update`` locks only the application row (``of=Application``): the
     joined opening is not locked.
@@ -202,6 +214,32 @@ async def claim_for_analysis(
             analysis_finished_at=None,
             analysis_error=None,
             analysis_attempts=Application.analysis_attempts + 1,
+        )
+        .returning(Application.analysis_started_at)
+        .execution_options(synchronize_session=False)
+    )
+
+
+async def claim_for_relaunch(
+    session: AsyncSession, application_id: uuid.UUID, now: datetime
+) -> datetime | None:
+    """Manual relaunch (spec 003 §6.4, plan P-06): locks the row (``FOR UPDATE``)
+    and, only if it is ``failed``, restarts the attempts at 0 and claims it
+    like ``claim_for_analysis`` (so ``analysis_attempts`` ends at 1). Returns the
+    new ``analysis_started_at``, or ``None`` if the row is missing or not
+    ``failed``. Does not commit."""
+    application = await get(session, application_id, for_update=True)
+    if application is None or application.analysis_status != AnalysisStatus.FAILED:
+        return None
+    return await session.scalar(
+        update(Application)
+        .where(Application.id == application_id)
+        .values(
+            analysis_status=AnalysisStatus.RUNNING,
+            analysis_started_at=now,
+            analysis_finished_at=None,
+            analysis_error=None,
+            analysis_attempts=1,
         )
         .returning(Application.analysis_started_at)
         .execution_options(synchronize_session=False)
@@ -365,3 +403,18 @@ async def list_job_opening_ids_with_applications(
         .order_by(Application.job_opening_id)
     )
     return list(result.all())
+
+
+async def verify_ownership(
+    session: AsyncSession, application_id: uuid.UUID, now: datetime
+) -> None:
+    """Sets the date only when it is NULL: the first verification wins (spec 003
+    §8.2). The caller commits."""
+    await session.execute(
+        update(Application)
+        .where(
+            Application.id == application_id,
+            Application.github_ownership_verified_at.is_(None),
+        )
+        .values(github_ownership_verified_at=now)
+    )

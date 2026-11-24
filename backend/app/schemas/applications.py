@@ -26,10 +26,17 @@ from pydantic_core import PydanticCustomError
 
 from app.models import Application, JobOpening
 from app.models.enums import (
+    AnalysisError,
+    AnalysisStatus,
     ApplicationStage,
+    EvidenceLevel,
+    EvidenceSource,
     JobOpeningStatus,
+    OwnershipCheckResult,
+    OwnershipStatus,
     PreferredLanguage,
     RejectionReason,
+    SkillCategory,
 )
 from app.schemas.common import (
     NoNullCharacter,
@@ -160,18 +167,27 @@ class JobOpeningRef(BaseModel):
     title: str
 
 
+def _visible_ownership_code(application: Application) -> str | None:
+    """Spec 003 §11.3: the column always has a value; the API hides it when the
+    application has no GitHub account."""
+    return application.ownership_challenge_code if application.github_username else None
+
+
 class ApplicationCreated(BaseModel):
     """Confirmation shown once: the plain tracking token is never stored."""
 
     application_id: uuid.UUID
     tracking_token: str
     job_opening: JobOpeningRef
+    # Spec 003 §11.3: null when the application has no GitHub account.
+    ownership_challenge_code: str | None
 
     @classmethod
     def from_model(cls, application: Application, tracking_token: str) -> Self:
         return cls(
             application_id=application.id,
             tracking_token=tracking_token,
+            ownership_challenge_code=_visible_ownership_code(application),
             job_opening=JobOpeningRef(
                 id=application.job_opening.id, title=application.job_opening.title
             ),
@@ -198,7 +214,11 @@ class DeclaredSkill(BaseModel):
 
 def _declared_skills(application: Application) -> list[DeclaredSkill]:
     skills = sorted(
-        (evidence.skill for evidence in application.skill_evidence),
+        (
+            evidence.skill
+            for evidence in application.skill_evidence
+            if evidence.source == EvidenceSource.DECLARED
+        ),
         key=name_sort_key,
     )
     return [DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills]
@@ -212,14 +232,29 @@ class ApplicationTracking(BaseModel):
     applied_at: datetime
     stage: CandidateVisibleStage
     declared_skills: list[DeclaredSkill]
+    analysis_status: AnalysisStatus
+    analysis_error: AnalysisError | None
+    ownership_challenge_code: str | None
+    verified_profile: "CandidateVerifiedProfile"
 
     @classmethod
-    def from_model(cls, application: Application, stage: CandidateVisibleStage) -> Self:
+    def from_model(
+        cls,
+        application: Application,
+        stage: CandidateVisibleStage,
+        verified_profile: "CandidateVerifiedProfile",
+    ) -> Self:
+        """``verified_profile`` comes built from the service (schemas do not
+        import services)."""
         return cls(
             job_opening=TrackedJobOpening.from_model(application.job_opening),
             applied_at=application.created_at,
             stage=stage,
             declared_skills=_declared_skills(application),
+            analysis_status=application.analysis_status,
+            analysis_error=application.analysis_error,
+            ownership_challenge_code=_visible_ownership_code(application),
+            verified_profile=verified_profile,
         )
 
 
@@ -233,6 +268,7 @@ class ApplicationSummary(BaseModel):
     github_username: str | None
     fit_score: float | None
     covers_all_required_skills: bool | None
+    analysis_status: AnalysisStatus
 
     @classmethod
     def from_model(cls, application: Application) -> Self:
@@ -246,6 +282,7 @@ class ApplicationSummary(BaseModel):
                 None if application.fit_score is None else float(application.fit_score)
             ),
             covers_all_required_skills=application.covers_all_required_skills,
+            analysis_status=application.analysis_status,
         )
 
 
@@ -266,9 +303,17 @@ class ApplicationDetail(BaseModel):
     rejection_internal_note: str | None
     created_at: datetime
     updated_at: datetime
+    analysis_status: AnalysisStatus
+    analysis_error: AnalysisError | None
+    analysis_finished_at: datetime | None
+    verified_profile: "RecruiterVerifiedProfile"
 
     @classmethod
-    def from_model(cls, application: Application) -> Self:
+    def from_model(
+        cls, application: Application, verified_profile: "RecruiterVerifiedProfile"
+    ) -> Self:
+        """``verified_profile`` comes built from the service (schemas do not
+        import services)."""
         return cls(
             id=application.id,
             job_opening=TrackedJobOpening.from_model(application.job_opening),
@@ -283,4 +328,108 @@ class ApplicationDetail(BaseModel):
             rejection_internal_note=application.rejection_internal_note,
             created_at=application.created_at,
             updated_at=application.updated_at,
+            analysis_status=application.analysis_status,
+            analysis_error=application.analysis_error,
+            analysis_finished_at=application.analysis_finished_at,
+            verified_profile=verified_profile,
+        )
+
+
+# ---- Verified profile (spec 003 §11.1, §11.2). Order and the 5-proof limit are
+# the service's; these schemas only shape what it returns. ----
+
+
+class ProfileSkill(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    slug: str
+    name: str
+    category: SkillCategory
+
+
+class EvidenceItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    # Only file_path may be null (a language row has no file); spec 003 §7.4.
+    repository_full_name: str
+    repository_url: str
+    file_path: str | None
+    evidence_url: str
+
+
+class RecruiterDetectedSkill(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: ProfileSkill
+    evidence_level: EvidenceLevel
+    verified_evidence_level: EvidenceLevel | None
+    repository_count: int
+    last_activity_at: datetime | None
+    evidence: list[EvidenceItem]
+
+
+class CandidateDetectedSkill(BaseModel):
+    """No evidence links: the candidate does not see repositories (spec 003 §11.2)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    skill: ProfileSkill
+    evidence_level: EvidenceLevel
+    verified_evidence_level: EvidenceLevel | None
+    repository_count: int
+    last_activity_at: datetime | None
+
+
+class RecruiterAccount(BaseModel):
+    """GitHub account in the profile; not ``schemas/auth.py:RecruiterAccount``
+    (recruiter sign-up)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    username: str
+    ownership_status: OwnershipStatus
+    ownership_verified_at: datetime | None
+
+
+class CandidateAccount(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    ownership_status: OwnershipStatus
+
+
+class RecruiterVerifiedProfile(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    account: RecruiterAccount | None
+    detected_skills: list[RecruiterDetectedSkill]
+    declared_only_skills: list[ProfileSkill]
+
+
+class CandidateVerifiedProfile(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    account: CandidateAccount | None
+    detected_skills: list[CandidateDetectedSkill]
+    declared_only_skills: list[ProfileSkill]
+
+
+class OwnershipCheck(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    result: OwnershipCheckResult
+
+
+class OwnershipVerification(ApplicationTracking):
+    """The tracking plus the outcome of the check (spec 003 §11.4). ``null`` when
+    the account was already verified and GitHub was not called."""
+
+    ownership_check: OwnershipCheck | None
+
+    @classmethod
+    def from_tracking(
+        cls, tracking: ApplicationTracking, check: OwnershipCheckResult | None
+    ) -> Self:
+        return cls(
+            **dict(tracking),
+            ownership_check=None if check is None else OwnershipCheck(result=check),
         )

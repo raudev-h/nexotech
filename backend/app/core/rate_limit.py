@@ -102,3 +102,21 @@ class LoginRateLimiter:
 
 
 login_rate_limiter = LoginRateLimiter()
+
+
+# Ownership checks (spec 003 §8.2, plan P-10): 5 checks that call GitHub in
+# 10 minutes per application, then a 10 minute block. A second instance, so the
+# login limiter is untouched. Same per-process caveat as the login limiter.
+OWNERSHIP_MAX_CHECKS = 5
+OWNERSHIP_WINDOW = timedelta(minutes=10)
+OWNERSHIP_BLOCK_DURATION = timedelta(minutes=10)
+
+_ownership_rate_limiter = LoginRateLimiter(
+    max_failures=OWNERSHIP_MAX_CHECKS,
+    window=OWNERSHIP_WINDOW,
+    block_duration=OWNERSHIP_BLOCK_DURATION,
+)
+
+
+def get_ownership_rate_limiter() -> LoginRateLimiter:
+    return _ownership_rate_limiter

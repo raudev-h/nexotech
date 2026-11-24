@@ -39,8 +39,6 @@ from tests.helpers import (
     state,
 )
 
-pytestmark = pytest.mark.usefixtures("clean_analysis_settings")
-
 Kind = GitHubReadErrorKind
 
 
@@ -235,18 +233,38 @@ async def test_final_info_of_a_deadline_failure(claimed_application, caplog):
     assert has_field(text, "error", AnalysisError.NETWORK_ERROR.value), text
 
 
+async def supersede_during_read(claimed_application):
+    """Reader whose first call (after the pre-read ownership check) re-claims
+    the row with a newer ``analysis_started_at``."""
+    done = False
+
+    async def hook(method, args):
+        nonlocal done
+        if done:
+            return
+        done = True
+        async with claimed_application["factory"]() as session:
+            application = await session.get(Application, claimed_application["id"])
+            application.analysis_started_at = claimed_application[
+                "started"
+            ] + timedelta(minutes=1)
+            await session.commit()
+
+    return HookedReader(
+        responses=dict(api_reader().responses),
+        hook=hook,
+    )
+
+
 async def test_final_info_is_emitted_when_the_save_is_discarded_by_fencing(
     claimed_application, caplog
 ):
-    # a newer claim changed analysis_started_at: the result is discarded, the
-    # INFO is still written (decision of the orchestrator)
+    # spec 003 §6.1: a newer claim during the reading changes
+    # analysis_started_at: the result is discarded at save time, the INFO is
+    # still written (decision of the orchestrator)
     caplog.set_level(logging.DEBUG)
-    await run_analysis(
-        claimed_application["id"],
-        claimed_application["started"] - timedelta(minutes=1),
-        api_reader(),
-        claimed_application["factory"],
-    )
+    reader = await supersede_during_read(claimed_application)
+    await run(claimed_application, reader)
 
     assert (await state(claimed_application))[0] == AnalysisStatus.RUNNING
     text = final_info(caplog, claimed_application["id"])
@@ -281,10 +299,11 @@ async def test_logs_of_the_end_of_the_analysis_carry_no_candidate_data(
         "skips": skipping_reader,
         "completed": api_reader,
         "failed": lambda: HookedReader(responses={("list_repositories", USERNAME): []}),
-        "discarded": api_reader,
-    }[scenario]()
+    }
     if scenario == "discarded":
-        started -= timedelta(minutes=1)
+        reader = await supersede_during_read(claimed_application)
+    else:
+        reader = reader[scenario]()
     await run_analysis(
         claimed_application["id"], started, reader, claimed_application["factory"]
     )
@@ -352,12 +371,7 @@ async def test_hook_is_called_once_also_when_the_analysis_failed(
 async def test_hook_is_not_called_when_the_save_is_discarded_by_fencing(
     claimed_application, hook_calls
 ):
-    await run_analysis(
-        claimed_application["id"],
-        claimed_application["started"] - timedelta(minutes=1),
-        api_reader(),
-        claimed_application["factory"],
-    )
+    await run(claimed_application, await supersede_during_read(claimed_application))
 
     assert (await state(claimed_application))[0] == AnalysisStatus.RUNNING
     assert hook_calls == []

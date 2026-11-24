@@ -1,4 +1,4 @@
-"""``uv run python -m app.seed [--with-demo-job-openings]``.
+"""``uv run python -m app.seed [--with-demo-job-openings] [--with-demo-applications]``.
 
 Loads the skill catalog and, when ``SEED_RECRUITER_EMAIL`` and
 ``SEED_RECRUITER_PASSWORD`` are set, the demo recruiter. Never run from
@@ -14,6 +14,7 @@ from app.db.session import dispose_engine, get_sessionmaker
 from app.seed.loader import (
     load_catalog,
     seed_catalog,
+    seed_demo_applications,
     seed_demo_job_opening,
     seed_recruiter,
 )
@@ -21,7 +22,7 @@ from app.seed.loader import (
 logger = logging.getLogger("app.seed")
 
 
-async def run(*, with_demo_job_openings: bool) -> None:
+async def run(*, with_demo_job_openings: bool, with_demo_applications: bool) -> None:
     catalog = load_catalog()
     async with get_sessionmaker()() as session:
         loaded = await seed_catalog(session, catalog)
@@ -31,6 +32,9 @@ async def run(*, with_demo_job_openings: bool) -> None:
             logger.info("Demo recruiter saved")
         if with_demo_job_openings and await seed_demo_job_opening(session, recruiter):
             logger.info("Demo job opening published")
+        if with_demo_applications:
+            created = await seed_demo_applications(session, os.environ)
+            logger.info("Demo applications created: %d", created)
     await dispose_engine()
 
 
@@ -41,9 +45,19 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="also create the published demo job opening",
     )
+    parser.add_argument(
+        "--with-demo-applications",
+        action="store_true",
+        help="also create the demo applications and print their tracking links",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    asyncio.run(run(with_demo_job_openings=args.with_demo_job_openings))
+    asyncio.run(
+        run(
+            with_demo_job_openings=args.with_demo_job_openings,
+            with_demo_applications=args.with_demo_applications,
+        )
+    )
 
 
 if __name__ == "__main__":
