@@ -343,3 +343,16 @@ async def get_job_opening_fit_inputs(
         for row in rows.unique():
             evidence_by_application.setdefault(row.application_id, []).append(row)
     return requirements, evidence_by_application
+
+
+async def list_job_opening_ids_with_applications(
+    session: AsyncSession,
+) -> list[uuid.UUID]:
+    """Ids of the openings that have at least one application, ordered by id
+    so a run is deterministic (spec 004 §7.4)."""
+    result = await session.scalars(
+        select(Application.job_opening_id)
+        .distinct()
+        .order_by(Application.job_opening_id)
+    )
+    return list(result.all())
