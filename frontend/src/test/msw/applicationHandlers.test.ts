@@ -240,6 +240,26 @@ describe('handlers MSW: crear postulación (T-FE-20.05)', () => {
     expect(response.status).toBe(201)
   })
 
+  it('spec 003 §11.3 el 201 lleva el código de verificación con cuenta y null sin ella', async () => {
+    const withAccount = (await (
+      await apply(applicationBody({ github_username: 'nora-dev', repo_analysis_consent: true }))
+    ).json()) as Schemas['ApplicationCreated']
+    const without = (await (
+      await apply(
+        applicationBody({
+          github_username: null,
+          repo_analysis_consent: false,
+          candidate_email: 'sin-cuenta@example.com',
+        }),
+      )
+    ).json()) as Schemas['ApplicationCreated']
+
+    expect(withAccount.ownership_challenge_code).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{2}$/)
+    expect(without.ownership_challenge_code).toBeNull()
+    const tracking = (await (await track(withAccount.tracking_token)).json()) as Schemas['ApplicationTracking']
+    expect(tracking.ownership_challenge_code).toBe(withAccount.ownership_challenge_code)
+  })
+
   it('T-FE-27.04 la postulación guarda solo la cuenta de GitHub y el consentimiento', async () => {
     const response = await apply(
       applicationBody({ github_username: 'nora-dev', repo_analysis_consent: true }),
@@ -292,11 +312,16 @@ describe('handlers MSW: seguimiento (T-FE-20.06)', () => {
 
       expect(response.headers.get('Cache-Control')).toBe('no-store')
       expect(body.stage, stage).toBe(visible)
+      // Spec 003 §11.3: el seguimiento añade análisis, código y perfil verificado.
       expect(Object.keys(body).sort()).toEqual([
+        'analysis_error',
+        'analysis_status',
         'applied_at',
         'declared_skills',
         'job_opening',
+        'ownership_challenge_code',
         'stage',
+        'verified_profile',
       ])
     }
   })

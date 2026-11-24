@@ -198,6 +198,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/applications/tracking/ownership-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Account Ownership
+         * @description Check that the challenge code is in the bio of the GitHub account (spec 003
+         *     §8.2). ``ownership_check`` is null when the account was already verified.
+         */
+        post: operations["verify_account_ownership_v1_applications_tracking_ownership_verification_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/recruiter/job-openings": {
         parameters: {
             query?: never;
@@ -370,10 +391,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recruiter/applications/{application_id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Relaunch Application Analysis
+         * @description Relaunches a failed analysis; the response is the detail already in
+         *     ``running`` (spec 003 §6.4, CA-API-36).
+         */
+        post: operations["relaunch_application_analysis_v1_recruiter_applications__application_id__analysis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnalysisError
+         * @enum {string}
+         */
+        AnalysisError: "no_public_repos" | "rate_limited" | "network_error" | "unexpected_error";
+        /**
+         * AnalysisStatus
+         * @enum {string}
+         */
+        AnalysisStatus: "pending" | "running" | "completed" | "failed" | "not_applicable";
         /**
          * ApplicationCreate
          * @description Candidate application form. Unknown fields are rejected.
@@ -413,6 +465,8 @@ export interface components {
             /** Tracking Token */
             tracking_token: string;
             job_opening: components["schemas"]["JobOpeningRef"];
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
         };
         /**
          * ApplicationDetail
@@ -452,6 +506,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Analysis Finished At */
+            analysis_finished_at: string | null;
+            verified_profile: components["schemas"]["RecruiterVerifiedProfile"];
         };
         /**
          * ApplicationStage
@@ -478,6 +537,7 @@ export interface components {
             stage: components["schemas"]["ApplicationStage"];
             /** Github Username */
             github_username: string | null;
+            analysis_status: components["schemas"]["AnalysisStatus"];
         };
         /**
          * ApplicationTracking
@@ -494,6 +554,36 @@ export interface components {
             stage: components["schemas"]["CandidateVisibleStage"];
             /** Declared Skills */
             declared_skills: components["schemas"]["DeclaredSkill"][];
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
+            verified_profile: components["schemas"]["CandidateVerifiedProfile"];
+        };
+        /** CandidateAccount */
+        CandidateAccount: {
+            ownership_status: components["schemas"]["OwnershipStatus"];
+        };
+        /**
+         * CandidateDetectedSkill
+         * @description No evidence links: the candidate does not see repositories (spec 003 §11.2).
+         */
+        CandidateDetectedSkill: {
+            skill: components["schemas"]["ProfileSkill"];
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            verified_evidence_level: components["schemas"]["EvidenceLevel"] | null;
+            /** Repository Count */
+            repository_count: number;
+            /** Last Activity At */
+            last_activity_at: string | null;
+        };
+        /** CandidateVerifiedProfile */
+        CandidateVerifiedProfile: {
+            account: components["schemas"]["CandidateAccount"] | null;
+            /** Detected Skills */
+            detected_skills: components["schemas"]["CandidateDetectedSkill"][];
+            /** Declared Only Skills */
+            declared_only_skills: components["schemas"]["ProfileSkill"][];
         };
         /**
          * CandidateVisibleStage
@@ -529,6 +619,22 @@ export interface components {
                 [key: string]: string[];
             } | null;
         };
+        /** EvidenceItem */
+        EvidenceItem: {
+            /** Repository Full Name */
+            repository_full_name: string;
+            /** Repository Url */
+            repository_url: string;
+            /** File Path */
+            file_path: string | null;
+            /** Evidence Url */
+            evidence_url: string;
+        };
+        /**
+         * EvidenceLevel
+         * @enum {string}
+         */
+        EvidenceLevel: "strong" | "weak";
         /** JobOpeningCreate */
         JobOpeningCreate: {
             /** Title */
@@ -648,6 +754,42 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** OwnershipCheck */
+        OwnershipCheck: {
+            result: components["schemas"]["OwnershipCheckResult"];
+        };
+        /**
+         * OwnershipCheckResult
+         * @enum {string}
+         */
+        OwnershipCheckResult: "verified" | "code_not_found" | "user_not_found" | "unavailable";
+        /**
+         * OwnershipStatus
+         * @enum {string}
+         */
+        OwnershipStatus: "verified" | "not_verified";
+        /**
+         * OwnershipVerification
+         * @description The tracking plus the outcome of the check (spec 003 §11.4). ``null`` when
+         *     the account was already verified and GitHub was not called.
+         */
+        OwnershipVerification: {
+            job_opening: components["schemas"]["TrackedJobOpening"];
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            stage: components["schemas"]["CandidateVisibleStage"];
+            /** Declared Skills */
+            declared_skills: components["schemas"]["DeclaredSkill"][];
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
+            verified_profile: components["schemas"]["CandidateVerifiedProfile"];
+            ownership_check: components["schemas"]["OwnershipCheck"] | null;
+        };
         /** Page[ApplicationSummary] */
         Page_ApplicationSummary_: {
             /** Items */
@@ -675,6 +817,38 @@ export interface components {
          * @enum {string}
          */
         PreferredLanguage: "es" | "en";
+        /** ProfileSkill */
+        ProfileSkill: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["SkillCategory"];
+        };
+        /**
+         * RecruiterAccount
+         * @description GitHub account in the profile; not ``schemas/auth.py:RecruiterAccount``
+         *     (recruiter sign-up).
+         */
+        RecruiterAccount: {
+            /** Username */
+            username: string;
+            ownership_status: components["schemas"]["OwnershipStatus"];
+            /** Ownership Verified At */
+            ownership_verified_at: string | null;
+        };
+        /** RecruiterDetectedSkill */
+        RecruiterDetectedSkill: {
+            skill: components["schemas"]["ProfileSkill"];
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            verified_evidence_level: components["schemas"]["EvidenceLevel"] | null;
+            /** Repository Count */
+            repository_count: number;
+            /** Last Activity At */
+            last_activity_at: string | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceItem"][];
+        };
         /** RecruiterOut */
         RecruiterOut: {
             /**
@@ -686,6 +860,14 @@ export interface components {
             email: string;
             /** Full Name */
             full_name: string;
+        };
+        /** RecruiterVerifiedProfile */
+        RecruiterVerifiedProfile: {
+            account: components["schemas"]["RecruiterAccount"] | null;
+            /** Detected Skills */
+            detected_skills: components["schemas"]["RecruiterDetectedSkill"][];
+            /** Declared Only Skills */
+            declared_only_skills: components["schemas"]["ProfileSkill"][];
         };
         /**
          * RejectRequest
@@ -1217,6 +1399,74 @@ export interface operations {
             };
             /** @description Validation Error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    verify_account_ownership_v1_applications_tracking_ownership_verification_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tracking token received when applying */
+                "X-Tracking-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnershipVerification"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1917,6 +2167,74 @@ export interface operations {
                 };
             };
             /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    relaunch_application_analysis_v1_recruiter_applications__application_id__analysis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Application id (UUID) */
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
             422: {
                 headers: {
                     [name: string]: unknown;

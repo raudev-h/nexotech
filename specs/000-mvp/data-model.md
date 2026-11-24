@@ -178,6 +178,7 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 | `64185226bddd` | `lock down supabase api roles` |
 | `1fac88b50e12` | `create recruiter sessions`: tabla `recruiter_sessions` con RLS y sin permisos para `anon` ni `authenticated` |
 | `d968fa97e96f` | `drop gitlab username`: GitLab sale del MVP (spec 002 v0.5). Borra `applications.gitlab_username`, los `CHECK` de consentimiento y `not_applicable` miran solo `github_username`, y `skill_evidence.provider` solo admite `github`. Un solo paso: la versión anterior (`main`) no lee ni escribe `applications` |
+| `a3c5e7f19b24` | `add verified profile columns` (spec 003): `applications.ownership_challenge_code` (`NOT NULL`, con valor por defecto aleatorio en la base), `github_ownership_verified_at` con su `CHECK` (`ck_applications_github_ownership_requires_username`) y `analysis_attempts` (`NOT NULL`, 0). Un solo paso: las `NOT NULL` tienen valor por defecto en la base y el `CHECK` se cumple con `NULL` (`github_ownership_verified_at` queda `NULL`), así que el `INSERT` de la versión anterior sigue valiendo (H-01) |
 
 - `DATABASE_URL` sale solo del entorno; `alembic.ini` no guarda ninguna URL. En Supabase: session pooler (puerto 5432) con `?ssl=require`.
 - Nombres de archivo con fecha (`2026_11_16_2041-<rev>_<slug>.py`) para que el orden se lea en el árbol.
@@ -187,5 +188,5 @@ Sigue pendiente desactivar la Data API desde el panel (doble barrera).
 
 ## 6. Fuera de esta versión
 
-- Spec 003 (F1): las columnas de §3.5 que llegan con ella (`ownership_challenge_code`, `github_ownership_verified_at` y `analysis_attempts`) van en su propia migración, que se añadirá a §5 al implementarla. GitLab salió del MVP el 23 nov (spec 002 v0.5), así que hay una sola fecha de verificación.
+- GitLab (salió del MVP el 23 nov, spec 002 v0.5): sin columnas ni verificación de GitLab.
 - F2 (mini-reto): sus tablas tendrán su propio documento.

@@ -117,6 +117,14 @@ async def http() -> AsyncIterator[AsyncClient]:
         (exc.ApplicationAlreadyExistsException, 409, "application_already_exists"),
         (exc.InvalidStageTransitionException, 409, "invalid_stage_transition"),
         (exc.CodeHostUnavailableException, 503, "code_host_unavailable"),
+        # T-BE-00.03, spec 003 §12
+        (exc.AnalysisNotRelaunchableException, 409, "analysis_not_relaunchable"),
+        (
+            exc.ApplicationHasNoAccountsException,
+            409,
+            "application_has_no_accounts",
+        ),
+        (exc.TooManyOwnershipChecksException, 429, "too_many_ownership_checks"),
     ],
 )
 def test_every_exception_has_a_stable_code(exception_class, status_code, code):
@@ -125,6 +133,11 @@ def test_every_exception_has_a_stable_code(exception_class, status_code, code):
     assert instance.status_code == status_code
     assert instance.code == code
     assert instance.message
+
+
+def test_too_many_ownership_checks_message_says_to_wait_10_minutes():
+    # spec 003 §12
+    assert "10 minutes" in exc.TooManyOwnershipChecksException().message
 
 
 async def test_app_exception_is_rendered_with_fields(http):

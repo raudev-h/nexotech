@@ -316,6 +316,32 @@ function syntheticTrackingToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
 }
 
+/** Código de verificación con el formato de la spec 003 §8.1 (hhhh-hhhh-hh),
+ * fijo por postulación como en el backend; `null` sin cuenta (§11.3). */
+function ownershipCodeOf(application: MockApplication): string | null {
+  if (!application.githubUsername) return null
+  const hex = application.id.replaceAll('-', '')
+  return `${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 10)}`
+}
+
+const CATEGORY_ORDER = ['language', 'framework', 'database', 'tool', 'cloud']
+
+/** Declaradas del perfil: sin detectadas, por categoría y nombre (spec 003 §11.2). */
+function declaredOnlySkillsOf(application: MockApplication): AppSchemas['ProfileSkill'][] {
+  return application.declaredSkillIds
+    .flatMap((id) => MOCK_SKILLS.filter((skill) => skill.id === id))
+    .map(({ slug, name, category }) => ({ slug, name, category }))
+    .sort(
+      (a, b) =>
+        CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) ||
+        a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+    )
+}
+
+function analysisStatusOf(application: MockApplication): AppSchemas['AnalysisStatus'] {
+  return application.githubUsername ? 'pending' : 'not_applicable'
+}
+
 function declaredSkillsOf(application: MockApplication): AppSchemas['DeclaredSkill'][] {
   return application.declaredSkillIds.flatMap((id) => {
     const skill = MOCK_SKILLS.find((item) => item.id === id)
@@ -337,6 +363,7 @@ function toWireApplicationSummary(
     created_at: application.createdAt,
     stage: application.stage,
     github_username: application.githubUsername,
+    analysis_status: analysisStatusOf(application),
   }
 }
 
@@ -351,6 +378,19 @@ function toWireApplicationDetail(application: MockApplication): AppSchemas['Appl
     rejection_reasons: application.rejectionReasons,
     rejection_internal_note: application.rejectionInternalNote,
     updated_at: application.updatedAt,
+    analysis_error: null,
+    analysis_finished_at: null,
+    verified_profile: {
+      account: application.githubUsername
+        ? {
+            username: application.githubUsername,
+            ownership_status: 'not_verified',
+            ownership_verified_at: null,
+          }
+        : null,
+      detected_skills: [],
+      declared_only_skills: declaredOnlySkillsOf(application),
+    },
   }
 }
 
@@ -425,6 +465,7 @@ const applicationHandlers = [
       application_id: application.id,
       tracking_token: application.trackingToken,
       job_opening: { id: jobOpening.id, title: jobOpening.title },
+      ownership_challenge_code: ownershipCodeOf(application),
     }
     return noStore(created, 201)
   }),
@@ -441,6 +482,14 @@ const applicationHandlers = [
       applied_at: application.createdAt,
       stage: mockCandidateVisibleStage(application.stage),
       declared_skills: declaredSkillsOf(application),
+      analysis_status: analysisStatusOf(application),
+      analysis_error: null,
+      ownership_challenge_code: ownershipCodeOf(application),
+      verified_profile: {
+        account: application.githubUsername ? { ownership_status: 'not_verified' } : null,
+        detected_skills: [],
+        declared_only_skills: declaredOnlySkillsOf(application),
+      },
     }
     return noStore(tracking, 200)
   }),

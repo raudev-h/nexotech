@@ -3,10 +3,12 @@
 (T-BE-04.01) and ``get`` (T-BE-04.03), plan §7.2."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.security import hash_session_token
 from app.models import Application, SkillEvidence
@@ -108,10 +110,10 @@ async def test_repository_finds_the_application_by_token_hash_with_relations_loa
     assert found.skill_evidence[0].skill.name
 
 
-async def test_repository_loads_only_declared_evidence_not_detected(
+async def test_repository_loads_declared_and_detected_evidence(
     db_session, recruiter, skills
 ):
-    # plan §7.2: joinedload(skill_evidence.and_(source == declared))
+    # 003 plan P-14 (replaces 002 §7.2's declared-only filter)
     opening = await create(db_session, recruiter, skills)
     application = await add_application(db_session, opening.id)
     db_session.add_all(
@@ -128,11 +130,14 @@ async def test_repository_loads_only_declared_evidence_not_detected(
     )
 
     assert found is not None
-    assert [e.source for e in found.skill_evidence] == [EvidenceSource.DECLARED]
-    assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
+    assert sorted(e.source.value for e in found.skill_evidence) == [
+        "declared",
+        "detected",
+        "detected",
+    ]
 
 
-async def test_repository_returns_an_empty_evidence_list_without_declared_skills(
+async def test_repository_returns_detected_evidence_without_declared_skills(
     db_session, recruiter, skills
 ):
     opening = await create(db_session, recruiter, skills)
@@ -145,7 +150,7 @@ async def test_repository_returns_an_empty_evidence_list_without_declared_skills
     )
 
     assert found is not None
-    assert found.skill_evidence == []
+    assert [e.source for e in found.skill_evidence] == [EvidenceSource.DETECTED]
 
 
 async def test_repository_returns_none_for_an_unknown_hash(
@@ -161,7 +166,7 @@ async def test_repository_returns_none_for_an_unknown_hash(
     )
 
 
-async def test_repository_returns_only_declared_evidence_even_if_detected_is_already_loaded(
+async def test_repository_overwrites_evidence_already_loaded_in_the_session_by_token(
     db_session, recruiter, skills
 ):
     # plan §7.2: populate_existing must overwrite a collection already in the session
@@ -181,13 +186,16 @@ async def test_repository_returns_only_declared_evidence_even_if_detected_is_alr
         )
     ).all()
     assert len(loaded[0].skill_evidence) == 3
+    # stale, narrower collection in the session (no pending delete-orphan)
+    set_committed_value(loaded[0], "skill_evidence", loaded[0].skill_evidence[:1])
+    assert len(loaded[0].skill_evidence) == 1
 
     found = await applications_repository.get_by_tracking_token_hash(
         db_session, application.tracking_token_hash
     )
 
     assert found is not None
-    assert [e.source for e in found.skill_evidence] == [EvidenceSource.DECLARED]
+    assert len(found.skill_evidence) == 3
 
 
 # --- listing (T-BE-04.01) ----------------------------------------------------
@@ -275,9 +283,11 @@ async def test_repository_get_finds_the_application_with_relations_loaded(
     assert found is not None
     assert found.id == application.id
     assert found.job_opening.id == opening.id
-    assert [e.source for e in found.skill_evidence] == [EvidenceSource.DECLARED]
-    assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
-    assert found.skill_evidence[0].skill.name
+    assert sorted(e.source.value for e in found.skill_evidence) == [
+        "declared",
+        "detected",
+    ]
+    assert all(e.skill.name for e in found.skill_evidence)
 
 
 async def test_repository_get_overwrites_evidence_already_loaded_in_the_session(
@@ -300,11 +310,14 @@ async def test_repository_get_overwrites_evidence_already_loaded_in_the_session(
         )
     ).all()
     assert len(loaded[0].skill_evidence) == 3
+    # stale, narrower collection in the session (no pending delete-orphan)
+    set_committed_value(loaded[0], "skill_evidence", loaded[0].skill_evidence[:1])
+    assert len(loaded[0].skill_evidence) == 1
 
     found = await applications_repository.get(db_session, application.id)
 
     assert found is not None
-    assert [e.source for e in found.skill_evidence] == [EvidenceSource.DECLARED]
+    assert len(found.skill_evidence) == 3
 
 
 async def test_repository_get_returns_none_for_an_unknown_id(
@@ -337,8 +350,10 @@ async def test_repository_get_for_update_returns_the_same_data(
     assert found is not None
     assert found.id == application.id
     assert found.job_opening.id == opening.id
-    assert [e.skill_id for e in found.skill_evidence] == [skills["fastapi"]]
-    assert found.skill_evidence[0].skill.name
+    assert sorted(e.skill_id for e in found.skill_evidence) == sorted(
+        [skills["fastapi"], skills["docker"]]
+    )
+    assert all(e.skill.name for e in found.skill_evidence)
 
 
 async def test_repository_get_locks_the_application_row_only_with_for_update(
@@ -408,3 +423,18 @@ async def test_repository_tracking_lookup_runs_one_round_trip(
         )
     assert len(statements) == 1
     assert [e.skill.slug for e in found.skill_evidence] == ["fastapi"]
+
+
+async def test_verify_ownership_keeps_the_first_date(db_session, recruiter, skills):
+    # spec 003 §8.2: the first verification wins
+    opening = await create(db_session, recruiter, skills)
+    application = await add_application(
+        db_session, opening.id, "lucia@example.com", github_username="octocat"
+    )
+    first = datetime(2026, 1, 1, tzinfo=UTC)
+    await applications_repository.verify_ownership(db_session, application.id, first)
+    await applications_repository.verify_ownership(
+        db_session, application.id, first + timedelta(days=1)
+    )
+    await db_session.refresh(application)
+    assert application.github_ownership_verified_at == first

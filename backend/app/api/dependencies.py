@@ -8,9 +8,10 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AuthenticationRequiredException
-from app.core.ports import CodeHostVerifier
+from app.core.ports import CodeHostVerifier, GitHubReader
 from app.db.session import get_session
-from app.integrations.code_hosts import HttpCodeHostVerifier
+from app.integrations.code_hosts import HttpCodeHostVerifier, get_http_client
+from app.integrations.github import new_github_reader
 from app.models import Recruiter
 from app.services import auth as auth_service
 from app.services.auth import AuthenticatedSession
@@ -81,3 +82,10 @@ def get_code_host_verifier() -> CodeHostVerifier:
 
 
 CodeHostVerifierDep = Annotated[CodeHostVerifier, Depends(get_code_host_verifier)]
+
+
+def get_github_reader() -> GitHubReader:
+    return new_github_reader(get_http_client())
+
+
+GitHubReaderDep = Annotated[GitHubReader, Depends(get_github_reader)]

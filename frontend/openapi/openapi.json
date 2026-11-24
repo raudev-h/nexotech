@@ -564,6 +564,98 @@
         }
       }
     },
+    "/v1/applications/tracking/ownership-verification": {
+      "post": {
+        "tags": [
+          "applications"
+        ],
+        "summary": "Verify Account Ownership",
+        "description": "Check that the challenge code is in the bio of the GitHub account (spec 003\n§8.2). ``ownership_check`` is null when the account was already verified.",
+        "operationId": "verify_account_ownership_v1_applications_tracking_ownership_verification_post",
+        "parameters": [
+          {
+            "name": "X-Tracking-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tracking token received when applying",
+              "title": "X-Tracking-Token"
+            },
+            "description": "Tracking token received when applying"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnershipVerification"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/recruiter/job-openings": {
       "get": {
         "tags": [
@@ -1566,10 +1658,121 @@
           }
         }
       }
+    },
+    "/v1/recruiter/applications/{application_id}/analysis": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Relaunch Application Analysis",
+        "description": "Relaunches a failed analysis; the response is the detail already in\n``running`` (spec 003 §6.4, CA-API-36).",
+        "operationId": "relaunch_application_analysis_v1_recruiter_applications__application_id__analysis_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnalysisError": {
+        "type": "string",
+        "enum": [
+          "no_public_repos",
+          "rate_limited",
+          "network_error",
+          "unexpected_error"
+        ],
+        "title": "AnalysisError"
+      },
+      "AnalysisStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "failed",
+          "not_applicable"
+        ],
+        "title": "AnalysisStatus"
+      },
       "ApplicationCreate": {
         "properties": {
           "candidate_name": {
@@ -1639,13 +1842,25 @@
           },
           "job_opening": {
             "$ref": "#/components/schemas/JobOpeningRef"
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
           }
         },
         "type": "object",
         "required": [
           "application_id",
           "tracking_token",
-          "job_opening"
+          "job_opening",
+          "ownership_challenge_code"
         ],
         "title": "ApplicationCreated",
         "description": "Confirmation shown once: the plain tracking token is never stored."
@@ -1723,6 +1938,34 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analysis_finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Finished At"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/RecruiterVerifiedProfile"
           }
         },
         "type": "object",
@@ -1739,7 +1982,11 @@
           "rejection_reasons",
           "rejection_internal_note",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "analysis_status",
+          "analysis_error",
+          "analysis_finished_at",
+          "verified_profile"
         ],
         "title": "ApplicationDetail",
         "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
@@ -1784,6 +2031,9 @@
               }
             ],
             "title": "Github Username"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
           }
         },
         "type": "object",
@@ -1792,7 +2042,8 @@
           "candidate_name",
           "created_at",
           "stage",
-          "github_username"
+          "github_username",
+          "analysis_status"
         ],
         "title": "ApplicationSummary",
         "description": "Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."
@@ -1816,6 +2067,33 @@
             },
             "type": "array",
             "title": "Declared Skills"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/CandidateVerifiedProfile"
           }
         },
         "type": "object",
@@ -1823,10 +2101,107 @@
           "job_opening",
           "applied_at",
           "stage",
-          "declared_skills"
+          "declared_skills",
+          "analysis_status",
+          "analysis_error",
+          "ownership_challenge_code",
+          "verified_profile"
         ],
         "title": "ApplicationTracking",
         "description": "What the candidate sees with the tracking token (spec 002 §9.1): no\npersonal data, reasons, notes or scores."
+      },
+      "CandidateAccount": {
+        "properties": {
+          "ownership_status": {
+            "$ref": "#/components/schemas/OwnershipStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ownership_status"
+        ],
+        "title": "CandidateAccount"
+      },
+      "CandidateDetectedSkill": {
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/ProfileSkill"
+          },
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "verified_evidence_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "evidence_level",
+          "verified_evidence_level",
+          "repository_count",
+          "last_activity_at"
+        ],
+        "title": "CandidateDetectedSkill",
+        "description": "No evidence links: the candidate does not see repositories (spec 003 §11.2)."
+      },
+      "CandidateVerifiedProfile": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detected_skills": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateDetectedSkill"
+            },
+            "type": "array",
+            "title": "Detected Skills"
+          },
+          "declared_only_skills": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileSkill"
+            },
+            "type": "array",
+            "title": "Declared Only Skills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "detected_skills",
+          "declared_only_skills"
+        ],
+        "title": "CandidateVerifiedProfile"
       },
       "CandidateVisibleStage": {
         "type": "string",
@@ -1894,6 +2269,49 @@
         ],
         "title": "ErrorResponse",
         "description": "Body of every error response (RNF-BE-22).\n\n``code`` is a stable English identifier the frontend translates;\n``message`` is a developer hint and is never shown to users.\n``fields`` maps an input field to codes (not texts) describing what failed."
+      },
+      "EvidenceItem": {
+        "properties": {
+          "repository_full_name": {
+            "type": "string",
+            "title": "Repository Full Name"
+          },
+          "repository_url": {
+            "type": "string",
+            "title": "Repository Url"
+          },
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Path"
+          },
+          "evidence_url": {
+            "type": "string",
+            "title": "Evidence Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repository_full_name",
+          "repository_url",
+          "file_path",
+          "evidence_url"
+        ],
+        "title": "EvidenceItem"
+      },
+      "EvidenceLevel": {
+        "type": "string",
+        "enum": [
+          "strong",
+          "weak"
+        ],
+        "title": "EvidenceLevel"
       },
       "JobOpeningCreate": {
         "properties": {
@@ -2214,6 +2632,109 @@
         ],
         "title": "LoginRequest"
       },
+      "OwnershipCheck": {
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/OwnershipCheckResult"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "OwnershipCheck"
+      },
+      "OwnershipCheckResult": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "code_not_found",
+          "user_not_found",
+          "unavailable"
+        ],
+        "title": "OwnershipCheckResult"
+      },
+      "OwnershipStatus": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "not_verified"
+        ],
+        "title": "OwnershipStatus"
+      },
+      "OwnershipVerification": {
+        "properties": {
+          "job_opening": {
+            "$ref": "#/components/schemas/TrackedJobOpening"
+          },
+          "applied_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Applied At"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/CandidateVisibleStage"
+          },
+          "declared_skills": {
+            "items": {
+              "$ref": "#/components/schemas/DeclaredSkill"
+            },
+            "type": "array",
+            "title": "Declared Skills"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/CandidateVerifiedProfile"
+          },
+          "ownership_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnershipCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_opening",
+          "applied_at",
+          "stage",
+          "declared_skills",
+          "analysis_status",
+          "analysis_error",
+          "ownership_challenge_code",
+          "verified_profile",
+          "ownership_check"
+        ],
+        "title": "OwnershipVerification",
+        "description": "The tracking plus the outcome of the check (spec 003 §11.4). ``null`` when\nthe account was already verified and GitHub was not called."
+      },
       "Page_ApplicationSummary_": {
         "properties": {
           "items": {
@@ -2284,6 +2805,112 @@
         ],
         "title": "PreferredLanguage"
       },
+      "ProfileSkill": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "$ref": "#/components/schemas/SkillCategory"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "category"
+        ],
+        "title": "ProfileSkill"
+      },
+      "RecruiterAccount": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "ownership_status": {
+            "$ref": "#/components/schemas/OwnershipStatus"
+          },
+          "ownership_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Verified At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "ownership_status",
+          "ownership_verified_at"
+        ],
+        "title": "RecruiterAccount",
+        "description": "GitHub account in the profile; not ``schemas/auth.py:RecruiterAccount``\n(recruiter sign-up)."
+      },
+      "RecruiterDetectedSkill": {
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/ProfileSkill"
+          },
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "verified_evidence_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "evidence_level",
+          "verified_evidence_level",
+          "repository_count",
+          "last_activity_at",
+          "evidence"
+        ],
+        "title": "RecruiterDetectedSkill"
+      },
       "RecruiterOut": {
         "properties": {
           "id": {
@@ -2307,6 +2934,41 @@
           "full_name"
         ],
         "title": "RecruiterOut"
+      },
+      "RecruiterVerifiedProfile": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecruiterAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detected_skills": {
+            "items": {
+              "$ref": "#/components/schemas/RecruiterDetectedSkill"
+            },
+            "type": "array",
+            "title": "Detected Skills"
+          },
+          "declared_only_skills": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileSkill"
+            },
+            "type": "array",
+            "title": "Declared Only Skills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "detected_skills",
+          "declared_only_skills"
+        ],
+        "title": "RecruiterVerifiedProfile"
       },
       "RejectRequest": {
         "properties": {

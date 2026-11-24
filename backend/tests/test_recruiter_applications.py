@@ -34,6 +34,7 @@ ITEM_KEYS = {
     "created_at",
     "stage",
     "github_username",
+    "analysis_status",  # spec 003 §11.3
 }
 BASE = datetime(2026, 11, 1, tzinfo=UTC)
 

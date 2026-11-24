@@ -6,7 +6,7 @@ Lista de librerías, frameworks, imágenes y recursos de terceros usados en NEXO
 
 ## Backend
 
-Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `httpx`, `uvicorn[standard]`, `asyncpg`, `sqlalchemy[asyncio]`, `alembic`, `argon2-cffi` y `pydantic[email]`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `ruff`, `pytest` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
+Python 3.12 (fijado en `backend/.python-version`). Dependencias directas: `fastapi`, `fastapi-cli`, `httpx`, `uvicorn[standard]`, `asyncpg`, `sqlalchemy[asyncio]`, `alembic`, `argon2-cffi` y `pydantic[email]`; grupo de desarrollo (`dev`): `fastapi-cloud-cli`, `ruff`, `pytest`, `pytest-xdist` y `pip-licenses` (ver `backend/pyproject.toml`); el resto sale de `backend/uv.lock`.
 
 **Origen de los datos.** Versiones, titulares y licencias obtenidos con `uv run pip-licenses --with-system --with-authors` (en `backend/`), la misma herramienta del job `backend-licencias`; `--with-system` incluye `pip-licenses` y sus dependencias, que la herramienta se excluye a sí misma. Cuando el paquete no declara autor se toma el campo `Maintainer` (`click`, `MarkupSafe`) o el aviso de copyright de su archivo `LICENSE` (`rich-toolkit`). La separación entre ejecución y desarrollo sale de `uv export --no-dev` y `uv export --only-dev`, y quién trae cada transitiva, de `uv tree`.
 
@@ -69,12 +69,14 @@ Grupo `dev` de `backend/pyproject.toml` y sus transitivas, salvo las de desplieg
 
 | Componente | Versión | Titular | Licencia | Uso |
 |---|---|---|---|---|
+| execnet | 2.1.2 | Holger Krekel y colaboradores | MIT | Transitiva de pytest-xdist |
 | iniconfig | 2.3.1 | Ronny Pfannschmidt, Holger Krekel | MIT | Transitiva de pytest |
 | packaging | 26.3 | Donald Stufft | Apache-2.0 OR BSD-2-Clause | Transitiva de pytest |
 | pip-licenses | 5.5.5 | raimon49 | MIT | Revisión de licencias en el CI |
 | pluggy | 1.7.0 | Holger Krekel | MIT | Transitiva de pytest |
 | prettytable | 3.18.0 | Luke Maurits | BSD-3-Clause | Transitiva de pip-licenses |
 | pytest | 9.2.0 | Holger Krekel y colaboradores | MIT | Tests del backend |
+| pytest-xdist | 3.8.0 | Holger Krekel y colaboradores | MIT | **Directa** (`dev`). Ejecuta los tests del backend en paralelo (`pytest -n`) |
 | ruff | 0.17.4 | Astral Software Inc. | MIT | Linter y formateador |
 | wcwidth | 0.9.4 | Jeff Quast | MIT | Transitiva de prettytable |
 | uv | 0.13.6 | Astral | MIT OR Apache-2.0 | Gestor de dependencias: `uv sync` en la etapa `builder` de la imagen y en el CI. No va en la imagen final; versiones fijadas en `backend/uv.lock` |
