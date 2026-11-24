@@ -1,8 +1,7 @@
 import { http } from 'msw'
 import { API_URL } from '../../lib/api'
 import { containsHtmlTag } from '../../features/job-postings/jobPostingValidation'
-import type { components as ApplicationComponents } from '../../lib/api/applications.mock.gen'
-import type { components } from '../../lib/api/types.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import type {
   ApplicationFit,
   ApplicationStage,
@@ -172,13 +171,9 @@ function readPagination(params: URLSearchParams): { page: number; pageSize: numb
 // `backend/app/services/applications.py` y `app/schemas/applications.py`.
 // Desde la spec v0.5 solo hay cuenta de GitHub: `gitlab_username` es un campo
 // desconocido (`extra="forbid"`).
-//
-// Los campos de la 003 aún no están en el contrato real: las respuestas se
-// tipan con `applications.mock.gen.ts` (contrato real de la 002 más la 003)
-// hasta la Fase 6 de `specs/003-perfil-verificado/frontend/tasks.md`.
 // ---------------------------------------------------------------------------
 
-type AppSchemas = ApplicationComponents['schemas']
+type AppSchemas = Schemas
 
 const APPLICATION_STAGES: readonly ApplicationStage[] = [
   'received',
@@ -569,9 +564,7 @@ const applicationHandlers = [
       analysisError: null,
       analysisFinishedAt: null,
       verifiedProfile: {
-        accounts: [
-          ...(github ? [profileAccount('github', github)] : []),
-        ],
+        account: github ? profileAccount(github) : null,
         detectedSkills: [],
         declaredOnlySkills: [],
       },

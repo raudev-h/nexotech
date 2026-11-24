@@ -19,10 +19,7 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-// Pausado en la rama de la 003: el `/openapi.json` real aún no publica los
-// campos de la 003 y su frontend sigue usando el mock. Lo reactiva la Fase 6
-// de `specs/003-perfil-verificado/frontend/tasks.md`, que borra el mock.
-describe.skip('sin contrato simulado (T-FE-27.05)', () => {
+describe('sin contrato simulado (T-FE-27.05)', () => {
   it('no existen el mock ni sus tipos generados', () => {
     expect(existsSync(resolve(root, 'openapi/applications.mock.json'))).toBe(false)
     expect(existsSync(resolve(root, 'src/lib/api/applications.mock.gen.ts'))).toBe(false)

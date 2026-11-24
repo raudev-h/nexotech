@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { components } from './applications.mock.gen'
+import type { ApiComponents as components } from './pendingContract'
 import {
   fromWireApplicationCreated,
   fromWireApplicationDetail,
@@ -59,6 +59,8 @@ const wireSummary: Schemas['ApplicationSummary'] = {
   stage: 'interview',
   github_username: 'laura-dev',
   analysis_status: 'completed',
+  fit_score: null,
+  covers_all_required_skills: null,
 }
 
 const wireDetail: Schemas['ApplicationDetail'] = {
@@ -294,6 +296,8 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
       stage: 'interview',
       githubUsername: 'laura-dev',
       analysisStatus: 'completed',
+      fitScore: null,
+      coversAllRequiredSkills: null,
     })
   })
 

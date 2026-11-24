@@ -1,4 +1,3 @@
-import type { components as MockComponents } from './applications.mock.gen'
 import type { components } from './types.gen'
 import type { ApiSchemas } from './pendingContract'
 
@@ -206,17 +205,12 @@ export function fromWireFieldKey(key: string): string {
 // ---------------------------------------------------------------------------
 // 002 · Postulaciones
 //
-// Tipos del contrato real (`types.gen.ts`, T-FE-27.03). Desde la spec v0.5 la
-// única cuenta es la de GitHub: GitLab salió del MVP y del contrato.
-//
-// 003 · Perfil verificado: el `/openapi.json` del backend aún no publica los
-// campos de la 003 (perfil verificado, verificación de propiedad, estado del
-// análisis). Hasta la Fase 6 de `specs/003-perfil-verificado/frontend/tasks.md`
-// se leen de `applications.mock.gen.ts`, que es el contrato real de la 002 más
-// las extensiones de la 003. La Fase 6 vuelve a `types.gen.ts` y borra el mock.
+// Tipos del contrato real (`types.gen.ts`, T-FE-27.03) más los campos de 003 y
+// 004 que el backend aún no publica (`pendingContract.ts`). Desde la spec 002
+// v0.5 y la 003 v0.4 la única cuenta es la de GitHub: sin GitLab ni `provider`.
 // ---------------------------------------------------------------------------
 
-type AppSchemas = MockComponents['schemas']
+type AppSchemas = ApiSchemas
 
 export type ApplicationStage = AppSchemas['ApplicationStage']
 export type CandidateVisibleStage = AppSchemas['CandidateVisibleStage']
@@ -370,6 +364,8 @@ export interface ApplicationSummary {
   stage: ApplicationStage
   githubUsername: string | null
   analysisStatus: AnalysisStatus
+  fitScore: number | null
+  coversAllRequiredSkills: boolean | null
 }
 
 export interface ApplicationDetail extends ApplicationSummary {
@@ -507,7 +503,6 @@ export function fromWireOwnershipCheck(
   return check ? { result: check.result } : null
 }
 
-/** El contrato real la llama `TrackedJobOpening`; el dominio sigue con su nombre. */
 function fromWireApplicationJobOpening(
   jobOpening: AppSchemas['TrackedJobOpening'],
 ): ApplicationJobOpening {
@@ -551,7 +546,35 @@ export function fromWireApplicationSummary(
     createdAt: summary.created_at,
     stage: summary.stage,
     githubUsername: summary.github_username ?? null,
-    analysisStatus: summary.analysis_status,
+    analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
+    fitScore: summary.fit_score ?? null,
+    coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
+  }
+}
+
+function fromWireFitRequirement(requirement: AppSchemas['FitRequirement']): FitRequirement {
+  return {
+    skill: fromWireProfileSkill(requirement.skill),
+    requirementType: requirement.requirement_type,
+    status: requirement.status,
+    repositoryCount: requirement.repository_count,
+    lastActivityAt: requirement.last_activity_at ?? null,
+    evidenceCount: requirement.evidence_count,
+    unverifiedEvidenceCount: requirement.unverified_evidence_count,
+    evidence: requirement.evidence.map(fromWireEvidence),
+  }
+}
+
+/** El orden de `requirements` y de `evidence` es el de la API: no se reordena (spec §7.1). */
+export function fromWireFit(fit: AppSchemas['ApplicationFit'] | null | undefined): ApplicationFit | null {
+  if (!fit) return null
+  return {
+    score: fit.score,
+    coversAllRequiredSkills: fit.covers_all_required_skills,
+    computedAt: fit.computed_at,
+    required: { covered: fit.required.covered, total: fit.required.total },
+    preferred: { covered: fit.preferred.covered, total: fit.preferred.total },
+    requirements: fit.requirements.map(fromWireFitRequirement),
   }
 }
 

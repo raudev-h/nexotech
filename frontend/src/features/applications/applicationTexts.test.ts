@@ -81,11 +81,7 @@ describe('textos del candidato (T-FE-19.06)', () => {
   })
 })
 
-// Pausado en la rama de la 003: el contrato simulado de la 003 aún tiene
-// `CodeHostProvider = github | gitlab` y su etiqueta `verifiedProfile.provider.gitlab`.
-// Se reactiva al adaptar el frontend de la 003 a su spec v0.4 (una sola cuenta,
-// sin `provider`), a más tardar en la Fase 6 de su tasks.md.
-describe.skip('textos sin GitLab (T-FE-27.03, spec 002 v0.5)', () => {
+describe('textos sin GitLab (T-FE-27.03, spec 002 v0.5)', () => {
   for (const locale of LOCALES) {
     it(`ningún texto de ${locale} nombra GitLab ni tiene clave gitlab`, () => {
       const dictionary = readFileSync(resolve(cwd(), `src/locales/${locale}.json`), 'utf8')

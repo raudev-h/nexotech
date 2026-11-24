@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { API_URL } from '../../lib/api'
 import {
   addMockApplication,
@@ -17,8 +17,7 @@ import { FIT_A, FIT_B, FIT_C } from './fitFixtures'
 
 /**
  * Handlers MSW de 002 alineados con el backend real (T-FE-27.04). Las
- * respuestas se tipan con `applications.mock.gen.ts` (real de 002 + 003, hasta la
- * Fase 6 de la 003), así que un cambio del contrato rompe
+ * respuestas se tipan con `types.gen.ts` y `pendingContract.ts` (003 v0.4), así que un cambio del contrato rompe
  * el build de estos tests. El orden de comprobaciones y los motivos de
  * `fields` siguen `backend/app/services/applications.py` y sus tests.
  */

@@ -28,6 +28,7 @@ const DETAIL_URL = `${API_URL}/v1/recruiter/applications/:id`
 const STAGE_URL = `${API_URL}/v1/recruiter/applications/:id/stage`
 const ANALYSIS_URL = `${API_URL}/v1/recruiter/applications/:id/analysis`
 const REJECT_URL = `${API_URL}/v1/recruiter/applications/:id/reject`
+const LIST_URL = `${API_URL}/v1/recruiter/job-openings/:id/applications`
 
 const LAURA = MOCK_APPLICATIONS[0] // received, vacante publicada, análisis completed
 const MARCO = MOCK_APPLICATIONS[1] // análisis running
