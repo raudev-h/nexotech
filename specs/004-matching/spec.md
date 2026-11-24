@@ -164,7 +164,7 @@ Parámetros de consulta nuevos:
 | `only_covering_required_skills` | `true`, `false` | `false` | `true`: solo las postulaciones con `covers_all_required_skills = true` |
 
 - Se combinan con el filtro `stage` de la 002. `total` cuenta las postulaciones después de aplicar todos los filtros.
-- Se aceptan solo los literales `true` y `false`. Los valores que Pydantic/FastAPI aceptan por defecto (`1`, `0`, `yes`, `no`, `on`, `off`) y cualquier otro se rechazan con `422 validation_error` y `fields.only_covering_required_skills = ['validation_error']` (CA-API-49). Un `sort` desconocido responde `422 validation_error` con `fields.sort = ['validation_error']`.
+- Se aceptan solo los literales `true` y `false`. Los valores que Pydantic/FastAPI aceptan por defecto (`1`, `0`, `yes`, `no`, `on`, `off`) y cualquier otro se rechazan con `422 validation_error` y `fields.only_covering_required_skills = ['literal_error']` (CA-API-49). Un `sort` desconocido responde `422 validation_error` con `fields.sort = ['enum']`. El motivo es el tipo de error de Pydantic, como en el resto de la API (manejador global de la 001; `fields.stage = ['enum']` en la 002).
 - El panel pide `sort=best_fit` al abrir la lista (§10), pero el valor por defecto de la API sigue siendo `newest`, para no cambiar el comportamiento de la 002. CA-B-09-01 y 002 §13.4 se acotan al orden por defecto de la API, no al panel (pendiente en MR de docs).
 
 ### 8.2 `GET /v1/recruiter/applications/{id}`
@@ -322,7 +322,7 @@ Continúan la numeración de 003 y se redactan en EARS, con sujeto explícito y 
 - CA-API-46 · Cuando se ejecutan `recompute_fit` o el comando con `caplog` en DEBUG, el sistema no debe escribir en el log nombres, emails, usuarios ni URLs de evidencia.
 - CA-API-47 · Cuando se publica `/openapi.json`, la API debe declarar `ApplicationSort`, `EvidenceLevel`, `MatchExplanation`, el campo `fit` y sus modelos, y el job `frontend-contract` debe pasar con los tipos regenerados.
 - CA-API-48 · Cuando el reclutador consulta el detalle, la API debe incluir `evidence_count` en cada requisito de `fit` con el total de filas detectadas.
-- CA-API-49 · Cuando el reclutador envía `1`, `0`, `yes`, `no`, `on` u `off` como booleano, la API debe responder `422 validation_error` con `validation_error` bajo la clave del parámetro correspondiente.
+- CA-API-49 · Cuando el reclutador envía `1`, `0`, `yes`, `no`, `on` u `off` como booleano, la API debe responder `422 validation_error` con `literal_error` bajo la clave `only_covering_required_skills` (y `enum` bajo `sort` para un orden desconocido).
 
 ## 12. Decisiones
 

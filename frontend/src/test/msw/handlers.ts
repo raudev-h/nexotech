@@ -4,7 +4,9 @@ import { containsHtmlTag } from '../../features/job-postings/jobPostingValidatio
 import type { components as ApplicationComponents } from '../../lib/api/applications.mock.gen'
 import type { components } from '../../lib/api/types.gen'
 import type {
+  ApplicationFit,
   ApplicationStage,
+  FitRequirement,
   JobPostingDetail,
   JobRequirement,
   SkillEvidence,
@@ -19,6 +21,7 @@ import {
   findMockApplicationByToken,
   getMockApplication,
   getMockApplicationsOf,
+  type MockApplicationSort,
   MOCK_CODE_HOST_USERNAMES,
   mockCandidateVisibleStage,
   mockEmailExists,
@@ -327,9 +330,8 @@ function syntheticTrackingToken(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '')
 }
 
-function profileAccount(provider: 'github' | 'gitlab', username: string) {
+function profileAccount(username: string) {
   return {
-    provider,
     username,
     ownershipStatus: 'not_verified' as const,
     ownershipVerifiedAt: null,
@@ -356,7 +358,6 @@ function toWireProfileSkill(
 
 function toWireEvidence(evidence: SkillEvidence): AppSchemas['SkillEvidence'] {
   return {
-    provider: evidence.provider,
     repository_full_name: evidence.repositoryFullName,
     repository_url: evidence.repositoryUrl,
     file_path: evidence.filePath,
@@ -369,10 +370,7 @@ function toWireVerifiedProfileCandidate(
   profile: VerifiedProfileRecruiter,
 ): AppSchemas['VerifiedProfileCandidate'] {
   return {
-    accounts: profile.accounts.map((account) => ({
-      provider: account.provider,
-      ownership_status: account.ownershipStatus,
-    })),
+    account: profile.account ? { ownership_status: profile.account.ownershipStatus } : null,
     detected_skills: profile.detectedSkills.map((detected) => ({
       skill: toWireProfileSkill(detected.skill),
       evidence_level: detected.evidenceLevel,
@@ -388,12 +386,13 @@ function toWireVerifiedProfileRecruiter(
   profile: VerifiedProfileRecruiter,
 ): AppSchemas['VerifiedProfileRecruiter'] {
   return {
-    accounts: profile.accounts.map((account) => ({
-      provider: account.provider,
-      username: account.username,
-      ownership_status: account.ownershipStatus,
-      ownership_verified_at: account.ownershipVerifiedAt,
-    })),
+    account: profile.account
+      ? {
+          username: profile.account.username,
+          ownership_status: profile.account.ownershipStatus,
+          ownership_verified_at: profile.account.ownershipVerifiedAt,
+        }
+      : null,
     detected_skills: profile.detectedSkills.map((detected) => ({
       skill: toWireProfileSkill(detected.skill),
       evidence_level: detected.evidenceLevel,
@@ -403,6 +402,31 @@ function toWireVerifiedProfileRecruiter(
       evidence: detected.evidence.map(toWireEvidence),
     })),
     declared_only_skills: profile.declaredOnlySkills.map(toWireProfileSkill),
+  }
+}
+
+function toWireFitRequirement(requirement: FitRequirement): AppSchemas['FitRequirement'] {
+  return {
+    skill: toWireProfileSkill(requirement.skill),
+    requirement_type: requirement.requirementType,
+    status: requirement.status,
+    repository_count: requirement.repositoryCount,
+    last_activity_at: requirement.lastActivityAt,
+    evidence_count: requirement.evidenceCount,
+    unverified_evidence_count: requirement.unverifiedEvidenceCount,
+    evidence: requirement.evidence.slice(0, 5).map(toWireEvidence),
+  }
+}
+
+function toWireFit(fit: ApplicationFit | null): AppSchemas['ApplicationFit'] | null {
+  if (!fit) return null
+  return {
+    score: fit.score,
+    covers_all_required_skills: fit.coversAllRequiredSkills,
+    computed_at: fit.computedAt,
+    required: { ...fit.required },
+    preferred: { ...fit.preferred },
+    requirements: fit.requirements.map(toWireFitRequirement),
   }
 }
 
@@ -416,6 +440,8 @@ function toWireApplicationSummary(
     stage: application.stage,
     github_username: application.githubUsername,
     analysis_status: application.analysisStatus,
+    fit_score: application.fit?.score ?? null,
+    covers_all_required_skills: application.fit?.coversAllRequiredSkills ?? null,
   }
 }
 
@@ -448,7 +474,30 @@ function toWireApplicationDetail(application: MockApplication): AppSchemas['Appl
     analysis_error: application.analysisError,
     analysis_finished_at: application.analysisFinishedAt,
     verified_profile: toWireVerifiedProfileRecruiter(application.verifiedProfile),
+    fit: toWireFit(application.fit),
   }
+}
+
+const APPLICATION_SORTS: readonly string[] = ['newest', 'best_fit']
+
+/**
+ * `sort` y `only_covering_required_skills` como el backend (spec 004 §8.1): solo
+ * los literales válidos; `1`, `yes`, etc. dan 422 con el campo (CA-API-44, CA-API-49).
+ */
+function readFitQuery(
+  query: URLSearchParams,
+): { sort: MockApplicationSort; onlyCovering: boolean } | Response {
+  const sort = query.get('sort') ?? 'newest'
+  if (!APPLICATION_SORTS.includes(sort)) {
+    return errorResponse('validation_error', 422, { sort: ['validation_error'] })
+  }
+  const onlyCovering = query.get('only_covering_required_skills') ?? 'false'
+  if (onlyCovering !== 'true' && onlyCovering !== 'false') {
+    return errorResponse('validation_error', 422, {
+      only_covering_required_skills: ['validation_error'],
+    })
+  }
+  return { sort: sort as MockApplicationSort, onlyCovering: onlyCovering === 'true' }
 }
 
 function applicationResult(
@@ -526,6 +575,8 @@ const applicationHandlers = [
         detectedSkills: [],
         declaredOnlySkills: [],
       },
+      // El mock no calcula el encaje: una postulación nueva queda sin calcular.
+      fit: null,
     }
     addMockApplication(application)
 
@@ -569,7 +620,7 @@ const applicationHandlers = [
     const updated = getMockApplication(application.id) ?? application
     const response: AppSchemas['OwnershipVerificationResponse'] = {
       ...toWireApplicationTracking(updated),
-      ownership_check: outcome.checks,
+      ownership_check: outcome.check,
     }
     return noStore(response, 200)
   }),
@@ -586,12 +637,19 @@ const applicationHandlers = [
     }
     if (!pagination) return errorResponse('validation_error', 422)
 
+    const fitQuery = readFitQuery(query)
+    if (fitQuery instanceof Response) return fitQuery
+
     const jobOpeningId = String(params.id)
     if (!getMockJobPostingDetail(jobOpeningId)) {
       return errorResponse('job_opening_not_found', 404)
     }
 
-    const all = getMockApplicationsOf(jobOpeningId, stage as ApplicationStage | null)
+    const all = getMockApplicationsOf(jobOpeningId, {
+      stage: stage as ApplicationStage | null,
+      sort: fitQuery.sort,
+      onlyCoveringRequiredSkills: fitQuery.onlyCovering,
+    })
     const start = (pagination.page - 1) * pagination.pageSize
     const page: AppSchemas['Page_ApplicationSummary_'] = {
       items: all.slice(start, start + pagination.pageSize).map(toWireApplicationSummary),

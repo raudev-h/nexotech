@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it } from 'vitest'
 import App from '../../app/App'
 import { API_URL } from '../../lib/api'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { server } from '../../test/msw/server'
 import { translate, type TranslationKey } from '../i18n/i18n'
 import {
@@ -41,7 +41,7 @@ describe('seguimiento: estado del análisis y perfil (T-FE-44, CA-F1-04-02, CA-F
       respondTracking(
         trackingWire({
           analysis_status: status,
-          verified_profile: { ...emptyProfileWire(), accounts: [{ provider: 'github', ownership_status: 'not_verified' }] },
+          verified_profile: { ...emptyProfileWire(), account: { ownership_status: 'not_verified' } },
         }),
       )
       renderAt(`/tracking#${TRACKING_TEST_TOKEN}`)
@@ -90,14 +90,11 @@ describe('seguimiento: estado del análisis y perfil (T-FE-44, CA-F1-04-02, CA-F
 
   it('aunque MSW devuelva el cuerpo del panel, no se pintan usuarios, repos, enlaces ni fechas (CA-F1-04-04)', async () => {
     const panelProfile: AppSchemas['VerifiedProfileRecruiter'] = {
-      accounts: [
-        {
-          provider: 'github',
-          username: 'laura-dev',
-          ownership_status: 'verified',
-          ownership_verified_at: '2026-11-22T10:00:00Z',
-        },
-      ],
+      account: {
+        username: 'laura-dev',
+        ownership_status: 'verified',
+        ownership_verified_at: '2026-11-22T10:00:00Z',
+      },
       detected_skills: [
         {
           skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -107,7 +104,6 @@ describe('seguimiento: estado del análisis y perfil (T-FE-44, CA-F1-04-02, CA-F
           last_activity_at: '2026-10-02T12:00:00Z',
           evidence: [
             {
-              provider: 'github',
               repository_full_name: 'laura-dev/api',
               repository_url: 'https://github.com/laura-dev/api',
               file_path: 'pyproject.toml',
@@ -171,9 +167,9 @@ describe('seguimiento: nivel con cuentas verificadas (T-FE-49, CA-F1-03-04, CA-F
     server.use(
       http.post(VERIFY_URL, () =>
         HttpResponse.json(
-          verificationWire([{ provider: 'github', result: 'verified' }], {
+          verificationWire({ result: 'verified' }, {
             verified_profile: candidateProfileWire({
-              accounts: [{ provider: 'github', ownership_status: 'verified' }],
+              account: { ownership_status: 'verified' },
             }),
           }),
         ),
@@ -189,7 +185,7 @@ describe('seguimiento: nivel con cuentas verificadas (T-FE-49, CA-F1-03-04, CA-F
         return HttpResponse.json(
           trackingWire({
             verified_profile: candidateProfileWire({
-              accounts: [{ provider: 'github', ownership_status: 'verified' }],
+              account: { ownership_status: 'verified' },
               detected_skills: [
                 {
                   skill: { slug: 'python', name: 'Python', category: 'language' },

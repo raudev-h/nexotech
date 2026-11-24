@@ -1,9 +1,9 @@
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 
 type AppSchemas = components['schemas']
 
 /**
- * Fixtures con la forma del contrato simulado para los tests de seguimiento
+ * Fixtures con la forma del contrato (spec 003 v0.4) para los tests de seguimiento
  * de F1 (fases 3 y 4). Solo los usan los tests; el mock de MSW tiene los suyos.
  */
 
@@ -14,7 +14,7 @@ export function candidateProfileWire(
   overrides: Partial<AppSchemas['VerifiedProfileCandidate']> = {},
 ): AppSchemas['VerifiedProfileCandidate'] {
   return {
-    accounts: [{ provider: 'github', ownership_status: 'not_verified' }],
+    account: { ownership_status: 'not_verified' },
     detected_skills: [
       {
         skill: { slug: 'python', name: 'Python', category: 'language' },
@@ -30,7 +30,7 @@ export function candidateProfileWire(
 }
 
 export function emptyProfileWire(): AppSchemas['VerifiedProfileCandidate'] {
-  return { accounts: [], detected_skills: [], declared_only_skills: [] }
+  return { account: null, detected_skills: [], declared_only_skills: [] }
 }
 
 export function trackingWire(
@@ -54,8 +54,8 @@ export function trackingWire(
 }
 
 export function verificationWire(
-  checks: AppSchemas['OwnershipCheck'][],
+  check: AppSchemas['OwnershipCheck'] | null,
   overrides: Partial<AppSchemas['ApplicationTracking']> = {},
 ): AppSchemas['OwnershipVerificationResponse'] {
-  return { ...trackingWire(overrides), ownership_check: checks }
+  return { ...trackingWire(overrides), ownership_check: check }
 }

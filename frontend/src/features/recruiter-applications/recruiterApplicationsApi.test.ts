@@ -26,7 +26,7 @@ function seeded(stage: string) {
 }
 
 describe('listApplicationsRequest (T-FE-20.07, CA-B-09-01, CA-B-09-02)', () => {
-  it('sin filtro pide page y page_size, sin ?stage=, y con Bearer', async () => {
+  it('sin filtro pide page, page_size y sort=best_fit, sin ?stage=, y con Bearer', async () => {
     let url = ''
     let authorization: string | null = null
     server.use(
@@ -45,6 +45,7 @@ describe('listApplicationsRequest (T-FE-20.07, CA-B-09-01, CA-B-09-02)', () => {
     expect(Object.fromEntries(new URL(url).searchParams)).toEqual({
       page: '1',
       page_size: String(APPLICATIONS_PAGE_SIZE),
+      sort: 'best_fit',
     })
     expect(authorization).toBe(`Bearer ${MOCK_TOKEN}`)
   })
@@ -63,11 +64,18 @@ describe('listApplicationsRequest (T-FE-20.07, CA-B-09-01, CA-B-09-02)', () => {
       page: 2,
     })
 
-    expect(params).toEqual({ page: '2', page_size: String(APPLICATIONS_PAGE_SIZE), stage: 'interview' })
+    expect(params).toEqual({
+      page: '2',
+      page_size: String(APPLICATIONS_PAGE_SIZE),
+      sort: 'best_fit',
+      stage: 'interview',
+    })
   })
 
-  it('devuelve las postulaciones en el orden de la API, más recientes primero', async () => {
-    const page = await listApplicationsRequest(MOCK_TOKEN, MOCK_PUBLISHED_JOB_OPENING_ID)
+  it('con sort=newest devuelve las postulaciones más recientes primero', async () => {
+    const page = await listApplicationsRequest(MOCK_TOKEN, MOCK_PUBLISHED_JOB_OPENING_ID, {
+      sort: 'newest',
+    })
     const expected = getMockApplicationsOf(MOCK_PUBLISHED_JOB_OPENING_ID)
 
     expect(page.total).toBe(expected.length)
@@ -233,5 +241,78 @@ describe('relaunchAnalysisRequest (T-FE-38, CA-F1-01-12)', () => {
     await expect(relaunchAnalysisRequest('', failed()?.id ?? '')).rejects.toMatchObject({
       failure: { code: 'authentication_required', status: 401 },
     })
+  })
+})
+
+describe('listApplicationsRequest con sort y la casilla (T-FE-84, D-FE-49)', () => {
+  function captureParams() {
+    const captured: { params: Record<string, string>; raw: string } = { params: {}, raw: '' }
+    server.use(
+      http.get(LIST_URL, ({ request }) => {
+        const url = new URL(request.url)
+        captured.params = Object.fromEntries(url.searchParams)
+        captured.raw = url.search
+        return HttpResponse.json({ items: [], page: 1, page_size: 20, total: 0 })
+      }),
+    )
+    return captured
+  }
+
+  it.each(['best_fit', 'newest'] as const)('envía siempre sort=%s explícito', async (sort) => {
+    const captured = captureParams()
+
+    await listApplicationsRequest(MOCK_TOKEN, MOCK_PUBLISHED_JOB_OPENING_ID, { sort })
+
+    expect(captured.params.sort).toBe(sort)
+  })
+
+  it('con la casilla marcada envía only_covering_required_skills=true', async () => {
+    const captured = captureParams()
+
+    await listApplicationsRequest(MOCK_TOKEN, MOCK_PUBLISHED_JOB_OPENING_ID, {
+      onlyCoveringRequiredSkills: true,
+    })
+
+    expect(captured.params.only_covering_required_skills).toBe('true')
+  })
+
+  it.each([false, undefined])('con la casilla en %s no envía el parámetro (nunca false)', async (value) => {
+    const captured = captureParams()
+
+    await listApplicationsRequest(MOCK_TOKEN, MOCK_PUBLISHED_JOB_OPENING_ID, {
+      onlyCoveringRequiredSkills: value,
+    })
+
+    expect(captured.raw).not.toContain('only_covering_required_skills')
+  })
+
+  it('conserva stage, page y page_size junto a sort y la casilla', async () => {
+    const captured = captureParams()
+
+    await listApplicationsRequest(MOCK_TOKEN, MOCK_PUBLISHED_JOB_OPENING_ID, {
+      sort: 'newest',
+      onlyCoveringRequiredSkills: true,
+      stage: 'offer',
+      page: 3,
+    })
+
+    expect(captured.params).toEqual({
+      page: '3',
+      page_size: String(APPLICATIONS_PAGE_SIZE),
+      sort: 'newest',
+      only_covering_required_skills: 'true',
+      stage: 'offer',
+    })
+  })
+
+  it('con el mock real devuelve las postulaciones ordenadas por encaje y con su puntuación', async () => {
+    const page = await listApplicationsRequest(MOCK_TOKEN, MOCK_PUBLISHED_JOB_OPENING_ID, {
+      sort: 'best_fit',
+    })
+    const scores = page.items.map((item) => item.fitScore ?? -1)
+
+    expect(page.items.length).toBeGreaterThan(1)
+    expect([...scores].sort((a, b) => b - a)).toEqual(scores)
+    expect(page.items.some((item) => item.fitScore !== null)).toBe(true)
   })
 })

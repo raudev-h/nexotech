@@ -4,8 +4,10 @@ import {
   getInitialLocale,
   LOCALE_STORAGE_KEY,
   translate,
+  translateWithValues,
   type Locale,
   type TranslationKey,
+  type TranslationValues,
 } from './i18n'
 import { formatDate, formatNumber, type DateInput } from './format'
 import { I18nContext, type I18nContextValue } from './i18nContext'
@@ -41,12 +43,24 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
     [locale],
   )
 
+  const tWithValues = useCallback(
+    (key: TranslationKey, values?: TranslationValues) => translateWithValues(locale, key, values),
+    [locale],
+  )
+
   const showDate = useCallback((value: DateInput) => formatDate(locale, value), [locale])
   const showNumber = useCallback((value: number) => formatNumber(locale, value), [locale])
 
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t, formatDate: showDate, formatNumber: showNumber }),
-    [locale, setLocale, t, showDate, showNumber],
+    () => ({
+      locale,
+      setLocale,
+      t,
+      translateWithValues: tWithValues,
+      formatDate: showDate,
+      formatNumber: showNumber,
+    }),
+    [locale, setLocale, t, tWithValues, showDate, showNumber],
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>

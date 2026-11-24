@@ -10,7 +10,6 @@ function evidenceItem(index: number): SkillEvidence {
   const repositoryUrl = `https://github.com/${repositoryFullName}`
   const filePath = `file-${index}.toml`
   return {
-    provider: 'github',
     repositoryFullName,
     repositoryUrl,
     filePath,
@@ -69,7 +68,6 @@ describe('EvidenceLinkList (T-FE-40, CA-F1-04-01, CA-F1-04-10)', () => {
 
   it('una prueba de lenguaje sin ruta muestra solo el nombre del repo', () => {
     const languageEvidence: SkillEvidence = {
-      provider: 'github',
       repositoryFullName: 'laura-dev/api',
       repositoryUrl: 'https://github.com/laura-dev/api',
       filePath: '',

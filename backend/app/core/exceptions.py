@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import InterfaceError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.rate_limit import OWNERSHIP_BLOCK_DURATION
 from app.schemas.common import HTML_NOT_ALLOWED_ERROR_TYPE, ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,16 @@ class TooManyAttemptsException(AppException):
     message = "Too many failed login attempts"
 
 
+class TooManyOwnershipChecksException(AppException):
+    status_code = 429
+    code = "too_many_ownership_checks"
+    message = (
+        "Too many ownership checks, wait "
+        f"{int(OWNERSHIP_BLOCK_DURATION.total_seconds() // 60)} minutes "
+        "before trying again"
+    )
+
+
 class NotFoundException(AppException):
     status_code = 404
     code = "not_found"
@@ -174,6 +185,18 @@ class InvalidStageTransitionException(AppException):
     status_code = 409
     code = "invalid_stage_transition"
     message = "Stage transition not allowed"
+
+
+class AnalysisNotRelaunchableException(AppException):
+    status_code = 409
+    code = "analysis_not_relaunchable"
+    message = "The analysis cannot be relaunched in its current status"
+
+
+class ApplicationHasNoAccountsException(AppException):
+    status_code = 409
+    code = "application_has_no_accounts"
+    message = "The application has no GitHub account to verify"
 
 
 class MethodNotAllowedException(AppException):

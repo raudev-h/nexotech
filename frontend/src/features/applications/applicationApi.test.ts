@@ -169,8 +169,8 @@ describe('verifyOwnershipRequest (T-FE-37, RF-F1-06)', () => {
             analysis_status: 'pending',
             analysis_error: null,
             ownership_challenge_code: '7f3a-9c0d-a2',
-            verified_profile: { accounts: [], detected_skills: [], declared_only_skills: [] },
-            ownership_check: [],
+            verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
+            ownership_check: null,
           })
         },
       ),
@@ -185,12 +185,12 @@ describe('verifyOwnershipRequest (T-FE-37, RF-F1-06)', () => {
     expect(authorization).toBeNull()
   })
 
-  it('devuelve el resultado por proveedor y el perfil actualizado', async () => {
+  it('devuelve el resultado de la comprobación y el perfil actualizado', async () => {
     const response = await verifyOwnershipRequest(seeded?.trackingToken ?? '')
 
-    expect(response.ownershipCheck).toEqual([{ provider: 'github', result: 'code_not_found' }])
+    expect(response.ownershipCheck).toEqual({ result: 'code_not_found' })
     expect(response.ownershipChallengeCode).toBe('7f3a-9c0d-a2')
-    expect(response.verifiedProfile.accounts[0].ownershipStatus).toBe('not_verified')
+    expect(response.verifiedProfile.account?.ownershipStatus).toBe('not_verified')
   })
 
   it('marca la cuenta como verificada si la bio contiene el código', async () => {
@@ -202,14 +202,12 @@ describe('verifyOwnershipRequest (T-FE-37, RF-F1-06)', () => {
 
     const response = await verifyOwnershipRequest(created.trackingToken)
 
-    expect(response.ownershipCheck).toEqual([{ provider: 'github', result: 'verified' }])
-    expect(response.verifiedProfile.accounts).toEqual([
-      { provider: 'github', ownershipStatus: 'verified' },
-    ])
+    expect(response.ownershipCheck).toEqual({ result: 'verified' })
+    expect(response.verifiedProfile.account).toEqual({ ownershipStatus: 'verified' })
   })
 
   it('sin cuentas responde 409 application_has_no_accounts', async () => {
-    const noAccounts = MOCK_APPLICATIONS.find((item) => item.verifiedProfile.accounts.length === 0)
+    const noAccounts = MOCK_APPLICATIONS.find((item) => item.verifiedProfile.account === null)
 
     await expect(verifyOwnershipRequest(noAccounts?.trackingToken ?? '')).rejects.toMatchObject({
       failure: { code: 'application_has_no_accounts', status: 409 },
@@ -226,6 +224,21 @@ describe('verifyOwnershipRequest (T-FE-37, RF-F1-06)', () => {
     await expect(verifyOwnershipRequest(token)).rejects.toMatchObject({
       failure: { code: 'too_many_ownership_checks', status: 429 },
     })
+  })
+
+  it('con la cuenta ya verificada no llama a GitHub: ownershipCheck es null y no hay 429', async () => {
+    const created = await createApplicationRequest(MOCK_PUBLISHED_JOB_OPENING_ID, {
+      ...request,
+      githubUsername: MOCK_CODE_HOST_USERNAMES.verified,
+      repoAnalysisConsent: true,
+    })
+
+    await verifyOwnershipRequest(created.trackingToken)
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const response = await verifyOwnershipRequest(created.trackingToken)
+      expect(response.ownershipCheck).toBeNull()
+      expect(response.verifiedProfile.account?.ownershipStatus).toBe('verified')
+    }
   })
 
   it('con un token desconocido responde 404', async () => {

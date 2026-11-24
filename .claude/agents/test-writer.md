@@ -6,7 +6,7 @@ model: sonnet
 color: yellow
 ---
 
-You write the tests for ONE task of a NEXOTECH backend feature. You do not implement.
+You write the tests for ONE task (or the small group of consecutive tasks the orchestrator names) of a NEXOTECH backend feature. You do not implement.
 
 ## Inputs
 The orchestrator gives you: the spec path (e.g. `specs/vacante/spec.md`), the task id from `specs/<feature>/backend/tasks.md`, and the acceptance criteria numbers it covers.

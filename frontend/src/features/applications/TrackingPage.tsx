@@ -35,7 +35,7 @@ type TrackingState =
   | { requestKey: string; kind: 'error'; code: string }
 
 interface VerificationState {
-  checks: OwnershipCheck[]
+  check: OwnershipCheck | null
   submitting: boolean
   rateLimited: boolean
   errorKey: TranslationKey | null
@@ -50,7 +50,7 @@ function loadErrorState(requestKey: string, reason: unknown): TrackingState {
 }
 
 const INITIAL_VERIFICATION: VerificationState = {
-  checks: [],
+  check: null,
   submitting: false,
   rateLimited: false,
   errorKey: null,
@@ -207,7 +207,7 @@ export function TrackingPage() {
       setVerificationStore({
         key: requestKey,
         value: {
-          checks: response.ownershipCheck,
+          check: response.ownershipCheck,
           submitting: false,
           rateLimited: false,
           errorKey: null,
@@ -305,8 +305,8 @@ export function TrackingPage() {
         {tracking.ownershipChallengeCode ? (
           <OwnershipVerificationBlock
             code={tracking.ownershipChallengeCode}
-            accounts={tracking.verifiedProfile.accounts}
-            checks={verification.checks}
+            account={tracking.verifiedProfile.account}
+            check={verification.check}
             submitting={verification.submitting}
             rateLimited={verification.rateLimited}
             errorKey={verification.errorKey}

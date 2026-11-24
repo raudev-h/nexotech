@@ -40,9 +40,7 @@ function newPendingApplication(overrides: Partial<MockApplication> = {}): MockAp
     analysisError: null,
     analysisFinishedAt: null,
     verifiedProfile: {
-      accounts: [
-        { provider: 'github', username: 'verified-dev', ownershipStatus: 'not_verified', ownershipVerifiedAt: null },
-      ],
+      account: { username: 'verified-dev', ownershipStatus: 'not_verified', ownershipVerifiedAt: null },
       detectedSkills: [],
       declaredOnlySkills: [],
     },
@@ -57,7 +55,7 @@ afterEach(() => {
 })
 
 describe('completeMockAnalysis', () => {
-  it('termina el análisis con habilidades detectadas, pruebas por cuenta y las declaradas sin detectar aparte', () => {
+  it('termina el análisis con habilidades detectadas, pruebas de GitHub y las declaradas sin detectar aparte', () => {
     const application = newPendingApplication()
 
     const done = completeMockAnalysis(application.id)
@@ -67,12 +65,12 @@ describe('completeMockAnalysis', () => {
     const detected = done?.verifiedProfile.detectedSkills ?? []
     expect(detected.map((item) => item.skill.slug)).toEqual(['react'])
     expect(detected[0]?.evidence.length).toBeGreaterThan(0)
-    expect(detected[0]?.evidence.every((item) => item.provider === 'github')).toBe(true)
+    expect(detected[0]?.evidence.every((item) => item.repositoryUrl.startsWith('https://github.com/'))).toBe(true)
     expect(detected[0]?.evidence[0]?.evidenceUrl).toMatch(/^https:\/\/github\.com\/verified-dev\//)
     expect(done?.verifiedProfile.declaredOnlySkills.map((item) => item.slug)).toEqual(['aws'])
   })
 
-  it('el nivel con cuentas verificadas es débil si ninguna cuenta está verificada y fuerte si lo está', () => {
+  it('el nivel con cuenta verificada es débil si la cuenta no está verificada y fuerte si lo está', () => {
     const unverified = newPendingApplication()
     expect(completeMockAnalysis(unverified.id)?.verifiedProfile.detectedSkills[0]).toMatchObject({
       evidenceLevel: 'strong',
@@ -84,14 +82,11 @@ describe('completeMockAnalysis', () => {
       candidateEmail: 'sim2@example.com',
       trackingToken: 'mock-tracking-simulation-000000000000000000000000a2',
       verifiedProfile: {
-        accounts: [
-          {
-            provider: 'github',
-            username: 'verified-dev',
-            ownershipStatus: 'verified',
-            ownershipVerifiedAt: '2026-11-23T10:00:00.000Z',
-          },
-        ],
+        account: {
+          username: 'verified-dev',
+          ownershipStatus: 'verified',
+          ownershipVerifiedAt: '2026-11-23T10:00:00.000Z',
+        },
         detectedSkills: [],
         declaredOnlySkills: [],
       },

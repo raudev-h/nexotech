@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouterProvider } from '../../app/RouterProvider'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { AuthContext, type AuthContextValue } from '../auth/authContext'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { translate } from '../i18n/i18n'
@@ -15,6 +15,7 @@ const OWNERSHIP_PATH = 'ownership-verification'
 const TOKEN = 'polling-session-token'
 
 let analysisStatus: AppSchemas['AnalysisStatus'] = 'running'
+let fitScore: number | null = null
 const calls: { url: string; method: string }[] = []
 
 function detailCalls() {
@@ -41,7 +42,6 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
     candidate_name: 'Nora Polling',
     candidate_email: 'nora@example.com',
     github_username: 'nora-dev',
-    gitlab_username: null,
     repo_analysis_consent: true,
     preferred_language: 'es',
     stage: 'received',
@@ -54,13 +54,37 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
     analysis_error: null,
     analysis_finished_at: completed ? '2026-11-20T10:01:00Z' : null,
     verified_profile: {
-      accounts: [
-        { provider: 'github', username: 'nora-dev', ownership_status: 'not_verified', ownership_verified_at: null },
-      ],
+      account: { username: 'nora-dev', ownership_status: 'not_verified', ownership_verified_at: null },
       detected_skills: [],
       declared_only_skills: [],
     },
+    fit_score: fitScore,
+    covers_all_required_skills: fitScore === null ? null : completed,
+    fit: fitScore === null ? null : fitWire(fitScore, completed),
   } as AppSchemas['ApplicationDetail']
+}
+
+/** Encaje con la forma del contrato simulado: FastAPI obligatorio, cubierto solo al completarse. */
+function fitWire(score: number, covered: boolean): AppSchemas['ApplicationFit'] {
+  return {
+    score,
+    covers_all_required_skills: covered,
+    computed_at: '2026-11-20T10:01:00Z',
+    required: { covered: covered ? 1 : 0, total: 1 },
+    preferred: { covered: 0, total: 0 },
+    requirements: [
+      {
+        skill: { slug: 'fastapi', name: 'FastAPI', category: 'framework' },
+        requirement_type: 'required',
+        status: covered ? 'met' : 'declared',
+        repository_count: covered ? 1 : 0,
+        last_activity_at: null,
+        evidence_count: 0,
+        unverified_evidence_count: 0,
+        evidence: [],
+      },
+    ],
+  }
 }
 
 async function flush(ms = 0) {
@@ -99,6 +123,7 @@ async function renderDetail() {
 beforeEach(() => {
   vi.useFakeTimers()
   analysisStatus = 'running'
+  fitScore = null
   calls.length = 0
   vi.stubGlobal(
     'fetch',
@@ -176,5 +201,79 @@ describe('sondeo del análisis en el detalle del panel (T-FE-54, CA-F1-04-07, D-
     expect(detailCalls()).toHaveLength(callsAtTimeout + 1)
     expect(heading).toBeInTheDocument()
     expect(ownershipCalls()).toHaveLength(0)
+  })
+})
+
+describe('el encaje se actualiza con el sondeo del análisis (T-FE-94, CA-F3-02-06, D-FE-54)', () => {
+  const provisional = translate('es', 'fit.provisionalScoreNotice')
+  const fitRegion = () =>
+    screen.getByRole('region', { name: translate('es', 'recruiterApplications.detail.fitTitle') })
+
+  it('CA-F3-02-06 de running a completed quita la marca y cambia la puntuación sin recargar', async () => {
+    fitScore = 25
+    await renderDetail()
+    const heading = screen.getByRole('heading', { level: 1 })
+
+    expect(fitRegion()).toHaveTextContent('25')
+    expect(fitRegion()).toHaveTextContent(provisional)
+
+    analysisStatus = 'completed'
+    fitScore = 67.86
+    await flush(5_000)
+
+    expect(fitRegion()).toHaveTextContent('67')
+    expect(fitRegion()).not.toHaveTextContent('25')
+    expect(fitRegion()).not.toHaveTextContent(provisional)
+    // Mismo nodo: no se pasó por el estado de carga.
+    expect(heading).toBeInTheDocument()
+
+    // Solo las peticiones del sondeo de la 003: ninguna aparte para el encaje.
+    expect(calls).toHaveLength(2)
+    expect(calls.every((call) => call.url.endsWith(DETAIL_PATH) && call.method === 'GET')).toBe(true)
+
+    await flush(20_000)
+    expect(calls).toHaveLength(2)
+  })
+
+  it('CA-F3-02-06 de running sin calcular a completed muestra la puntuación nueva', async () => {
+    await renderDetail()
+    expect(fitRegion()).toHaveTextContent(translate('es', 'fit.notComputed'))
+
+    analysisStatus = 'completed'
+    fitScore = 67.86
+    await flush(5_000)
+
+    expect(fitRegion()).toHaveTextContent('67')
+    expect(fitRegion()).not.toHaveTextContent(translate('es', 'fit.notComputed'))
+  })
+})
+
+describe('el sondeo no cambia la etapa (T-FE-96, RF-F3-04)', () => {
+  it('RF-F3-04 un ciclo de sondeo que completa el encaje no pide /stage ni /reject', async () => {
+    fitScore = 25
+    await renderDetail()
+    const advanceLabels = () =>
+      screen
+        .queryAllByRole('button')
+        .filter((button) => /^Pasar a /.test(button.textContent ?? ''))
+        .map((button) => button.textContent)
+    // Los de la 002 para `received`: las etapas posteriores y descartar.
+    const expected = (['in_review', 'interview', 'offer'] as const).map((stage) =>
+      translate('es', `recruiterApplications.actions.advanceTo.${stage}`),
+    )
+    expect(advanceLabels()).toEqual(expected)
+
+    await flush(5_000)
+    analysisStatus = 'completed'
+    fitScore = 67.86
+    await flush(5_000)
+    await flush(20_000)
+
+    expect(screen.getByRole('region', { name: translate('es', 'recruiterApplications.detail.fitTitle') })).toHaveTextContent('67')
+    expect(calls.length).toBeGreaterThan(1)
+    expect(calls.every((call) => call.method === 'GET')).toBe(true)
+    expect(calls.filter((call) => /\/(stage|reject)$/.test(call.url))).toEqual([])
+    expect(advanceLabels()).toEqual(expected)
+    expect(screen.getByRole('button', { name: translate('es', 'recruiterApplications.actions.reject') })).toBeInTheDocument()
   })
 })

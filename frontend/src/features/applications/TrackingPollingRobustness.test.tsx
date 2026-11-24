@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { components } from '../../lib/api/applications.mock.gen'
+import type { ApiComponents as components } from '../../lib/api/pendingContract'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { translate, type TranslationKey } from '../i18n/i18n'
 import { TrackingPage } from './TrackingPage'
@@ -36,7 +36,7 @@ function pendingTracking(ownership: AppSchemas['OwnershipStatus'] = 'not_verifie
     analysis_status: 'pending',
     verified_profile: {
       ...emptyProfileWire(),
-      accounts: [{ provider: 'github', ownership_status: ownership }],
+      account: { ownership_status: ownership },
     },
   })
 }
@@ -63,7 +63,7 @@ async function renderTracking() {
 }
 
 function githubRow() {
-  const row = screen.getByText(text('verifiedProfile.provider.github')).closest('li')
+  const row = screen.getByText(text('verifiedProfile.provider.github')).closest('p')
   if (!row) throw new Error('Sin fila de GitHub')
   return within(row)
 }
@@ -154,11 +154,11 @@ describe('una respuesta de sondeo antigua no pisa la verificación (revisión fa
     verifyResponder = () =>
       Promise.resolve(
         jsonResponse(
-          verificationWire([{ provider: 'github', result: 'verified' }], {
+          verificationWire({ result: 'verified' }, {
             analysis_status: 'pending',
             verified_profile: {
               ...emptyProfileWire(),
-              accounts: [{ provider: 'github', ownership_status: 'verified' }],
+              account: { ownership_status: 'verified' },
             },
           }),
         ),
