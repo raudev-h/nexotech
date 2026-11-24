@@ -4,6 +4,7 @@ import asyncio
 import uuid
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fastapi import FastAPI
@@ -401,3 +402,35 @@ def api_expected(last=PUSHED):
 
 def key(rows):
     return sorted(rows, key=lambda r: (r[0], r[2] or "", r[1]))
+
+
+EMAIL = "Lucia@Example.com"
+NAME = "Lucía Gómez"
+
+
+@dataclass(frozen=True)
+class OpeningRef:
+    id: uuid.UUID
+    title: str
+
+
+def url(job_opening_id) -> str:
+    return f"/v1/job-openings/{job_opening_id}/applications"
+
+
+def body(**overrides) -> dict:
+    data = {
+        "candidate_name": NAME,
+        "candidate_email": EMAIL,
+        "preferred_language": "es",
+        "github_username": "octocat",
+        "repo_analysis_consent": True,
+    }
+    return data | overrides
+
+
+async def stored(db_session, job_opening_id=None) -> list[Application]:
+    query = select(Application)
+    if job_opening_id is not None:
+        query = query.where(Application.job_opening_id == job_opening_id)
+    return list((await db_session.scalars(query)).all())

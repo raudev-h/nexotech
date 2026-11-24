@@ -38,6 +38,7 @@ from app.schemas.applications import (
     CandidateVisibleStage,
     RejectRequest,
 )
+from app.services import analysis_launcher
 from app.services import job_openings as job_openings_service
 
 MAX_DECLARED_SKILLS = 15
@@ -246,9 +247,11 @@ async def list_for_job_opening(
 
 
 async def on_application_created(application_id: uuid.UUID) -> None:
-    """Extension point for F1: launch the analysis in the background. Does nothing
-    yet. It must not raise with candidate data in the message, nor let a DB error
-    carrying it bubble up: ``create`` logs the traceback (spec §12)."""
+    """Launches the analysis in the background (spec 003 §6.1). ``create`` calls it
+    after the commit, only with a GitHub account, and logs the traceback if it
+    raises (spec 002 §12). The launcher is reached through its module so tests can
+    replace ``get_analysis_launcher``."""
+    analysis_launcher.get_analysis_launcher().launch(application_id, "created")
 
 
 async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) -> None:

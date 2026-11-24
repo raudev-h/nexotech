@@ -175,7 +175,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-03.06.
   - Hecho cuando: `Semaphore(3)`, `set` de tareas vivas, `launch(id, mode, started_at=None)` y `shutdown()` que cancela y espera; con 4 tareas que esperan un `asyncio.Event`, la cuarta no reclama hasta que acaba una; `get_analysis_launcher` con `lru_cache`; fixture `autouse` con `RecordingLauncher` en `tests/fakes.py`.
 
-- [ ] **T-BE-04.02 · `on_application_created`**
+- [x] **T-BE-04.02 · `on_application_created`**
   - RF: CA-F1-01-01; spec §4.
   - Depende de: T-BE-04.01.
   - Hecho cuando: llama a `launch(id, mode=created)`; el `201` de crear con cuenta registra el id en `RecordingLauncher` y sin cuenta no; la respuesta no espera al análisis.

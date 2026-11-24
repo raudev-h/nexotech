@@ -8,7 +8,6 @@ representative case per status code plus what belongs to the router.
 
 import hashlib
 import uuid
-from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
@@ -17,7 +16,7 @@ from sqlalchemy import select
 
 from app.core.ports import AccountCheck, AccountCheckOutcome
 from app.main import app
-from app.models import Application, Skill, SkillEvidence
+from app.models import Skill, SkillEvidence
 from app.models.enums import (
     AnalysisStatus,
     ApplicationStage,
@@ -26,17 +25,18 @@ from app.models.enums import (
 )
 from app.services import applications as applications_service
 from app.services import job_openings as job_openings_service
-from tests.helpers import add_application, create, published_opening
+from tests.helpers import (
+    NAME,
+    OpeningRef,
+    add_application,
+    body,
+    create,
+    published_opening,
+    stored,
+    url,
+)
 
 MISSING_ID = "00000000-0000-4000-8000-000000000000"
-EMAIL = "Lucia@Example.com"
-NAME = "Lucía Gómez"
-
-
-@dataclass(frozen=True)
-class OpeningRef:
-    id: uuid.UUID
-    title: str
 
 
 @pytest.fixture
@@ -45,28 +45,6 @@ async def opening(db_session, recruiter, skills):
     # Plain values: the client fixture rolls the session back when a request
     # fails, which expires ORM objects, so tests must not touch them afterwards.
     return OpeningRef(id=job_opening.id, title=job_opening.title)
-
-
-def url(job_opening_id) -> str:
-    return f"/v1/job-openings/{job_opening_id}/applications"
-
-
-def body(**overrides) -> dict:
-    data = {
-        "candidate_name": NAME,
-        "candidate_email": EMAIL,
-        "preferred_language": "es",
-        "github_username": "octocat",
-        "repo_analysis_consent": True,
-    }
-    return data | overrides
-
-
-async def stored(db_session, job_opening_id=None) -> list[Application]:
-    query = select(Application)
-    if job_opening_id is not None:
-        query = query.where(Application.job_opening_id == job_opening_id)
-    return list((await db_session.scalars(query)).all())
 
 
 # --- 201 ---------------------------------------------------------------------------
