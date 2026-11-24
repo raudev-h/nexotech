@@ -6,11 +6,14 @@ import type {
   FitRequirement,
   CandidateVisibleStage,
   EvidenceLevel,
+  FeedbackFallbackReason,
+  FeedbackSource,
   JobPostingDetail,
   OwnershipCheck,
   OwnershipCheckResult,
   OwnershipStatus,
   PreferredLanguage,
+  RecruiterFeedback,
   RejectionReason,
   JobPostingSummary,
   JobPostingUpdateRequest,
@@ -465,6 +468,14 @@ function normalizeMockApplication(raw: unknown): MockApplication {
     analysisFinishedAt: stored.analysisFinishedAt ?? null,
     verifiedProfile: normalizeStoredProfile(stored.verifiedProfile, github),
     fit: stored.fit ?? null,
+    // Como la migración de la 005: los descartes anteriores toman `updated_at`.
+    rejectedAt:
+      stored.rejectedAt !== undefined
+        ? stored.rejectedAt
+        : stored.stage === 'rejected'
+          ? (stored.updatedAt ?? null)
+          : null,
+    feedback: stored.feedback ?? null,
   }
 }
 
@@ -550,6 +561,10 @@ export interface MockApplication {
    * mock no reproduce `calculate_fit`: lo fija cada postulación. `null` = sin calcular.
    */
   fit: ApplicationFit | null
+  /** F6 · lo fija `/reject` (spec 005 §6). `null` en un descarte anterior a la 005. */
+  rejectedAt: string | null
+  /** F6 · bloque de retroalimentación; `null` si nunca se generó. */
+  feedback: RecruiterFeedback | null
 }
 
 function skillId(slug: string): string {
@@ -645,6 +660,57 @@ function dataAnalystFit(
   }
 }
 
+// F6 · textos fijos del borrador simulado (T-FE-116); el resto de F6 va al final.
+/** Borrador fijo "del LLM", en el idioma preferido del candidato. */
+export const MOCK_FEEDBACK_DRAFT_TEXT: Record<PreferredLanguage, string> = {
+  es: [
+    'Hola:',
+    '',
+    'Gracias por tu interés en la vacante y por el tiempo que has dedicado a postularte. Esta vez hemos seguido adelante con otras candidaturas.',
+    '',
+    'Lo que más destaca de tu perfil: tu experiencia con Python se ve en tus repositorios.',
+    'Lo que te recomendamos reforzar: PostgreSQL, que la vacante pide como obligatorio.',
+    '',
+    'Un buen punto de partida: https://www.postgresql.org/docs/current/tutorial.html',
+    '',
+    'Te deseamos mucha suerte en tus próximos pasos.',
+  ].join('\n'),
+  en: [
+    'Hi,',
+    '',
+    'Thank you for your interest in the role and for the time you spent applying. This time we have moved forward with other candidates.',
+    '',
+    'What stands out in your profile: your Python experience shows in your repositories.',
+    'What we suggest strengthening: PostgreSQL, which the role lists as required.',
+    '',
+    'A good place to start: https://www.postgresql.org/docs/current/tutorial.html',
+    '',
+    'We wish you the best of luck in your next steps.',
+  ].join('\n'),
+}
+
+/** Borrador fijo de la plantilla de reserva (RF-F6-02.14). */
+export const MOCK_FEEDBACK_TEMPLATE_TEXT: Record<PreferredLanguage, string> = {
+  es: [
+    'Hola:',
+    '',
+    'Gracias por postularte. En esta ocasión no seguimos adelante con tu candidatura.',
+    '',
+    'Requisitos de la vacante que te recomendamos reforzar: PostgreSQL.',
+    '',
+    'Te animamos a seguir practicando y a volver a postularte.',
+  ].join('\n'),
+  en: [
+    'Hi,',
+    '',
+    'Thank you for applying. On this occasion we will not move forward with your application.',
+    '',
+    'Requirements of the role we suggest strengthening: PostgreSQL.',
+    '',
+    'We encourage you to keep practising and to apply again.',
+  ].join('\n'),
+}
+
 export const MOCK_APPLICATIONS: readonly MockApplication[] = [
   {
     id: '20000000-0000-4000-8000-000000000001',
@@ -661,6 +727,8 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-18T10:00:00.000Z',
     updatedAt: '2026-11-18T10:00:00.000Z',
     trackingToken: 'mock-tracking-received-0000000000000000000000000001',
+    rejectedAt: null,
+    feedback: null,
     ownershipChallengeCode: '7f3a-9c0d-a2',
     analysisStatus: 'completed',
     analysisError: null,
@@ -706,6 +774,8 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-17T10:00:00.000Z',
     updatedAt: '2026-11-18T12:00:00.000Z',
     trackingToken: 'mock-tracking-in-review-000000000000000000000000002',
+    rejectedAt: null,
+    feedback: null,
     ownershipChallengeCode: '1b2c-3d4e-5f',
     analysisStatus: 'running',
     analysisError: null,
@@ -734,6 +804,8 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-16T10:00:00.000Z',
     updatedAt: '2026-11-19T09:00:00.000Z',
     trackingToken: 'mock-tracking-interview-000000000000000000000000003',
+    rejectedAt: null,
+    feedback: null,
     ownershipChallengeCode: 'a1b2-c3d4-e5',
     analysisStatus: 'completed',
     analysisError: null,
@@ -774,6 +846,18 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-11-15T10:00:00.000Z',
     updatedAt: '2026-11-17T10:00:00.000Z',
     trackingToken: 'mock-tracking-rejected-0000000000000000000000000004',
+    // Descartado hace más de N días sin publicar: pendiente (CA-F6-05-01).
+    rejectedAt: '2026-11-17T10:00:00.000Z',
+    feedback: {
+      text: MOCK_FEEDBACK_DRAFT_TEXT.es,
+      source: 'llm',
+      fallbackReason: null,
+      generatedWithoutAnalysis: false,
+      learningPathShortened: false,
+      generatedAt: '2026-11-17T10:00:05.000Z',
+      edited: false,
+      publishedAt: null,
+    },
     ownershipChallengeCode: null,
     analysisStatus: 'not_applicable',
     analysisError: null,
@@ -805,6 +889,8 @@ export const MOCK_APPLICATIONS: readonly MockApplication[] = [
     createdAt: '2026-09-20T10:00:00.000Z',
     updatedAt: '2026-10-05T10:00:00.000Z',
     trackingToken: 'mock-tracking-offer-0000000000000000000000000000005',
+    rejectedAt: null,
+    feedback: null,
     ownershipChallengeCode: 'ffee-0011-22',
     analysisStatus: 'failed',
     analysisError: 'rate_limited',
@@ -827,6 +913,7 @@ export function resetMockApplications(): void {
   applications = structuredClone([...MOCK_APPLICATIONS])
   ownershipChecksUsed = new Map<string, number>()
   analysisStartedAt = new Map<string, number>()
+  resetMockFeedbackScenario()
 }
 
 /** Postulaciones de una vacante con el orden del backend: `created_at` DESC, `id` DESC (P-08). */
@@ -931,12 +1018,17 @@ export function rejectMockApplication(
   if (!current) return 'not_found'
   if (current.stage === 'rejected') return 'conflict'
 
+  // F6 · el descarte genera ya el borrador (RF-F6-02.1); si falla todo queda
+  // el bloque con `text: null` (RF-F6-02.10).
+  const now = new Date().toISOString()
   return replaceMockApplication({
     ...current,
     stage: 'rejected',
     rejectionReasons: reasons,
     rejectionInternalNote: internalNote,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
+    rejectedAt: now,
+    feedback: generatedFeedback(current, now) ?? emptyFeedback(),
   })
 }
 
@@ -1025,11 +1117,15 @@ export function relaunchMockAnalysis(
 }
 
 /**
- * Etapa que ve el candidato (spec §8.1, H-05). En 002 no se publica
- * retroalimentación, así que un descarte se sigue viendo como `in_review`.
+ * Etapa que ve el candidato (spec 002 §8.1, H-05). Un descarte solo se ve
+ * como `rejected` cuando su retroalimentación está publicada (RF-F6-04.3).
  */
-export function mockCandidateVisibleStage(stage: ApplicationStage): CandidateVisibleStage {
-  return stage === 'received' ? 'received' : 'in_review'
+export function mockCandidateVisibleStage(
+  application: Pick<MockApplication, 'stage' | 'feedback'>,
+): CandidateVisibleStage {
+  if (application.stage === 'received') return 'received'
+  if (application.stage === 'rejected' && application.feedback?.publishedAt) return 'rejected'
+  return 'in_review'
 }
 
 // ---------------------------------------------------------------------------
@@ -1131,4 +1227,228 @@ export function advanceMockAnalyses(now: number = Date.now()): void {
       completeMockAnalysis(application.id)
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// 005 · Retroalimentación al candidato descartado (T-FE-116 a T-FE-118)
+//
+// El mock no llama a ningún LLM: el borrador es un texto fijo y los
+// interruptores de escenario deciden su origen, sus avisos, el fallo total y
+// el retraso. Reglas de `409`/`422` de la spec 005 §10.
+// ---------------------------------------------------------------------------
+
+/** N de "pendiente de publicar" (spec 005 §5, CA-F6-05-01). */
+export const MOCK_FEEDBACK_OVERDUE_DAYS = 3
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export interface MockFeedbackScenario {
+  /** Origen del borrador generado. */
+  source: FeedbackSource
+  /** Motivo de la plantilla; solo se usa con `source = template`. */
+  fallbackReason: FeedbackFallbackReason
+  /** Fuerza la marca "sin datos de F1" aunque el análisis esté terminado. */
+  withoutAnalysis: boolean
+  /** Marca la ruta de aprendizaje como acortada. */
+  shortened: boolean
+  /** Ni LLM ni plantilla: `/reject` da `200` con `text: null`; `/generate`, `503`. */
+  totalFailure: boolean
+  /** Retraso de `/reject` y `/generate`, como la espera del LLM. */
+  delayMs: number
+  /** Otra pestaña publica mientras `/generate` espera (RF-F6-02.23). */
+  publishDuringGenerate: boolean
+}
+
+const DEFAULT_FEEDBACK_SCENARIO: MockFeedbackScenario = {
+  source: 'llm',
+  fallbackReason: 'no_llm_configured',
+  withoutAnalysis: false,
+  shortened: false,
+  totalFailure: false,
+  delayMs: 0,
+  publishDuringGenerate: false,
+}
+
+let feedbackScenario: MockFeedbackScenario = { ...DEFAULT_FEEDBACK_SCENARIO }
+
+/** Cambia solo los interruptores indicados; `resetMockApplications` los restaura. */
+export function setMockFeedbackScenario(scenario: Partial<MockFeedbackScenario>): void {
+  feedbackScenario = { ...feedbackScenario, ...scenario }
+}
+
+export function getMockFeedbackScenario(): MockFeedbackScenario {
+  return { ...feedbackScenario }
+}
+
+function resetMockFeedbackScenario(): void {
+  feedbackScenario = { ...DEFAULT_FEEDBACK_SCENARIO }
+}
+
+/** "Sin datos de F1" (spec 005 §5): `not_applicable` no cuenta. */
+const ANALYSIS_NOT_READY: readonly AnalysisStatus[] = ['pending', 'running', 'failed']
+
+function emptyFeedback(): RecruiterFeedback {
+  return {
+    text: null,
+    source: null,
+    fallbackReason: null,
+    generatedWithoutAnalysis: false,
+    learningPathShortened: false,
+    generatedAt: null,
+    edited: false,
+    publishedAt: null,
+  }
+}
+
+/** Borrador según el escenario; `null` si falla todo (RF-F6-02.10). */
+function generatedFeedback(application: MockApplication, now: string): RecruiterFeedback | null {
+  const scenario = feedbackScenario
+  if (scenario.totalFailure) return null
+
+  const template = scenario.source === 'template'
+  return {
+    text: (template ? MOCK_FEEDBACK_TEMPLATE_TEXT : MOCK_FEEDBACK_DRAFT_TEXT)[
+      application.preferredLanguage
+    ],
+    source: scenario.source,
+    fallbackReason: template ? scenario.fallbackReason : null,
+    generatedWithoutAnalysis:
+      scenario.withoutAnalysis || ANALYSIS_NOT_READY.includes(application.analysisStatus),
+    learningPathShortened: scenario.shortened,
+    generatedAt: now,
+    edited: false,
+    publishedAt: null,
+  }
+}
+
+/** Pendiente de publicar (spec 005 §5): `now − rejected_at > N × 24 h`, estricto. */
+export function isMockFeedbackOverdue(
+  application: Pick<MockApplication, 'stage' | 'rejectedAt' | 'feedback'>,
+  now: number = Date.now(),
+): boolean {
+  if (application.stage !== 'rejected') return false
+  if (application.feedback?.publishedAt) return false
+  if (!application.rejectedAt) return false
+  return now - Date.parse(application.rejectedAt) > MOCK_FEEDBACK_OVERDUE_DAYS * DAY_MS
+}
+
+export type MockFeedbackFailure =
+  | 'not_found'
+  | 'not_rejected'
+  | 'already_published'
+  | 'has_edits'
+  | 'generation_failed'
+
+/** Comprobaciones comunes de RF-F6-04.6: existe, está descartada y no está publicada. */
+function feedbackTarget(applicationId: string): MockApplication | MockFeedbackFailure {
+  const current = getMockApplication(applicationId)
+  if (!current) return 'not_found'
+  if (current.stage !== 'rejected') return 'not_rejected'
+  if (current.feedback?.publishedAt) return 'already_published'
+  return current
+}
+
+/** "Editado" = se guardó un texto distinto del vigente (spec 005 §5). */
+function withText(current: MockApplication, text: string, publishedAt: string | null) {
+  const base = current.feedback ?? emptyFeedback()
+  const now = new Date().toISOString()
+  return replaceMockApplication({
+    ...current,
+    feedback: { ...base, text, edited: base.edited || text !== base.text, publishedAt },
+    updatedAt: now,
+  })
+}
+
+/** `PUT …/feedback` (RF-F6-04.1, RF-F6-02.11). El texto ya viene validado. */
+export function saveMockFeedback(
+  applicationId: string,
+  text: string,
+): MockApplication | MockFeedbackFailure {
+  const target = feedbackTarget(applicationId)
+  return typeof target === 'string' ? target : withText(target, text, null)
+}
+
+/** `POST …/feedback/publish`: guarda y publica el texto enviado (RF-F6-04.4). */
+export function publishMockFeedback(
+  applicationId: string,
+  text: string,
+): MockApplication | MockFeedbackFailure {
+  const target = feedbackTarget(applicationId)
+  return typeof target === 'string' ? target : withText(target, text, new Date().toISOString())
+}
+
+/** Primera parte de `/generate`, antes de "llamar al LLM" (RF-F6-02.21). */
+export function checkMockFeedbackGeneration(
+  applicationId: string,
+  discardEdits: boolean,
+): MockApplication | MockFeedbackFailure {
+  const target = feedbackTarget(applicationId)
+  if (typeof target === 'string') return target
+  if (target.feedback?.edited && !discardEdits) return 'has_edits'
+  return target
+}
+
+/**
+ * Segunda parte de `/generate`, tras la espera: vuelve a comprobar que no se
+ * ha publicado mientras tanto (RF-F6-02.23). Si falla todo, conserva el
+ * borrador anterior (plan 005 §9, riesgo 2).
+ */
+export function regenerateMockFeedback(
+  applicationId: string,
+): MockApplication | MockFeedbackFailure {
+  const target = feedbackTarget(applicationId)
+  if (typeof target === 'string') return target
+
+  const feedback = generatedFeedback(target, new Date().toISOString())
+  if (!feedback) return 'generation_failed'
+  return replaceMockApplication({ ...target, feedback, updatedAt: new Date().toISOString() })
+}
+
+/** Simula otra pestaña que publica el texto vigente (escenario `publishDuringGenerate`). */
+export function publishMockFeedbackFromOtherTab(applicationId: string): void {
+  const current = getMockApplication(applicationId)
+  if (!current) return
+  publishMockFeedback(
+    applicationId,
+    current.feedback?.text ?? MOCK_FEEDBACK_DRAFT_TEXT[current.preferredLanguage],
+  )
+}
+
+/**
+ * Descartada y ya publicada, así que NO está pendiente (CA-F6-05-03). No forma
+ * parte de los datos de ejemplo para no cambiar los listados existentes: un
+ * test la añade con `addMockApplication(structuredClone(...))`.
+ */
+export const MOCK_PUBLISHED_FEEDBACK_APPLICATION: MockApplication = {
+  id: '20000000-0000-4000-8000-000000000006',
+  jobOpeningId: MOCK_PUBLISHED_JOB_OPENING_ID,
+  candidateName: 'Pablo Núñez',
+  candidateEmail: 'pablo@example.com',
+  githubUsername: null,
+  repoAnalysisConsent: false,
+  preferredLanguage: 'es',
+  stage: 'rejected',
+  declaredSkillIds: [skillId('python')],
+  rejectionReasons: ['position_filled'],
+  rejectionInternalNote: 'Puesto cubierto internamente.',
+  createdAt: '2026-11-10T10:00:00.000Z',
+  updatedAt: '2026-11-12T10:00:00.000Z',
+  rejectedAt: '2026-11-11T10:00:00.000Z',
+  trackingToken: 'mock-tracking-published-feedback-00000000000000006',
+  ownershipChallengeCode: null,
+  analysisStatus: 'not_applicable',
+  analysisError: null,
+  analysisFinishedAt: null,
+  verifiedProfile: emptyProfile(null),
+  fit: null,
+  feedback: {
+    text: MOCK_FEEDBACK_TEMPLATE_TEXT.es,
+    source: 'template',
+    fallbackReason: 'no_llm_configured',
+    generatedWithoutAnalysis: false,
+    learningPathShortened: false,
+    generatedAt: '2026-11-11T10:00:05.000Z',
+    edited: false,
+    publishedAt: '2026-11-12T10:00:00.000Z',
+  },
 }

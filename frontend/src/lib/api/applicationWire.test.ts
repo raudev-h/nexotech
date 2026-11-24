@@ -9,7 +9,10 @@ import {
   fromWireOwnershipVerification,
   fromWireTracking,
   toWireApplicationCreate,
+  toWireGenerateFeedback,
+  toWirePublishFeedback,
   toWireReject,
+  toWireSaveFeedback,
   type ApplicationCreateRequest,
   type ApplicationDetail,
   type ApplicationSummary,
@@ -508,5 +511,146 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
     expect(tracking).not.toHaveProperty('coversAllRequiredSkills')
     expect(tracking).not.toHaveProperty('fit')
     expect(JSON.stringify(tracking)).not.toContain('67.86')
+  })
+})
+
+describe('mapeo de F6 (T-FE-114)', () => {
+  const wireFeedback: Schemas['RecruiterFeedback'] = {
+    text: 'Gracias por postularte.\nTu fortaleza: Python.',
+    source: 'template',
+    fallback_reason: 'llm_timeout',
+    generated_without_analysis: true,
+    learning_path_shortened: false,
+    generated_at: '2026-11-24T10:00:00Z',
+    edited: true,
+    published_at: null,
+  }
+
+  const wireTracking: Schemas['ApplicationTracking'] = {
+    job_opening: { id: 'j-1', title: 'Data analyst', status: 'published' },
+    applied_at: '2026-11-18T09:00:00Z',
+    stage: 'rejected',
+    declared_skills: [],
+    analysis_status: 'completed',
+    analysis_error: null,
+    ownership_challenge_code: null,
+    verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
+  }
+
+  it('el detalle traduce el bloque feedback y feedback_overdue a camelCase', () => {
+    const detail = fromWireApplicationDetail({
+      ...wireDetail,
+      feedback_overdue: true,
+      feedback: wireFeedback,
+    })
+
+    expect(detail.feedbackOverdue).toBe(true)
+    expect(detail.feedback).toEqual({
+      text: 'Gracias por postularte.\nTu fortaleza: Python.',
+      source: 'template',
+      fallbackReason: 'llm_timeout',
+      generatedWithoutAnalysis: true,
+      learningPathShortened: false,
+      generatedAt: '2026-11-24T10:00:00Z',
+      edited: true,
+      publishedAt: null,
+    })
+  })
+
+  it('el detalle con feedback: null lo deja en null', () => {
+    const detail = fromWireApplicationDetail({ ...wireDetail, feedback: null, feedback_overdue: false })
+    expect(detail.feedback).toBeNull()
+    expect(detail.feedbackOverdue).toBe(false)
+  })
+
+  it('RF-F6-02.10 conserva el fallo total: text, source y generated_at nulos', () => {
+    const detail = fromWireApplicationDetail({
+      ...wireDetail,
+      feedback: {
+        ...wireFeedback,
+        text: null,
+        source: null,
+        fallback_reason: null,
+        generated_at: null,
+        edited: false,
+      },
+    })
+    expect(detail.feedback).toMatchObject({ text: null, source: null, generatedAt: null })
+  })
+
+  it('el resumen traduce feedback_overdue', () => {
+    expect(fromWireApplicationSummary({ ...wireSummary, feedback_overdue: true }).feedbackOverdue).toBe(
+      true,
+    )
+    expect(fromWireApplicationSummary({ ...wireSummary, feedback_overdue: false }).feedbackOverdue).toBe(
+      false,
+    )
+  })
+
+  it('sin los campos de F6 (backend anterior) quedan en false y null', () => {
+    expect(fromWireApplicationSummary(wireSummary).feedbackOverdue).toBe(false)
+    expect(fromWireApplicationDetail(wireDetail)).toMatchObject({
+      feedbackOverdue: false,
+      feedback: null,
+    })
+    expect(fromWireTracking(wireTracking).feedback).toBeNull()
+  })
+
+  it('el seguimiento traduce la retroalimentación publicada', () => {
+    const tracking = fromWireTracking({
+      ...wireTracking,
+      feedback: { text: 'Gracias.\nhttps://a.dev', published_at: '2026-11-24T12:00:00Z' },
+    })
+    expect(tracking.feedback).toEqual({
+      text: 'Gracias.\nhttps://a.dev',
+      publishedAt: '2026-11-24T12:00:00Z',
+    })
+  })
+
+  it('CA-F6-04-10 el seguimiento copia solo text y publishedAt aunque la API mande más', () => {
+    const tracking = fromWireTracking({
+      ...wireTracking,
+      feedback: {
+        text: 'Gracias.',
+        published_at: '2026-11-24T12:00:00Z',
+        ...({
+          source: 'template',
+          fallback_reason: 'output_rejected',
+          internal_note: 'NOTA-SECRETA',
+          fit_score: 42.5,
+        } as object),
+      } as Schemas['PublishedFeedback'],
+    })
+
+    expect(tracking.feedback).toEqual({ text: 'Gracias.', publishedAt: '2026-11-24T12:00:00Z' })
+    expect(Object.keys(tracking.feedback ?? {}).sort()).toEqual(['publishedAt', 'text'])
+    const serialized = JSON.stringify(tracking)
+    expect(serialized).not.toContain('NOTA-SECRETA')
+    expect(serialized).not.toContain('output_rejected')
+    expect(serialized).not.toContain('42.5')
+    expect(serialized).not.toContain('template')
+  })
+
+  it('la verificación de propiedad también lleva el feedback filtrado', () => {
+    const response = fromWireOwnershipVerification({
+      ...wireTracking,
+      feedback: {
+        text: 'Gracias.',
+        published_at: '2026-11-24T12:00:00Z',
+        ...({ internal_note: 'NOTA-SECRETA' } as object),
+      } as Schemas['PublishedFeedback'],
+      ownership_check: null,
+    })
+    expect(response.feedback).toEqual({ text: 'Gracias.', publishedAt: '2026-11-24T12:00:00Z' })
+  })
+
+  it('guardar y publicar envían { text } tal cual, sin recortar', () => {
+    expect(toWireSaveFeedback({ text: '  Hola\n' })).toEqual({ text: '  Hola\n' })
+    expect(toWirePublishFeedback({ text: 'Adiós' })).toEqual({ text: 'Adiós' })
+  })
+
+  it('generar envía { discard_edits }', () => {
+    expect(toWireGenerateFeedback({ discardEdits: true })).toEqual({ discard_edits: true })
+    expect(toWireGenerateFeedback({ discardEdits: false })).toEqual({ discard_edits: false })
   })
 })

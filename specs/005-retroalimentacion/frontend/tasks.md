@@ -77,12 +77,13 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 ## Fase 2 · Contrato simulado, API y MSW
 
-- [ ] **T-FE-113 · F6 en el contrato simulado** ⚠️
+- [x] **T-FE-113 · F6 en el contrato pendiente** ⚠️
   - RF: constitución XI; plan §3 (pendiente del plan de backend, riesgo 1).
   - Depende de: T-FE-108.
-  - Hecho cuando: `applications.mock.json` declara los enums `FeedbackSource` y `FeedbackFallbackReason`, el bloque `feedback` del detalle, `feedback_overdue` en el resumen y en el detalle, `feedback: {text, published_at} | null` en el seguimiento, las rutas `PUT …/feedback`, `POST …/feedback/generate` y `POST …/feedback/publish`, y sus respuestas `409`/`422`. Tras `npm run generate:api:mock`, `applicationsContract.test.ts` comprueba que esos esquemas y rutas existen.
+  - Reescrita antes de empezarla (24-11-2026): `applications.mock.json` y `npm run generate:api:mock` ya no existen. Desde T-FE-27.05, lo que el backend aún no publica vive en `lib/api/pendingContract.ts` (patrón de la 003 y la 004), y F6 sigue el mismo patrón (plan §9, riesgo 5).
+  - Hecho cuando: `pendingContract.ts` declara los enums `FeedbackSource` y `FeedbackFallbackReason`, `RecruiterFeedback` (bloque `feedback` del detalle), `PublishedFeedback` (`{text, published_at}` del seguimiento), los cuerpos `SaveFeedbackRequest`, `PublishFeedbackRequest` y `GenerateFeedbackRequest`, y `feedback_overdue` y `feedback` como campos opcionales del resumen, el detalle y el seguimiento. `PENDING_FEEDBACK_OPERATIONS` declara las rutas `PUT …/feedback`, `POST …/feedback/generate` y `POST …/feedback/publish`, que responden `ApplicationDetail`, con sus `409`/`422`. `applicationsContract.test.ts` comprueba las formas, que todos los códigos de error están en `API_ERROR_CODES` y que ningún esquema ni ruta de F6 está aún en el `openapi.json` real.
 
-- [ ] **T-FE-114 · Mapeos de `wire.ts` y barrera del seguimiento**
+- [x] **T-FE-114 · Mapeos de `wire.ts` y barrera del seguimiento**
   - RF: RF-F6-04.10 (CA-F6-04-10), RF-F6-05.1.
   - Depende de: T-FE-113.
   - Hecho cuando: `applicationWire.test.ts` cubre los mapeos de `snake_case` a `camelCase`:
@@ -92,17 +93,17 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
   Además, los mapeos de las tres peticiones envían `{ text }` y `{ discard_edits }`.
 
-- [ ] **T-FE-115 · Peticiones de F6 y espera larga**
+- [x] **T-FE-115 · Peticiones de F6 y espera larga**
   - RF: RF-F6-02.1, RF-F6-02.20, RF-F6-04.1, RF-F6-04.4. D-FE-57.
   - Depende de: T-FE-114.
   - Hecho cuando: `recruiterApplicationsApi` exporta `saveFeedbackRequest`, `generateFeedbackRequest` y `publishFeedbackRequest`. `rejectRequest` y `generateFeedbackRequest` pasan `timeoutMs: 30000`. `recruiterApplicationsApi.test.ts` comprueba el método, la ruta y el cuerpo de cada petición, y comprueba con temporizadores falsos que una respuesta a los 14 s no aborta `/reject`. Las peticiones de guardar y publicar siguen con 10 s.
 
-- [ ] **T-FE-116 · MSW: estado de F6 y borrador al descartar**
+- [x] **T-FE-116 · MSW: estado de F6 y borrador al descartar**
   - RF: RF-F6-02.1, RF-F6-02.10; apoyo a CA-F6-02-01, 09, 12 a 14.
   - Depende de: T-FE-113.
   - Hecho cuando: `state.ts` guarda el bloque `feedback` de cada postulación, y el handler de `/reject` devuelve el detalle con un borrador fijo del fixture. Los interruptores de escenario (`llm`, `template` con cada motivo, `withoutAnalysis`, `shortened`, `totalFailure`, `delayMs`) cambian la respuesta, y `totalFailure` responde `200` con `text: null`. Los fixtures incluyen una postulación pendiente y otra no pendiente (`feedback_overdue`). `applicationHandlers.test.ts` cubre cada escenario.
 
-- [ ] **T-FE-117 · MSW: guardar y publicar**
+- [x] **T-FE-117 · MSW: guardar y publicar**
   - RF: RF-F6-04.1, .2, .4, .6 (reglas de la spec §10); RF-F6-04.3, .8.
   - Depende de: T-FE-116.
   - Hecho cuando: los handlers de `PUT …/feedback` y `…/feedback/publish` cumplen la spec §10:
@@ -114,7 +115,7 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
   Al publicar, el seguimiento pasa a `stage: rejected` con `feedback: {text, published_at}`; antes de publicar, es `in_review` con `feedback: null`. Los tests de los handlers cubren cada regla.
 
-- [ ] **T-FE-118 · MSW: generar y regenerar**
+- [x] **T-FE-118 · MSW: generar y regenerar**
   - RF: RF-F6-02.20, .21, .23.
   - Depende de: T-FE-116.
   - Hecho cuando: el handler de `…/feedback/generate` cumple estas reglas:

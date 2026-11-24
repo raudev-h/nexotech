@@ -1,7 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import contract from '../../../openapi/openapi.json'
 import type { Stage } from '../../features/recruiter-applications/stageTransitions'
-import type { ApiSchemas, PendingSchemas } from './pendingContract'
+import { API_ERROR_CODES } from './errors'
+import { PENDING_FEEDBACK_OPERATIONS, type ApiSchemas, type PendingSchemas } from './pendingContract'
 import type { components } from './types.gen'
 
 /**
@@ -261,5 +262,128 @@ describe('esquemas pendientes del backend (pendingContract.ts)', () => {
     >()
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit')
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit_score')
+  })
+})
+
+/**
+ * 005 · F6 tampoco está en el `/openapi.json` real (T-FE-113). Sus esquemas y
+ * rutas viven en `pendingContract.ts`, con el mismo patrón que 003 y 004.
+ */
+describe('F6 en el contrato pendiente (T-FE-113)', () => {
+  const F6_SCHEMAS: (keyof PendingSchemas)[] = [
+    'FeedbackSource',
+    'FeedbackFallbackReason',
+    'RecruiterFeedback',
+    'PublishedFeedback',
+    'SaveFeedbackRequest',
+    'PublishFeedbackRequest',
+    'GenerateFeedbackRequest',
+  ]
+
+  it('ningún esquema de F6 está ya en el contrato real: si aparece, se quita de pendingContract', () => {
+    expect(F6_SCHEMAS.filter((name) => name in schemas)).toEqual([])
+    expect(properties('ApplicationDetail')).not.toContain('feedback')
+    expect(properties('ApplicationSummary')).not.toContain('feedback_overdue')
+    expect(properties('ApplicationTracking')).not.toContain('feedback')
+  })
+
+  it('declara las tres rutas nuevas y ninguna está aún en el contrato real', () => {
+    const declared = Object.values(PENDING_FEEDBACK_OPERATIONS).map(
+      ({ method, path }) => `${method} ${path}`,
+    )
+    expect(declared.sort()).toEqual(
+      [
+        'PUT /v1/recruiter/applications/{application_id}/feedback',
+        'POST /v1/recruiter/applications/{application_id}/feedback/generate',
+        'POST /v1/recruiter/applications/{application_id}/feedback/publish',
+      ].sort(),
+    )
+    for (const { path } of Object.values(PENDING_FEEDBACK_OPERATIONS)) {
+      expect(paths[path], path).toBeUndefined()
+    }
+  })
+
+  it('las tres rutas responden el detalle y declaran sus 409 y 422 (spec §10)', () => {
+    expect(PENDING_FEEDBACK_OPERATIONS.save).toMatchObject({
+      body: 'SaveFeedbackRequest',
+      response: 'ApplicationDetail',
+      errors: {
+        409: ['feedback_already_published', 'application_not_rejected'],
+        422: ['validation_error', 'html_not_allowed'],
+      },
+    })
+    expect(PENDING_FEEDBACK_OPERATIONS.publish).toMatchObject({
+      body: 'PublishFeedbackRequest',
+      response: 'ApplicationDetail',
+      errors: {
+        409: ['feedback_already_published', 'application_not_rejected'],
+        422: ['validation_error', 'html_not_allowed'],
+      },
+    })
+    expect(PENDING_FEEDBACK_OPERATIONS.generate).toMatchObject({
+      body: 'GenerateFeedbackRequest',
+      response: 'ApplicationDetail',
+      errors: {
+        409: ['feedback_already_published', 'feedback_has_edits', 'application_not_rejected'],
+        422: ['validation_error'],
+      },
+    })
+  })
+
+  it('cada código de error de F6 es un código conocido por el cliente', () => {
+    const codes = Object.values(PENDING_FEEDBACK_OPERATIONS).flatMap(({ errors }) =>
+      Object.values(errors).flat(),
+    )
+    for (const code of codes) expect(API_ERROR_CODES as readonly string[]).toContain(code)
+  })
+
+  it('los enums de F6 coinciden con la spec 005', () => {
+    expectTypeOf<Pending['FeedbackSource']>().toEqualTypeOf<'llm' | 'template'>()
+    expectTypeOf<Pending['FeedbackFallbackReason']>().toEqualTypeOf<
+      'no_llm_configured' | 'llm_error' | 'llm_timeout' | 'output_rejected'
+    >()
+  })
+
+  it('el bloque feedback del detalle, en snake_case y sin la nota interna (RF-F6-02.8)', () => {
+    expectTypeOf<Pending['RecruiterFeedback']>().toEqualTypeOf<{
+      text: string | null
+      source: Pending['FeedbackSource'] | null
+      fallback_reason: Pending['FeedbackFallbackReason'] | null
+      generated_without_analysis: boolean
+      learning_path_shortened: boolean
+      generated_at: string | null
+      edited: boolean
+      published_at: string | null
+    }>()
+    expectTypeOf<Pending['RecruiterFeedback']>().not.toHaveProperty('internal_note')
+  })
+
+  it('el seguimiento solo recibe texto y fecha (RF-F6-04.10)', () => {
+    expectTypeOf<Pending['PublishedFeedback']>().toEqualTypeOf<{
+      text: string
+      published_at: string
+    }>()
+  })
+
+  it('los cuerpos de las peticiones', () => {
+    expectTypeOf<Pending['SaveFeedbackRequest']>().toEqualTypeOf<{ text: string }>()
+    expectTypeOf<Pending['PublishFeedbackRequest']>().toEqualTypeOf<{ text: string }>()
+    expectTypeOf<Pending['GenerateFeedbackRequest']>().toEqualTypeOf<{ discard_edits: boolean }>()
+  })
+
+  // Opcionales mientras el backend responda sin F6 (wire.ts los rellena).
+  it('resumen, detalle y seguimiento añaden sus campos de F6 como opcionales', () => {
+    expectTypeOf<Api['ApplicationSummary']['feedback_overdue']>().toEqualTypeOf<
+      boolean | undefined
+    >()
+    expectTypeOf<Api['ApplicationDetail']['feedback_overdue']>().toEqualTypeOf<
+      boolean | undefined
+    >()
+    expectTypeOf<Api['ApplicationDetail']['feedback']>().toEqualTypeOf<
+      Pending['RecruiterFeedback'] | null | undefined
+    >()
+    expectTypeOf<Api['ApplicationTracking']['feedback']>().toEqualTypeOf<
+      Pending['PublishedFeedback'] | null | undefined
+    >()
   })
 })

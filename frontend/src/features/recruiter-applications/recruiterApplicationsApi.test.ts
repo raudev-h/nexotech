@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { API_URL } from '../../lib/api'
 import { server } from '../../test/msw/server'
 import {
@@ -13,7 +13,11 @@ import {
   changeStageRequest,
   getApplicationRequest,
   listApplicationsRequest,
+  generateFeedbackRequest,
+  LONG_REQUEST_TIMEOUT_MS,
+  publishFeedbackRequest,
   rejectRequest,
+  saveFeedbackRequest,
   relaunchAnalysisRequest,
 } from './recruiterApplicationsApi'
 
@@ -314,5 +318,199 @@ describe('listApplicationsRequest con sort y la casilla (T-FE-84, D-FE-49)', () 
     expect(page.items.length).toBeGreaterThan(1)
     expect([...scores].sort((a, b) => b - a)).toEqual(scores)
     expect(page.items.some((item) => item.fitScore !== null)).toBe(true)
+  })
+})
+
+describe('peticiones de F6 (T-FE-115, D-FE-57)', () => {
+  const FEEDBACK_URL = `${API_URL}/v1/recruiter/applications/:id/feedback`
+
+  type Captured = { method: string; path: string; body: unknown; authorization: string | null }
+
+  const wireRejected = {
+    id: 'a-1',
+    candidate_name: 'Iván Torres',
+    created_at: '2026-11-15T10:00:00Z',
+    stage: 'rejected',
+    github_username: null,
+    job_opening: { id: 'j-1', title: 'Data analyst', status: 'published' },
+    candidate_email: 'ivan@example.com',
+    repo_analysis_consent: false,
+    preferred_language: 'es',
+    declared_skills: [],
+    rejection_reasons: ['other'],
+    rejection_internal_note: null,
+    updated_at: '2026-11-24T10:00:00Z',
+    feedback_overdue: false,
+    feedback: {
+      text: 'Texto del servidor',
+      source: 'llm',
+      fallback_reason: null,
+      generated_without_analysis: false,
+      learning_path_shortened: false,
+      generated_at: '2026-11-24T10:00:00Z',
+      edited: true,
+      published_at: null,
+    },
+  }
+
+  function capture(method: 'put' | 'post', url: string, sink: Captured[]) {
+    return http[method](url, async ({ request }) => {
+      sink.push({
+        method: request.method,
+        path: new URL(request.url).pathname,
+        body: await request.json(),
+        authorization: request.headers.get('Authorization'),
+      })
+      return HttpResponse.json(wireRejected, { status: 200 })
+    })
+  }
+
+  it('saveFeedbackRequest hace PUT …/feedback con { text } y Bearer, y devuelve el detalle', async () => {
+    const sink: Captured[] = []
+    server.use(capture('put', FEEDBACK_URL, sink))
+    const id = seeded('rejected').id
+
+    const detail = await saveFeedbackRequest(MOCK_TOKEN, id, { text: 'Hola' })
+
+    expect(sink).toEqual([
+      {
+        method: 'PUT',
+        path: `/api/v1/recruiter/applications/${id}/feedback`,
+        body: { text: 'Hola' },
+        authorization: `Bearer ${MOCK_TOKEN}`,
+      },
+    ])
+    expect(detail.feedback?.text).toBe('Texto del servidor')
+  })
+
+  it('generateFeedbackRequest hace POST …/feedback/generate con { discard_edits }', async () => {
+    const sink: Captured[] = []
+    server.use(capture('post', `${FEEDBACK_URL}/generate`, sink))
+    const id = seeded('rejected').id
+
+    await generateFeedbackRequest(MOCK_TOKEN, id, { discardEdits: true })
+
+    expect(sink).toEqual([
+      {
+        method: 'POST',
+        path: `/api/v1/recruiter/applications/${id}/feedback/generate`,
+        body: { discard_edits: true },
+        authorization: `Bearer ${MOCK_TOKEN}`,
+      },
+    ])
+  })
+
+  it('publishFeedbackRequest hace POST …/feedback/publish con el texto enviado', async () => {
+    const sink: Captured[] = []
+    server.use(capture('post', `${FEEDBACK_URL}/publish`, sink))
+    const id = seeded('rejected').id
+
+    await publishFeedbackRequest(MOCK_TOKEN, id, { text: 'Texto sin guardar' })
+
+    expect(sink).toEqual([
+      {
+        method: 'POST',
+        path: `/api/v1/recruiter/applications/${id}/feedback/publish`,
+        body: { text: 'Texto sin guardar' },
+        authorization: `Bearer ${MOCK_TOKEN}`,
+      },
+    ])
+  })
+
+  it('el id de la ruta se codifica', async () => {
+    const sink: Captured[] = []
+    server.use(capture('put', FEEDBACK_URL, sink))
+
+    await saveFeedbackRequest(MOCK_TOKEN, 'a b', { text: 'x' })
+    expect(sink[0]?.path).toBe('/api/v1/recruiter/applications/a%20b/feedback')
+  })
+
+  describe('tiempos de espera (D-FE-57)', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    })
+
+    /** `fetch` que responde a los `ms` milisegundos y se rechaza si se aborta antes. */
+    function slowFetch(ms: number) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          (_input: RequestInfo | URL, init?: RequestInit) =>
+            new Promise<Response>((resolve, reject) => {
+              const timer = setTimeout(() => {
+                resolve(
+                  new Response(JSON.stringify(wireRejected), {
+                    status: 200,
+                    headers: { 'Content-Type': 'application/json' },
+                  }),
+                )
+              }, ms)
+              init?.signal?.addEventListener('abort', () => {
+                clearTimeout(timer)
+                reject(new DOMException('Aborted', 'AbortError'))
+              })
+            }),
+        ),
+      )
+    }
+
+    it('LONG_REQUEST_TIMEOUT_MS es 30 s', () => {
+      expect(LONG_REQUEST_TIMEOUT_MS).toBe(30000)
+    })
+
+    it('RF-F6-02.1 una respuesta de /reject a los 14 s no se aborta', async () => {
+      vi.useFakeTimers()
+      slowFetch(14000)
+
+      const pending = rejectRequest(MOCK_TOKEN, 'a-1', { reasons: ['other'], internalNote: '' })
+      await vi.advanceTimersByTimeAsync(14000)
+
+      await expect(pending).resolves.toMatchObject({ id: 'a-1', stage: 'rejected' })
+    })
+
+    it('RF-F6-02.20 una respuesta de /generate a los 14 s no se aborta', async () => {
+      vi.useFakeTimers()
+      slowFetch(14000)
+
+      const pending = generateFeedbackRequest(MOCK_TOKEN, 'a-1', { discardEdits: false })
+      await vi.advanceTimersByTimeAsync(14000)
+
+      await expect(pending).resolves.toMatchObject({ id: 'a-1' })
+    })
+
+    it('/reject y /generate se abortan pasados los 30 s', async () => {
+      vi.useFakeTimers()
+      slowFetch(31000)
+
+      const reject = rejectRequest(MOCK_TOKEN, 'a-1', { reasons: ['other'], internalNote: '' })
+      const generate = generateFeedbackRequest(MOCK_TOKEN, 'a-1', { discardEdits: false })
+      const assertions = [
+        expect(reject).rejects.toMatchObject({ failure: { code: 'network' } }),
+        expect(generate).rejects.toMatchObject({ failure: { code: 'network' } }),
+      ]
+      await vi.advanceTimersByTimeAsync(30001)
+      await Promise.all(assertions)
+    })
+
+    it('guardar sigue con los 10 s por defecto', async () => {
+      vi.useFakeTimers()
+      slowFetch(14000)
+
+      const pending = saveFeedbackRequest(MOCK_TOKEN, 'a-1', { text: 'x' })
+      const assertion = expect(pending).rejects.toMatchObject({ failure: { code: 'network' } })
+      await vi.advanceTimersByTimeAsync(10001)
+      await assertion
+    })
+
+    it('publicar sigue con los 10 s por defecto', async () => {
+      vi.useFakeTimers()
+      slowFetch(14000)
+
+      const pending = publishFeedbackRequest(MOCK_TOKEN, 'a-1', { text: 'x' })
+      const assertion = expect(pending).rejects.toMatchObject({ failure: { code: 'network' } })
+      await vi.advanceTimersByTimeAsync(10001)
+      await assertion
+    })
   })
 })
