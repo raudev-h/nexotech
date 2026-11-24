@@ -2016,14 +2016,14 @@ async def test_list_for_a_non_uuid_job_opening_id_raises_not_found(db_session, r
         await list_service(db_session, raw_id)
 
 
-async def test_list_runs_three_queries(db_session, recruiter, skills):
-    # plan §7.2: existence check + COUNT + page
+async def test_list_runs_two_queries(db_session, recruiter, skills):
+    # plan §7.2 and T-BE-07.03: existence check + page with its window COUNT
     opening = await published_opening(db_session, recruiter, skills)
     for n in range(3):
         await add_application(db_session, opening.id, f"c{n}@example.com")
     with count_statements(db_session) as statements:
         await list_service(db_session, str(opening.id))
-    assert len(statements) == 3
+    assert len(statements) == 2
 
 
 # --- get_for_recruiter (T-BE-04.03, plan §7.2) ----------------------------------------
