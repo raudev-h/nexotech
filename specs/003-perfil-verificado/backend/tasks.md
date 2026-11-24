@@ -158,7 +158,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-03.04, T-BE-00.04.
   - Hecho cuando: `remaining` por debajo de `GITHUB_RATE_LIMIT_RESERVE` antes de empezar → `rate_limited` sin otras llamadas; si baja durante el análisis, se detiene igual; con reserva 0 no se comprueba; `asyncio.timeout(60)` (parámetro de prueba pequeño, doble lento) → `network_error`.
 
-- [ ] **T-BE-03.06 · Log final y `on_analysis_completed`**
+- [x] **T-BE-03.06 · Log final y `on_analysis_completed`**
   - RF: CA-F1-01-19, CA-F1-01-20; spec §4, §6.3.
   - Depende de: T-BE-03.05.
   - Hecho cuando: un INFO con id, duración, peticiones, repos y archivos saltados, sin usuario, repos ni rutas; test de que los archivos saltados cuentan por fallo del repo, por `None` y por tamaño (revisión de T-BE-03.04); `on_analysis_completed` se llama tras el `commit` solo con `completed`; si lanza, el análisis sigue `completed` y el error va al log sin datos del candidato.

@@ -251,6 +251,13 @@ async def on_application_created(application_id: uuid.UUID) -> None:
     carrying it bubble up: ``create`` logs the traceback (spec §12)."""
 
 
+async def on_analysis_completed(application_id: uuid.UUID) -> None:
+    """Extension point for F3: compute the score once the analysis is saved as
+    ``completed``. Does nothing yet. It must not raise with candidate data in the
+    message, nor let a DB error carrying it bubble up: ``run_analysis`` logs the
+    traceback (spec §4)."""
+
+
 async def on_application_rejected(application_id: uuid.UUID) -> None:
     """Extension point for F6: generate the feedback draft for the rejection. Does
     nothing yet. It must not raise with candidate data or the internal note in the

@@ -3,6 +3,7 @@
 
 import asyncio
 import logging
+import time
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -25,7 +26,7 @@ from app.models.enums import (
 )
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
-from app.services import analysis_settings
+from app.services import analysis_settings, applications
 from app.services.skill_detection import (
     MAX_FILE_BYTES,
     CatalogSkill,
@@ -64,6 +65,7 @@ async def run_analysis(
     the save; on expiry the analysis ends ``failed``/``network_error``. The
     settings are read once, before any GitHub call (spec 003 §6.5, §10).
     """
+    started_monotonic = time.monotonic()
     reserve = analysis_settings.get_github_rate_limit_reserve()
     max_repositories = analysis_settings.get_analysis_max_repositories()
     language_min_share = analysis_settings.get_evidence_language_min_share()
@@ -86,6 +88,76 @@ async def run_analysis(
         ]
 
     run_state = _RunState(reserve=reserve)
+    outcome = await _analyse_account(
+        application_id,
+        reader,
+        username,
+        catalog,
+        run_state,
+        max_repositories,
+        language_min_share,
+        timeout_seconds,
+    )
+    saved = await save_analysis_result(
+        session_factory, application_id, started_at, outcome, datetime.now(UTC)
+    )
+    logger.info(
+        "analysis finished (application=%s, duration_ms=%d, requests=%d, "
+        "skipped_repositories=%d, skipped_files=%d, status=%s, error=%s, "
+        "saved=%s)",
+        application_id,
+        (time.monotonic() - started_monotonic) * 1000,
+        run_state.requests,
+        run_state.skipped_repositories,
+        run_state.skipped_files,
+        outcome.status.value,
+        outcome.error.value if outcome.error else None,
+        saved,
+    )
+    if saved and outcome.status == AnalysisStatus.COMPLETED:
+        # Saved already: a failure in the hook must not undo or hide it (spec
+        # §4). Resolved at call time through the module, like the 002 hooks.
+        try:
+            await applications.on_analysis_completed(application_id)
+        except Exception:
+            logger.exception(
+                "on_analysis_completed failed for application %s", application_id
+            )
+
+
+class _AnalysisCut(Exception):
+    """Internal: the account cannot go on; the analysis ends ``failed`` with
+    ``error``. Never leaves ``run_analysis``."""
+
+    def __init__(self, error: AnalysisError, remaining: int = 0):
+        super().__init__(error.value)
+        self.error = error
+        self.remaining = remaining
+
+
+@dataclass
+class _RunState:
+    """Counters for the final INFO log (spec §6.3)."""
+
+    reserve: int = 0
+    requests: int = 0
+    skipped_repositories: int = 0
+    skipped_files: int = 0
+
+
+async def _analyse_account(
+    application_id: uuid.UUID,
+    reader: GitHubReader,
+    username: str,
+    catalog: list[CatalogSkill],
+    run_state: _RunState,
+    max_repositories: int,
+    language_min_share: float,
+    timeout_seconds: float,
+) -> AnalysisOutcome:
+    """Read the account from GitHub within the deadline and detect the skills.
+    Never raises for a GitHub or deadline failure: it returns a ``failed``
+    outcome."""
     try:
         async with asyncio.timeout(timeout_seconds) as deadline:
             selected = await _select_repositories(
@@ -113,7 +185,7 @@ async def run_analysis(
                 "(application=%s, remaining=%d, reserve=%d)",
                 application_id,
                 cut.remaining,
-                reserve,
+                run_state.reserve,
             )
         # A failed outcome stores no detected evidence.
         outcome = AnalysisOutcome(AnalysisStatus.FAILED, cut.error)
@@ -123,30 +195,7 @@ async def run_analysis(
             raise
         logger.warning("analysis deadline exceeded (application=%s)", application_id)
         outcome = AnalysisOutcome(AnalysisStatus.FAILED, AnalysisError.NETWORK_ERROR)
-    await save_analysis_result(
-        session_factory, application_id, started_at, outcome, datetime.now(UTC)
-    )
-
-
-class _AnalysisCut(Exception):
-    """Internal: the account cannot go on; the analysis ends ``failed`` with
-    ``error``. Never leaves ``run_analysis``."""
-
-    def __init__(self, error: AnalysisError, remaining: int = 0):
-        super().__init__(error.value)
-        self.error = error
-        self.remaining = remaining
-
-
-@dataclass
-class _RunState:
-    """Per-run state passed down to the GitHub calls. T-BE-03.06 reports the
-    counters."""
-
-    reserve: int = 0
-    requests: int = 0
-    skipped_repositories: int = 0
-    skipped_files: int = 0
+    return outcome
 
 
 def _cut_for(error: GitHubReadError) -> _AnalysisCut:
