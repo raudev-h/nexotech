@@ -75,7 +75,13 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
   it('postularse devuelve 201 ApplicationCreated y declara 404, 409, 422 y 503', () => {
     const create = paths['/v1/job-openings/{job_opening_id}/applications']?.post
     expect(Object.keys(create?.responses ?? {}).sort()).toEqual(['201', '404', '409', '422', '503'])
-    expect(properties('ApplicationCreated')).toEqual(['application_id', 'job_opening', 'tracking_token'])
+    // Spec 003 §11.3: el 201 añade el código de verificación (null sin cuenta).
+    expect(properties('ApplicationCreated')).toEqual([
+      'application_id',
+      'job_opening',
+      'ownership_challenge_code',
+      'tracking_token',
+    ])
   })
 
   it('ApplicationCreate tiene los campos del formulario y nada más', () => {
@@ -111,13 +117,35 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
   })
 
   it('el seguimiento no expone nombre, email, usuarios, idioma ni motivos (H-16)', () => {
+    // Spec 003 §11.3: el seguimiento añade el estado del análisis, el código y el
+    // perfil verificado del candidato (§11.2).
     expect(properties('ApplicationTracking')).toEqual([
+      'analysis_error',
+      'analysis_status',
       'applied_at',
       'declared_skills',
       'job_opening',
+      'ownership_challenge_code',
       'stage',
+      'verified_profile',
     ])
     expect(properties('DeclaredSkill')).toEqual(['name', 'slug'])
+    // Spec 003 §11.2 (D4): el perfil del candidato no tiene usuario, fecha de
+    // verificación ni enlaces de evidencia.
+    expect(properties('CandidateVerifiedProfile')).toEqual([
+      'account',
+      'declared_only_skills',
+      'detected_skills',
+    ])
+    expect(properties('ProfileSkill')).toEqual(['category', 'name', 'slug'])
+    expect(properties('CandidateAccount')).toEqual(['ownership_status'])
+    expect(properties('CandidateDetectedSkill')).toEqual([
+      'evidence_level',
+      'last_activity_at',
+      'repository_count',
+      'skill',
+      'verified_evidence_level',
+    ])
   })
 
   it('el listado no lleva el email; el detalle sí', () => {

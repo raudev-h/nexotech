@@ -50,5 +50,7 @@ async def get_application_tracking(
     application = await applications_service.get_for_tracking(session, x_tracking_token)
     response.headers["Cache-Control"] = "no-store"
     return ApplicationTracking.from_model(
-        application, applications_service.candidate_visible_stage(application)
+        application,
+        applications_service.candidate_visible_stage(application),
+        applications_service.candidate_verified_profile(application),
     )

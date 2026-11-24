@@ -585,7 +585,6 @@ async def test_recording_launcher_shutdown_is_awaitable():
 # --- production path ---------------------------------------------------------
 
 
-@pytest.mark.usefixtures("clean_analysis_settings")
 async def test_real_wiring_runs_run_analysis_with_a_real_reader_and_logs_no_private_data(
     committed_session_factory, caplog, monkeypatch
 ):

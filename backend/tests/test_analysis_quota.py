@@ -40,8 +40,6 @@ from tests.helpers import (
     state,
 )
 
-pytestmark = pytest.mark.usefixtures("clean_analysis_settings")
-
 RESERVE = ("rate_limit_remaining",)
 LIST = ("list_repositories", USERNAME)
 PINNED = ("list_pinned_repositories", USERNAME)

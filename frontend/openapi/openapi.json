@@ -1570,6 +1570,27 @@
   },
   "components": {
     "schemas": {
+      "AnalysisError": {
+        "type": "string",
+        "enum": [
+          "no_public_repos",
+          "rate_limited",
+          "network_error",
+          "unexpected_error"
+        ],
+        "title": "AnalysisError"
+      },
+      "AnalysisStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "failed",
+          "not_applicable"
+        ],
+        "title": "AnalysisStatus"
+      },
       "ApplicationCreate": {
         "properties": {
           "candidate_name": {
@@ -1639,13 +1660,25 @@
           },
           "job_opening": {
             "$ref": "#/components/schemas/JobOpeningRef"
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
           }
         },
         "type": "object",
         "required": [
           "application_id",
           "tracking_token",
-          "job_opening"
+          "job_opening",
+          "ownership_challenge_code"
         ],
         "title": "ApplicationCreated",
         "description": "Confirmation shown once: the plain tracking token is never stored."
@@ -1816,6 +1849,33 @@
             },
             "type": "array",
             "title": "Declared Skills"
+          },
+          "analysis_status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "analysis_error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ownership_challenge_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership Challenge Code"
+          },
+          "verified_profile": {
+            "$ref": "#/components/schemas/CandidateVerifiedProfile"
           }
         },
         "type": "object",
@@ -1823,10 +1883,107 @@
           "job_opening",
           "applied_at",
           "stage",
-          "declared_skills"
+          "declared_skills",
+          "analysis_status",
+          "analysis_error",
+          "ownership_challenge_code",
+          "verified_profile"
         ],
         "title": "ApplicationTracking",
         "description": "What the candidate sees with the tracking token (spec 002 §9.1): no\npersonal data, reasons, notes or scores."
+      },
+      "CandidateAccount": {
+        "properties": {
+          "ownership_status": {
+            "$ref": "#/components/schemas/OwnershipStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ownership_status"
+        ],
+        "title": "CandidateAccount"
+      },
+      "CandidateDetectedSkill": {
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/ProfileSkill"
+          },
+          "evidence_level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "verified_evidence_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "evidence_level",
+          "verified_evidence_level",
+          "repository_count",
+          "last_activity_at"
+        ],
+        "title": "CandidateDetectedSkill",
+        "description": "No evidence links: the candidate does not see repositories (spec 003 §11.2)."
+      },
+      "CandidateVerifiedProfile": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateAccount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detected_skills": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateDetectedSkill"
+            },
+            "type": "array",
+            "title": "Detected Skills"
+          },
+          "declared_only_skills": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileSkill"
+            },
+            "type": "array",
+            "title": "Declared Only Skills"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "detected_skills",
+          "declared_only_skills"
+        ],
+        "title": "CandidateVerifiedProfile"
       },
       "CandidateVisibleStage": {
         "type": "string",
@@ -1894,6 +2051,14 @@
         ],
         "title": "ErrorResponse",
         "description": "Body of every error response (RNF-BE-22).\n\n``code`` is a stable English identifier the frontend translates;\n``message`` is a developer hint and is never shown to users.\n``fields`` maps an input field to codes (not texts) describing what failed."
+      },
+      "EvidenceLevel": {
+        "type": "string",
+        "enum": [
+          "strong",
+          "weak"
+        ],
+        "title": "EvidenceLevel"
       },
       "JobOpeningCreate": {
         "properties": {
@@ -2214,6 +2379,14 @@
         ],
         "title": "LoginRequest"
       },
+      "OwnershipStatus": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "not_verified"
+        ],
+        "title": "OwnershipStatus"
+      },
       "Page_ApplicationSummary_": {
         "properties": {
           "items": {
@@ -2283,6 +2456,28 @@
           "en"
         ],
         "title": "PreferredLanguage"
+      },
+      "ProfileSkill": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "$ref": "#/components/schemas/SkillCategory"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "category"
+        ],
+        "title": "ProfileSkill"
       },
       "RecruiterOut": {
         "properties": {

@@ -375,6 +375,16 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AnalysisError
+         * @enum {string}
+         */
+        AnalysisError: "no_public_repos" | "rate_limited" | "network_error" | "unexpected_error";
+        /**
+         * AnalysisStatus
+         * @enum {string}
+         */
+        AnalysisStatus: "pending" | "running" | "completed" | "failed" | "not_applicable";
+        /**
          * ApplicationCreate
          * @description Candidate application form. Unknown fields are rejected.
          */
@@ -413,6 +423,8 @@ export interface components {
             /** Tracking Token */
             tracking_token: string;
             job_opening: components["schemas"]["JobOpeningRef"];
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
         };
         /**
          * ApplicationDetail
@@ -494,6 +506,36 @@ export interface components {
             stage: components["schemas"]["CandidateVisibleStage"];
             /** Declared Skills */
             declared_skills: components["schemas"]["DeclaredSkill"][];
+            analysis_status: components["schemas"]["AnalysisStatus"];
+            analysis_error: components["schemas"]["AnalysisError"] | null;
+            /** Ownership Challenge Code */
+            ownership_challenge_code: string | null;
+            verified_profile: components["schemas"]["CandidateVerifiedProfile"];
+        };
+        /** CandidateAccount */
+        CandidateAccount: {
+            ownership_status: components["schemas"]["OwnershipStatus"];
+        };
+        /**
+         * CandidateDetectedSkill
+         * @description No evidence links: the candidate does not see repositories (spec 003 §11.2).
+         */
+        CandidateDetectedSkill: {
+            skill: components["schemas"]["ProfileSkill"];
+            evidence_level: components["schemas"]["EvidenceLevel"];
+            verified_evidence_level: components["schemas"]["EvidenceLevel"] | null;
+            /** Repository Count */
+            repository_count: number;
+            /** Last Activity At */
+            last_activity_at: string | null;
+        };
+        /** CandidateVerifiedProfile */
+        CandidateVerifiedProfile: {
+            account: components["schemas"]["CandidateAccount"] | null;
+            /** Detected Skills */
+            detected_skills: components["schemas"]["CandidateDetectedSkill"][];
+            /** Declared Only Skills */
+            declared_only_skills: components["schemas"]["ProfileSkill"][];
         };
         /**
          * CandidateVisibleStage
@@ -529,6 +571,11 @@ export interface components {
                 [key: string]: string[];
             } | null;
         };
+        /**
+         * EvidenceLevel
+         * @enum {string}
+         */
+        EvidenceLevel: "strong" | "weak";
         /** JobOpeningCreate */
         JobOpeningCreate: {
             /** Title */
@@ -648,6 +695,11 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * OwnershipStatus
+         * @enum {string}
+         */
+        OwnershipStatus: "verified" | "not_verified";
         /** Page[ApplicationSummary] */
         Page_ApplicationSummary_: {
             /** Items */
@@ -675,6 +727,14 @@ export interface components {
          * @enum {string}
          */
         PreferredLanguage: "es" | "en";
+        /** ProfileSkill */
+        ProfileSkill: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["SkillCategory"];
+        };
         /** RecruiterOut */
         RecruiterOut: {
             /**

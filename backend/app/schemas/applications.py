@@ -26,6 +26,8 @@ from pydantic_core import PydanticCustomError
 
 from app.models import Application, JobOpening
 from app.models.enums import (
+    AnalysisError,
+    AnalysisStatus,
     ApplicationStage,
     EvidenceLevel,
     EvidenceSource,
@@ -165,18 +167,27 @@ class JobOpeningRef(BaseModel):
     title: str
 
 
+def _visible_ownership_code(application: Application) -> str | None:
+    """Spec 003 §11.3: the column always has a value; the API hides it when the
+    application has no GitHub account."""
+    return application.ownership_challenge_code if application.github_username else None
+
+
 class ApplicationCreated(BaseModel):
     """Confirmation shown once: the plain tracking token is never stored."""
 
     application_id: uuid.UUID
     tracking_token: str
     job_opening: JobOpeningRef
+    # Spec 003 §11.3: null when the application has no GitHub account.
+    ownership_challenge_code: str | None
 
     @classmethod
     def from_model(cls, application: Application, tracking_token: str) -> Self:
         return cls(
             application_id=application.id,
             tracking_token=tracking_token,
+            ownership_challenge_code=_visible_ownership_code(application),
             job_opening=JobOpeningRef(
                 id=application.job_opening.id, title=application.job_opening.title
             ),
@@ -221,14 +232,29 @@ class ApplicationTracking(BaseModel):
     applied_at: datetime
     stage: CandidateVisibleStage
     declared_skills: list[DeclaredSkill]
+    analysis_status: AnalysisStatus
+    analysis_error: AnalysisError | None
+    ownership_challenge_code: str | None
+    verified_profile: "CandidateVerifiedProfile"
 
     @classmethod
-    def from_model(cls, application: Application, stage: CandidateVisibleStage) -> Self:
+    def from_model(
+        cls,
+        application: Application,
+        stage: CandidateVisibleStage,
+        verified_profile: "CandidateVerifiedProfile",
+    ) -> Self:
+        """``verified_profile`` comes built from the service (schemas do not
+        import services)."""
         return cls(
             job_opening=TrackedJobOpening.from_model(application.job_opening),
             applied_at=application.created_at,
             stage=stage,
             declared_skills=_declared_skills(application),
+            analysis_status=application.analysis_status,
+            analysis_error=application.analysis_error,
+            ownership_challenge_code=_visible_ownership_code(application),
+            verified_profile=verified_profile,
         )
 
 

@@ -321,18 +321,26 @@ async def skills(db_session: AsyncSession) -> dict[str, uuid.UUID]:
     return {slug: skill.id for slug, skill in found.items()}
 
 
-@pytest.fixture
-def clean_analysis_settings(monkeypatch: pytest.MonkeyPatch):
+@pytest.fixture(autouse=True)
+def clean_analysis_settings() -> Iterator[None]:
     """Analysis settings come from the environment: a developer's ``.env`` must
-    not change the expectations. Use with ``pytestmark``."""
-    for name in (
-        "ANALYSIS_MAX_REPOSITORIES",
-        "EVIDENCE_STRONG_MIN_REPOSITORIES",
-        "EVIDENCE_RECENT_ACTIVITY_MONTHS",
-        "EVIDENCE_LANGUAGE_MIN_SHARE",
-        "GITHUB_RATE_LIMIT_RESERVE",
-    ):
-        monkeypatch.delenv(name, raising=False)
+    not change the expectations. Autouse: any API test (tracking builds the profile
+    from these thresholds) reads them. Tests that set a value with
+    ``monkeypatch.setenv`` run after this fixture, so they still win.
+
+    Own ``MonkeyPatch``, not the ``monkeypatch`` fixture, for the teardown-order
+    reason given in ``recording_launcher``.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        for name in (
+            "ANALYSIS_MAX_REPOSITORIES",
+            "EVIDENCE_STRONG_MIN_REPOSITORIES",
+            "EVIDENCE_RECENT_ACTIVITY_MONTHS",
+            "EVIDENCE_LANGUAGE_MIN_SHARE",
+            "GITHUB_RATE_LIMIT_RESERVE",
+        ):
+            patch.delenv(name, raising=False)
+        yield
 
 
 @pytest.fixture

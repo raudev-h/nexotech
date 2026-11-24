@@ -5,6 +5,7 @@ import logging
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,11 +36,17 @@ from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.schemas.applications import (
     ApplicationCreate,
+    CandidateVerifiedProfile,
     CandidateVisibleStage,
     RejectRequest,
 )
-from app.services import analysis_launcher
+from app.services import analysis_launcher, analysis_settings
 from app.services import job_openings as job_openings_service
+from app.services.verified_profile import (
+    ProfileEvidence,
+    ProfileSkill,
+    build_verified_profile,
+)
 
 MAX_DECLARED_SKILLS = 15
 INVALID_ACCOUNT_OUTCOMES = frozenset(
@@ -142,6 +149,36 @@ def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
     ):
         return CandidateVisibleStage.REJECTED
     return CandidateVisibleStage.IN_REVIEW
+
+
+def candidate_verified_profile(application: Application) -> CandidateVerifiedProfile:
+    """Profile the candidate sees (spec 003 §11.2). Needs ``skill_evidence`` with
+    its skill loaded."""
+    evidences = [
+        ProfileEvidence(
+            skill=ProfileSkill(
+                evidence.skill.slug, evidence.skill.name, evidence.skill.category
+            ),
+            source=evidence.source,
+            repository_full_name=evidence.repository_full_name,
+            repository_url=evidence.repository_url,
+            file_path=evidence.file_path,
+            evidence_url=evidence.evidence_url,
+            last_activity_at=evidence.last_activity_at,
+        )
+        for evidence in application.skill_evidence
+    ]
+    return CandidateVerifiedProfile.model_validate(
+        build_verified_profile(
+            application.analysis_status,
+            application.github_username,
+            application.github_ownership_verified_at,
+            evidences,
+            datetime.now(UTC),
+            analysis_settings.get_evidence_strong_min_repositories(),
+            analysis_settings.get_evidence_recent_activity_months(),
+        )
+    )
 
 
 async def get_for_tracking(session: AsyncSession, token: str | None) -> Application:

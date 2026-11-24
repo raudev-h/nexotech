@@ -57,7 +57,12 @@ async def test_create_application_returns_201_with_the_exact_shape(
     response = await client.post(url(opening.id), json=body())
     assert response.status_code == 201, response.text
     data = response.json()
-    assert set(data) == {"application_id", "tracking_token", "job_opening"}
+    assert set(data) == {
+        "application_id",
+        "tracking_token",
+        "job_opening",
+        "ownership_challenge_code",  # spec 003 §11.3
+    }
     assert uuid.UUID(data["application_id"])
     assert data["tracking_token"]
     assert data["job_opening"] == {"id": str(opening.id), "title": opening.title}
@@ -526,7 +531,17 @@ async def test_tracking_returns_200_with_the_exact_shape_and_values(
     response = await track(client, created["tracking_token"])
     assert response.status_code == 200, response.text
     data = response.json()
-    assert set(data) == {"job_opening", "applied_at", "stage", "declared_skills"}
+    assert set(data) == {
+        "job_opening",
+        "applied_at",
+        "stage",
+        "declared_skills",
+        # spec 003 §11.3
+        "analysis_status",
+        "analysis_error",
+        "ownership_challenge_code",
+        "verified_profile",
+    }
     assert set(data["job_opening"]) == {"id", "title", "status"}
     assert data["job_opening"] == {
         "id": str(opening.id),
