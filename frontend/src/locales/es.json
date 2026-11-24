@@ -384,9 +384,6 @@
     "title": "Postulaciones",
     "viewApplications": "Ver postulaciones",
     "backToList": "Volver a las postulaciones",
-    "empty": "Esta vacante todavía no tiene postulaciones.",
-    "emptyFiltered": "No hay postulaciones en esta etapa.",
-    "loadMore": "Cargar más",
     "notFound": "La postulación no existe.",
     "filter": {
       "label": "Filtrar por etapa",
@@ -466,7 +463,15 @@
       "conflict": "Otra persona cambió esta postulación hace un momento. Te mostramos su estado actual."
     },
     "backToJob": "Volver a la vacante",
-    "loadingMore": "Cargando más…"
+    "sort": {
+      "label": "Ordenar por"
+    },
+    "pagination": {
+      "label": "Paginación de postulaciones",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "pageOf": "Página {{page}} de {{totalPages}}"
+    }
   },
   "fit": {
     "scoreColumn": "Encaje",

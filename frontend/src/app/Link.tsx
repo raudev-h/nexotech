@@ -3,6 +3,8 @@ import { useRouter } from './useRouter'
 
 interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   to: string
+  /** Se guarda en `history.state` al navegar; el `href` no cambia (D-FE-47). */
+  state?: unknown
 }
 
 function isModifiedClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -13,7 +15,7 @@ function isModifiedClick(event: MouseEvent<HTMLAnchorElement>) {
  * Enlace interno: pinta un `<a href>` real (accesible, abrible en otra pestaña)
  * pero navega con el router de la app sin recargar la página.
  */
-export function Link({ to, onClick, target, ...rest }: LinkProps) {
+export function Link({ to, state, onClick, target, ...rest }: LinkProps) {
   const { navigate } = useRouter()
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -27,7 +29,7 @@ export function Link({ to, onClick, target, ...rest }: LinkProps) {
       return
     }
     event.preventDefault()
-    navigate(to)
+    navigate(to, state === undefined ? undefined : { state })
   }
 
   return <a {...rest} href={to} target={target} onClick={handleClick} />

@@ -384,9 +384,6 @@
     "title": "Applications",
     "viewApplications": "View applications",
     "backToList": "Back to applications",
-    "empty": "No one has applied to this job yet.",
-    "emptyFiltered": "No applications at this stage.",
-    "loadMore": "Load more",
     "notFound": "This application doesn't exist.",
     "filter": {
       "label": "Filter by stage",
@@ -466,7 +463,15 @@
       "conflict": "Someone else just changed this application. Here's its current state."
     },
     "backToJob": "Back to the job posting",
-    "loadingMore": "Loading more…"
+    "sort": {
+      "label": "Sort by"
+    },
+    "pagination": {
+      "label": "Applications pagination",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {{page}} of {{totalPages}}"
+    }
   },
   "fit": {
     "scoreColumn": "Fit",

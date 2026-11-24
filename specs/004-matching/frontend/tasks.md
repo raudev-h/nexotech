@@ -133,32 +133,34 @@ Reescrita el 23 de noviembre de 2026: el backend de la 004 aún no existe y el `
 
 ## Fase 4 · Listado del panel ⛔
 
-- [ ] **T-FE-85 · Columna de encaje en el listado** ⛔
+Hecha el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers de MSW, igual que la Fase 3: el backend de la 004 aún no existe. El ⛔ sigue vigente: el paso al contrato real se hace en la Fase 7 y T-FE-98 vuelve a pasar estos tests contra él. T-FE-86 aplica D-FE-48 (páginas en lugar de "Cargar más") a falta de la confirmación de Raúl (plan §9 riesgo 2). Los textos de paginación y la etiqueta del selector de orden van en `recruiterApplications.pagination.*` y `recruiterApplications.sort.label`, fuera de la lista cerrada `fit.*`; `recruiterApplications.empty`, `emptyFiltered`, `loadMore` y `loadingMore` se retiran porque el listado usa ya `fit.emptyState` y `fit.emptyFilteredState`.
+
+- [x] **T-FE-85 · Columna de encaje en el listado** ⛔
   - RF: RF-F3-01, RF-F3-02 (CA-F3-02-06, listado), RF-F3-03 (spec §10.1).
   - Depende de: T-FE-74, T-FE-75, T-FE-84.
   - Hecho cuando: `ApplicationListPage.test.tsx` muestra en la columna `fit.scoreColumn` la puntuación de A a E en el orden que devuelve MSW, "Cubre los obligatorios" solo en A, "—" con texto accesible en la postulación sin calcular y la marca de `pending` y de `failed` (test `CA-F3-02-06` del listado).
 
-- [ ] **T-FE-86 · Paginación por páginas con `page` en la URL** ⚠️ ⛔
+- [x] **T-FE-86 · Paginación por páginas con `page` en la URL** ⚠️ ⛔
   - RF: RF-F3-03 (CA-F3-03-04, CA-F3-03-05). D-FE-48, plan §9 riesgo 2.
   - Depende de: T-FE-79, T-FE-85 y la confirmación de D-FE-48 en la revisión.
   - Hecho cuando: el test muestra los botones anterior y siguiente con "Página N de M", cambiar de página actualiza `page` en la URL y la petición, `page=2` en la URL carga la página 2 y desaparece "Cargar más"; los tests de la 002 que lo usaban se adaptan sin perder casos.
 
-- [ ] **T-FE-87 · Selector de orden y casilla de cobertura** ⛔
+- [x] **T-FE-87 · Selector de orden y casilla de cobertura** ⛔
   - RF: RF-F3-03 (CA-F3-03-04, CA-F3-03-05).
   - Depende de: T-FE-86.
   - Hecho cuando: los tests `CA-F3-03-04` y `CA-F3-03-05` pasan: sin `sort` en la URL la primera petición lleva `best_fit`; el selector (`fit.sortBestFit` / `fit.sortNewest`) y la casilla (`fit.onlyCovering`) tienen etiqueta accesible, actualizan la URL, se combinan con la etapa y vuelven a `page=1` desde la página 3.
 
-- [ ] **T-FE-88 · URL no válida reescrita sin llamar a la API** ⛔
+- [x] **T-FE-88 · URL no válida reescrita sin llamar a la API** ⛔
   - RF: RF-F3-03 (CA-F3-03-05). D-FE-46.
   - Depende de: T-FE-87.
   - Hecho cuando: al abrir `?sort=foo`, `?only_covering_required_skills=1`, `?stage=bar` y `?page=x`, la URL se reescribe con `replace` sin el valor erróneo, el historial no gana una entrada y MSW no registra ninguna petición con ese valor.
 
-- [ ] **T-FE-89 · Estados de carga, vacío y error del listado** ⛔
+- [x] **T-FE-89 · Estados de carga, vacío y error del listado** ⛔
   - RF: RF-F3-03 (CA-F3-03-06).
   - Depende de: T-FE-87.
   - Hecho cuando: el test `CA-F3-03-06` muestra el estado de carga mientras MSW espera, `fit.emptyState` sin filtros, `fit.emptyFilteredState` con la casilla y con una etapa, y con un `500` `fit.errorState` con `fit.retry`, que vuelve a pedir con los mismos parámetros.
 
-- [ ] **T-FE-90 · El listado guarda su búsqueda al abrir un detalle** ⛔
+- [x] **T-FE-90 · El listado guarda su búsqueda al abrir un detalle** ⛔
   - RF: RF-F3-03 (CA-F3-03-04). D-FE-47.
   - Depende de: T-FE-80, T-FE-87.
   - Hecho cuando: un test comprueba que pulsar una postulación navega a su detalle con `history.state.listSearch` igual a la búsqueda actual del listado y que el `href` del enlace no cambia (abrir en pestaña nueva sigue funcionando).
