@@ -9,10 +9,18 @@ type Join<Prefix extends string, Key extends string> = Prefix extends ''
   ? Key
   : `${Prefix}.${Key}`
 
+/** Entrada con plural: la clave base elige `one` u `other` con `Intl.PluralRules` (D-FE-50). */
+export interface PluralEntry {
+  one: string
+  other: string
+}
+
 type Leaves<T, Prefix extends string = ''> = {
   [K in keyof T & string]: T[K] extends string
     ? Join<Prefix, K>
-    : Leaves<T[K], Join<Prefix, K>>
+    : T[K] extends PluralEntry
+      ? Join<Prefix, K>
+      : Leaves<T[K], Join<Prefix, K>>
 }[keyof T & string]
 
 export type TranslationKey = Leaves<Dictionary>
@@ -40,7 +48,7 @@ export function isLocale(value: unknown): value is Locale {
 
 export type LocaleDictionaries = Record<Locale, Record<string, unknown>>
 
-function resolve(source: Record<string, unknown>, key: string): string | undefined {
+function resolveEntry(source: Record<string, unknown>, key: string): unknown {
   let current: unknown = source
 
   for (const part of key.split('.')) {
@@ -50,7 +58,21 @@ function resolve(source: Record<string, unknown>, key: string): string | undefin
     current = (current as Record<string, unknown>)[part]
   }
 
-  return typeof current === 'string' ? current : undefined
+  return current
+}
+
+function resolve(source: Record<string, unknown>, key: string): string | undefined {
+  const entry = resolveEntry(source, key)
+  return typeof entry === 'string' ? entry : undefined
+}
+
+function isPluralEntry(value: unknown): value is PluralEntry {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as PluralEntry).one === 'string' &&
+    typeof (value as PluralEntry).other === 'string'
+  )
 }
 
 function leafKeys(source: Record<string, unknown>, prefix = ''): string[] {
@@ -103,4 +125,45 @@ export function findParityIssues(checked: LocaleDictionaries): string[] {
 
 export function translate(locale: Locale, key: TranslationKey): string {
   return resolve(dictionaries[locale], key) ?? key
+}
+
+export type TranslationValues = Record<string, string | number>
+
+const PLACEHOLDER = /\{\{(\w+)\}\}/g
+
+/**
+ * Sustituye `{{nombre}}` por su valor y, si la entrada es un plural, elige `one` u `other`
+ * con `Intl.PluralRules` según `values.count` (sin `count`, `other`). Devuelve texto plano:
+ * React lo escapa al pintarlo, así que nunca se interpreta HTML (D-FE-50).
+ */
+export function formatMessage(
+  locale: Locale,
+  entry: string | PluralEntry,
+  values: TranslationValues = {},
+): string {
+  let template: string
+  if (typeof entry === 'string') {
+    template = entry
+  } else {
+    const count = values.count
+    const category =
+      typeof count === 'number' ? new Intl.PluralRules(locale).select(count) : 'other'
+    template = category === 'one' ? entry.one : entry.other
+  }
+
+  return template.replace(PLACEHOLDER, (marker, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : marker,
+  )
+}
+
+export function translateWithValues(
+  locale: Locale,
+  key: TranslationKey,
+  values: TranslationValues = {},
+): string {
+  const entry = resolveEntry(dictionaries[locale], key)
+  if (typeof entry === 'string' || isPluralEntry(entry)) {
+    return formatMessage(locale, entry, values)
+  }
+  return key
 }

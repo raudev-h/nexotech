@@ -467,5 +467,34 @@
     },
     "backToJob": "Back to the job posting",
     "loadingMore": "Loading more…"
+  },
+  "fit": {
+    "scoreColumn": "Fit",
+    "coversRequired": "Covers required skills",
+    "sortBestFit": "Best fit",
+    "sortNewest": "Newest",
+    "onlyCovering": "Only those who cover the required skills",
+    "requiredSummary": {
+      "one": "Required skill covered: {{covered}} of {{total}}",
+      "other": "Required skills covered: {{covered}} of {{total}}"
+    },
+    "preferredSummary": {
+      "one": "Preferred skill: {{covered}} of {{total}}",
+      "other": "Preferred skills: {{covered}} of {{total}}"
+    },
+    "statusMet": "Meets",
+    "statusPartial": "Partial",
+    "statusDeclared": "Declared, not verified",
+    "statusNoEvidence": "No evidence",
+    "provisionalScoreNotice": "Provisional: the code analysis is still in progress",
+    "analysisFailedScoreNotice": "Analysis failed: only declared skills count",
+    "unverifiedEvidenceNotice": "There is code in an unverified account; it does not count towards the fit",
+    "evidenceTruncated": "Showing 5 of {{count}} links",
+    "computedAt": "Calculated on {{date}}",
+    "notComputed": "Fit not calculated",
+    "emptyState": "This job opening has not received any applications yet.",
+    "emptyFilteredState": "No applications match the filters. Clear them to see all.",
+    "errorState": "We could not load the applications.",
+    "retry": "Retry"
   }
 }

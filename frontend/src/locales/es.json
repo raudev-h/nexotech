@@ -467,5 +467,34 @@
     },
     "backToJob": "Volver a la vacante",
     "loadingMore": "Cargando más…"
+  },
+  "fit": {
+    "scoreColumn": "Encaje",
+    "coversRequired": "Cubre los obligatorios",
+    "sortBestFit": "Mejor encaje",
+    "sortNewest": "Más recientes",
+    "onlyCovering": "Solo quienes cubren los obligatorios",
+    "requiredSummary": {
+      "one": "Obligatorio cubierto: {{covered}} de {{total}}",
+      "other": "Obligatorios cubiertos: {{covered}} de {{total}}"
+    },
+    "preferredSummary": {
+      "one": "Deseable: {{covered}} de {{total}}",
+      "other": "Deseables: {{covered}} de {{total}}"
+    },
+    "statusMet": "Cumple",
+    "statusPartial": "Parcial",
+    "statusDeclared": "Declarada, sin verificar",
+    "statusNoEvidence": "Sin evidencia",
+    "provisionalScoreNotice": "Provisional: el análisis de código sigue en curso",
+    "analysisFailedScoreNotice": "Análisis fallido: solo cuentan las habilidades declaradas",
+    "unverifiedEvidenceNotice": "Hay código en una cuenta sin verificar; no cuenta para el encaje",
+    "evidenceTruncated": "Mostrando 5 de {{count}} enlaces",
+    "computedAt": "Calculada el {{date}}",
+    "notComputed": "Encaje sin calcular",
+    "emptyState": "Esta vacante aún no ha recibido postulaciones.",
+    "emptyFilteredState": "Ninguna postulación coincide con los filtros. Quítalos para ver todas.",
+    "errorState": "No hemos podido cargar las postulaciones.",
+    "retry": "Reintentar"
   }
 }

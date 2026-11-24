@@ -18,32 +18,32 @@ Fuente: `specs/004-matching/frontend/plan.md` (v0.1) y `specs/004-matching/spec.
 
 ## Fase 0 · Textos e i18n (sin contrato)
 
-- [ ] **T-FE-64 · Comprobar el tipo de `roundingMode`**
+- [x] **T-FE-64 · Comprobar el tipo de `roundingMode`**
   - RF: RF-F3-01, RF-F3-03 (CA-F3-03-07); plan §9 riesgo 5.
   - Depende de: —.
   - Hecho cuando: `tsc -b` acepta `new Intl.NumberFormat('es', { maximumFractionDigits: 0, roundingMode: 'trunc' })` en un archivo de prueba; si no lo acepta, existe un `src/types/intl.d.ts` de una línea que declara la opción y `tsc -b` pasa. El resultado queda anotado en el MR.
 
-- [ ] **T-FE-65 · Interpolación `{{nombre}}` en `translateWithValues`**
+- [x] **T-FE-65 · Interpolación `{{nombre}}` en `translateWithValues`**
   - RF: RF-B-10, RNF-FE-01; apoyo a RF-F3-02 (CA-F3-02-08, CA-F3-02-13). D-FE-50.
   - Depende de: —.
   - Hecho cuando: `i18n.test.tsx` comprueba que sustituye varios valores, deja intacto un texto sin marcadores, no evalúa HTML y que `useTranslation` expone la función sin cambiar el `t` actual.
 
-- [ ] **T-FE-66 · Plurales con `Intl.PluralRules`**
+- [x] **T-FE-66 · Plurales con `Intl.PluralRules`**
   - RF: RF-B-10; RF-F3-02 (CA-F3-02-11). D-FE-50.
   - Depende de: T-FE-65.
   - Hecho cuando: un test con una clave `{ one, other }` elige `one` con 1 y `other` con 0, 2 y 5 en `es` y en `en`, e interpola `{{covered}}` y `{{total}}`; el tipo `TranslationKey` admite la clave base de plural y rechaza en compilación una clave inexistente.
 
-- [ ] **T-FE-67 · Las 21 claves `fit.*` en `es.json` y `en.json`**
+- [x] **T-FE-67 · Las 21 claves `fit.*` en `es.json` y `en.json`**
   - RF: RF-B-10, RNF-FE-01, constitución IV y IX; apoyo a RF-F3-02 y RF-F3-03.
   - Depende de: T-FE-66.
   - Hecho cuando: `dictionaryParity.test.ts` y `noHardcodedText.test.ts` pasan con las claves de la spec §10.2 (`fit.requiredSummary` y `fit.preferredSummary` con `one` y `other`; `fit.computedAt` con `{{date}}`; `fit.evidenceTruncated` con `{{count}}`), ninguna vacía.
 
-- [ ] **T-FE-68 · Test de paridad y palabras prohibidas de `fit.*`**
+- [x] **T-FE-68 · Test de paridad y palabras prohibidas de `fit.*`**
   - RF: RF-F3-02 (CA-F3-02-10), constitución IV.
   - Depende de: T-FE-67.
   - Hecho cuando: un test `CA-F3-02-10` falla si falta cualquiera de las 21 claves en un idioma y si algún valor `fit.*` coincide, sin distinguir mayúsculas, con "no sabe", "no tiene", "no conoce", "no domina", "doesn't know", "does not know", "doesn't have", "does not have" o "lacks"; se comprueba que falla introduciendo a propósito "no tiene" en una copia del diccionario dentro del test.
 
-- [ ] **T-FE-69 · `formatFitScore` en `format.ts`**
+- [x] **T-FE-69 · `formatFitScore` en `format.ts`**
   - RF: RF-F3-01, RF-F3-03 (CA-F3-03-07). Q-18.
   - Depende de: T-FE-64.
   - Hecho cuando: `formatters.test.tsx` (`CA-F3-03-07`) da "99" para 99,5, "67" para 67,86, "100" para 100, "0" para 0 y "3" para 3,57, en `es` y en `en`.
