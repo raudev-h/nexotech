@@ -3,7 +3,7 @@
 Versión 0.1 · 20 de noviembre de 2026 · Raúl
 Ruta en el repo: `specs/002-postulaciones/backend/tasks.md`
 
-Fuente: `specs/002-postulaciones/backend/plan.md` (v0.1, sin decisiones pendientes) y `specs/002-postulaciones/spec.md` (v0.5, sin GitLab).
+Fuente: `specs/002-postulaciones/backend/plan.md` (v0.1, sin decisiones pendientes) y `specs/002-postulaciones/spec.md` (v0.6; sin GitLab desde la v0.5).
 
 Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
@@ -222,7 +222,7 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - RF: RNF-BE-01, RNF-BE-25.
   - Depende de: T-BE-07.01.
   - Hecho cuando: `.env.example` y `THIRD_PARTY.md` están al día; `/security-review` y un code-reviewer sobre el diff completo contra `main` no dejan blockers; la fila de RF-B-11 (H-30) está borrada de `specs/000-mvp/rf.md` §10 en un commit `docs:` aparte (plan §15).
-  - Hecha (23 nov): `/security-review` sin hallazgos; el code-reviewer contra `origin/main` aprobó sin blockers. Su SHOULD-FIX (crear cargaba los requisitos de la vacante sin usarlos, dos consultas de más en el endpoint de 2 s) está corregido con su test; los NIT de documentación, aplicados. Queda para Raúl la errata de la spec §12, punto 3 (`hide_parameters` no basta, plan §9).
+  - Hecha (23 nov): `/security-review` sin hallazgos; el code-reviewer contra `origin/main` aprobó sin blockers. Su SHOULD-FIX (crear cargaba los requisitos de la vacante sin usarlos, dos consultas de más en el endpoint de 2 s) está corregido con su test; los NIT de documentación, aplicados. La errata de la spec §12, punto 3 (`hide_parameters` no basta), está corregida en la spec v0.6.
 
 - [ ] **T-BE-07.03 · Rendimiento en producción**
   - RF: RNF-BE-09, RNF-BE-10; spec §17.

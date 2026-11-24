@@ -1,6 +1,6 @@
 # Spec 002 · Postulaciones: postularse, seguimiento y pipeline
 
-Versión 0.5 · 23 de noviembre de 2026 · Raúl y Aniel
+Versión 0.6 · 23 de noviembre de 2026 · Raúl y Aniel
 Ruta en el repo: `specs/002-postulaciones/spec.md` (plan y tareas en `specs/002-postulaciones/backend/` y `specs/002-postulaciones/frontend/`)
 
 Estado: **en revisión** (pasa a *aprobada* cuando los dos la aprueben en el MR; constitución I)
@@ -330,7 +330,7 @@ Cada código, y cada motivo de `fields`, tiene su texto en español e inglés en
 
 - Nunca se registran el token de seguimiento, el email, el nombre, el usuario de GitHub ni la nota interna.
 - La línea de log por petición (método, ruta, estado, duración) no incluye cabeceras, así que `X-Tracking-Token` no aparece.
-- **El engine usa `hide_parameters=True`** (`app/db/session.py`): las trazas de errores de base de datos inesperados muestran el SQL, pero no los valores. Sin esta opción, un error al insertar dejaría el email y el nombre en los logs de FastAPI Cloud.
+- **El engine usa `hide_parameters=True` y además borra el DETAIL de los errores del driver** (`app/db/session.py`): Postgres pone en él la fila completa en los CHECK y NOT NULL violados. Las trazas muestran el SQL y el nombre de la restricción, pero no los valores. Sin esto, un error al insertar dejaría el email y el nombre en los logs de FastAPI Cloud.
 - Las respuestas `422` solo devuelven códigos, nunca el valor enviado (`validation_fields`, como en 001).
 - `rejection_internal_note` solo sale en las rutas de reclutador.
 
