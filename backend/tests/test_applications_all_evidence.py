@@ -19,8 +19,9 @@ from app.repositories import applications as applications_repository
 from tests.helpers import add_application, count_statements, published_opening
 
 TOKEN = "token-for-the-all-evidence-tests"
-# P-14 keeps T-BE-07.03's single statement (joinedload)
-EXPECTED_STATEMENTS = 1
+# 003 P-14 kept T-BE-07.03's single statement (joinedload); spec 004 plan P-14 adds
+# the opening's requirements with a selectinload: one more statement, no more.
+EXPECTED_STATEMENTS = 2
 
 
 def declared_row(application_id, skill_id) -> SkillEvidence:
@@ -193,11 +194,13 @@ async def test_load_runs_the_same_statements_with_1_and_with_20_evidence_rows(
 async def test_load_does_not_get_worse_than_the_002_performance_fix(
     db_session, recruiter, skills, how
 ):
-    # T-BE-07.03 fixed 1 round trip; P-14 keeps it (joinedload, not selectinload)
+    # T-BE-07.03 fixed 1 round trip; 004 P-14 adds exactly one (requirements)
     application_id = await make_application(db_session, recruiter, skills, 20)
     with count_statements(db_session) as statements:
         await fetch(db_session, how, application_id)
-    assert len(statements) == EXPECTED_STATEMENTS, statements
+    # tracking does not load the requirements (spec 004 §8.3): still 1 statement
+    expected = 1 if how == "tracking" else EXPECTED_STATEMENTS
+    assert len(statements) == expected, statements
 
 
 # --- API: declared_skills holds only the declared ones ----------------------------

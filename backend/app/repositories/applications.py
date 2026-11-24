@@ -9,7 +9,12 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.models import Application, JobOpeningRequirement, SkillEvidence
+from app.models import (
+    Application,
+    JobOpening,
+    JobOpeningRequirement,
+    SkillEvidence,
+)
 from app.models.enums import (
     AnalysisError,
     AnalysisStatus,
@@ -33,21 +38,32 @@ ANALYSIS_SWEEP_BATCH = 20
 ClaimMode = Literal["created", "sweep"]
 
 
-def _with_detail_relations() -> list[Any]:
+def _with_detail_relations(*, with_requirements: bool = True) -> list[Any]:
     """Job opening plus all the evidence (declared and detected) with its skill
     (spec 003 plan P-14); shared by the tracking and detail lookups.
 
-    All joined, so the lookup is one round trip: each one costs ~63 ms in
-    production (T-BE-07.03). The repeated application columns are repeated per
+    ``with_requirements`` adds the opening's requirements with their skill in one
+    more statement (``selectinload``, spec 004 plan P-14): the detail needs them
+    for ``fit``; the tracking does not (spec 004 §8.3) and passes ``False``.
+
+    Opening and evidence are joined in one statement (each round trip costs ~63 ms in
+    production, T-BE-07.03). The repeated application columns are repeated per
     row: at most ``max(1, D + E)`` with D <= 15 declared and E detected (no hard
     cap: ~100-300 with 10 repos, tens in the demo). Measured in production; if
     it goes over 300 ms, ``skill_evidence`` moves to ``selectinload`` (plan
     P-14). Read the result through
     ``_one_or_none`` (joined collections need ``unique()``)."""
-    return [
+    options: list[Any] = [
         joinedload(Application.job_opening),
         joinedload(Application.skill_evidence).joinedload(SkillEvidence.skill),
     ]
+    if with_requirements:
+        options.append(
+            joinedload(Application.job_opening)
+            .selectinload(JobOpening.requirements)
+            .joinedload(JobOpeningRequirement.skill)
+        )
+    return options
 
 
 async def _one_or_none(session: AsyncSession, statement: Any) -> Application | None:
@@ -89,9 +105,15 @@ async def add(session: AsyncSession, application: Application) -> None:
 
 
 async def get(
-    session: AsyncSession, application_id: uuid.UUID, *, for_update: bool = False
+    session: AsyncSession,
+    application_id: uuid.UUID,
+    *,
+    for_update: bool = False,
+    with_requirements: bool = True,
 ) -> Application | None:
-    """Fresh copy with the job opening and all the evidence (plan P-14).
+    """Fresh copy with the job opening and all the evidence (plan P-14); the
+    opening's requirements too unless ``with_requirements`` is ``False`` (callers
+    that answer the candidate, with no ``fit``).
 
     ``for_update`` locks only the application row (``of=Application``): the
     joined opening is not locked.
@@ -99,7 +121,7 @@ async def get(
     statement = (
         select(Application)
         .where(Application.id == application_id)
-        .options(*_with_detail_relations())
+        .options(*_with_detail_relations(with_requirements=with_requirements))
         .execution_options(populate_existing=True)
     )
     if for_update:
@@ -114,7 +136,7 @@ async def get_by_tracking_token_hash(
         session,
         select(Application)
         .where(Application.tracking_token_hash == token_hash)
-        .options(*_with_detail_relations())
+        .options(*_with_detail_relations(with_requirements=False))
         .execution_options(populate_existing=True),
     )
 

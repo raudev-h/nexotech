@@ -67,7 +67,7 @@ async def recompute_job_opening(
     ) = await applications_repository.get_job_opening_fit_inputs(
         session, job_opening_id, [application.id for application in applications]
     )
-    requirements = _requirements(requirement_rows)
+    requirements = requirements_input(requirement_rows)
     current = thresholds()
     for application in applications:
         _assign_fit(
@@ -98,14 +98,17 @@ async def recompute_fit(
     )
     _assign_fit(
         application,
-        _requirements(requirement_rows),
+        requirements_input(requirement_rows),
         evidence_by_application.get(application_id, []),
         now,
         thresholds(),
     )
 
 
-def _requirements(rows: Sequence[JobOpeningRequirement]) -> list[FitRequirementInput]:
+def requirements_input(
+    rows: Sequence[JobOpeningRequirement],
+) -> list[FitRequirementInput]:
+    """Requirement rows (skill loaded) to the input of ``calculate_fit``."""
     return [
         FitRequirementInput(profile_skill(row.skill), row.requirement_type)
         for row in rows

@@ -39,12 +39,17 @@ from app.schemas.applications import (
     ApplicationCreate,
     CandidateVerifiedProfile,
     CandidateVisibleStage,
+    FitCount,
+    FitDetail,
+    FitRequirement,
     RecruiterVerifiedProfile,
     RejectRequest,
 )
 from app.services import analysis_launcher, analysis_settings, fit_scores
 from app.services import job_openings as job_openings_service
+from app.services.fit import RequirementFit, calculate_fit
 from app.services.verified_profile import (
+    MAX_EVIDENCE_LINKS,
     ProfileEvidence,
     ProfileSkill,
     VerifiedProfile,
@@ -192,6 +197,49 @@ def candidate_verified_profile(application: Application) -> CandidateVerifiedPro
 def recruiter_verified_profile(application: Application) -> RecruiterVerifiedProfile:
     """Profile the recruiter sees, with evidence links (spec 003 §11.1)."""
     return RecruiterVerifiedProfile.model_validate(_build_profile(application))
+
+
+def _fit_requirement(item: RequirementFit) -> FitRequirement:
+    """``evidence_count`` is the total; only the first 5 links go out (spec 004 §8.2)."""
+    return FitRequirement(
+        skill=item.skill,
+        requirement_type=item.requirement_type,
+        status=item.status,
+        repository_count=item.repository_count,
+        latest_activity_at=item.latest_activity_at,
+        evidence_count=item.evidence_count,
+        evidence=item.evidence[:MAX_EVIDENCE_LINKS],
+    )
+
+
+def fit_detail(application: Application) -> FitDetail | None:
+    """Fit of the recruiter detail (spec 004 §8.2, §7.3). ``None`` without a cached
+    score. ``score`` and ``covers_all_required_skills`` are the cached ones; the
+    rest is calculated with ``reference_time = fit_computed_at`` so the states are
+    the ones the score was computed with. Needs the opening's requirements and
+    the evidence loaded (``applications_repository.get``)."""
+    if (
+        application.fit_score is None
+        or application.covers_all_required_skills is None
+        or application.fit_computed_at is None
+    ):
+        return None
+    result = calculate_fit(
+        fit_scores.requirements_input(application.job_opening.requirements),
+        [fit_scores.profile_evidence(row) for row in application.skill_evidence],
+        reference_time=application.fit_computed_at,
+        thresholds=fit_scores.thresholds(),
+    )
+    return FitDetail(
+        score=float(application.fit_score),
+        covers_all_required_skills=application.covers_all_required_skills,
+        computed_at=application.fit_computed_at,
+        required=FitCount(covered=result.required_covered, total=result.required_total),
+        preferred=FitCount(
+            covered=result.preferred_covered, total=result.preferred_total
+        ),
+        requirements=[_fit_requirement(item) for item in result.requirements],
+    )
 
 
 async def get_for_tracking(session: AsyncSession, token: str | None) -> Application:

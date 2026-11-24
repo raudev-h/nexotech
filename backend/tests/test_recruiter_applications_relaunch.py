@@ -11,9 +11,11 @@ use the ``committed_*`` fixtures; the rest use ``client`` + ``db_session``.
 
 import logging
 import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Application
@@ -89,6 +91,32 @@ async def test_relaunch_a_failed_analysis_returns_202_with_the_detail_in_running
     assert data["analysis_error"] is None
     assert data["analysis_finished_at"] is None
     assert response.headers.get_list("Cache-Control") == ["no-store"]
+
+
+async def test_relaunch_returns_the_same_fit_as_the_detail(
+    client, auth_headers, db_session, recruiter, skills
+):
+    # spec 004 §8.2: the relaunch response shares ApplicationDetail, fit included
+    row_id = await make_row(
+        db_session, recruiter, skills, AnalysisStatus.FAILED, attempts=3
+    )
+    await db_session.execute(
+        update(Application)
+        .where(Application.id == row_id)
+        .values(
+            fit_score=Decimal("50.00"),
+            covers_all_required_skills=False,
+            fit_computed_at=datetime(2026, 11, 1, 10, 0, tzinfo=UTC),
+        )
+    )
+    await db_session.commit()
+    detail = await client.get(
+        f"/v1/recruiter/applications/{row_id}", headers=auth_headers
+    )
+    response = await client.post(relaunch_url(row_id), headers=auth_headers)
+    assert response.status_code == 202, response.text
+    assert detail.json()["fit"] is not None
+    assert response.json()["fit"] == detail.json()["fit"]
 
 
 async def test_relaunch_claims_the_row_and_restarts_the_attempts(

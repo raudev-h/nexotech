@@ -70,7 +70,9 @@ async def get_application(
     """Detail of an application, whatever its opening status (RF-B-09)."""
     application = await applications_service.get_for_recruiter(session, application_id)
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )
 
 
@@ -88,7 +90,9 @@ async def change_application_stage(
         session, application_id, ApplicationStage(body.stage)
     )
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )
 
 
@@ -104,7 +108,9 @@ async def reject_application(
     """Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01)."""
     application = await applications_service.reject(session, application_id, body)
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )
 
 
@@ -121,5 +127,7 @@ async def relaunch_application_analysis(
     ``running`` (spec 003 §6.4, CA-API-36)."""
     application = await analysis_service.relaunch(session, application_id)
     return ApplicationDetail.from_model(
-        application, applications_service.recruiter_verified_profile(application)
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
     )

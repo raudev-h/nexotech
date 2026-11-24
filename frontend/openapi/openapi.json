@@ -1989,6 +1989,16 @@
           },
           "verified_profile": {
             "$ref": "#/components/schemas/RecruiterVerifiedProfile"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FitDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2009,7 +2019,8 @@
           "analysis_status",
           "analysis_error",
           "analysis_finished_at",
-          "verified_profile"
+          "verified_profile",
+          "fit"
         ],
         "title": "ApplicationDetail",
         "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
@@ -2368,6 +2379,117 @@
         ],
         "title": "EvidenceLevel"
       },
+      "FitCount": {
+        "properties": {
+          "covered": {
+            "type": "integer",
+            "title": "Covered"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "covered",
+          "total"
+        ],
+        "title": "FitCount"
+      },
+      "FitDetail": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "covers_all_required_skills": {
+            "type": "boolean",
+            "title": "Covers All Required Skills"
+          },
+          "computed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Computed At"
+          },
+          "required": {
+            "$ref": "#/components/schemas/FitCount"
+          },
+          "preferred": {
+            "$ref": "#/components/schemas/FitCount"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/FitRequirement"
+            },
+            "type": "array",
+            "title": "Requirements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "covers_all_required_skills",
+          "computed_at",
+          "required",
+          "preferred",
+          "requirements"
+        ],
+        "title": "FitDetail",
+        "description": "Fit of the application (spec 004 §8.2); ``score`` and\n``covers_all_required_skills`` are the cached ones."
+      },
+      "FitRequirement": {
+        "properties": {
+          "skill": {
+            "$ref": "#/components/schemas/ProfileSkill"
+          },
+          "requirement_type": {
+            "$ref": "#/components/schemas/RequirementType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MatchExplanation"
+          },
+          "repository_count": {
+            "type": "integer",
+            "title": "Repository Count"
+          },
+          "latest_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Activity At"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "title": "Evidence Count"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceItem"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "skill",
+          "requirement_type",
+          "status",
+          "repository_count",
+          "latest_activity_at",
+          "evidence_count",
+          "evidence"
+        ],
+        "title": "FitRequirement",
+        "description": "One requirement of the opening against the candidate (spec 004 §8.2)."
+      },
       "JobOpeningCreate": {
         "properties": {
           "title": {
@@ -2686,6 +2808,16 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "MatchExplanation": {
+        "type": "string",
+        "enum": [
+          "met",
+          "partial",
+          "declared",
+          "no_evidence"
+        ],
+        "title": "MatchExplanation"
       },
       "OwnershipCheck": {
         "properties": {

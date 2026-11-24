@@ -18,7 +18,7 @@ Backend de RF-F3-01, RF-F3-02, RF-F3-03 y RF-F3-04, y la parte de F3 de RF-B-09:
 - `recompute_fit` y su llamada al crear la postulación y al guardar un análisis (`on_analysis_saved` de la 003);
 - el comando de recálculo;
 - `fit_score` y `covers_all_required_skills` en el listado, con `sort` y `only_covering_required_skills`;
-- `fit` en el detalle (y en `/stage` y `/reject`, que devuelven el detalle).
+- `fit` en el detalle (y en `/stage`, `/reject` y `/analysis`, que devuelven el detalle).
 
 Fuera: la interfaz (spec §10) y la parte de interfaz de CA-F3-02-04, CA-F3-02-07 a 11 y CA-F3-03-04 a 07.
 
@@ -45,7 +45,7 @@ Lo que la spec deja al plan. Cada fila dice si es algo nuevo frente a la spec y,
 | P-13 | `fit_score` como número | En `ApplicationSummary` y en `fit.score`, el tipo del esquema es `float` y `from_model` convierte el `Decimal`. OpenAPI lo publica como `number` | Spec §8.1 (CA-API-43). Pydantic v2 serializa `Decimal` como cadena |
 | P-14 | Detalle | `ApplicationDetail.fit: FitDetail \| None`. El servicio lo arma con `calculate_fit(..., reference_time=fit_computed_at)` desde la postulación ya cargada. Para eso, la carga del detalle añade los requisitos de la vacante: `joinedload(Application.job_opening).selectinload(JobOpening.requirements).joinedload(JobOpeningRequirement.skill)`, una consulta más. Las evidencias con su habilidad ya llegan con P-14 de la 003 (carga de todas las evidencias) | Spec §8.2. La consulta extra cuesta ~63 ms: el detalle (264 ms en producción tras 002) se acerca a los 300 ms de CA-F3-02-12. Ver riesgo 1 |
 | P-15 | Esquemas del `fit` | `FitDetail` (`score`, `covers_all_required_skills`, `computed_at`, `required: FitCount`, `preferred: FitCount`, `requirements: list[FitRequirement]`); `FitCount` (`covered`, `total`); `FitRequirement` (`skill: ProfileSkill`, `requirement_type`, `status: MatchExplanation`, `repository_count`, `latest_activity_at`, `evidence_count`, `evidence: list[EvidenceItem]`, máx. 5). `ProfileSkill` y `EvidenceItem` son los de la 003 | Reutilizar los esquemas de la 003. `EvidenceItem` trae además `repository_url`, que el JSON de spec §8.2 no muestra. Q-02, decidido |
-| P-16 | `/stage` y `/reject` | Devuelven `ApplicationDetail`, así que también llevan `fit`. Usan la misma carga que el detalle (`get(for_update=True)`), sin cambios aparte | Spec §8.2 no los nombra, pero cambiar el modelo de respuesta en unos endpoints y no en otros rompería el contrato. Mismo criterio que P-14 de la 003 |
+| P-16 | `/stage`, `/reject` y `/analysis` | Devuelven `ApplicationDetail`, así que también llevan `fit`. Usan la misma carga que el detalle (`get`, con `for_update=True` en `/stage` y `/reject`), sin cambios aparte. `/analysis` (relanzar, 003) se añadió al implementar la fase 4 | Spec §8.2 no los nombra, pero cambiar el modelo de respuesta en unos endpoints y no en otros rompería el contrato. Mismo criterio que P-14 de la 003 |
 | P-17 | Enums | `ApplicationSort` (`newest`, `best_fit`) y `MatchExplanation` (`met`, `partial`, `declared`, `no_evidence`) en `models/enums.py`. `EvidenceLevel` ya existe (003) | Spec §5 y §15 (M-32) |
 
 ## 3. Comprobaciones previas
@@ -105,7 +105,7 @@ backend/tests/
 | Endpoint | Cambio |
 |---|---|
 | `GET /v1/recruiter/job-openings/{id}/applications` | Parámetros `sort` y `only_covering_required_skills`; campos `fit_score: float \| None` y `covers_all_required_skills: bool \| None` en `ApplicationSummary` |
-| `GET /v1/recruiter/applications/{id}`, `/stage`, `/reject` | `fit: FitDetail \| None` en `ApplicationDetail` |
+| `GET /v1/recruiter/applications/{id}`, `/stage`, `/reject`, `/analysis` | `fit: FitDetail \| None` en `ApplicationDetail` |
 | `GET /v1/applications/tracking` | Nada (CA-API-45) |
 
 Sin rutas nuevas, así que `contract.test.ts` no cambia; sí se regeneran `openapi.json` y `types.gen.ts` (tareas de contrato).

@@ -101,17 +101,17 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
 
 ## Fase 4 · Detalle (espera a la 003, fase 5)
 
-- [ ] **T-BE-04.01 · Requisitos en la carga del detalle**
+- [x] **T-BE-04.01 · Requisitos en la carga del detalle**
   - RF: CA-F3-02-12; spec §16; plan P-14, riesgo 1.
   - Depende de: T-BE-02.01.
   - Hecho cuando: `_with_detail_relations()` carga los requisitos de la vacante con su habilidad (`selectinload` + `joinedload`); el detalle, `/stage` y `/reject` no hacen consultas por requisito ni por evidencia (test que cuenta las sentencias con 10 requisitos y 30 evidencias).
 
-- [ ] **T-BE-04.02 · `fit` en el detalle** (contrato)
+- [x] **T-BE-04.02 · `fit` en el detalle** (contrato)
   - RF: CA-F3-02-02, CA-F3-02-03, CA-F3-02-05, CA-API-48; spec §8.2, §7.3; plan P-14, P-15, P-16.
   - Depende de: T-BE-04.01, T-BE-01.03.
   - Hecho cuando: `ApplicationDetail` añade `fit: FitDetail | None` con `FitCount` y `FitRequirement` (`ProfileSkill` y `EvidenceItem` de la 003, como mucho 5 evidencias); `null` si `fit_score` es `NULL`; `score` y `covers_all_required_skills` son los de la caché y el resto se calcula con `reference_time = fit_computed_at` (test que mueve el reloj más allá del límite de actividad reciente y comprueba que los estados no cambian); `evidence_count` es el total aunque se recorte a 5; `/stage` y `/reject` devuelven también `fit`.
 
-- [ ] **T-BE-04.03 · Nada de F3 en el seguimiento**
+- [x] **T-BE-04.03 · Nada de F3 en el seguimiento**
   - RF: CA-API-45; spec §8.3.
   - Depende de: T-BE-04.02.
   - Hecho cuando: `GET /v1/applications/tracking` no incluye `fit_score`, `covers_all_required_skills` ni `fit`, ni en el JSON ni en el esquema publicado.

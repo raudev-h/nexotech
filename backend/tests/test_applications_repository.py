@@ -385,7 +385,7 @@ async def test_repository_get_for_update_returns_none_for_an_unknown_id(db_sessi
 
 
 @pytest.mark.parametrize("for_update", [False, True])
-async def test_repository_get_runs_one_round_trip(
+async def test_repository_get_runs_two_statements(
     db_session, recruiter, skills, for_update
 ):
     # T-BE-07.03: application, job opening and declared evidence with its skill
@@ -400,7 +400,8 @@ async def test_repository_get_runs_one_round_trip(
         found = await applications_repository.get(
             db_session, application.id, for_update=for_update
         )
-    assert len(statements) == 1
+    # spec 004 plan P-14: + 1 statement for the opening's requirements
+    assert len(statements) == 2
     # The joined rows are deduplicated: one application, both skills once.
     assert sorted(e.skill.slug for e in found.skill_evidence) == [
         "fastapi",
