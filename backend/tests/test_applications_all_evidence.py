@@ -21,8 +21,9 @@ from app.repositories import applications as applications_repository
 from tests.helpers import add_application, count_statements, published_opening
 
 TOKEN = "token-for-the-all-evidence-tests"
-# P-14's alternative: application + opening, then the evidence (selectinload)
-EXPECTED_STATEMENTS = 2
+# P-14's alternative: application + opening, then the evidence (selectinload);
+# spec 004 plan P-14 adds the opening's requirements: one more statement, no more.
+EXPECTED_STATEMENTS = 3
 
 
 def declared_row(application_id, skill_id) -> SkillEvidence:
@@ -188,16 +189,20 @@ async def test_load_runs_the_same_statements_with_1_20_and_100_evidence_rows(
             .where(Application.id == application_id)
             .values(tracking_token_hash=hash_session_token(f"old-{total}"))
         )
-    assert counts == [2, 2, 2], counts
+    assert len(set(counts)) == 1, counts
 
 
 @pytest.mark.parametrize("how", LOADERS)
-async def test_load_runs_exactly_two_statements(db_session, recruiter, skills, how):
-    # P-14 alternative (measured in production): 2 statements, not the 1 of T-BE-07.03
+async def test_load_runs_a_fixed_number_of_statements(
+    db_session, recruiter, skills, how
+):
+    # P-14 alternative (measured in production): 2 statements; 004 P-14 adds one
     application_id = await make_application(db_session, recruiter, skills, 20)
     with count_statements(db_session) as statements:
         await fetch(db_session, how, application_id)
-    assert len(statements) == EXPECTED_STATEMENTS, statements
+    # tracking does not load the requirements (spec 004 §8.3): one statement less
+    expected = EXPECTED_STATEMENTS - 1 if how == "tracking" else EXPECTED_STATEMENTS
+    assert len(statements) == expected, statements
 
 
 # --- API: declared_skills holds only the declared ones ----------------------------

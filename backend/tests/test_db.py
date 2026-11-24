@@ -81,8 +81,9 @@ def test_relationships_resolve():
 def test_migrations_have_a_single_head():
     config = Config(BACKEND_DIR / "alembic.ini")
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["a3c5e7f19b24"]
+    assert script.get_heads() == ["b7d2f4a68c13"]
     assert [rev.revision for rev in script.walk_revisions()] == [
+        "b7d2f4a68c13",
         "a3c5e7f19b24",
         "d968fa97e96f",
         "1fac88b50e12",

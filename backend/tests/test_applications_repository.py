@@ -385,11 +385,11 @@ async def test_repository_get_for_update_returns_none_for_an_unknown_id(db_sessi
 
 
 @pytest.mark.parametrize("for_update", [False, True])
-async def test_repository_get_runs_two_statements(
+async def test_repository_get_runs_three_statements(
     db_session, recruiter, skills, for_update
 ):
     # P-14 alternative (measured in production, spec 003 §21): application with
-    # its opening, then the evidence with its skill: 2 statements.
+    # its opening, then the evidence with its skill: 2 statements (+1, 004).
     opening = await create(db_session, recruiter, skills)
     application = await add_application(db_session, opening.id)
     db_session.add(declared(application, skills["fastapi"]))
@@ -400,7 +400,8 @@ async def test_repository_get_runs_two_statements(
         found = await applications_repository.get(
             db_session, application.id, for_update=for_update
         )
-    assert len(statements) == 2
+    # spec 004 plan P-14: + 1 statement for the opening's requirements
+    assert len(statements) == 3
     # One application, both skills once.
     assert sorted(e.skill.slug for e in found.skill_evidence) == [
         "fastapi",
@@ -428,7 +429,7 @@ async def test_repository_tracking_lookup_runs_two_statements(
 async def test_repository_detail_statements_do_not_grow_with_the_evidence(
     db_session, recruiter, skills
 ):
-    # No N+1: 2 statements with 1, 20 and 100 evidence rows.
+    # No N+1: 3 statements (2 of 003 P-14 + requirements) with 1, 20 and 100 rows.
     opening = await create(db_session, recruiter, skills)
     counts = []
     for rows, email in (
@@ -450,7 +451,7 @@ async def test_repository_detail_statements_do_not_grow_with_the_evidence(
             found = await applications_repository.get(db_session, application.id)
         assert len(found.skill_evidence) == rows
         counts.append(len(statements))
-    assert counts == [2, 2, 2]
+    assert counts == [3, 3, 3]
 
 
 async def test_repository_detail_does_not_select_the_opening_description(

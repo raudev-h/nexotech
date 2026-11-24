@@ -93,6 +93,18 @@ class EvidenceLevel(StrEnum):
     WEAK = "weak"
 
 
+class ApplicationSort(StrEnum):
+    NEWEST = "newest"
+    BEST_FIT = "best_fit"
+
+
+class MatchExplanation(StrEnum):
+    MET = "met"
+    PARTIAL = "partial"
+    DECLARED = "declared"
+    NO_EVIDENCE = "no_evidence"
+
+
 class OwnershipStatus(StrEnum):
     VERIFIED = "verified"
     NOT_VERIFIED = "not_verified"

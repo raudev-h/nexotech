@@ -9,10 +9,16 @@ from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
-from app.models import Application, JobOpening, SkillEvidence
+from app.models import (
+    Application,
+    JobOpening,
+    JobOpeningRequirement,
+    SkillEvidence,
+)
 from app.models.enums import (
     AnalysisError,
     AnalysisStatus,
+    ApplicationSort,
     ApplicationStage,
     EvidenceSource,
 )
@@ -32,7 +38,7 @@ ANALYSIS_SWEEP_BATCH = 20
 ClaimMode = Literal["created", "sweep"]
 
 
-def _with_detail_relations() -> list[Any]:
+def _with_detail_relations(*, with_requirements: bool = True) -> list[Any]:
     """Job opening plus all the evidence (declared and detected) with its skill
     (spec 003 plan P-14); shared by the tracking and detail lookups.
 
@@ -47,13 +53,25 @@ def _with_detail_relations() -> list[Any]:
     The opening is limited to the columns the schemas read (``id``, ``title``,
     ``status``: ``TrackedJobOpening``). Do not read other opening columns
     through this lookup: they are deferred (not loaded). ``selectinload`` is
-    its own SELECT, so ``FOR UPDATE OF applications`` never reaches it."""
-    return [
+    its own SELECT, so ``FOR UPDATE OF applications`` never reaches it.
+
+    ``with_requirements`` adds the opening's requirements with their skill in one
+    more statement (``selectinload``, spec 004 plan P-14): the detail needs them
+    for ``fit``; the tracking does not (spec 004 §8.3) and passes ``False``.
+    Read the result through ``_one_or_none``."""
+    options: list[Any] = [
         joinedload(Application.job_opening).load_only(
             JobOpening.id, JobOpening.title, JobOpening.status
         ),
         selectinload(Application.skill_evidence).joinedload(SkillEvidence.skill),
     ]
+    if with_requirements:
+        options.append(
+            joinedload(Application.job_opening)
+            .selectinload(JobOpening.requirements)
+            .joinedload(JobOpeningRequirement.skill)
+        )
+    return options
 
 
 async def _one_or_none(session: AsyncSession, statement: Any) -> Application | None:
@@ -95,9 +113,15 @@ async def add(session: AsyncSession, application: Application) -> None:
 
 
 async def get(
-    session: AsyncSession, application_id: uuid.UUID, *, for_update: bool = False
+    session: AsyncSession,
+    application_id: uuid.UUID,
+    *,
+    for_update: bool = False,
+    with_requirements: bool = True,
 ) -> Application | None:
-    """Fresh copy with the job opening and all the evidence (plan P-14).
+    """Fresh copy with the job opening and all the evidence (plan P-14); the
+    opening's requirements too unless ``with_requirements`` is ``False`` (callers
+    that answer the candidate, with no ``fit``).
 
     ``for_update`` locks only the application row (``of=Application``): the
     joined opening is not locked and the evidence is another SELECT.
@@ -105,7 +129,7 @@ async def get(
     statement = (
         select(Application)
         .where(Application.id == application_id)
-        .options(*_with_detail_relations())
+        .options(*_with_detail_relations(with_requirements=with_requirements))
         .execution_options(populate_existing=True)
     )
     if for_update:
@@ -120,7 +144,7 @@ async def get_by_tracking_token_hash(
         session,
         select(Application)
         .where(Application.tracking_token_hash == token_hash)
-        .options(*_with_detail_relations())
+        .options(*_with_detail_relations(with_requirements=False))
         .execution_options(populate_existing=True),
     )
 
@@ -132,8 +156,11 @@ async def list_for_job_opening(
     stage: ApplicationStage | None,
     offset: int,
     limit: int,
+    sort: ApplicationSort = ApplicationSort.NEWEST,
+    only_covering: bool = False,
 ) -> tuple[list[Application], int]:
-    """Newest first (``id`` breaks ties); no relationships loaded (plan §7.2).
+    """Newest first by default; ``best_fit`` puts the highest ``fit_score`` first
+    with ``NULL`` last; ``created_at`` then ``id`` break ties.
 
     The total comes with each row (``COUNT(*) OVER ()``, computed before
     ``LIMIT``), so a page is one round trip (T-BE-07.03). Only a page past the
@@ -141,11 +168,16 @@ async def list_for_job_opening(
     filters = [Application.job_opening_id == job_opening_id]
     if stage is not None:
         filters.append(Application.stage == stage)
+    if only_covering:
+        filters.append(Application.covers_all_required_skills.is_(True))
+    order = [Application.created_at.desc(), Application.id.desc()]
+    if sort == ApplicationSort.BEST_FIT:
+        order.insert(0, Application.fit_score.desc().nulls_last())
     rows = (
         await session.execute(
             select(Application, func.count().over())
             .where(*filters)
-            .order_by(Application.created_at.desc(), Application.id.desc())
+            .order_by(*order)
             .offset(offset)
             .limit(limit)
         )
@@ -226,7 +258,9 @@ async def claim_for_relaunch(
     like ``claim_for_analysis`` (so ``analysis_attempts`` ends at 1). Returns the
     new ``analysis_started_at``, or ``None`` if the row is missing or not
     ``failed``. Does not commit."""
-    application = await get(session, application_id, for_update=True)
+    application = await get(
+        session, application_id, for_update=True, with_requirements=False
+    )
     if application is None or application.analysis_status != AnalysisStatus.FAILED:
         return None
     return await session.scalar(
@@ -331,6 +365,76 @@ async def replace_detected_evidence(
     )
     session.add_all(rows)
     await session.flush()
+
+
+async def lock_job_opening_applications(
+    session: AsyncSession, job_opening_id: uuid.UUID
+) -> list[Application]:
+    """Fresh, locked application rows of one opening (spec 004 §7.2, plan P-10).
+
+    One round trip: the ``FOR UPDATE`` SELECT returns the rows themselves, so
+    the caller can assign the fit cache without another SELECT. Only
+    ``applications`` is locked (``of=Application``); it serializes the cache
+    recompute against the analysis save.
+
+    ``populate_existing`` resets relationships already loaded on those objects
+    (same as get_for_analysis_save), so callers should not rely on them
+    afterwards."""
+    result = await session.scalars(
+        select(Application)
+        .where(Application.job_opening_id == job_opening_id)
+        .order_by(Application.id)
+        .with_for_update(of=Application)
+        .execution_options(populate_existing=True)
+    )
+    return list(result.all())
+
+
+async def get_job_opening_fit_inputs(
+    session: AsyncSession,
+    job_opening_id: uuid.UUID,
+    application_ids: Sequence[uuid.UUID],
+) -> tuple[list[JobOpeningRequirement], dict[uuid.UUID, list[SkillEvidence]]]:
+    """Requirements of the opening and the evidence of the given applications,
+    each with its skill (spec 004 §7.2): two round trips whatever the number
+    of applications (``joinedload`` of the skill, no N+1).
+
+    Evidence is grouped by ``application_id``; applications without evidence
+    have no key. Without ``application_ids`` the evidence query is skipped."""
+    requirements = list(
+        (
+            await session.scalars(
+                select(JobOpeningRequirement)
+                .where(JobOpeningRequirement.job_opening_id == job_opening_id)
+                .options(joinedload(JobOpeningRequirement.skill))
+            )
+        )
+        .unique()
+        .all()
+    )
+    evidence_by_application: dict[uuid.UUID, list[SkillEvidence]] = {}
+    if application_ids:
+        rows = await session.scalars(
+            select(SkillEvidence)
+            .where(SkillEvidence.application_id.in_(application_ids))
+            .options(joinedload(SkillEvidence.skill))
+        )
+        for row in rows.unique():
+            evidence_by_application.setdefault(row.application_id, []).append(row)
+    return requirements, evidence_by_application
+
+
+async def list_job_opening_ids_with_applications(
+    session: AsyncSession,
+) -> list[uuid.UUID]:
+    """Ids of the openings that have at least one application, ordered by id
+    so a run is deterministic (spec 004 §7.4)."""
+    result = await session.scalars(
+        select(Application.job_opening_id)
+        .distinct()
+        .order_by(Application.job_opening_id)
+    )
+    return list(result.all())
 
 
 async def verify_ownership(

@@ -219,6 +219,8 @@ DETAIL_KEYS = {
     "analysis_error",
     "analysis_finished_at",
     "verified_profile",
+    # spec 004 §8.2
+    "fit",
 }
 
 

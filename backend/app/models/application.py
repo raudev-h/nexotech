@@ -110,6 +110,13 @@ class Application(TimestampMixin, Base):
             "job_opening_id",
             text("fit_score DESC NULLS LAST"),
         ),
+        # Spec 004 §15 (M-37): only_covering_required_skills combined with best_fit.
+        Index(
+            "ix_applications_job_opening_id_covers_fit",
+            "job_opening_id",
+            "covers_all_required_skills",
+            text("fit_score DESC NULLS LAST"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(

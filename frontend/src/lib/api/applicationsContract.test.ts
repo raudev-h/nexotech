@@ -156,7 +156,9 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
     expect(properties('ApplicationSummary')).toEqual([
       'analysis_status',
       'candidate_name',
+      'covers_all_required_skills',
       'created_at',
+      'fit_score',
       'github_username',
       'id',
       'stage',
