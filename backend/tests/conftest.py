@@ -327,6 +327,8 @@ def clean_analysis_settings(monkeypatch: pytest.MonkeyPatch):
     not change the expectations. Use with ``pytestmark``."""
     for name in (
         "ANALYSIS_MAX_REPOSITORIES",
+        "EVIDENCE_STRONG_MIN_REPOSITORIES",
+        "EVIDENCE_RECENT_ACTIVITY_MONTHS",
         "EVIDENCE_LANGUAGE_MIN_SHARE",
         "GITHUB_RATE_LIMIT_RESERVE",
     ):

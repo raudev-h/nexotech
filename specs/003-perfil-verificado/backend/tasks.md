@@ -185,7 +185,7 @@ Todo en `app/services/skill_detection.py` y `app/services/verified_profile.py`, 
   - Depende de: T-BE-03.01.
   - Hecho cuando: en una transacción, `fail_exhausted_stuck` pasa a `failed` / `unexpected_error` los atascados con `analysis_attempts >= 3` y `list_stuck_ids` devuelve hasta 20 con menos intentos (`running` > 5 min o `pending` creado > 5 min); los no atascados no salen; el modo `sweep` de `claim_for_analysis` también exige `analysis_attempts < 3` (un análisis esperando en el semáforo más de 5 min no debe superar el tope; revisión de T-BE-03.01); tests con fechas retrasadas.
 
-- [ ] **T-BE-04.04 · Bucle en el `lifespan`**
+- [x] **T-BE-04.04 · Bucle en el `lifespan`**
   - RF: spec §6.2; plan P-07.
   - Depende de: T-BE-04.02, T-BE-04.03.
   - Hecho cuando: el `lifespan` arranca una tarea que barre al arrancar y cada 120 s y lanza cada id con `mode=sweep`; un error en una pasada va al log y no para el bucle; al apagarse cancela el bucle y llama a `launcher.shutdown()`; test del bucle con intervalo pequeño y lanzador falso.

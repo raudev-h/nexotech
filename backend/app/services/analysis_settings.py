@@ -64,3 +64,13 @@ def get_evidence_language_min_share() -> int:
 def get_github_rate_limit_reserve() -> int:
     """GitHub requests kept in reserve before stopping (spec 003 §6.5)."""
     return _read_int("GITHUB_RATE_LIMIT_RESERVE", DEFAULT_GITHUB_RATE_LIMIT_RESERVE, 0)
+
+
+def validate_analysis_settings() -> None:
+    """Read every setting once so an invalid value fails at startup with
+    ``RuntimeError``. The getters still read the environment on each use."""
+    get_analysis_max_repositories()
+    get_evidence_strong_min_repositories()
+    get_evidence_recent_activity_months()
+    get_evidence_language_min_share()
+    get_github_rate_limit_reserve()

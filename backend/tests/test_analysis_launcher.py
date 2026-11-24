@@ -630,3 +630,211 @@ async def test_real_wiring_runs_run_analysis_with_a_real_reader_and_logs_no_priv
     logged = "\n".join(r.getMessage() for r in caplog.records)
     for private in (EMAIL, NAME, USERNAME, "Lucía"):
         assert private not in logged
+
+
+# --- one live task per application id (extra A, spec 003 §6.2) -------------------
+
+
+class _Gate:
+    """``run`` double that records calls and waits for ``release()``."""
+
+    def __init__(self) -> None:
+        self.calls: list[uuid.UUID] = []
+        self.event = asyncio.Event()
+        self.fail = False
+
+    async def run(self, application_id, started_at, reader, session_factory):
+        self.calls.append(application_id)
+        await self.event.wait()
+        if self.fail:
+            raise RuntimeError("boom")
+
+
+def _gated_launcher(gate: _Gate) -> AnalysisLauncher:
+    # "relaunch" with a started_at skips the claim: no database needed
+    return AnalysisLauncher(
+        session_factory=object(), reader_factory=lambda: object(), run=gate.run
+    )
+
+
+async def _settle() -> None:
+    for _ in range(5):
+        await asyncio.sleep(0)
+
+
+async def test_launch_of_an_id_with_a_running_task_is_ignored():
+    # extra A: the sweep/created must not duplicate a task that is still running
+    gate = _Gate()
+    launcher = _gated_launcher(gate)
+    application_id = uuid.uuid4()
+
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+    launcher.launch(application_id, "sweep")
+    launcher.launch(application_id, "created")
+    await _settle()
+    gate.event.set()
+    await _settle()
+
+    assert gate.calls == [application_id]
+    assert len(launcher._tasks) == 0
+    assert launcher._live == {}
+
+
+async def test_relaunch_is_never_ignored_even_with_a_live_task():
+    # the endpoint already claimed the row: dropping it would leave a 202 without
+    # analysis until the sweep
+    gate = _Gate()
+    launcher = _gated_launcher(gate)
+    application_id = uuid.uuid4()
+
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+    gate.event.set()
+    await _settle()
+
+    assert gate.calls == [application_id, application_id]
+    assert launcher._live == {}
+
+
+async def test_old_task_finishing_does_not_release_the_newer_entry():
+    gate = _Gate()
+    launcher = _gated_launcher(gate)
+    application_id = uuid.uuid4()
+
+    launcher.launch(application_id, "relaunch", T0)
+    old = launcher._live[application_id]
+    await _settle()
+    launcher.launch(application_id, "relaunch", T0)
+    new = launcher._live[application_id]
+    assert new is not old
+
+    old.cancel()
+    await asyncio.gather(old, return_exceptions=True)
+    await _settle()
+
+    assert launcher._live.get(application_id) is new
+    launcher.launch(application_id, "sweep")
+    assert launcher._live[application_id] is new
+    gate.event.set()
+    await _settle()
+    assert launcher._live == {}
+
+
+async def test_launch_of_an_id_waiting_for_the_semaphore_is_ignored():
+    # extra A: "esperando el semáforo o corriendo"
+    gate = _Gate()
+    launcher = _gated_launcher(gate)
+    busy = [uuid.uuid4() for _ in range(3)]
+    waiting = uuid.uuid4()
+    for application_id in busy:
+        launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+    launcher.launch(waiting, "relaunch", T0)
+    await _settle()
+    assert waiting not in gate.calls
+
+    launcher.launch(waiting, "sweep")
+    assert len(launcher._tasks) == 4
+    gate.event.set()
+    await _settle()
+
+    assert gate.calls.count(waiting) == 1
+
+
+async def test_id_is_released_when_its_task_finishes_and_can_launch_again():
+    # extra A: after the task ends the id can be launched again
+    gate = _Gate()
+    launcher = _gated_launcher(gate)
+    application_id = uuid.uuid4()
+
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+    gate.event.set()
+    await _settle()
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+
+    assert gate.calls == [application_id, application_id]
+
+
+async def test_id_is_released_when_its_task_fails():
+    # extra A: a failed task must not block the id forever
+    gate = _Gate()
+    gate.fail = True
+    launcher = _gated_launcher(gate)
+    application_id = uuid.uuid4()
+
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+    gate.event.set()
+    await _settle()
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+
+    assert gate.calls == [application_id, application_id]
+
+
+async def test_id_is_released_when_its_task_is_cancelled_by_shutdown():
+    # extra A: shutdown cancels the task; the id is free afterwards
+    gate = _Gate()
+    launcher = _gated_launcher(gate)
+    application_id = uuid.uuid4()
+
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+    await launcher.shutdown()
+    launcher.launch(application_id, "relaunch", T0)
+    await _settle()
+
+    assert gate.calls == [application_id, application_id]
+    await launcher.shutdown()
+
+
+async def test_id_is_released_when_the_claim_finds_nothing_to_do(
+    committed_session_factory,
+):
+    # extra A, production path: real claim; an unknown id returns early
+    # (claim gives None) and must free the id
+    gate = _Gate()
+    launcher = AnalysisLauncher(
+        session_factory=committed_session_factory,
+        reader_factory=lambda: object(),
+        run=gate.run,
+    )
+    application_id = uuid.uuid4()
+
+    launcher.launch(application_id, "sweep")
+    for _ in range(100):
+        if not launcher._tasks:
+            break
+        await asyncio.sleep(0.01)
+    launcher.launch(application_id, "sweep")
+    # the second launch was not ignored: it created a task (the id was free)
+    assert len(launcher._tasks) == 1
+    assert application_id in launcher._live
+    for _ in range(100):
+        if not launcher._tasks:
+            break
+        await asyncio.sleep(0.01)
+
+    assert gate.calls == []
+    assert launcher._tasks == set()
+    assert launcher._live == {}
+
+
+async def test_different_ids_are_not_blocked_by_each_other():
+    # extra A: dedupe is per id
+    gate = _Gate()
+    launcher = _gated_launcher(gate)
+    first, second = uuid.uuid4(), uuid.uuid4()
+
+    launcher.launch(first, "relaunch", T0)
+    launcher.launch(second, "relaunch", T0)
+    await _settle()
+    gate.event.set()
+    await _settle()
+
+    assert sorted(gate.calls) == sorted([first, second])

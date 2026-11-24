@@ -47,6 +47,8 @@ class AnalysisLauncher:
         self._run = run
         self._semaphore = asyncio.Semaphore(MAX_CONCURRENT_ANALYSES)
         self._tasks: set[asyncio.Task[None]] = set()
+        # One live task per application id (waiting for the semaphore or running).
+        self._live: dict[uuid.UUID, asyncio.Task[None]] = {}
 
     def launch(
         self,
@@ -58,9 +60,18 @@ class AnalysisLauncher:
             raise ValueError(f"unknown launch mode: {mode!r}")
         if mode == "relaunch" and started_at is None:
             raise ValueError("a relaunch needs the started_at it already claimed")
+        # A relaunch was already claimed by the endpoint: never drop it.
+        if mode != "relaunch" and application_id in self._live:
+            return
         task = asyncio.create_task(self._execute(application_id, mode, started_at))
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._live[application_id] = task
+        task.add_done_callback(lambda done: self._release(application_id, done))
+
+    def _release(self, application_id: uuid.UUID, task: asyncio.Task[None]) -> None:
+        self._tasks.discard(task)
+        if self._live.get(application_id) is task:
+            del self._live[application_id]
 
     async def shutdown(self) -> None:
         while self._tasks:

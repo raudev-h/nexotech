@@ -27,6 +27,7 @@ from app.models.enums import (
 from app.repositories import applications as applications_repository
 from app.repositories import skills as skills_repository
 from app.services import analysis_settings, applications
+from app.services.analysis_launcher import AnalysisLauncher
 from app.services.skill_detection import (
     MAX_FILE_BYTES,
     CatalogSkill,
@@ -364,6 +365,27 @@ async def sweep_stuck_analyses(session: AsyncSession, now: datetime) -> list[uui
     if exhausted:
         logger.warning("analysis sweep: marked failed (count=%d)", exhausted)
     return stuck_ids
+
+
+async def run_sweep_loop(
+    session_factory: async_sessionmaker[AsyncSession],
+    launcher: AnalysisLauncher,
+    interval_seconds: float = 120,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> None:
+    """Sweep at startup and then every ``interval_seconds`` (spec 003 §6.2,
+    plan P-07), launching each reclaimable id with mode ``sweep``. An error in
+    a pass is logged (no candidate data, §14) and the loop goes on; cancelling
+    ends it."""
+    while True:
+        try:
+            async with session_factory() as session:
+                stuck_ids = await sweep_stuck_analyses(session, now())
+            for application_id in stuck_ids:
+                launcher.launch(application_id, "sweep")
+        except Exception:
+            logger.exception("analysis sweep pass failed")
+        await asyncio.sleep(interval_seconds)
 
 
 async def save_analysis_result(
