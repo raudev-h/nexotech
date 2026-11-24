@@ -12,9 +12,11 @@ from app.models.enums import (
     RequirementType,
 )
 from app.services.verified_profile import (
+    EvidenceLink,
     ProfileEvidence,
     ProfileSkill,
     evidence_level,
+    repository_key,
 )
 
 # Spec 004 §7.1 (Q-01): weight of each requirement type and value of each status.
@@ -52,6 +54,10 @@ class RequirementFit:
     skill: ProfileSkill
     requirement_type: RequirementType
     status: MatchExplanation
+    repository_count: int
+    latest_activity_at: datetime | None
+    evidence_count: int
+    evidence: tuple[EvidenceLink, ...]
 
 
 @dataclass(frozen=True)
@@ -65,28 +71,77 @@ class FitResult:
     requirements: tuple[RequirementFit, ...]
 
 
-def _requirement_status(
+def _evidence_sort_key(
+    row: ProfileEvidence,
+) -> tuple[bool, float, str, bool, str, str, str]:
+    """Spec 004 §7.1 order: last_activity_at DESC (NULLs last), repository name ASC,
+    file_path ASC (NULLs first), then repository_url and evidence_url ASC.
+
+    ``ProfileEvidence`` carries no ``id`` (the last key in spec §7.1). Within one
+    requirement, repository_url with file_path is unique (unique index), so the
+    order is total; evidence_url closes the key over every EvidenceLink field.
+    """
+    when = row.last_activity_at
+    return (
+        when is None,
+        -when.timestamp() if when is not None else 0.0,
+        row.repository_full_name or "",
+        row.file_path is not None,
+        row.file_path or "",
+        row.repository_url or "",
+        row.evidence_url or "",
+    )
+
+
+def _requirement_fit(
+    item: FitRequirementInput,
     rows: Sequence[ProfileEvidence],
     reference_time: datetime,
     thresholds: EvidenceThresholds,
-) -> MatchExplanation:
+) -> RequirementFit:
     """Detected evidence wins over declared, even when weak (spec 004 CA-F3-01-03; RF-F1-07)."""
     detected = [row for row in rows if row.source == EvidenceSource.DETECTED]
-    if detected:
-        level = evidence_level(
-            detected,
-            reference_time,
-            thresholds.min_repositories,
-            thresholds.recent_months,
+    if not detected:
+        declared = any(row.source == EvidenceSource.DECLARED for row in rows)
+        return RequirementFit(
+            skill=item.skill,
+            requirement_type=item.requirement_type,
+            status=(
+                MatchExplanation.DECLARED if declared else MatchExplanation.NO_EVIDENCE
+            ),
+            repository_count=0,
+            latest_activity_at=None,
+            evidence_count=0,
+            evidence=(),
         )
-        return (
+    level = evidence_level(
+        detected,
+        reference_time,
+        thresholds.min_repositories,
+        thresholds.recent_months,
+    )
+    dates = [row.last_activity_at for row in detected if row.last_activity_at]
+    return RequirementFit(
+        skill=item.skill,
+        requirement_type=item.requirement_type,
+        status=(
             MatchExplanation.MET
             if level == EvidenceLevel.STRONG
             else MatchExplanation.PARTIAL
-        )
-    if any(row.source == EvidenceSource.DECLARED for row in rows):
-        return MatchExplanation.DECLARED
-    return MatchExplanation.NO_EVIDENCE
+        ),
+        repository_count=len({repository_key(row) for row in detected}),
+        latest_activity_at=max(dates, default=None),
+        evidence_count=len(detected),
+        evidence=tuple(
+            EvidenceLink(
+                row.repository_full_name,
+                row.repository_url,
+                row.file_path,
+                row.evidence_url,
+            )
+            for row in sorted(detected, key=_evidence_sort_key)
+        ),
+    )
 
 
 def calculate_fit(
@@ -106,15 +161,19 @@ def calculate_fit(
     for row in evidence:
         by_slug.setdefault(row.skill.slug, []).append(row)
 
+    # Required before preferred, then by slug (spec 004 §7.1 "Orden determinista").
+    ordered = sorted(
+        requirements,
+        key=lambda item: (
+            item.requirement_type != RequirementType.REQUIRED,
+            item.skill.slug,
+        ),
+    )
     fits = tuple(
-        RequirementFit(
-            skill=item.skill,
-            requirement_type=item.requirement_type,
-            status=_requirement_status(
-                by_slug.get(item.skill.slug, []), reference_time, thresholds
-            ),
+        _requirement_fit(
+            item, by_slug.get(item.skill.slug, []), reference_time, thresholds
         )
-        for item in requirements
+        for item in ordered
     )
 
     total_weight = Decimal(0)

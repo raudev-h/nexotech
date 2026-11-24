@@ -55,12 +55,12 @@ Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-B
   - Depende de: T-BE-01.01.
   - Hecho cuando: con los candidatos A, B, C y D de spec §7.1, `score` es `Decimal("67.86")`, `25.00`, `57.14` y `0.00` y la cobertura la de la tabla; `required_covered`, `required_total`, `preferred_covered` y `preferred_total` cuadran; solo `met` y `partial` cubren; con requisitos vacíos, `0.00`, `0/0` y `covers_all_required_skills = False`; un caso de redondeo `ROUND_HALF_UP` en el límite (x,xx5).
 
-- [ ] **T-BE-01.03 · Recuentos y orden determinista**
+- [x] **T-BE-01.03 · Recuentos y orden determinista**
   - RF: CA-F3-01-02, CA-F3-02-02 (orden); spec §7.1 (M-11, M-35); plan P-04.
   - Depende de: T-BE-01.02, T-BE-00.03.
-  - Hecho cuando: `repository_count` cuenta repos distintos con `repository_key` (dos archivos del mismo repo → 1; mayúsculas distintas → 1); `latest_activity_at` es el máximo o `None` si todas son `NULL`; `evidence_count` es el total de detectadas; requisitos ordenados `required` antes que `preferred` y por `slug`; evidencias por `last_activity_at` desc con `NULL` al final, `repository_full_name`, `file_path` con `NULL` primero e `id`; el resultado es igual con las listas de entrada barajadas (varias semillas fijas, con empates).
+  - Hecho cuando: `repository_count` cuenta repos distintos con `repository_key` (dos archivos del mismo repo → 1; mayúsculas distintas → 1); `latest_activity_at` es el máximo o `None` si todas son `NULL`; `evidence_count` es el total de detectadas; requisitos ordenados `required` antes que `preferred` y por `slug`; evidencias por `last_activity_at` desc con `NULL` al final, `repository_full_name`, `file_path` con `NULL` primero, `repository_url` y `evidence_url` (en lugar del `id`, plan P-04); el resultado es igual con las listas de entrada barajadas (varias semillas fijas, con empates).
 
-- [ ] **T-BE-01.04 · Rendimiento de `calculate_fit`**
+- [x] **T-BE-01.04 · Rendimiento de `calculate_fit`**
   - RF: CA-F3-01-08; RNF-BE-12.
   - Depende de: T-BE-01.03.
   - Hecho cuando: con 20 requisitos y 300 evidencias, `calculate_fit` tarda menos de 100 ms (`time.perf_counter`, la mejor de 5 ejecuciones).
