@@ -97,17 +97,17 @@ Todo en `services/feedback.py` y `services/feedback_texts.py`, sin sesión, sin 
 
 Ciclo agrupado: T-BE-02.01 + T-BE-02.02.
 
-- [ ] **T-BE-02.01 · Puerto, doble y configuración**
+- [x] **T-BE-02.01 · Puerto, doble y configuración**
   - RF: RF-F6-02.14, RF-F6-T.2, CA-F6-T-02 (doble); plan P-13, P-14, P-17, §9.
   - Depende de: T-BE-01.06.
   - Hecho cuando: `core/ports.py` define `LLMProvider` (`write_feedback_prose(prompt_input) -> str`) y `LLMProviderError(code)` (mensaje solo con el código); `tests/fakes.py` añade `FakeLLMProvider` con modos éxito, error, espera (un `asyncio.Event` o un `sleep` largo), JSON inválido, URL y habilidad inventada, y que registra las entradas recibidas (test de sus modos en `test_fakes.py`).
 
-- [ ] **T-BE-02.02 · Variables del LLM e inyección**
+- [x] **T-BE-02.02 · Variables del LLM e inyección**
   - RF: D-01 (v0.3), RNF-BE-28; plan P-14, P-17, P-28, §9.
   - Depende de: T-BE-02.01.
   - Hecho cuando: `integrations/llm.py` lee `LLM_API_KEY`, `LLM_MODEL` y `LLM_BASE_URL` en cada uso; con la clave vacía, `get_llm_provider()` (en `api/dependencies.py`) devuelve `None`; con clave y sin modelo o sin URL `https`, `RuntimeError`, también desde `llm.validate_llm_settings()`, que el `lifespan` llama junto a las otras validaciones; `LLMProviderDep` existe; `.env.example` documenta las tres sin valor real.
 
-- [ ] **T-BE-02.03 · Cliente compatible con la API de OpenAI**
+- [x] **T-BE-02.03 · Cliente compatible con la API de OpenAI**
   - RF: RF-F6-02.14, RF-F6-T.3, CA-F6-02-08 (petición), RNF-BE-08; plan P-16.
   - Depende de: T-BE-02.02.
   - Hecho cuando: `OpenAICompatibleProvider` hace `POST {LLM_BASE_URL}/chat/completions` con el cliente compartido, `Authorization: Bearer`, `model`, `response_format` JSON, `stream = false`, `timeout = 15`, y devuelve `choices[0].message.content`; con `httpx.MockTransport`: el cuerpo tiene el mensaje de sistema fijo y como mensaje de usuario solo el JSON de `FeedbackPromptInput` (con centinelas, ninguno aparece); `4xx`, `5xx`, error de red y respuesta sin `choices` lanzan `LLMProviderError` con `llm_http_error` o `llm_invalid_response`, sin el cuerpo de la respuesta en el mensaje; la clave no aparece en ningún log (`caplog` en DEBUG).
