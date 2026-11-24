@@ -19,6 +19,7 @@ dev = [
     "fastapi-cloud-cli>=0.26.0",
     "pip-licenses>=5.5.5",
     "pytest>=9.2.0",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.17.4",
 ]
 
