@@ -11,6 +11,13 @@ from app.models import Skill
 from app.schemas.skills import SkillSeed
 
 
+async def list_catalog_terms(session: AsyncSession) -> list[tuple[str, list[str]]]:
+    """Name and detection aliases of every skill, for the foreign-skill check of
+    the feedback (spec 005 plan P-07). One query."""
+    result = await session.execute(select(Skill.name, Skill.detection_aliases))
+    return [(name, list(aliases)) for name, aliases in result.all()]
+
+
 async def list_ordered(session: AsyncSession) -> Sequence[Skill]:
     # Case-insensitive and independent of the database locale.
     name_order = func.lower(Skill.name).collate("C")

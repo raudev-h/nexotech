@@ -177,8 +177,8 @@ Rellena `rejected_at = updated_at` en las ya `rejected` (spec §6). Los `NOT NUL
 |---|---|
 | `list_for_job_opening` | `with_expression(Application.database_now, func.now())`; sigue siendo una consulta |
 | `get` (detalle, `/stage`, `/reject` y rutas de F6) | Igual. Las rutas de F6 usan `for_update=True` antes de escribir |
-| `get_feedback_inputs(application_id)` | La postulación con su vacante, los requisitos con su habilidad (recursos incluidos) y las evidencias con su habilidad. La carga del detalle de la 004 ya trae casi todo; se reutiliza `_with_detail_relations()` |
-| `skills.list_catalog_terms()` (en `repositories/skills.py`) | `SELECT slug, name, detection_aliases FROM skills`: 33 filas, una consulta solo al generar |
+| `get` + `lock` (generar borrador) | No hay `get_feedback_inputs`: se reutiliza `applications.get` (con la carga del detalle) para los datos y `applications.lock` (`SELECT ... FOR UPDATE` de la fila, `populate_existing`) para recomprobar bajo el bloqueo |
+| `skills.list_catalog_terms()` (en `repositories/skills.py`) | Lee solo `name` y los alias de detección de las habilidades (33 filas), una consulta solo al generar |
 
 El seguimiento no necesita consulta nueva: `feedback_text` y `feedback_published_at` ya están en la fila.
 

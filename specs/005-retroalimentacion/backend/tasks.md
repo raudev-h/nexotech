@@ -114,15 +114,15 @@ Ciclo agrupado: T-BE-02.01 + T-BE-02.02.
 
 ## Fase 3 · Generación
 
-- [ ] **T-BE-03.01 · Prosa con respaldo**
+- [x] **T-BE-03.01 · Prosa con respaldo**
   - RF: RF-F6-02.14 a .17, RNF-BE-14, CA-F6-02-11, 12, 13 (con el doble), CA-F6-T-03 (parte); plan P-15.
   - Depende de: T-BE-01.07, T-BE-02.01.
   - Hecho cuando: `feedback_drafts.write_draft(parts, resources, prompt_input, catalog_terms, provider) -> DraftResult(text, source, fallback_reason, learning_path_shortened)` (sin sesión): con el doble en éxito, `source = llm` y su prosa en el texto; sin proveedor `no_llm_configured`; error `llm_error`; tiempo agotado `llm_timeout` (el test baja `LLM_TIMEOUT_SECONDS` del módulo con `monkeypatch`, no espera 15 s); JSON inválido, URL, habilidad ajena y prosa que hace pasar el borrador montado de 8 000 caracteres (`too_long`, sin acortar la ruta: plan P-09) dan `output_rejected` y texto de la plantilla; el log lleva solo el código de la regla o del error, nunca la prosa ni el mensaje de la excepción del doble (que contiene un centinela).
 
-- [ ] **T-BE-03.02 · `generate_draft` con sesión**
+- [x] **T-BE-03.02 · `generate_draft` con sesión**
   - RF: RF-F6-02.18, .20, .21, .23, CA-F6-02-14, 15, 16 (servicio); plan P-18, §7.2.
   - Depende de: T-BE-03.01, T-BE-00.02, T-BE-00.04.
-  - Hecho cuando: `repositories/applications.get_feedback_inputs` y `repositories/skills.list_catalog_terms` existen; `generate_draft(session, application_id, provider, *, discard_edits)` comprueba `application_not_rejected`, `feedback_already_published` y `feedback_has_edits` antes del LLM, cierra la transacción de lectura, llama a `write_draft`, bloquea la fila con `FOR UPDATE`, vuelve a comprobar los tres y escribe `feedback_text`, `feedback_source`, `feedback_fallback_reason`, `feedback_generated_without_analysis`, `feedback_learning_path_shortened`, `feedback_generated_at = now()` de la base y `feedback_edited = false`; usa `calculate_fit` con las evidencias actuales (test: añadir una evidencia y regenerar cambia el borrador); con análisis `pending`, `running` y `failed`, `generated_without_analysis = true` y solo recursos de obligatorios; con `not_applicable`, normal; editado sin `discard_edits` → `409` sin tocar nada; con `discard_edits` → regenera.
+  - Hecho cuando: `repositories/applications.lock` (solo la fila, `FOR UPDATE`) y `repositories/skills.list_catalog_terms` existen; la lectura reutiliza `applications.get`, que ya trae vacante, requisitos y evidencias; `generate_draft(session, application_id, provider, *, discard_edits)` comprueba `application_not_rejected`, `feedback_already_published` y `feedback_has_edits` antes del LLM, cierra la transacción de lectura, llama a `write_draft`, bloquea la fila con `FOR UPDATE`, vuelve a comprobar los tres y escribe `feedback_text`, `feedback_source`, `feedback_fallback_reason`, `feedback_generated_without_analysis`, `feedback_learning_path_shortened`, `feedback_generated_at = now()` de la base y `feedback_edited = false`; usa `calculate_fit` con las evidencias actuales (test: añadir una evidencia y regenerar cambia el borrador); con análisis `pending`, `running` y `failed`, `generated_without_analysis = true` y solo recursos de obligatorios; con `not_applicable`, normal; editado sin `discard_edits` → `409` sin tocar nada; con `discard_edits` → regenera.
 
 - [ ] **T-BE-03.03 · `/reject` genera el borrador**
   - RF: RF-F6-02.1, .2, .8, .10, CA-F6-02-02, 07, 09 (columnas); plan P-19.

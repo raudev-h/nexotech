@@ -1,4 +1,4 @@
-"""Feedback drafts: LLM or template, and later the transactions around them
+"""Feedback drafts: LLM or template, and the transactions around them
 (spec 005 RF-F6-02, plan P-15, P-18).
 
 The logs carry only the application id, the source, the fallback reason and the
@@ -11,9 +11,28 @@ import logging
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
+from sqlalchemy import func
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import (
+    ApplicationNotFoundException,
+    ApplicationNotRejectedException,
+    FeedbackAlreadyPublishedException,
+    FeedbackHasEditsException,
+)
 from app.core.ports import FeedbackPromptInput, LLMProvider, LLMProviderError
-from app.models.enums import FeedbackFallbackReason, FeedbackSource, PreferredLanguage
+from app.models import Application
+from app.models.enums import (
+    ApplicationStage,
+    FeedbackFallbackReason,
+    FeedbackSource,
+    PreferredLanguage,
+)
+from app.repositories import applications as applications_repository
+from app.repositories import skills as skills_repository
+from app.services import fit_scores
 from app.services.feedback import (
     MAX_FEEDBACK_LENGTH,
     CatalogTerm,
@@ -22,11 +41,15 @@ from app.services.feedback import (
     LearningPath,
     ProseRejection,
     assemble_feedback,
+    build_feedback_parts,
+    build_learning_path,
+    build_prompt_input,
     render_feedback,
     template_prose,
     validate_llm_prose,
 )
 from app.services.feedback_texts import TEXTS
+from app.services.fit import calculate_fit
 
 # RNF-BE-14. Read at call time so tests can lower it.
 LLM_TIMEOUT_SECONDS: float = 15
@@ -125,3 +148,92 @@ async def write_draft(
         learning_path_shortened=rendered.learning_path_shortened,
         generated_without_analysis=parts.generated_without_analysis,
     )
+
+
+def _check_can_generate(
+    application: Application | None, *, discard_edits: bool
+) -> Application:
+    """The 404 and 409 rules of generating, in the order of plan P-23."""
+    if application is None:
+        raise ApplicationNotFoundException()
+    if application.stage != ApplicationStage.REJECTED:
+        raise ApplicationNotRejectedException()
+    if application.feedback_published_at is not None:
+        raise FeedbackAlreadyPublishedException()
+    if application.feedback_edited and not discard_edits:
+        raise FeedbackHasEditsException()
+    return application
+
+
+async def generate_draft(
+    session: AsyncSession,
+    application_id: uuid.UUID,
+    provider: LLMProvider | None,
+    *,
+    discard_edits: bool,
+) -> None:
+    """Generate or regenerate the draft with the current F1 and F3 data
+    (RF-F6-02.20 to .23, plan P-18).
+
+    The LLM is called with no open transaction, so no pooled connection waits on
+    it. Then the row is locked and the rules are checked again: a publication
+    or an edit saved meanwhile wins and the new draft is discarded. Commits.
+    """
+    application = _check_can_generate(
+        await applications_repository.get(session, application_id),
+        discard_edits=discard_edits,
+    )
+    opening = application.job_opening
+    requirements = fit_scores.requirements_input(opening.requirements)
+    fit = calculate_fit(
+        requirements,
+        [fit_scores.profile_evidence(row) for row in application.skill_evidence],
+        # Current time on purpose (RF-F6-02.20: current data), even if the
+        # detail view uses fit_computed_at.
+        reference_time=datetime.now(UTC),
+        thresholds=fit_scores.thresholds(),
+    )
+    parts = build_feedback_parts(
+        fit.requirements, application.rejection_reasons, application.analysis_status
+    )
+    language = application.preferred_language
+    path = build_learning_path(
+        parts,
+        {row.skill.slug: row.skill.learning_resources for row in opening.requirements},
+        language,
+    )
+    prompt_input = build_prompt_input(
+        fit.requirements, parts, language, opening.title, opening.seniority_level.value
+    )
+    catalog = [
+        CatalogTerm(name=name, aliases=tuple(aliases))
+        for name, aliases in await skills_repository.list_catalog_terms(session)
+    ]
+    # End the read transaction before waiting on the LLM (precedent: step 7 of
+    # ``applications.create``).
+    await session.commit()
+
+    draft = await write_draft(
+        parts,
+        path,
+        prompt_input,
+        catalog,
+        provider,
+        language,
+        application_id=application_id,
+    )
+
+    application = _check_can_generate(
+        await applications_repository.lock(session, application_id),
+        discard_edits=discard_edits,
+    )
+    application.feedback_text = draft.text
+    application.feedback_source = draft.source.value
+    application.feedback_fallback_reason = (
+        draft.fallback_reason.value if draft.fallback_reason else None
+    )
+    application.feedback_generated_without_analysis = draft.generated_without_analysis
+    application.feedback_learning_path_shortened = draft.learning_path_shortened
+    application.feedback_generated_at = func.now()
+    application.feedback_edited = False
+    await session.commit()

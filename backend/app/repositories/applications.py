@@ -129,6 +129,17 @@ async def get(
     return await _one_or_none(session, statement)
 
 
+async def lock(session: AsyncSession, application_id: uuid.UUID) -> Application | None:
+    """``SELECT ... FOR UPDATE`` of the application row only, fresh from the
+    database (spec 005 RF-F6-02.23). No relations are loaded."""
+    return await session.scalar(
+        select(Application)
+        .where(Application.id == application_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+
+
 async def get_by_tracking_token_hash(
     session: AsyncSession, token_hash: str
 ) -> Application | None:
