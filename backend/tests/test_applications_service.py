@@ -284,6 +284,24 @@ async def test_declared_skill_without_accounts_passes_steps_2_to_4(
     assert verifier.calls == []
 
 
+async def test_create_does_not_load_the_job_opening_requirements(
+    db_session, recruiter, skills
+):
+    # spec 002 §17 / RNF-BE-10 (final review of 002): create only needs the
+    # opening's id, title and status; its requirements are two wasted round trips
+    # on the endpoint with the tightest budget (≤ 2 s).
+    opening = await published_opening(db_session, recruiter, skills)
+    with count_statements(db_session) as statements:
+        created = await apply(
+            db_session,
+            str(opening.id),
+            form(declared_skill_ids=[skills["fastapi"]]),
+            FakeCodeHostVerifier(),
+        )
+    assert not [s for s in statements if "job_opening_requirements" in s], statements
+    assert created.application.job_opening.title == opening.title
+
+
 async def test_account_with_consent_passes_steps_2_to_4(db_session, recruiter, skills):
     # spec 002 §10.2 step 4: an account with consent is a valid evidence source.
     # The double returns valid for it so this holds with the external check.

@@ -20,9 +20,14 @@ def _with_requirements() -> Any:
 
 
 async def get(
-    session: AsyncSession, job_opening_id: uuid.UUID, *, for_update: bool = False
+    session: AsyncSession,
+    job_opening_id: uuid.UUID,
+    *,
+    for_update: bool = False,
+    with_requirements: bool = True,
 ) -> JobOpening | None:
-    """Fresh copy from the database, requirements included.
+    """Fresh copy from the database, requirements included unless
+    ``with_requirements`` is false (applying only needs id, title and status).
 
     ``for_update`` locks the row until the transaction ends, so two clicks on
     "publish" cannot both see a draft (CA-B-04-08).
@@ -30,9 +35,10 @@ async def get(
     statement = (
         select(JobOpening)
         .where(JobOpening.id == job_opening_id)
-        .options(_with_requirements())
         .execution_options(populate_existing=True)
     )
+    if with_requirements:
+        statement = statement.options(_with_requirements())
     if for_update:
         statement = statement.with_for_update(of=JobOpening)
     return await session.scalar(statement)

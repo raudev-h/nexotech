@@ -56,10 +56,17 @@ def _parse_id(raw_id: str) -> uuid.UUID:
 
 
 async def _get_or_404(
-    session: AsyncSession, raw_id: str, *, for_update: bool = False
+    session: AsyncSession,
+    raw_id: str,
+    *,
+    for_update: bool = False,
+    with_requirements: bool = True,
 ) -> JobOpening:
     job_opening = await job_openings_repository.get(
-        session, _parse_id(raw_id), for_update=for_update
+        session,
+        _parse_id(raw_id),
+        for_update=for_update,
+        with_requirements=with_requirements,
     )
     if job_opening is None:
         raise JobOpeningNotFoundException()
@@ -246,9 +253,13 @@ async def delete(session: AsyncSession, raw_id: str) -> None:
 # --- Public landing ------------------------------------------------------------
 
 
-async def get_public(session: AsyncSession, raw_id: str) -> JobOpening:
+async def get_public(
+    session: AsyncSession, raw_id: str, *, with_requirements: bool = True
+) -> JobOpening:
     """Published and closed openings; a draft does not exist publicly."""
-    job_opening = await _get_or_404(session, raw_id)
+    job_opening = await _get_or_404(
+        session, raw_id, with_requirements=with_requirements
+    )
     if job_opening.status not in PUBLICLY_VISIBLE_STATUSES:
         raise JobOpeningNotFoundException()
     return job_opening

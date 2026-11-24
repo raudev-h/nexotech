@@ -3,7 +3,7 @@
 Versión 0.1 · 20 de noviembre de 2026 · Raúl
 Ruta en el repo: `specs/002-postulaciones/backend/tasks.md`
 
-Fuente: `specs/002-postulaciones/backend/plan.md` (v0.1, sin decisiones pendientes) y `specs/002-postulaciones/spec.md` (v0.4).
+Fuente: `specs/002-postulaciones/backend/plan.md` (v0.1, sin decisiones pendientes) y `specs/002-postulaciones/spec.md` (v0.5, sin GitLab).
 
 Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
@@ -218,10 +218,11 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
   - Depende de: todas las anteriores.
   - Hecho cuando: las rutas nuevas declaran modelo de respuesta y `ErrorResponse` en sus errores; el contrato versionado coincide con `/openapi.json`; Aniel tiene la lista de rutas, esquemas y códigos (plan §6 y §10) para su plan del frontend; el aviso incluye que el esquema de `ApplicationCreate` publica `minLength` en `github_username` aunque la API acepta `""` como `null` (CA-API-24), por si el formulario valida contra el esquema (revisión de T-BE-02.07), y que el tipo generado marca `declared_skill_ids` y `repo_analysis_consent` como obligatorios (tienen valor por defecto), así que el formulario debe enviarlos siempre (revisión de la fase 2); y que desde T-BE-03.03 todas las respuestas de `/v1` llevan `Cache-Control: no-store` por defecto, también las de 001 (`/v1/skills`, `/v1/job-openings`), así que el navegador ya no las cachea (plan, fila "Caché"). También, que `RejectRequest` no publica `uniqueItems` en `reasons` aunque la API rechaza los repetidos (`duplicate_value`), y que el `maxLength` de `internal_note` se aplica después de recortar los espacios (revisión de T-BE-05.04).
 
-- [ ] **T-BE-07.02 · Revisión final**
+- [x] **T-BE-07.02 · Revisión final**
   - RF: RNF-BE-01, RNF-BE-25.
   - Depende de: T-BE-07.01.
   - Hecho cuando: `.env.example` y `THIRD_PARTY.md` están al día; `/security-review` y un code-reviewer sobre el diff completo contra `main` no dejan blockers; la fila de RF-B-11 (H-30) está borrada de `specs/000-mvp/rf.md` §10 en un commit `docs:` aparte (plan §15).
+  - Hecha (23 nov): `/security-review` sin hallazgos; el code-reviewer contra `origin/main` aprobó sin blockers. Su SHOULD-FIX (crear cargaba los requisitos de la vacante sin usarlos, dos consultas de más en el endpoint de 2 s) está corregido con su test; los NIT de documentación, aplicados. Queda para Raúl la errata de la spec §12, punto 3 (`hide_parameters` no basta, plan §9).
 
 - [ ] **T-BE-07.03 · Rendimiento en producción**
   - RF: RNF-BE-09, RNF-BE-10; spec §17.
@@ -237,11 +238,11 @@ Estado: **aprobadas por Raúl** (20 nov), en ejecución.
 
 | RF | Criterios | Tareas |
 |---|---|---|
-| RF-B-07 | CA-B-07-01 a 12 | 01.03, 02.02 a 02.07, 06.02 |
+| RF-B-07 | CA-B-07-01 a 12 (sin el 06, eliminado en la v0.5) | 01.03, 02.02 a 02.07, 06.02 |
 | RF-B-08 | CA-B-08-01 a 05 | 00.05, 03.01 a 03.03 |
 | RF-B-09 | CA-B-09-01 a 06 | 04.01, 05.01, 05.02, 06.03 |
 | RF-F1-07 | CA-F1-07-01, 02 | 02.03, 02.05 |
 | RF-F6-01 | CA-F6-01-01, 02 | 05.03, 05.04 |
-| API | CA-API-21 a 35 | 21: 02.02 · 22: 02.03 · 23, 24: 02.01, 02.07 · 25: 02.02, 02.05 · 26: 01.04 · 27: 01.05 · 28: 02.07 · 29: 04.01, 04.02 · 30: 04.03 · 31: 05.03 · 32: 04.02, 04.03, 05.04 · 33: 05.01 · 34: 06.04 · 35: 02.04 |
+| API | CA-API-21 a 35 | 21: 02.02 · 22: 02.03 · 23, 24: 02.01, 02.07 · 25: 02.02, 02.05 · 26: 01.04 · 27: eliminado en la v0.5 · 28: 02.07 · 29: 04.01, 04.02 · 30: 04.03 · 31: 05.03 · 32: 04.02, 04.03, 05.04 · 33: 05.01 · 34: 06.04 · 35: 02.04 |
 
 Del frontend: CA-B-07-13, CA-B-07-14, CA-B-08-06, CA-B-08-07, CA-B-09-07, CA-F6-01-03 y la parte de interfaz de CA-B-07-02.

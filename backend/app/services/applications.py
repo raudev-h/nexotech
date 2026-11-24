@@ -268,7 +268,11 @@ async def create(
     skills in one transaction, then the post-commit hook when there are accounts.
     The tracking token is returned in plain only here."""
     # Step 2: a malformed id, a missing opening and a draft are all a 404.
-    job_opening = await job_openings_service.get_public(session, raw_job_opening_id)
+    # Requirements are not needed here: two round trips less on the endpoint
+    # with the tightest budget (RNF-BE-10, final review).
+    job_opening = await job_openings_service.get_public(
+        session, raw_job_opening_id, with_requirements=False
+    )
     # Step 3.
     if job_opening.status == JobOpeningStatus.CLOSED:
         raise JobOpeningNotAcceptingApplicationsException()
