@@ -29,27 +29,27 @@ Las de `specs/004-matching/backend/tasks.md`, y además:
 
 Ciclo agrupado: T-BE-00.01 + T-BE-00.04. El resto, un ciclo cada una.
 
-- [ ] **T-BE-00.01 · Enums nuevos**
+- [x] **T-BE-00.01 · Enums nuevos**
   - RF: spec §6 ("Datos que añade la 005"), RF-F6-02.17; plan P-27.
   - Depende de: —.
   - Hecho cuando: `models/enums.py` define `FeedbackSource` (`llm`, `template`) y `FeedbackFallbackReason` (`no_llm_configured`, `llm_error`, `llm_timeout`, `output_rejected`); test de sus valores.
 
-- [ ] **T-BE-00.02 · Migración y columnas**
+- [x] **T-BE-00.02 · Migración y columnas**
   - RF: spec §6 (R-05, R-06), RF-F6-05.3; plan §7.1.
   - Depende de: T-BE-00.01.
   - Hecho cuando: la migración `add feedback columns` cuelga de `b7d2f4a68c13` (índice de la 004) y añade las 7 columnas de plan §7.1 sin `CHECK`, con `server_default false` en las tres booleanas; rellena `rejected_at = updated_at` solo en las `rejected`; `downgrade` las borra; el modelo las declara (`String` sin `string_enum`); `alembic check` limpio; tests: `upgrade → downgrade → upgrade`, relleno de `rejected_at` (una `rejected` y una `in_review` creadas antes de la migración) y un `INSERT` sin las columnas nuevas (código anterior) funciona.
 
-- [ ] **T-BE-00.03 · `FEEDBACK_OVERDUE_DAYS`**
+- [x] **T-BE-00.03 · `FEEDBACK_OVERDUE_DAYS`**
   - RF: RF-F6-05.2, CA-F6-05-02; plan P-28, §9.
   - Depende de: —.
   - Hecho cuando: `services/feedback_settings.get_feedback_overdue_days()` devuelve 3 sin la variable o vacía, el entero si es ≥ 1, y `RuntimeError` con `0`, `-1`, `abc` y `1.5` (mismo `_read_int` que `analysis_settings`, sin duplicarlo: se mueve a un sitio común o se importa); `validate_feedback_settings()` se llama en el `lifespan` junto a `validate_analysis_settings()`; `.env.example` documenta la variable.
 
-- [ ] **T-BE-00.04 · Errores nuevos**
+- [x] **T-BE-00.04 · Errores nuevos**
   - RF: spec §10, RF-F6-04.6, RF-F6-02.21; plan §6.2.
   - Depende de: —.
   - Hecho cuando: `core/exceptions.py` define `ApplicationNotRejectedException` (`409 application_not_rejected`), `FeedbackAlreadyPublishedException` (`409 feedback_already_published`) y `FeedbackHasEditsException` (`409 feedback_has_edits`); test de código y estado de cada una con el patrón de `test_exceptions.py`.
 
-- [ ] **T-BE-00.05 · `/reject` fija `rejected_at`**
+- [x] **T-BE-00.05 · `/reject` fija `rejected_at`**
   - RF: spec §4 (cambio en la 002), §5; plan P-19.
   - Depende de: T-BE-00.02.
   - Hecho cuando: `applications.reject` asigna `rejected_at = func.now()` (reloj de la base) en la misma transacción que el descarte; test: tras `/reject`, `rejected_at` no es nulo y es igual a `updated_at` de esa transacción; `/stage` no lo toca; el contrato no cambia.
