@@ -54,7 +54,7 @@ Funciones que hoy no hacen nada y que las specs siguientes rellenan, igual que `
 |---|---|---|
 | `on_application_created(application_id)` | Tras crear una postulación con cuenta de GitHub | F1: lanza el análisis en segundo plano |
 | `on_application_rejected(application_id)` | Tras descartar | F6: genera el borrador de retroalimentación |
-| `on_requirements_changed(job_opening_id)` | Ya existe (spec 001) | F3 |
+| `on_requirements_changed(job_opening_id)` | Ya existe (spec 001) | Nadie: los requisitos solo se editan en `draft`, sin postulaciones, así que F3 no necesita recalcular (spec 004, Q-04) |
 
 **Si un punto de extensión falla** después del commit, la API responde igualmente con éxito (`201` al crear, `200` al descartar) y registra el error en el log, sin datos del candidato. La operación ya está guardada: un `500` haría creer que falló y, al crear, el candidato perdería su token (H-01). Una postulación que se queda en `pending` por este motivo la analizará F1 al desplegarse (`rf.md` §10).
 
@@ -360,7 +360,7 @@ Muestra el enlace de seguimiento con un botón para copiarlo y un aviso claro de
 
 ### 13.4 Panel del reclutador
 
-- Lista de postulaciones por vacante, de la más reciente a la más antigua, con filtro por etapa.
+- Lista de postulaciones por vacante, de la más reciente a la más antigua, con filtro por etapa. Ese es el orden por defecto de la API; desde la spec 004, el panel abre la lista ordenada por encaje (`sort=best_fit`, Q-05).
 - Detalle de la postulación.
 - Botones para avanzar de etapa. Si el cambio salta etapas (p. ej. `received` → `offer`), pide confirmación; avanzar una sola etapa, no (H-19).
 - Diálogo de descarte con los motivos y la nota interna, que avisa de que la acción no se puede deshacer.
@@ -404,7 +404,7 @@ Cada criterio tiene al menos un test (constitución VII, RNF-BE-19), con el id e
 
 **Por qué:** la puntuación ordena, pero la decisión es humana (RF-F3-04, constitución IV); el reclutador necesita mover y filtrar candidatos sin que el sistema lo haga por él.
 
-- CA-B-09-01 · El panel debe listar solo las postulaciones de la vacante pedida, paginadas y de la más reciente a la más antigua.
+- CA-B-09-01 · El panel debe listar solo las postulaciones de la vacante pedida, paginadas. Cuando la petición no trae `sort`, la API debe ordenarlas de la más reciente a la más antigua (spec 004, Q-05).
 - CA-B-09-02 · Cuando el reclutador filtra por etapa, el panel debe mostrar solo las postulaciones de esa etapa.
 - CA-B-09-03 · Cuando el reclutador avanza una postulación, aunque salte etapas, la API debe responder `200` con el detalle actualizado y un `updated_at` posterior a `created_at`.
 - CA-B-09-04 · Si el reclutador intenta retroceder, repetir la etapa actual, mover una postulación descartada o enviar `rejected` a `/stage`, entonces la API debe responder su error (§8).
@@ -431,21 +431,21 @@ Cada criterio tiene al menos un test (constitución VII, RNF-BE-19), con el id e
 
 Continúan la numeración de 001.
 
-- CA-API-21 · Vacante `draft`, inexistente o id no UUID → `404 job_opening_not_found`; vacante `closed` → `409 job_opening_not_accepting_applications`.
-- CA-API-22 · Mismo email en otra vacante → `201`.
-- CA-API-23 · Formatos inválidos de §10.1 (nombre vacío o de 101 caracteres, HTML en el nombre, usuario con `/` o espacios, `declared_skill_ids: null`, elemento no UUID, campo desconocido, `gitlab_username`) → `422` con su código, sin llamar al proveedor.
-- CA-API-24 · `""` en el usuario se trata como `null`; el email se guarda en minúsculas.
-- CA-API-25 · Con cuenta y `repo_analysis_consent` omitido → `422 repo_analysis_consent_required`; sin cuenta y `repo_analysis_consent: true` → `201` con `false` guardado.
-- CA-API-26 · Respuestas de GitHub con `MockTransport`: `401` → `unavailable` y log ERROR; límite agotado (`403` con `x-ratelimit-remaining: 0`) → `unavailable`; respuesta inesperada → `unavailable` y log ERROR con el código HTTP.
+- CA-API-21 · Cuando el candidato se postula a una vacante `draft`, inexistente o con id no UUID, la API debe responder `404 job_opening_not_found`; cuando la vacante está `closed`, debe responder `409 job_opening_not_accepting_applications`.
+- CA-API-22 · Cuando el candidato se postula con un email que ya usó en otra vacante, la API debe responder `201`.
+- CA-API-23 · Cuando el cuerpo trae un formato inválido de §10.1 (nombre vacío o de 101 caracteres, HTML en el nombre, usuario con `/` o espacios, `declared_skill_ids: null`, elemento no UUID, campo desconocido, `gitlab_username`), la API debe responder `422` con su código, sin llamar al proveedor.
+- CA-API-24 · Cuando el usuario llega como `""`, la API debe tratarlo como `null`, y debe guardar el email en minúsculas.
+- CA-API-25 · Cuando la postulación trae cuenta y omite `repo_analysis_consent`, la API debe responder `422 repo_analysis_consent_required`; cuando no trae cuenta y envía `repo_analysis_consent: true`, debe responder `201` y guardar `false`.
+- CA-API-26 · Cuando GitHub responde `401`, el sistema debe tratarlo como `unavailable` y escribir un log ERROR; con el límite agotado (`403` con `x-ratelimit-remaining: 0`), debe tratarlo como `unavailable`; y con una respuesta inesperada, como `unavailable` con un log ERROR que incluya el código HTTP. Se prueba con `MockTransport`.
 - CA-API-27 · *Eliminado en la v0.5:* GitLab sale del MVP.
-- CA-API-28 · La respuesta de crear lleva `Cache-Control: no-store`.
-- CA-API-29 · Lista de una vacante inexistente → `404 job_opening_not_found`; de una vacante `draft` → `200` con `items: []`; filtro `stage` desconocido → `422`.
-- CA-API-30 · Detalle → incluye email, habilidades declaradas, motivos y nota interna; postulación inexistente o id no UUID → `404 application_not_found`.
-- CA-API-31 · Descartar dos veces → `409 invalid_stage_transition`; motivo desconocido o repetido → `422 validation_error`; `internal_note` de 2001 caracteres → `422`; nota solo con espacios → se guarda `NULL`.
-- CA-API-32 · Todas las rutas nuevas de `/v1/recruiter/*` sin sesión → `401` (se añaden al test parametrizado de 001).
-- CA-API-33 · Las reglas de etapas se prueban en el servicio, sin HTTP.
-- CA-API-34 · Con `caplog` en DEBUG, crear con éxito, `422`, `503` del proveedor, email duplicado, seguimiento y descarte con nota no dejan en el log ni el token, ni el email, ni el nombre, ni el usuario, ni la nota interna. Las respuestas `422` no devuelven el valor enviado.
-- CA-API-35 · Con un verificador falso más lento que el plazo, crear responde `503` en menos del plazo más un margen pequeño.
+- CA-API-28 · Cuando se crea una postulación, la respuesta de la API debe llevar `Cache-Control: no-store`.
+- CA-API-29 · Cuando el reclutador pide la lista de una vacante inexistente, la API debe responder `404 job_opening_not_found`; de una vacante `draft`, `200` con `items: []`; y con un filtro `stage` desconocido, `422`.
+- CA-API-30 · Cuando el reclutador pide el detalle, la API debe incluir el email, las habilidades declaradas, los motivos y la nota interna; con una postulación inexistente o un id no UUID, debe responder `404 application_not_found`.
+- CA-API-31 · Cuando el reclutador descarta dos veces, la API debe responder `409 invalid_stage_transition`; con un motivo desconocido o repetido, `422 validation_error`; con una `internal_note` de 2001 caracteres, `422`; y con una nota solo de espacios, debe guardar `NULL`.
+- CA-API-32 · Cuando se llama sin sesión a cualquier ruta nueva de `/v1/recruiter/*`, la API debe responder `401` (se añaden al test parametrizado de 001).
+- CA-API-33 · Los tests de las reglas de etapas deben probarlas en el servicio, sin HTTP.
+- CA-API-34 · Cuando se crea con éxito, se responde `422`, el proveedor da `503`, el email está duplicado, se consulta el seguimiento o se descarta con nota, el sistema no debe dejar en el log (con `caplog` en DEBUG) ni el token, ni el email, ni el nombre, ni el usuario, ni la nota interna, y las respuestas `422` no deben devolver el valor enviado.
+- CA-API-35 · Si el verificador tarda más que el plazo, entonces la API debe responder `503` al crear, en menos del plazo más un margen pequeño (se prueba con un verificador falso más lento).
 
 ## 15. Resolución de la revisión QA (ronda 1)
 
