@@ -167,39 +167,43 @@ Hecha el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers d
 
 ## Fase 5 · Detalle del panel ⛔
 
-- [ ] **T-FE-91 · Bloque de encaje en el detalle** ⛔
+Hecha el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers de MSW, igual que las Fases 3 y 4: el backend de la 004 aún no existe. El ⛔ sigue vigente: T-FE-98 vuelve a pasar estos tests contra el contrato real tras la Fase 7. El título del bloque va en `recruiterApplications.detail.fitTitle`, fuera de la lista cerrada `fit.*`. Un fallo de carga del detalle que no sea `404` muestra `fit.errorState` y `fit.retry` en lugar del mensaje por código de error. "Volver" relee `history.state.listSearch` con `parseApplicationListParams` y solo conserva los cuatro parámetros válidos.
+
+- [x] **T-FE-91 · Bloque de encaje en el detalle** ⛔
   - RF: RF-F3-02 (CA-F3-02-04, CA-F3-02-05, CA-F3-02-06). D-FE-44.
   - Depende de: T-FE-77, T-FE-82.
   - Hecho cuando: `ApplicationDetailPage.test.tsx` muestra `FitExplanation` con los fixtures A y D y la marca según `analysisStatus`; con `fit: null` muestra `fit.notComputed` y el perfil, la etapa y los botones de la 002 se ven igual que antes.
 
-- [ ] **T-FE-92 · Error del detalle distinto de "sin calcular"** ⛔
+- [x] **T-FE-92 · Error del detalle distinto de "sin calcular"** ⛔
   - RF: RF-F3-02 (CA-F3-02-09).
   - Depende de: T-FE-91.
   - Hecho cuando: el test `CA-F3-02-09` con MSW respondiendo `500` muestra `fit.errorState` con reintento y no muestra `fit.notComputed`; el reintento carga el detalle con su bloque de encaje.
 
-- [ ] **T-FE-93 · Detalle sustituido tras `/stage` y `/reject`** ⛔
+- [x] **T-FE-93 · Detalle sustituido tras `/stage` y `/reject`** ⛔
   - RF: RF-F3-02 (CA-F3-02-14), RF-F3-04. D-FE-53.
   - Depende de: T-FE-91.
   - Hecho cuando: el test `CA-F3-02-14` avanza una etapa y descarta otra postulación: el bloque de encaje sigue visible con el `fit` de la respuesta y MSW registra solo la petición de la acción, sin un `GET` del detalle después.
 
-- [ ] **T-FE-94 · El encaje se actualiza con el sondeo del análisis** ⛔
+- [x] **T-FE-94 · El encaje se actualiza con el sondeo del análisis** ⛔
   - RF: RF-F3-02 (CA-F3-02-06). D-FE-54.
   - Depende de: T-FE-91.
   - Hecho cuando: `ApplicationDetailPolling.test.tsx` con relojes falsos pasa de `running` a `completed`: la marca provisional desaparece y la puntuación cambia a la nueva sin recargar; no se añade ninguna petición aparte de las del sondeo de la 003.
 
-- [ ] **T-FE-95 · "Volver" al listado con sus parámetros** ⛔
+- [x] **T-FE-95 · "Volver" al listado con sus parámetros** ⛔
   - RF: RF-F3-03 (CA-F3-03-04). D-FE-47.
   - Depende de: T-FE-90, T-FE-91.
   - Hecho cuando: el test `CA-F3-03-04` abre un detalle desde `?sort=newest&only_covering_required_skills=true&stage=in_review&page=2`, pulsa "Volver" y recupera esa URL y esa misma petición; el botón Atrás del navegador da el mismo resultado; un detalle abierto directamente vuelve al listado sin parámetros, que pide `best_fit`.
 
 ## Fase 6 · Garantías y cierre
 
-- [ ] **T-FE-96 · Nada cambia la etapa por sí solo** ⛔
+Avanzada el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers de MSW: T-FE-96 y T-FE-97 hechas. Son tests de garantía y pasan sin cambiar código de producción; una mutación temporal (el detalle haciendo un `POST` a `/stage` al cargar) los pone en rojo. El ciclo de sondeo de T-FE-96 se comprueba en `ApplicationDetailPolling.test.tsx` con relojes falsos y el resto en `NoAutomaticStageChange.test.tsx`. T-FE-98 a T-FE-100 siguen pendientes porque no se pueden cerrar todavía: T-FE-98 y T-FE-100 dependen de la Fase 7 y del backend real de la 004, y T-FE-99 de T-FE-98 y de capturas y Lighthouse en el MR. Sobre el simulado ya pasan `npm run test` (1431 tests), `npm run lint` y `npm run build`, y `npm run generate:api` no cambia el contenido de los tipos.
+
+- [x] **T-FE-96 · Nada cambia la etapa por sí solo** ⛔
   - RF: RF-F3-04, constitución IV.
   - Depende de: T-FE-89, T-FE-94.
   - Hecho cuando: un test abre el listado y el detalle, cambia orden y casilla y deja pasar un ciclo de sondeo, y MSW no registra ninguna petición a `/stage` ni a `/reject`; los botones de etapa son los mismos que en la 002.
 
-- [ ] **T-FE-97 · El seguimiento no muestra nada de F3**
+- [x] **T-FE-97 · El seguimiento no muestra nada de F3**
   - RF: RF-B-08 (CA-API-45).
   - Depende de: T-FE-67.
   - Hecho cuando: el test `CA-API-45` de `TrackingPage` con MSW devolviendo por error `fit_score`, `covers_all_required_skills` y `fit` comprueba que el DOM no contiene la puntuación, estados por requisito ni ningún texto `fit.*`.
