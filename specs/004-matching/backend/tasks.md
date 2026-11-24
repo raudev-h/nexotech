@@ -45,12 +45,12 @@ Las de `specs/003-perfil-verificado/backend/tasks.md`, y además:
 
 Todo en `app/services/fit.py`, sin sesión, sin red y sin leer el entorno (RNF-BE-20). Los umbrales se pasan siempre explícitos.
 
-- [ ] **T-BE-01.01 · Estado de cada requisito**
+- [x] **T-BE-01.01 · Estado de cada requisito**
   - RF: CA-F3-02-01, CA-F3-01-03, CA-F3-01-04; spec §6, §7.1; plan P-02, P-03.
   - Depende de: T-BE-00.01.
   - Hecho cuando: existen `FitRequirementInput`, `EvidenceThresholds` y `RequirementFit`; `calculate_fit` agrupa por `skill.slug` y asigna `met` (detectadas con `evidence_level` `strong`), `partial` (`weak`), `declared` (sin detectadas, con declarada) y `no_evidence`; con declarada y detectada a la vez manda la detectada; las evidencias de habilidades no pedidas no aparecen ni cuentan; `evidence_level` solo se llama con filas `detected` (test con un doble que falla si recibe la lista vacía).
 
-- [ ] **T-BE-01.02 · Puntuación y cobertura**
+- [x] **T-BE-01.02 · Puntuación y cobertura**
   - RF: CA-F3-01-01, CA-F3-01-09; spec §7.1 (Q-01 de la spec); plan P-05.
   - Depende de: T-BE-01.01.
   - Hecho cuando: con los candidatos A, B, C y D de spec §7.1, `score` es `Decimal("67.86")`, `25.00`, `57.14` y `0.00` y la cobertura la de la tabla; `required_covered`, `required_total`, `preferred_covered` y `preferred_total` cuadran; solo `met` y `partial` cubren; con requisitos vacíos, `0.00`, `0/0` y `covers_all_required_skills = False`; un caso de redondeo `ROUND_HALF_UP` en el límite (x,xx5).
