@@ -58,40 +58,40 @@ Ciclo agrupado: T-BE-00.01 + T-BE-00.04. El resto, un ciclo cada una.
 
 Todo en `services/feedback.py` y `services/feedback_texts.py`, sin sesión, sin red y sin leer el entorno (RNF-BE-20, RF-F6-T.2). Ciclos agrupados: T-BE-01.02 + T-BE-01.03; T-BE-01.04 + T-BE-01.05.
 
-- [ ] **T-BE-01.01 · Textos en dos idiomas**
+- [x] **T-BE-01.01 · Textos en dos idiomas**
   - RF: RF-F6-T.1, RF-F6-02.12, .13, CA-F6-T-01 (backend); plan P-11.
   - Depende de: T-BE-00.01.
   - Hecho cuando: `feedback_texts.py` define `FeedbackTexts` (`dataclass(frozen=True)`) con todos los títulos, frases fijas (sin fortalezas, sin brechas, no se pudo analizar, sin evidencia, obligatoria/deseable, una por motivo con `other` genérica, publicar evidencia de lo declarado, recursos del puesto, marca de idioma) y la prosa de la plantilla, y `TEXTS` con `es` y `en`; test de paridad: los dos idiomas tienen todos los campos no vacíos, los marcadores de formato (`{name}`, `{count}`…) coinciden entre idiomas, y ningún texto contiene el nombre de un placeholder de candidato ni una expresión prohibida ("no sabe", "doesn't know", "lacks the skill"…).
 
-- [ ] **T-BE-01.02 · Partes del borrador**
+- [x] **T-BE-01.02 · Partes del borrador**
   - RF: RF-F6-02.4, .5, .7, .13, CA-F6-02-03 (orden de motivos), CA-F6-02-04; spec §5; plan P-02, P-03, P-12.
   - Depende de: T-BE-01.01.
   - Hecho cuando: `build_feedback_parts(requirements: Iterable[RequirementFit], reasons, analysis_status)` (el nombre de catálogo ya viene en `RequirementFit.skill.name`) devuelve `FeedbackParts` con fortalezas (`met`), brechas (`partial` y `no_evidence`, con nº de repos y última actividad), solo declarados (`declared`), motivos en el orden del enum y `generated_without_analysis` (`pending`, `running`, `failed` → `true`; `not_applicable` y `completed` → `false`); obligatorios antes que deseables y, dentro, por `name_sort_key` del nombre (test con "C#" y `csharp` donde el orden por slug sería otro); habilidades que la vacante no pide no aparecen.
 
-- [ ] **T-BE-01.03 · Ruta de aprendizaje**
+- [x] **T-BE-01.03 · Ruta de aprendizaje**
   - RF: RF-F6-03.1 a .4, RF-F6-02.5, .19, CA-F6-03-01 a 03, CA-F6-02-14 (parte pura); plan P-08, P-12.
   - Depende de: T-BE-01.02.
   - Hecho cuando: `build_learning_path(parts, resources_by_slug, language)` da, por brecha y en orden, sus recursos con título y URL del catálogo, primero los del idioma del candidato y los del otro marcados (`ES`/`EN`); una línea de "publica evidencia" por cada `declared` (sin enlace); sin brechas, la frase fija y ningún enlace; sin datos de F1, solo los recursos de los **obligatorios** con la frase de "recursos del puesto" y los declarados citados como "declarados"; test: toda URL del resultado está en `resources_by_skill`.
 
-- [ ] **T-BE-01.04 · Plantilla y montaje**
+- [x] **T-BE-01.04 · Plantilla y montaje**
   - RF: RF-F6-02.2, .3, .6, .7, .8, .12, RF-F6-T.4, CA-F6-02-02 (parte pura), CA-F6-02-03, 05, 06, 07 (parte pura), CA-F6-T-04; plan P-05, P-08, P-10.
   - Depende de: T-BE-01.03.
   - Hecho cuando: existen `FeedbackProse` y `template_prose(parts, texts)`; `assemble_feedback(parts, path, prose, texts, language) -> str` produce las cinco partes en orden con sus títulos, la prosa, las listas y las frases fijas; con cada combinación de los 4 motivos (15) las cinco partes aparecen en orden; `no_evidence` dice "sin evidencia"/"no evidence" y nunca una expresión prohibida; sin fortalezas o sin brechas, su frase fija; sin datos de F1, "no se pudo analizar el código" en fortalezas y brechas; el texto sale en `es` y en `en` según `texts`; `template_prose` con la misma entrada dos veces da el mismo texto; ninguna función recibe la nota interna (revisión: no hay parámetro para ella).
 
-- [ ] **T-BE-01.05 · Acortar la ruta**
+- [x] **T-BE-01.05 · Acortar la ruta**
   - RF: RF-F6-03.5, CA-F6-03-04; plan P-09.
   - Depende de: T-BE-01.04.
   - Hecho cuando: `render_feedback(parts, path, prose, texts, language) -> RenderedFeedback(text, learning_path_shortened)` monta y, si pasa de 8 000 caracteres (`len`), reintenta con un recurso por habilidad (el del idioma del candidato si lo hay) y, si sigue sin caber, sin recursos para las brechas deseables; con 20 brechas de 3 recursos de títulos largos el texto cabe y `learning_path_shortened = true`; con un caso pequeño, `false` y la ruta completa; un caso en que basta el primer paso no aplica el segundo.
 
-- [ ] **T-BE-01.06 · Entrada del LLM (lista blanca)**
+- [x] **T-BE-01.06 · Entrada del LLM (lista blanca)**
   - RF: RF-F6-02.9, spec §6.1, CA-F6-02-08 (parte del objeto), RNF-BE-08; plan P-04.
   - Depende de: T-BE-01.02.
-  - Hecho cuando: `core/ports.py` define `FeedbackPromptInput` y `PromptRequirement` (campos de plan P-04, `last_activity_at` como `date`); `build_prompt_input(parts, language, job_title, seniority_level)` los arma; test: el conjunto de campos (recursivo) es exactamente el de la lista blanca, y con una postulación de centinelas (nombre, email, usuario, repo, ruta, URL, nota, descripción) ninguno aparece en `dataclasses.asdict` serializado a JSON.
+  - Hecho cuando: `core/ports.py` define `FeedbackPromptInput` y `PromptRequirement` (campos de plan P-04, `last_activity_at` como `date`); `build_prompt_input(requirements, parts, language, job_title, seniority_level)` los arma; test: el conjunto de campos (recursivo) es exactamente el de la lista blanca, y con una postulación de centinelas (nombre, email, usuario, repo, ruta, URL, nota, descripción) ninguno aparece en `dataclasses.asdict` serializado a JSON.
 
-- [ ] **T-BE-01.07 · Validar la prosa del LLM**
+- [x] **T-BE-01.07 · Validar la prosa del LLM**
   - RF: RF-F6-02.16, CA-F6-02-13 (parte pura); plan P-05, P-06, P-07, P-16 (bloque de código).
   - Depende de: T-BE-01.06.
-  - Hecho cuando: `validate_llm_prose(raw, prompt_input, catalog_terms) -> FeedbackProse | ProseRejection` devuelve la regla estable (`invalid_json`, `missing_part`, `contains_url`, `foreign_skill`) para: texto no JSON, JSON que no es objeto, clave que falta, parte vacía o no texto, `https://…`, `www.…`, `ejemplo.com`, el nombre o un alias de una habilidad del catálogo que no está en la entrada; acepta la misma habilidad si está en la entrada; "go", "git" o "aws" en minúsculas dentro de una frase normal **no** cuentan y "Go" o "AWS" sí; acepta el JSON envuelto en ```` ```json … ``` ````; `render_feedback` con prosa del LLM que pasa de 8 000 caracteres señala `too_long`.
+  - Hecho cuando: `validate_llm_prose(raw, prompt_input, catalog_terms) -> FeedbackProse | ProseRejection` devuelve la regla estable (`invalid_json`, `missing_part`, `contains_url`, `foreign_skill`) para: texto no JSON, JSON que no es objeto, clave que falta, parte vacía o no texto, `https://…`, `www.…`, `ejemplo.com`, el nombre o un alias de una habilidad del catálogo que no está en la entrada; acepta la misma habilidad si está en la entrada; solo cuentan el nombre con la grafía del catálogo ("Go", "AWS", "Django") y los alias con algún carácter que no es letra ("c#", "boto3"); "go", "django", "next" o "express" no cuentan (plan P-07); acepta el JSON envuelto en ```` ```json … ``` ````; una respuesta de más de 8 000 caracteres da `too_long` antes de analizarla; el carácter nulo, un sustituto suelto o HTML dan `unsafe_text`; JSON anidado sin límite da `invalid_json`; una respuesta con miles de espacios o guiones se valida en menos de 0,5 s. (El `too_long` del borrador ya montado con prosa del LLM pasa a T-BE-03.01.)
 
 ## Fase 2 · Proveedor LLM
 
@@ -105,7 +105,7 @@ Ciclo agrupado: T-BE-02.01 + T-BE-02.02.
 - [ ] **T-BE-02.02 · Variables del LLM e inyección**
   - RF: D-01 (v0.3), RNF-BE-28; plan P-14, P-17, P-28, §9.
   - Depende de: T-BE-02.01.
-  - Hecho cuando: `integrations/llm.py` lee `LLM_API_KEY`, `LLM_MODEL` y `LLM_BASE_URL` en cada uso; con la clave vacía, `get_llm_provider()` (en `api/dependencies.py`) devuelve `None`; con clave y sin modelo o sin URL `https`, `RuntimeError`, también desde `validate_feedback_settings()`; `LLMProviderDep` existe; `.env.example` documenta las tres sin valor real.
+  - Hecho cuando: `integrations/llm.py` lee `LLM_API_KEY`, `LLM_MODEL` y `LLM_BASE_URL` en cada uso; con la clave vacía, `get_llm_provider()` (en `api/dependencies.py`) devuelve `None`; con clave y sin modelo o sin URL `https`, `RuntimeError`, también desde `llm.validate_llm_settings()`, que el `lifespan` llama junto a las otras validaciones; `LLMProviderDep` existe; `.env.example` documenta las tres sin valor real.
 
 - [ ] **T-BE-02.03 · Cliente compatible con la API de OpenAI**
   - RF: RF-F6-02.14, RF-F6-T.3, CA-F6-02-08 (petición), RNF-BE-08; plan P-16.
@@ -117,7 +117,7 @@ Ciclo agrupado: T-BE-02.01 + T-BE-02.02.
 - [ ] **T-BE-03.01 · Prosa con respaldo**
   - RF: RF-F6-02.14 a .17, RNF-BE-14, CA-F6-02-11, 12, 13 (con el doble), CA-F6-T-03 (parte); plan P-15.
   - Depende de: T-BE-01.07, T-BE-02.01.
-  - Hecho cuando: `feedback_drafts.write_draft(parts, resources, prompt_input, catalog_terms, provider) -> DraftResult(text, source, fallback_reason, learning_path_shortened)` (sin sesión): con el doble en éxito, `source = llm` y su prosa en el texto; sin proveedor `no_llm_configured`; error `llm_error`; tiempo agotado `llm_timeout` (el test baja `LLM_TIMEOUT_SECONDS` del módulo con `monkeypatch`, no espera 15 s); JSON inválido, URL, habilidad ajena y `too_long` dan `output_rejected` y texto de la plantilla; el log lleva solo el código de la regla o del error, nunca la prosa ni el mensaje de la excepción del doble (que contiene un centinela).
+  - Hecho cuando: `feedback_drafts.write_draft(parts, resources, prompt_input, catalog_terms, provider) -> DraftResult(text, source, fallback_reason, learning_path_shortened)` (sin sesión): con el doble en éxito, `source = llm` y su prosa en el texto; sin proveedor `no_llm_configured`; error `llm_error`; tiempo agotado `llm_timeout` (el test baja `LLM_TIMEOUT_SECONDS` del módulo con `monkeypatch`, no espera 15 s); JSON inválido, URL, habilidad ajena y prosa que hace pasar el borrador montado de 8 000 caracteres (`too_long`, sin acortar la ruta: plan P-09) dan `output_rejected` y texto de la plantilla; el log lleva solo el código de la regla o del error, nunca la prosa ni el mensaje de la excepción del doble (que contiene un centinela).
 
 - [ ] **T-BE-03.02 · `generate_draft` con sesión**
   - RF: RF-F6-02.18, .20, .21, .23, CA-F6-02-14, 15, 16 (servicio); plan P-18, §7.2.

@@ -5,9 +5,15 @@ the F3 explanation of each requirement and the skill catalog resources, and
 returns data. The session-bound orchestration lives in ``feedback_drafts``.
 """
 
+import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from enum import StrEnum
 
+from pydantic_core import PydanticCustomError
+
+from app.core.ports import FeedbackPromptInput, PromptRequirement
 from app.models.enums import (
     AnalysisStatus,
     MatchExplanation,
@@ -15,7 +21,7 @@ from app.models.enums import (
     RejectionReason,
     RequirementType,
 )
-from app.schemas.common import name_sort_key
+from app.schemas.common import name_sort_key, reject_html
 from app.services.feedback_texts import FeedbackTexts
 from app.services.fit import RequirementFit
 
@@ -332,6 +338,170 @@ def render_feedback(
     if len(text) > MAX_FEEDBACK_LENGTH:
         path = _no_preferred_resources(path)
         text = assemble_feedback(parts, path, prose, texts, language)
-    # With at most 20 requirements (spec 001) the second step always fits; the
-    # caller still checks the length before saving.
+    # With the template prose and at most 20 requirements (spec 001) the second
+    # step always fits. LLM prose that does not fit is discarded by the caller
+    # before getting here (plan P-09), and it still checks the length.
     return RenderedFeedback(text=text, learning_path_shortened=True)
+
+
+# ---- LLM input and output (plan P-04 to P-07) ----
+
+
+def build_prompt_input(
+    requirements: Iterable[RequirementFit],
+    parts: FeedbackParts,
+    language: PreferredLanguage,
+    job_title: str,
+    seniority_level: str,
+) -> FeedbackPromptInput:
+    """The whitelist of spec 005 §6.1. There is no parameter for candidate data
+    nor the internal note, so they cannot reach the LLM (RF-F6-02.8, .9)."""
+    return FeedbackPromptInput(
+        language=language.value,
+        job_title=job_title,
+        seniority_level=seniority_level,
+        requirements=tuple(
+            PromptRequirement(
+                skill_name=item.skill.name,
+                requirement_type=item.requirement_type.value,
+                status=item.status.value,
+                repository_count=item.repository_count,
+                last_activity_at=(
+                    item.latest_activity_at.date() if item.latest_activity_at else None
+                ),
+            )
+            for item in sorted(requirements, key=_order_key)
+        ),
+        rejection_reasons=tuple(reason.value for reason in parts.reasons),
+        generated_without_analysis=parts.generated_without_analysis,
+    )
+
+
+@dataclass(frozen=True)
+class CatalogTerm:
+    """A catalog skill as the foreign-skill check needs it (plan P-07)."""
+
+    name: str
+    aliases: tuple[str, ...]
+
+
+class ProseRejection(StrEnum):
+    """Why the LLM prose was discarded. Only goes to the log (RF-F6-02.17)."""
+
+    INVALID_JSON = "invalid_json"
+    MISSING_PART = "missing_part"
+    UNSAFE_TEXT = "unsafe_text"
+    CONTAINS_URL = "contains_url"
+    FOREIGN_SKILL = "foreign_skill"
+    TOO_LONG = "too_long"
+
+
+_PROSE_KEYS = ("thanks", "strengths_intro", "gaps_intro", "learning_path_intro")
+# No ``\s*`` around the group: with a long run of spaces it backtracks for
+# minutes; ``json.loads`` already ignores the surrounding whitespace.
+_FENCE = re.compile(r"^```(?:json)?(.*)```$", re.DOTALL)
+# Any scheme ("https://", "ftp://"), "www." or a word ending in a common
+# top-level domain. "Node.js" and "p. ej." are not URLs. The lookbehind makes
+# the domain branch start only at the beginning of a word, so a long chain of
+# hyphens does not backtrack.
+_URL = re.compile(
+    r"\b[a-z][a-z\d+.-]*://|www\."
+    r"|(?<![\w-])[\w-]+\.(?:com|org|net|io|dev|app|es|edu|co|ai|cu|mx|gov|ly)\b",
+    re.IGNORECASE,
+)
+# Lone surrogates (``json.loads`` accepts "\\ud800") cannot be encoded.
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _parse_prose(raw: str) -> FeedbackProse | ProseRejection:
+    text = raw.strip()
+    # Not every model honours ``response_format``: accept a fenced block (P-16).
+    fenced = _FENCE.match(text)
+    if fenced:
+        text = fenced.group(1)
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        # RecursionError: deeply nested JSON ("[[[[..."), not a ValueError.
+        return ProseRejection.INVALID_JSON
+    if not isinstance(data, dict):
+        return ProseRejection.INVALID_JSON
+    values = [data.get(key) for key in _PROSE_KEYS]
+    if not all(isinstance(value, str) and value.strip() for value in values):
+        return ProseRejection.MISSING_PART
+    return FeedbackProse(*(value.strip() for value in values))
+
+
+def _is_unsafe(text: str) -> bool:
+    """Text the draft could not keep: Postgres rejects NUL, a lone surrogate
+    cannot be encoded and the editor rejects HTML (RF-F6-04.2, R-24), so the
+    recruiter could not publish the draft unchanged."""
+    if "\x00" in text or _SURROGATE.search(text):
+        return True
+    try:
+        reject_html(text)
+    except PydanticCustomError:
+        return True
+    return False
+
+
+def _foreign_skill_pattern(
+    prompt_input: FeedbackPromptInput, catalog: Sequence[CatalogTerm]
+) -> re.Pattern[str] | None:
+    """One pattern with the terms of the catalog skills that are not in the LLM
+    input (plan P-07), or ``None`` if there are none.
+
+    A term is the catalog name, with its exact spelling, plus the aliases that
+    contain a non-letter character (``c#``, ``k8s``, ``boto3``, ``go.mod``).
+    Letter-only aliases (``next``, ``express``, ``shell``, ``motor``) and other
+    spellings of the names (``go``, ``git``, ``react``) are ordinary words: if
+    they counted, normal prose would almost always fall back to the template.
+    Known cost: an English sentence that starts with "Go", "React", "Express" or
+    "Angular" is taken as a skill and the template is used.
+    """
+    allowed = {item.skill_name for item in prompt_input.requirements}
+    terms: list[str] = []
+    for skill in catalog:
+        if skill.name in allowed:
+            continue
+        terms.append(skill.name)
+        terms.extend(alias for alias in skill.aliases if not alias.isalpha())
+    if not terms:
+        return None
+    # Longest first so "Node.js" wins over a shorter term inside it.
+    alternatives = "|".join(
+        re.escape(term) for term in sorted(terms, key=len, reverse=True)
+    )
+    # Whole word, case-sensitive: not inside another word ("Pythonista"), but a
+    # hyphen after it still counts ("Django-based").
+    return re.compile(rf"(?<![\w.#+-])(?:{alternatives})(?![\w#+])")
+
+
+def validate_llm_prose(
+    raw: str, prompt_input: FeedbackPromptInput, catalog: Sequence[CatalogTerm]
+) -> FeedbackProse | ProseRejection:
+    """Rules of RF-F6-02.16 (plan P-06). The first rule that fails wins.
+
+    A reply longer than the whole draft can be is ``too_long`` before parsing,
+    which also bounds the cost of the regular expressions. The length of the
+    assembled draft is checked by the caller (T-BE-03.01, plan P-09).
+    """
+    if len(raw) > MAX_FEEDBACK_LENGTH:
+        return ProseRejection.TOO_LONG
+    prose = _parse_prose(raw)
+    if isinstance(prose, ProseRejection):
+        return prose
+    parts = (
+        prose.thanks,
+        prose.strengths_intro,
+        prose.gaps_intro,
+        prose.learning_path_intro,
+    )
+    if any(_is_unsafe(part) for part in parts):
+        return ProseRejection.UNSAFE_TEXT
+    if any(_URL.search(part) for part in parts):
+        return ProseRejection.CONTAINS_URL
+    pattern = _foreign_skill_pattern(prompt_input, catalog)
+    if pattern and any(pattern.search(part) for part in parts):
+        return ProseRejection.FOREIGN_SKILL
+    return prose

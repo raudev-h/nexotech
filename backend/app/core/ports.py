@@ -6,7 +6,7 @@ in ``tests/fakes.py``.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Protocol
 
@@ -160,3 +160,54 @@ class GitHubReader(Protocol):
         """Profile bio: ``None`` if the user does not exist (404), ``""`` if
         the user has no bio."""
         ...
+
+
+@dataclass(frozen=True)
+class PromptRequirement:
+    """One requirement as the LLM sees it (spec 005 §6.1, plan P-04)."""
+
+    skill_name: str
+    requirement_type: str
+    status: str
+    repository_count: int
+    # Date only: the time adds nothing to the prose.
+    last_activity_at: date | None
+
+
+@dataclass(frozen=True)
+class FeedbackPromptInput:
+    """Whitelist of what reaches the LLM (spec 005 §6.1, RF-F6-02.9, RNF-BE-08).
+
+    It is the only argument of ``LLMProvider``, so nothing outside these fields
+    can be sent: no name, email, usernames, repositories, paths, URLs, score,
+    description nor internal note. Plain strings keep ``core`` free of models.
+    """
+
+    language: str
+    job_title: str
+    seniority_level: str
+    requirements: tuple[PromptRequirement, ...]
+    rejection_reasons: tuple[str, ...]
+    generated_without_analysis: bool
+
+
+class LLMProviderError(Exception):
+    """The LLM call failed (spec 005 plan P-14, P-16).
+
+    ``code`` is ``llm_http_error`` or ``llm_invalid_response``. The message only
+    carries the code: never the response body, the prompt nor the key.
+    """
+
+    def __init__(self, code: str):
+        super().__init__(f"LLM call failed: code={code}")
+        self.code = code
+
+
+class LLMProvider(Protocol):
+    """Writes the prose of a feedback draft (spec 005 D-01, RF-F6-02.14)."""
+
+    async def write_feedback_prose(self, prompt_input: FeedbackPromptInput) -> str:
+        """Return the raw text of the model (JSON with the four parts).
+
+        Raises ``LLMProviderError`` on any failure of the call.
+        """
