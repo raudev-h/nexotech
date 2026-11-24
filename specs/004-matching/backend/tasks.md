@@ -26,7 +26,7 @@ Las de `specs/003-perfil-verificado/backend/tasks.md`, y además:
 
 ## Fase 0 · Preparación
 
-- [ ] **T-BE-00.01 · Enums nuevos**
+- [x] **T-BE-00.01 · Enums nuevos**
   - RF: spec §5, §15 (M-32); plan P-17.
   - Depende de: —.
   - Hecho cuando: `models/enums.py` define `ApplicationSort` (`newest`, `best_fit`) y `MatchExplanation` (`met`, `partial`, `declared`, `no_evidence`); test de sus valores.
@@ -36,7 +36,7 @@ Las de `specs/003-perfil-verificado/backend/tasks.md`, y además:
   - Depende de: —.
   - Hecho cuando: la migración `add fit filter index` crea `ix_applications_job_opening_id_covers_fit` sobre `(job_opening_id, covers_all_required_skills, fit_score DESC NULLS LAST)` y `downgrade` lo borra; cuelga de la última migración de la 003; el modelo lo declara en `__table_args__`; `alembic check` limpio; test de que el índice existe tras `upgrade` y `upgrade → downgrade → upgrade` funciona.
 
-- [ ] **T-BE-00.03 · `repository_key` público**
+- [x] **T-BE-00.03 · `repository_key` público**
   - RF: plan P-04.
   - Depende de: —.
   - Hecho cuando: `verified_profile._repository_key` pasa a `repository_key`, sin cambiar su comportamiento; los tests de la 003 siguen en verde y uno nuevo fija que `Owner/Repo` y `owner/repo` dan la misma clave.
