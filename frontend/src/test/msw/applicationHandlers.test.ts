@@ -11,6 +11,14 @@ import {
   MOCK_JOB_POSTING_DETAILS,
   MOCK_PUBLISHED_JOB_OPENING_ID,
   MOCK_TOKEN,
+  MOCK_FEEDBACK_DRAFT_TEXT,
+  MOCK_FEEDBACK_OVERDUE_DAYS,
+  MOCK_FEEDBACK_TEMPLATE_TEXT,
+  MOCK_PUBLISHED_FEEDBACK_APPLICATION,
+  getMockFeedbackScenario,
+  isMockFeedbackOverdue,
+  resetMockApplications,
+  setMockFeedbackScenario,
   type MockApplication,
 } from './state'
 import { FIT_A, FIT_B, FIT_C } from './fitFixtures'
@@ -353,11 +361,14 @@ describe('handlers MSW: seguimiento (T-FE-20.06)', () => {
         'analysis_status',
         'applied_at',
         'declared_skills',
+        // F6 · `null` hasta publicar (RF-F6-04.3).
+        'feedback',
         'job_opening',
         'ownership_challenge_code',
         'stage',
         'verified_profile',
       ])
+      expect(body.feedback, stage).toBeNull()
     }
   })
 })
@@ -466,6 +477,8 @@ describe('handlers MSW: verificación de propiedad (T-FE-36, RF-F1-06)', () => {
         declaredOnlySkills: [],
       },
       fit: null,
+      rejectedAt: null,
+      feedback: null,
     }
     addMockApplication(unavailable)
 
@@ -830,5 +843,427 @@ describe('handlers MSW: orden, filtro y encaje de F3 (T-FE-83, spec 004 §8)', (
     expect(seeded.every((item) => item.fit !== undefined)).toBe(true)
     expect(seeded.some((item) => item.fit?.coversAllRequiredSkills === true)).toBe(true)
     expect(MOCK_APPLICATIONS.find((item) => item.jobOpeningId !== PUBLISHED)?.fit).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// 005 · F6 (T-FE-116 a T-FE-118). Reglas de la spec 005 §10.
+// ---------------------------------------------------------------------------
+
+type Detail = Schemas['ApplicationDetail']
+type Tracking = Schemas['ApplicationTracking']
+
+function recruiterSend(method: 'PUT' | 'POST', path: string, body: unknown) {
+  return fetch(`${API_URL}/v1/recruiter/applications/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${MOCK_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+async function detailOf(applicationId: string): Promise<Detail> {
+  const response = await fetch(`${API_URL}/v1/recruiter/applications/${applicationId}`, {
+    headers: { Authorization: `Bearer ${MOCK_TOKEN}` },
+  })
+  return (await response.json()) as Detail
+}
+
+async function rejectSeeded(stage: Schemas['ApplicationStage'] = 'received'): Promise<Response> {
+  return recruiterPost(`${seeded(stage).id}/reject`, { reasons: ['other'], internal_note: null })
+}
+
+function saveFeedback(applicationId: string, text: unknown) {
+  return recruiterSend('PUT', `${applicationId}/feedback`, { text })
+}
+
+function publishFeedback(applicationId: string, text: unknown) {
+  return recruiterSend('POST', `${applicationId}/feedback/publish`, { text })
+}
+
+function generateFeedback(applicationId: string, body: unknown) {
+  return recruiterSend('POST', `${applicationId}/feedback/generate`, body)
+}
+
+const REJECTED_ID = MOCK_APPLICATIONS.find((item) => item.stage === 'rejected')!.id
+const REJECTED_TOKEN = MOCK_APPLICATIONS.find((item) => item.stage === 'rejected')!.trackingToken
+
+describe('handlers MSW: estado de F6 y borrador al descartar (T-FE-116)', () => {
+  it('RF-F6-02.1 /reject devuelve el detalle con el borrador fijo del LLM, sin avisos', async () => {
+    const response = await rejectSeeded('received')
+    const detail = (await response.json()) as Detail
+
+    expect(response.status).toBe(200)
+    expect(detail.stage).toBe('rejected')
+    expect(detail.feedback).toMatchObject({
+      text: MOCK_FEEDBACK_DRAFT_TEXT.es,
+      source: 'llm',
+      fallback_reason: null,
+      generated_without_analysis: false,
+      learning_path_shortened: false,
+      edited: false,
+      published_at: null,
+    })
+    expect(detail.feedback?.generated_at).toEqual(expect.any(String))
+    expect(detail.feedback_overdue).toBe(false)
+  })
+
+  it('el borrador sale en el idioma preferido del candidato', async () => {
+    setMockFeedbackScenario({ source: 'llm' })
+    const english = MOCK_APPLICATIONS.find((item) => item.preferredLanguage === 'en' && item.stage !== 'rejected')!
+    const response = await recruiterPost(`${english.id}/reject`, { reasons: ['other'], internal_note: null })
+
+    expect(((await response.json()) as Detail).feedback?.text).toBe(MOCK_FEEDBACK_DRAFT_TEXT.en)
+  })
+
+  it('el estado guarda el bloque feedback: el GET devuelve lo mismo que /reject', async () => {
+    const rejected = (await (await rejectSeeded('received')).json()) as Detail
+    expect((await detailOf(rejected.id)).feedback).toEqual(rejected.feedback)
+  })
+
+  it.each(['no_llm_configured', 'llm_error', 'llm_timeout', 'output_rejected'] as const)(
+    'CA-F6-02-12 escenario template con %s',
+    async (reason) => {
+      setMockFeedbackScenario({ source: 'template', fallbackReason: reason })
+      const detail = (await (await rejectSeeded('received')).json()) as Detail
+
+      expect(detail.feedback).toMatchObject({
+        text: MOCK_FEEDBACK_TEMPLATE_TEXT.es,
+        source: 'template',
+        fallback_reason: reason,
+      })
+    },
+  )
+
+  it('CA-F6-02-13 escenario withoutAnalysis marca el borrador sin datos de F1', async () => {
+    setMockFeedbackScenario({ withoutAnalysis: true })
+    const detail = (await (await rejectSeeded('received')).json()) as Detail
+    expect(detail.feedback?.generated_without_analysis).toBe(true)
+  })
+
+  it('CA-F6-02-13 un análisis en curso marca el borrador sin datos de F1 sin interruptor', async () => {
+    // Marco Ruiz (in_review) tiene el análisis `running`.
+    const detail = (await (await rejectSeeded('in_review')).json()) as Detail
+    expect(detail.feedback?.generated_without_analysis).toBe(true)
+  })
+
+  it('CA-F6-03-04 escenario shortened marca la ruta acortada', async () => {
+    setMockFeedbackScenario({ shortened: true })
+    const detail = (await (await rejectSeeded('received')).json()) as Detail
+    expect(detail.feedback?.learning_path_shortened).toBe(true)
+  })
+
+  it('CA-F6-02-09 escenario totalFailure responde 200, descartada y con text: null', async () => {
+    setMockFeedbackScenario({ totalFailure: true })
+    const response = await rejectSeeded('received')
+    const detail = (await response.json()) as Detail
+
+    expect(response.status).toBe(200)
+    expect(detail.stage).toBe('rejected')
+    expect(detail.feedback).toMatchObject({
+      text: null,
+      source: null,
+      fallback_reason: null,
+      generated_at: null,
+      published_at: null,
+    })
+  })
+
+  it('escenario delayMs retrasa la respuesta de /reject', async () => {
+    setMockFeedbackScenario({ delayMs: 80 })
+    const started = performance.now()
+    await rejectSeeded('received')
+    expect(performance.now() - started).toBeGreaterThanOrEqual(70)
+  })
+
+  it('resetMockApplications deja el escenario por defecto', async () => {
+    setMockFeedbackScenario({ source: 'template', totalFailure: true, delayMs: 5 })
+    resetMockApplications()
+    expect(getMockFeedbackScenario()).toEqual({
+      source: 'llm',
+      fallbackReason: 'no_llm_configured',
+      withoutAnalysis: false,
+      shortened: false,
+      totalFailure: false,
+      delayMs: 0,
+      publishDuringGenerate: false,
+    })
+  })
+
+  it('una postulación no descartada tiene feedback: null y feedback_overdue: false', async () => {
+    const detail = await detailOf(seeded('received').id)
+    expect(detail.feedback).toBeNull()
+    expect(detail.feedback_overdue).toBe(false)
+  })
+
+  it('CA-F6-05-01 el fixture descartado hace días sin publicar está pendiente en listado y detalle', async () => {
+    const response = await fetch(
+      `${API_URL}/v1/recruiter/job-openings/${PUBLISHED}/applications`,
+      { headers: { Authorization: `Bearer ${MOCK_TOKEN}` } },
+    )
+    const page = (await response.json()) as Schemas['Page_ApplicationSummary_']
+    const overdue = page.items.filter((item) => item.feedback_overdue).map((item) => item.id)
+
+    expect(overdue).toEqual([REJECTED_ID])
+    expect((await detailOf(REJECTED_ID)).feedback_overdue).toBe(true)
+  })
+
+  it('CA-F6-05-03 el fixture con la retroalimentación publicada no está pendiente', async () => {
+    addMockApplication(structuredClone(MOCK_PUBLISHED_FEEDBACK_APPLICATION))
+    const detail = await detailOf(MOCK_PUBLISHED_FEEDBACK_APPLICATION.id)
+
+    expect(detail.stage).toBe('rejected')
+    expect(detail.feedback?.published_at).toEqual(expect.any(String))
+    expect(detail.feedback_overdue).toBe(false)
+  })
+
+  it('CA-F6-05-01 la regla de pendiente: N × 24 h no basta, N × 24 h + 1 min sí', () => {
+    const rejectedAt = '2026-11-20T10:00:00.000Z'
+    const base = Date.parse(rejectedAt)
+    const day = 24 * 60 * 60 * 1000
+    const application: MockApplication = {
+      ...structuredClone(MOCK_APPLICATIONS.find((item) => item.stage === 'rejected')!),
+      rejectedAt,
+    }
+
+    expect(MOCK_FEEDBACK_OVERDUE_DAYS).toBe(3)
+    expect(isMockFeedbackOverdue(application, base + 3 * day)).toBe(false)
+    expect(isMockFeedbackOverdue(application, base + 3 * day + 60_000)).toBe(true)
+    expect(isMockFeedbackOverdue({ ...application, rejectedAt: null }, base + 10 * day)).toBe(false)
+  })
+})
+
+describe('handlers MSW: guardar y publicar (T-FE-117, spec 005 §10)', () => {
+  const ROUTES = [
+    ['PUT …/feedback', saveFeedback],
+    ['POST …/feedback/publish', publishFeedback],
+  ] as const
+
+  describe.each(ROUTES)('%s', (_label, send) => {
+    it('exige sesión', async () => {
+      const response = await fetch(`${API_URL}/v1/recruiter/applications/${REJECTED_ID}/feedback`, {
+        method: 'PUT',
+      })
+      const publish = await fetch(
+        `${API_URL}/v1/recruiter/applications/${REJECTED_ID}/feedback/publish`,
+        { method: 'POST' },
+      )
+      expect([response.status, publish.status]).toEqual([401, 401])
+    })
+
+    it.each([
+      ['vacío', ''],
+      ['solo espacios', '   \n'],
+      ['de 8 001 caracteres', 'a'.repeat(8001)],
+      ['con el carácter nulo', 'hola\u0000'],
+    ])('CA-F6-04-02 un texto %s da 422 validation_error y conserva el anterior', async (_name, text) => {
+      const before = (await detailOf(REJECTED_ID)).feedback
+      const response = await send(REJECTED_ID, text)
+
+      expect(response.status).toBe(422)
+      expect(await errorOf(response)).toMatchObject({ code: 'validation_error', fields: { text: expect.any(Array) } })
+      expect((await detailOf(REJECTED_ID)).feedback).toEqual(before)
+    })
+
+    it('un texto que no es una cadena da 422 validation_error', async () => {
+      const response = await send(REJECTED_ID, 42)
+      expect((await errorOf(response)).code).toBe('validation_error')
+    })
+
+    it('CA-F6-04-02 un texto con <b> da 422 html_not_allowed y conserva el anterior', async () => {
+      const before = (await detailOf(REJECTED_ID)).feedback
+      const response = await send(REJECTED_ID, '<b>hola</b>')
+
+      expect(response.status).toBe(422)
+      expect((await errorOf(response)).code).toBe('html_not_allowed')
+      expect((await detailOf(REJECTED_ID)).feedback).toEqual(before)
+    })
+
+    it('8 000 emojis (más de 8 000 unidades UTF-16) se aceptan', async () => {
+      const response = await send(REJECTED_ID, '😀'.repeat(8000))
+      expect(response.status).toBe(200)
+    })
+
+    it('una postulación desconocida da 404 application_not_found', async () => {
+      const response = await send(UNKNOWN_ID, 'Hola')
+      expect((await errorOf(response)).code).toBe('application_not_found')
+    })
+
+    it('RF-F6-04.6 una postulación no descartada da 409 application_not_rejected', async () => {
+      const response = await send(seeded('received').id, 'Hola')
+      expect(response.status).toBe(409)
+      expect((await errorOf(response)).code).toBe('application_not_rejected')
+    })
+
+    it('CA-F6-04-06 una retroalimentación publicada da 409 feedback_already_published sin cambios', async () => {
+      addMockApplication(structuredClone(MOCK_PUBLISHED_FEEDBACK_APPLICATION))
+      const id = MOCK_PUBLISHED_FEEDBACK_APPLICATION.id
+      const before = (await detailOf(id)).feedback
+
+      const response = await send(id, 'Otro texto')
+
+      expect(response.status).toBe(409)
+      expect((await errorOf(response)).code).toBe('feedback_already_published')
+      expect((await detailOf(id)).feedback).toEqual(before)
+    })
+  })
+
+  it('CA-F6-04-01 guardar un texto distinto lo guarda con edited = true', async () => {
+    const response = await saveFeedback(REJECTED_ID, 'Texto revisado')
+    const detail = (await response.json()) as Detail
+
+    expect(response.status).toBe(200)
+    expect(detail.feedback).toMatchObject({ text: 'Texto revisado', edited: true, published_at: null })
+    expect((await detailOf(REJECTED_ID)).feedback?.text).toBe('Texto revisado')
+  })
+
+  it('guardar el mismo texto no marca edited', async () => {
+    const current = (await detailOf(REJECTED_ID)).feedback
+    const detail = (await (await saveFeedback(REJECTED_ID, current?.text)).json()) as Detail
+    expect(detail.feedback?.edited).toBe(false)
+  })
+
+  it('CA-F6-02-10 tras el fallo total, guardar un texto propio deja un borrador', async () => {
+    setMockFeedbackScenario({ totalFailure: true })
+    const rejected = (await (await rejectSeeded('received')).json()) as Detail
+
+    const detail = (await (await saveFeedback(rejected.id, 'Escrito a mano')).json()) as Detail
+    expect(detail.feedback).toMatchObject({ text: 'Escrito a mano', edited: true, published_at: null })
+  })
+
+  it('RF-F6-04.3 antes de publicar el candidato ve in_review y feedback: null', async () => {
+    const tracking = (await (await track(REJECTED_TOKEN)).json()) as Tracking
+    expect(tracking.stage).toBe('in_review')
+    expect(tracking.feedback).toBeNull()
+  })
+
+  it('RF-F6-04.4 publicar guarda el texto enviado, fija la fecha y quita la marca de pendiente', async () => {
+    const response = await publishFeedback(REJECTED_ID, 'Texto final sin guardar')
+    const detail = (await response.json()) as Detail
+
+    expect(response.status).toBe(200)
+    expect(detail.stage).toBe('rejected')
+    expect(detail.feedback).toMatchObject({ text: 'Texto final sin guardar', edited: true })
+    expect(detail.feedback?.published_at).toEqual(expect.any(String))
+    expect(detail.feedback_overdue).toBe(false)
+  })
+
+  it('CA-F6-04-08 tras publicar el candidato ve rejected con { text, published_at } y nada más', async () => {
+    const published = (await (await publishFeedback(REJECTED_ID, 'Gracias, Iván.')).json()) as Detail
+    const tracking = (await (await track(REJECTED_TOKEN)).json()) as Tracking
+
+    expect(tracking.stage).toBe('rejected')
+    expect(tracking.feedback).toEqual({
+      text: 'Gracias, Iván.',
+      published_at: published.feedback?.published_at,
+    })
+    expect(JSON.stringify(tracking)).not.toContain('No declara PostgreSQL.')
+  })
+
+  it('CA-F6-04-06 la segunda publicación da 409 feedback_already_published', async () => {
+    await publishFeedback(REJECTED_ID, 'Primera')
+    const second = await publishFeedback(REJECTED_ID, 'Segunda')
+
+    expect((await errorOf(second)).code).toBe('feedback_already_published')
+    expect((await detailOf(REJECTED_ID)).feedback?.text).toBe('Primera')
+  })
+})
+
+describe('handlers MSW: generar y regenerar (T-FE-118)', () => {
+  it('exige sesión', async () => {
+    const response = await fetch(
+      `${API_URL}/v1/recruiter/applications/${REJECTED_ID}/feedback/generate`,
+      { method: 'POST' },
+    )
+    expect(response.status).toBe(401)
+  })
+
+  it('sin discard_edits booleano da 422 validation_error', async () => {
+    const missing = await generateFeedback(REJECTED_ID, {})
+    const wrong = await generateFeedback(REJECTED_ID, { discard_edits: 'yes' })
+    expect((await errorOf(missing)).code).toBe('validation_error')
+    expect((await errorOf(wrong)).code).toBe('validation_error')
+  })
+
+  it('una postulación no descartada da 409 application_not_rejected', async () => {
+    const response = await generateFeedback(seeded('received').id, { discard_edits: false })
+    expect((await errorOf(response)).code).toBe('application_not_rejected')
+  })
+
+  it('CA-F6-02-16 con discard_edits: false sobre un borrador editado da 409 feedback_has_edits', async () => {
+    await saveFeedback(REJECTED_ID, 'Mis cambios')
+    const response = await generateFeedback(REJECTED_ID, { discard_edits: false })
+
+    expect(response.status).toBe(409)
+    expect((await errorOf(response)).code).toBe('feedback_has_edits')
+    expect((await detailOf(REJECTED_ID)).feedback).toMatchObject({ text: 'Mis cambios', edited: true })
+  })
+
+  it('CA-F6-02-15 con discard_edits: true regenera, pone edited = false y actualiza fecha y avisos', async () => {
+    await saveFeedback(REJECTED_ID, 'Mis cambios')
+    const before = (await detailOf(REJECTED_ID)).feedback
+    setMockFeedbackScenario({ source: 'template', fallbackReason: 'llm_error', shortened: true })
+
+    const response = await generateFeedback(REJECTED_ID, { discard_edits: true })
+    const detail = (await response.json()) as Detail
+
+    expect(response.status).toBe(200)
+    expect(detail.feedback).toMatchObject({
+      text: MOCK_FEEDBACK_TEMPLATE_TEXT.es,
+      source: 'template',
+      fallback_reason: 'llm_error',
+      learning_path_shortened: true,
+      edited: false,
+      published_at: null,
+    })
+    expect(Date.parse(detail.feedback!.generated_at!)).toBeGreaterThan(
+      Date.parse(before!.generated_at!),
+    )
+  })
+
+  it('sin ediciones, discard_edits: false basta para regenerar', async () => {
+    const response = await generateFeedback(REJECTED_ID, { discard_edits: false })
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as Detail).feedback?.edited).toBe(false)
+  })
+
+  it('RF-F6-02.10 tras el fallo total, generar crea el borrador', async () => {
+    setMockFeedbackScenario({ totalFailure: true })
+    const rejected = (await (await rejectSeeded('received')).json()) as Detail
+    setMockFeedbackScenario({ totalFailure: false })
+
+    const detail = (await (await generateFeedback(rejected.id, { discard_edits: false })).json()) as Detail
+    expect(detail.feedback?.text).toBe(MOCK_FEEDBACK_DRAFT_TEXT.es)
+  })
+
+  it('RF-F6-04.6 sobre una retroalimentación publicada da 409 feedback_already_published', async () => {
+    addMockApplication(structuredClone(MOCK_PUBLISHED_FEEDBACK_APPLICATION))
+    const response = await generateFeedback(MOCK_PUBLISHED_FEEDBACK_APPLICATION.id, {
+      discard_edits: true,
+    })
+    expect((await errorOf(response)).code).toBe('feedback_already_published')
+  })
+
+  it('CA-F6-02-18 publishDuringGenerate: otra pestaña publica durante el retraso y la respuesta es 409', async () => {
+    const before = (await detailOf(REJECTED_ID)).feedback
+    setMockFeedbackScenario({ publishDuringGenerate: true, delayMs: 20 })
+
+    const response = await generateFeedback(REJECTED_ID, { discard_edits: true })
+
+    expect(response.status).toBe(409)
+    expect((await errorOf(response)).code).toBe('feedback_already_published')
+    const after = (await detailOf(REJECTED_ID)).feedback
+    expect(after?.published_at).toEqual(expect.any(String))
+    expect(after?.text).toBe(before?.text)
+  })
+
+  it('plan §9 riesgo 2: con totalFailure, regenerar da 503 y conserva el borrador', async () => {
+    const before = (await detailOf(REJECTED_ID)).feedback
+    setMockFeedbackScenario({ totalFailure: true })
+
+    const response = await generateFeedback(REJECTED_ID, { discard_edits: true })
+
+    expect(response.status).toBe(503)
+    expect((await errorOf(response)).code).toBe('service_unavailable')
+    expect((await detailOf(REJECTED_ID)).feedback).toEqual(before)
   })
 })

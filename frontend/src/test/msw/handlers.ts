@@ -1,4 +1,4 @@
-import { http } from 'msw'
+import { delay, http } from 'msw'
 import { API_URL } from '../../lib/api'
 import { containsHtmlTag } from '../../features/job-postings/jobPostingValidation'
 import type { ApiComponents as components } from '../../lib/api/pendingContract'
@@ -6,6 +6,7 @@ import type {
   ApplicationFit,
   ApplicationStage,
   FitRequirement,
+  RecruiterFeedback,
   JobPostingDetail,
   JobRequirement,
   SkillEvidence,
@@ -17,7 +18,15 @@ import {
   addMockApplication,
   addMockJobPostingDetail,
   advanceMockApplication,
+  checkMockFeedbackGeneration,
   findMockApplicationByToken,
+  getMockFeedbackScenario,
+  isMockFeedbackOverdue,
+  type MockFeedbackFailure,
+  publishMockFeedback,
+  publishMockFeedbackFromOtherTab,
+  regenerateMockFeedback,
+  saveMockFeedback,
   getMockApplication,
   getMockApplicationsOf,
   type MockApplicationSort,
@@ -406,9 +415,8 @@ function toWireFitRequirement(requirement: FitRequirement): AppSchemas['FitRequi
     requirement_type: requirement.requirementType,
     status: requirement.status,
     repository_count: requirement.repositoryCount,
-    last_activity_at: requirement.lastActivityAt,
+    latest_activity_at: requirement.lastActivityAt,
     evidence_count: requirement.evidenceCount,
-    unverified_evidence_count: requirement.unverifiedEvidenceCount,
     evidence: requirement.evidence.slice(0, 5).map(toWireEvidence),
   }
 }
@@ -437,7 +445,32 @@ function toWireApplicationSummary(
     analysis_status: application.analysisStatus,
     fit_score: application.fit?.score ?? null,
     covers_all_required_skills: application.fit?.coversAllRequiredSkills ?? null,
+    feedback_overdue: isMockFeedbackOverdue(application),
   }
+}
+
+function toWireRecruiterFeedback(feedback: RecruiterFeedback): AppSchemas['RecruiterFeedback'] {
+  return {
+    text: feedback.text,
+    source: feedback.source,
+    fallback_reason: feedback.fallbackReason,
+    generated_without_analysis: feedback.generatedWithoutAnalysis,
+    learning_path_shortened: feedback.learningPathShortened,
+    generated_at: feedback.generatedAt,
+    edited: feedback.edited,
+    published_at: feedback.publishedAt,
+  }
+}
+
+/** Solo lo publicado llega al candidato, y solo texto y fecha (RF-F6-04.3, .10). */
+function toWirePublishedFeedback(
+  application: MockApplication,
+): AppSchemas['PublishedFeedback'] | null {
+  const feedback = application.feedback
+  if (application.stage !== 'rejected' || !feedback?.publishedAt || feedback.text === null) {
+    return null
+  }
+  return { text: feedback.text, published_at: feedback.publishedAt }
 }
 
 function toWireApplicationTracking(
@@ -446,12 +479,13 @@ function toWireApplicationTracking(
   return {
     job_opening: applicationJobOpening(application.jobOpeningId),
     applied_at: application.createdAt,
-    stage: mockCandidateVisibleStage(application.stage),
+    stage: mockCandidateVisibleStage(application),
     declared_skills: declaredSkillsOf(application),
     analysis_status: application.analysisStatus,
     analysis_error: application.analysisError,
     ownership_challenge_code: application.ownershipChallengeCode,
     verified_profile: toWireVerifiedProfileCandidate(application.verifiedProfile),
+    feedback: toWirePublishedFeedback(application),
   }
 }
 
@@ -470,7 +504,52 @@ function toWireApplicationDetail(application: MockApplication): AppSchemas['Appl
     analysis_finished_at: application.analysisFinishedAt,
     verified_profile: toWireVerifiedProfileRecruiter(application.verifiedProfile),
     fit: toWireFit(application.fit),
+    // F6 · nulo si la postulación no está descartada (plan 005 §4.1).
+    feedback:
+      application.stage === 'rejected' && application.feedback
+        ? toWireRecruiterFeedback(application.feedback)
+        : null,
   }
+}
+
+const FEEDBACK_MAX_CHARACTERS = 8000
+
+/**
+ * `{ text }` de guardar y publicar (spec 005 §10). Se cuentan puntos de código,
+ * como el `len()` de Python; el HTML da `html_not_allowed`.
+ */
+function feedbackTextFields(body: Partial<{ text: unknown }>): Record<string, string[]> {
+  const fields = extraFields(body, ['text'])
+  const text = body.text
+  if (typeof text !== 'string') fields.text = ['string_type']
+  else if (text.trim() === '') fields.text = ['string_too_short']
+  else if (text.includes('\u0000')) fields.text = ['null_character']
+  else if (Array.from(text).length > FEEDBACK_MAX_CHARACTERS) fields.text = ['string_too_long']
+  else if (containsHtmlTag(text)) fields.text = ['html_not_allowed']
+  return fields
+}
+
+function feedbackResult(result: MockApplication | MockFeedbackFailure): Response {
+  switch (result) {
+    case 'not_found':
+      return errorResponse('application_not_found', 404)
+    case 'not_rejected':
+      return errorResponse('application_not_rejected', 409)
+    case 'already_published':
+      return errorResponse('feedback_already_published', 409)
+    case 'has_edits':
+      return errorResponse('feedback_has_edits', 409)
+    case 'generation_failed':
+      return errorResponse('service_unavailable', 503)
+    default:
+      return jsonResponse(toWireApplicationDetail(result), 200)
+  }
+}
+
+/** Retraso del escenario, como la espera del LLM (D-FE-57). */
+async function feedbackDelay(): Promise<void> {
+  const { delayMs } = getMockFeedbackScenario()
+  if (delayMs > 0) await delay(delayMs)
 }
 
 const APPLICATION_SORTS: readonly string[] = ['newest', 'best_fit']
@@ -570,6 +649,8 @@ const applicationHandlers = [
       },
       // El mock no calcula el encaje: una postulación nueva queda sin calcular.
       fit: null,
+      rejectedAt: null,
+      feedback: null,
     }
     addMockApplication(application)
 
@@ -699,6 +780,8 @@ const applicationHandlers = [
       return errorResponse('rejection_reason_required', 422)
     }
 
+    // F6 · el descarte espera a que se genere el borrador (RF-F6-02.1).
+    await feedbackDelay()
     return applicationResult(
       rejectMockApplication(
         String(params.id),
@@ -706,6 +789,53 @@ const applicationHandlers = [
         note === '' ? null : note,
       ),
     )
+  }),
+
+  // F6 · guardar el borrador (spec 005 §10). El cuerpo se valida antes de leer la postulación.
+  http.put(`${RECRUITER_APPLICATIONS}/:id/feedback`, async ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const body = await readBody<AppSchemas['SaveFeedbackRequest']>(request)
+    const invalid = invalidBody(feedbackTextFields(body))
+    if (invalid) return invalid
+
+    return feedbackResult(saveMockFeedback(String(params.id), body.text as string))
+  }),
+
+  // F6 · publicar el texto enviado, sin guardar antes (RF-F6-04.4).
+  http.post(`${RECRUITER_APPLICATIONS}/:id/feedback/publish`, async ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const body = await readBody<AppSchemas['PublishFeedbackRequest']>(request)
+    const invalid = invalidBody(feedbackTextFields(body))
+    if (invalid) return invalid
+
+    return feedbackResult(publishMockFeedback(String(params.id), body.text as string))
+  }),
+
+  // F6 · generar o regenerar (RF-F6-02.20, .21, .23).
+  http.post(`${RECRUITER_APPLICATIONS}/:id/feedback/generate`, async ({ request, params }) => {
+    const denied = unauthorized(request)
+    if (denied) return denied
+
+    const body = await readBody<AppSchemas['GenerateFeedbackRequest']>(request)
+    const fields = extraFields(body, ['discard_edits'])
+    if (typeof body.discard_edits !== 'boolean') fields.discard_edits = ['bool_type']
+    const invalid = invalidBody(fields)
+    if (invalid) return invalid
+
+    const applicationId = String(params.id)
+    const checked = checkMockFeedbackGeneration(applicationId, body.discard_edits as boolean)
+    if (typeof checked === 'string') return feedbackResult(checked)
+
+    // La "llamada al LLM" va fuera de la transacción: otra pestaña puede publicar mientras.
+    if (getMockFeedbackScenario().publishDuringGenerate) {
+      publishMockFeedbackFromOtherTab(applicationId)
+    }
+    await feedbackDelay()
+    return feedbackResult(regenerateMockFeedback(applicationId))
   }),
 
   // Solo `failed` se relanza; responde `202` con el detalle en `running` (spec §6.4).

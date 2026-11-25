@@ -16,6 +16,7 @@ import {
   type ApplicationTracking,
 } from './applicationApi'
 import { OwnershipVerificationBlock } from './OwnershipVerificationBlock'
+import { PublishedFeedback } from './PublishedFeedback'
 import { readTrackingToken } from './trackingLink'
 
 /** Errores con reintento; `application_not_found` es «enlace no válido» y no se reintenta. */
@@ -99,7 +100,8 @@ function SummaryField({
  * la red o un `5xx` dan un error que se puede reintentar.
  *
  * Añade F1: el estado del análisis con sondeo cada 5 s (D-FE-37), el perfil
- * del candidato y el bloque de verificación explícita (D-FE-36).
+ * del candidato y el bloque de verificación explícita (D-FE-36). Y F6: la
+ * retroalimentación publicada, justo debajo de la etapa que la anuncia.
  */
 export function TrackingPage() {
   const { t, formatDate } = useTranslation()
@@ -285,6 +287,9 @@ export function TrackingPage() {
             )}
           </SummaryField>
         </dl>
+
+        {/* F6 · solo con la retroalimentación publicada (RF-F6-04.3). */}
+        {tracking.feedback ? <PublishedFeedback feedback={tracking.feedback} /> : null}
 
         <h2 className="text-xl font-semibold text-fg">{t('tracking.analysisTitle')}</h2>
         <VerifiedProfileView

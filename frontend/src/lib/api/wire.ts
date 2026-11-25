@@ -205,9 +205,9 @@ export function fromWireFieldKey(key: string): string {
 // ---------------------------------------------------------------------------
 // 002 · Postulaciones
 //
-// Tipos del contrato real (`types.gen.ts`, T-FE-27.03) más los campos de 003 y
-// 004 que el backend aún no publica (`pendingContract.ts`). Desde la spec 002
-// v0.5 y la 003 v0.4 la única cuenta es la de GitHub: sin GitLab ni `provider`.
+// Tipos del contrato real (`types.gen.ts`, T-FE-27.03) más los campos de 003,
+// 004 y 005 que el backend aún no publica (`pendingContract.ts`). Desde la spec
+// 002 v0.5 y la 003 v0.4 la única cuenta es la de GitHub: sin GitLab ni `provider`.
 // ---------------------------------------------------------------------------
 
 type AppSchemas = ApiSchemas
@@ -313,11 +313,55 @@ export interface ApplicationTracking {
   analysisError: AnalysisError | null
   ownershipChallengeCode: string | null
   verifiedProfile: VerifiedProfileCandidate
+  /** F6 · `null` hasta que el reclutador publica (RF-F6-04.3). */
+  feedback: PublishedFeedback | null
 }
 
 export interface OwnershipVerificationResponse extends ApplicationTracking {
   /** `null` si no se llamó a GitHub (spec 003 §11.4). */
   ownershipCheck: OwnershipCheck | null
+}
+
+// ---------------------------------------------------------------------------
+// 005 · Retroalimentación al candidato descartado (F6)
+//
+// PROVISIONALES (T-FE-108, plan 005 §4.1): el backend de la 005 aún no publica
+// su contrato; los enums salen de `pendingContract.ts` (T-FE-113). Se derivan
+// de `types.gen.ts` en T-FE-139/T-FE-140. Ningún tipo de F6 lleva la nota interna
+// (RF-F6-02.8): sigue solo en `ApplicationDetail.rejectionInternalNote`.
+// ---------------------------------------------------------------------------
+
+export type FeedbackSource = AppSchemas['FeedbackSource']
+export type FeedbackFallbackReason = AppSchemas['FeedbackFallbackReason']
+
+/** Bloque `feedback` del detalle del reclutador. `text = null` es el fallo total. */
+export interface RecruiterFeedback {
+  text: string | null
+  source: FeedbackSource | null
+  fallbackReason: FeedbackFallbackReason | null
+  generatedWithoutAnalysis: boolean
+  learningPathShortened: boolean
+  generatedAt: string | null
+  edited: boolean
+  publishedAt: string | null
+}
+
+/** Lo único que ve el candidato (RF-F6-04.10). */
+export interface PublishedFeedback {
+  text: string
+  publishedAt: string
+}
+
+export interface SaveFeedbackRequest {
+  text: string
+}
+
+export interface PublishFeedbackRequest {
+  text: string
+}
+
+export interface GenerateFeedbackRequest {
+  discardEdits: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -343,7 +387,6 @@ export interface FitRequirement {
   repositoryCount: number
   lastActivityAt: string | null
   evidenceCount: number
-  unverifiedEvidenceCount: number
   /** Como mucho 5, en el orden de la API (spec §7.1); el cliente no reordena. */
   evidence: SkillEvidence[]
 }
@@ -366,6 +409,8 @@ export interface ApplicationSummary {
   analysisStatus: AnalysisStatus
   fitScore: number | null
   coversAllRequiredSkills: boolean | null
+  /** F6 · lo calcula el servidor con su reloj; el cliente no repite la regla (D-FE-64). */
+  feedbackOverdue: boolean
 }
 
 export interface ApplicationDetail extends ApplicationSummary {
@@ -381,6 +426,8 @@ export interface ApplicationDetail extends ApplicationSummary {
   analysisFinishedAt: string | null
   verifiedProfile: VerifiedProfileRecruiter
   fit: ApplicationFit | null
+  /** F6 · `null` si la postulación no está `rejected`. */
+  feedback: RecruiterFeedback | null
 }
 
 export interface ApplicationPage {
@@ -503,10 +550,40 @@ export function fromWireOwnershipCheck(
   return check ? { result: check.result } : null
 }
 
+/** El contrato real la llama `TrackedJobOpening`; el dominio sigue con su nombre. */
 function fromWireApplicationJobOpening(
   jobOpening: AppSchemas['TrackedJobOpening'],
 ): ApplicationJobOpening {
   return { id: jobOpening.id, title: jobOpening.title, status: jobOpening.status }
+}
+
+/**
+ * Barrera del cliente para RF-F6-04.10 (CA-F6-04-10): del bloque del
+ * seguimiento se copian SOLO `text` y `published_at`, aunque la API mandara
+ * por error origen, avisos, nota o puntuación.
+ */
+function fromWirePublishedFeedback(
+  feedback: AppSchemas['PublishedFeedback'] | null | undefined,
+): PublishedFeedback | null {
+  if (!feedback) return null
+  return { text: feedback.text, publishedAt: feedback.published_at }
+}
+
+/** Sin el bloque (backend sin F6, o postulación no descartada): `null`. */
+export function fromWireRecruiterFeedback(
+  feedback: AppSchemas['RecruiterFeedback'] | null | undefined,
+): RecruiterFeedback | null {
+  if (!feedback) return null
+  return {
+    text: feedback.text ?? null,
+    source: feedback.source ?? null,
+    fallbackReason: feedback.fallback_reason ?? null,
+    generatedWithoutAnalysis: feedback.generated_without_analysis,
+    learningPathShortened: feedback.learning_path_shortened,
+    generatedAt: feedback.generated_at ?? null,
+    edited: feedback.edited,
+    publishedAt: feedback.published_at ?? null,
+  }
 }
 
 function fromWireTrackingBase(
@@ -521,6 +598,7 @@ function fromWireTrackingBase(
     analysisError: tracking.analysis_error ?? null,
     ownershipChallengeCode: tracking.ownership_challenge_code ?? null,
     verifiedProfile: fromWireVerifiedProfileCandidate(tracking.verified_profile),
+    feedback: fromWirePublishedFeedback(tracking.feedback),
   }
 }
 
@@ -547,8 +625,9 @@ export function fromWireApplicationSummary(
     stage: summary.stage,
     githubUsername: summary.github_username ?? null,
     analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
-    fitScore: summary.fit_score ?? null,
-    coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
+    fitScore: summary.fit_score,
+    coversAllRequiredSkills: summary.covers_all_required_skills,
+    feedbackOverdue: summary.feedback_overdue ?? false,
   }
 }
 
@@ -558,9 +637,8 @@ function fromWireFitRequirement(requirement: AppSchemas['FitRequirement']): FitR
     requirementType: requirement.requirement_type,
     status: requirement.status,
     repositoryCount: requirement.repository_count,
-    lastActivityAt: requirement.last_activity_at ?? null,
+    lastActivityAt: requirement.latest_activity_at,
     evidenceCount: requirement.evidence_count,
-    unverifiedEvidenceCount: requirement.unverified_evidence_count,
     evidence: requirement.evidence.map(fromWireEvidence),
   }
 }
@@ -599,9 +677,11 @@ export function fromWireApplicationDetail(
     analysisError: detail.analysis_error ?? null,
     analysisFinishedAt: detail.analysis_finished_at ?? null,
     verifiedProfile: fromWireVerifiedProfileRecruiter(detail.verified_profile),
-    fitScore: detail.fit_score ?? null,
-    coversAllRequiredSkills: detail.covers_all_required_skills ?? null,
+    fitScore: detail.fit?.score ?? null,
+    coversAllRequiredSkills: detail.fit?.covers_all_required_skills ?? null,
     fit: fromWireFit(detail.fit),
+    feedbackOverdue: detail.feedback_overdue ?? false,
+    feedback: fromWireRecruiterFeedback(detail.feedback),
   }
 }
 
@@ -627,4 +707,21 @@ export function toWireReject(body: RejectApplicationRequest): AppSchemas['Reject
     reasons: [...new Set(body.reasons)],
     internal_note: note === '' ? null : note,
   }
+}
+
+/** El texto viaja tal cual: el servidor valida y guarda exactamente lo enviado (RF-F6-04.4). */
+export function toWireSaveFeedback(body: SaveFeedbackRequest): AppSchemas['SaveFeedbackRequest'] {
+  return { text: body.text }
+}
+
+export function toWirePublishFeedback(
+  body: PublishFeedbackRequest,
+): AppSchemas['PublishFeedbackRequest'] {
+  return { text: body.text }
+}
+
+export function toWireGenerateFeedback(
+  body: GenerateFeedbackRequest,
+): AppSchemas['GenerateFeedbackRequest'] {
+  return { discard_edits: body.discardEdits }
 }

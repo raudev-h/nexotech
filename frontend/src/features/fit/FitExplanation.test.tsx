@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { ApplicationFit, FitRequirement } from '../../lib/api/wire'
-import { FIT_A, FIT_E, FIT_WITHOUT_PREFERRED } from '../../test/msw/fitFixtures'
+import { FIT_A, FIT_WITHOUT_PREFERRED } from '../../test/msw/fitFixtures'
 import { formatDate, formatFitScore } from '../i18n/format'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { translate, translateWithValues, type Locale } from '../i18n/i18n'
@@ -51,21 +51,6 @@ describe('FitRequirementRow (T-FE-76)', () => {
     expect(screen.getByText(translate('es', 'fit.statusMet'))).toBeInTheDocument()
     expect(
       screen.queryByText(translate('es', 'verifiedProfile.repositoryCountLabel')),
-    ).not.toBeInTheDocument()
-  })
-
-  it('CA-F3-02-07 avisa de evidencias sin verificar y no las enlaza', () => {
-    renderRow(FIT_E.requirements[0] as FitRequirement)
-
-    expect(screen.getByText(translate('es', 'fit.unverifiedEvidenceNotice'))).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
-  })
-
-  it('CA-F3-02-07 sin evidencias sin verificar no hay aviso', () => {
-    renderRow(A_FASTAPI)
-
-    expect(
-      screen.queryByText(translate('es', 'fit.unverifiedEvidenceNotice')),
     ).not.toBeInTheDocument()
   })
 

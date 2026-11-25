@@ -13,6 +13,11 @@ import { DateValue } from '../../components/ui/JobPostingDetailParts'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { normalizeError } from '../../lib/api/errors'
 import { useAuth } from '../auth/useAuth'
+import { DiscardEditsDialog } from '../feedback/DiscardEditsDialog'
+import type { FeedbackAction, FeedbackGenerateRequest } from '../feedback/FeedbackEditor'
+import { FeedbackOverdueBadge } from '../feedback/FeedbackOverdueBadge'
+import { FeedbackSection } from '../feedback/FeedbackSection'
+import { PublishFeedbackDialog } from '../feedback/PublishFeedbackDialog'
 import { FitExplanation } from '../fit/FitExplanation'
 import type { TranslationKey } from '../i18n/i18n'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
@@ -25,9 +30,12 @@ import { listSearchFromReturnState } from './applicationListParams'
 import { RejectDialog } from './RejectDialog'
 import {
   changeStageRequest,
+  generateFeedbackRequest,
   getApplicationRequest,
+  publishFeedbackRequest,
   rejectRequest,
   relaunchAnalysisRequest,
+  saveFeedbackRequest,
   type AdvanceStage,
   type ApplicationDetail,
   type RejectApplicationRequest,
@@ -46,8 +54,42 @@ const RELAUNCH_ERROR_CODES = [
   'network',
 ] as const satisfies readonly ErrorMessageCode[]
 
+/**
+ * F6 · conflictos tras los que el detalle está desfasado: se recarga en su sitio
+ * y se avisa (D-FE-58). `application_not_found` acaba en "no encontrada".
+ */
+const FEEDBACK_RELOAD_ON_ERROR = new Set([
+  'feedback_already_published',
+  'application_not_rejected',
+  'application_not_found',
+])
+
+/** Errores de F6 que se muestran junto al editor, conservando lo escrito. */
+const FEEDBACK_ERROR_CODES = [
+  'feedback_already_published',
+  'feedback_has_edits',
+  'application_not_rejected',
+  'application_not_found',
+  'validation_error',
+  'html_not_allowed',
+  'service_unavailable',
+  'network',
+] as const satisfies readonly ErrorMessageCode[]
+
+const FEEDBACK_SUCCESS_KEYS: Record<FeedbackAction, TranslationKey> = {
+  save: 'feedback.saved',
+  publish: 'feedback.published',
+  generate: 'feedback.regenerated',
+}
+
 type StageAction = AdvanceStage | 'reject'
-type Pending = StageAction | 'relaunch' | null
+type Pending = StageAction | 'relaunch' | FeedbackAction | null
+
+const FEEDBACK_ACTIONS: readonly string[] = ['save', 'publish', 'generate']
+
+function isFeedbackAction(value: Pending): value is FeedbackAction {
+  return value !== null && FEEDBACK_ACTIONS.includes(value)
+}
 
 type Notice = { tone: 'success' | 'error'; key: TranslationKey }
 
@@ -78,6 +120,8 @@ function DetailItem({ term, children }: { term: TranslationKey; children: ReactN
  * (CA-F1-04-07). La verificación de propiedad nunca se lanza desde aquí.
  * El bloque de encaje (004, D-FE-44) sale del mismo detalle: se sustituye con
  * la respuesta de `/stage` y `/reject` (D-FE-53) y con cada sondeo (D-FE-54).
+ * La retroalimentación (005) también: `/reject` ya trae el borrador y cada
+ * acción de F6 devuelve el detalle completo (D-FE-58).
  */
 export function ApplicationDetailPage() {
   const { t } = useTranslation()
@@ -95,6 +139,12 @@ export function ApplicationDetailPage() {
   const [rejecting, setRejecting] = useState(false)
   const [rejectErrorKey, setRejectErrorKey] = useState<TranslationKey | null>(null)
   const [focusTick, setFocusTick] = useState(0)
+  // F6 · texto que se va a publicar (diálogo abierto), diálogo de descartar
+  // cambios, error junto al editor y acciones propias terminadas (D-FE-62).
+  const [publishingText, setPublishingText] = useState<string | null>(null)
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  const [feedbackErrorKey, setFeedbackErrorKey] = useState<TranslationKey | null>(null)
+  const [feedbackActionCount, setFeedbackActionCount] = useState(0)
   // Evita una segunda petición antes de que React pinte los botones deshabilitados.
   const pendingRef = useRef(false)
   // Cada acción invalida las respuestas de sondeo que ya estaban en vuelo.
@@ -231,6 +281,79 @@ export function ApplicationDetailPage() {
     }
   }
 
+  /**
+   * Guardar, publicar y generar comparten el cerrojo de las acciones de etapa
+   * (D-FE-55, D-FE-67) y sustituyen el detalle por la respuesta (D-FE-58).
+   */
+  async function runFeedback(
+    action: FeedbackAction,
+    send: (sessionToken: string) => Promise<ApplicationDetail>,
+  ) {
+    if (!token || pendingRef.current) return
+    pendingRef.current = true
+    actionSeqRef.current += 1
+    setPending(action)
+    setNotice(null)
+    setFeedbackErrorKey(null)
+
+    try {
+      showDetail(await send(token))
+      setFeedbackActionCount((count) => count + 1)
+      setNotice({ tone: 'success', key: FEEDBACK_SUCCESS_KEYS[action] })
+      setPublishingText(null)
+      setConfirmingDiscard(false)
+      // Tras publicar desaparecen los botones: el foco vuelve al título.
+      if (action === 'publish') setFocusTick((tick) => tick + 1)
+    } catch (reason) {
+      const { code } = normalizeError(reason)
+      setPublishingText(null)
+      if (code === 'feedback_has_edits') {
+        // RF-F6-02.21: se pide confirmación y se repite con `discard_edits: true`.
+        setConfirmingDiscard(true)
+      } else if (FEEDBACK_RELOAD_ON_ERROR.has(code)) {
+        setConfirmingDiscard(false)
+        await reloadInPlace(token)
+        setFeedbackActionCount((count) => count + 1)
+        setNotice({ tone: 'error', key: errorMessageKey(code, FEEDBACK_ERROR_CODES) })
+        setFocusTick((tick) => tick + 1)
+      } else {
+        // 422, 503 o red: el error va junto al campo y el editor no cambia.
+        setConfirmingDiscard(false)
+        setFeedbackErrorKey(errorMessageKey(code, FEEDBACK_ERROR_CODES))
+      }
+    } finally {
+      pendingRef.current = false
+      setPending(null)
+    }
+  }
+
+  function saveFeedback(text: string) {
+    void runFeedback('save', (sessionToken) =>
+      saveFeedbackRequest(sessionToken, applicationId, { text }),
+    )
+  }
+
+  /** Publicar envía el texto del editor tal cual, tras confirmar (D-FE-59, D-FE-66). */
+  function publishFeedback(text: string) {
+    void runFeedback('publish', (sessionToken) =>
+      publishFeedbackRequest(sessionToken, applicationId, { text }),
+    )
+  }
+
+  function generateFeedback(discardEdits: boolean) {
+    void runFeedback('generate', (sessionToken) =>
+      generateFeedbackRequest(sessionToken, applicationId, { discardEdits }),
+    )
+  }
+
+  /** D-FE-61: con cambios sin guardar se confirma antes; si no, se prueba sin descartar. */
+  function requestGenerate({ hasUnsavedChanges }: FeedbackGenerateRequest) {
+    setNotice(null)
+    setFeedbackErrorKey(null)
+    if (hasUnsavedChanges) setConfirmingDiscard(true)
+    else generateFeedback(false)
+  }
+
   function advance(stage: AdvanceStage) {
     if (!detail) return
     setNotice(null)
@@ -291,8 +414,9 @@ export function ApplicationDetailPage() {
         >
           {detail.candidateName}
         </h1>
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <StageBadge stage={detail.stage} />
+          <FeedbackOverdueBadge overdue={detail.feedbackOverdue} />
         </div>
       </header>
 
@@ -384,6 +508,23 @@ export function ApplicationDetailPage() {
         ) : null}
       </dl>
 
+      {detail.stage === 'rejected' && detail.feedback ? (
+        <FeedbackSection
+          feedback={detail.feedback}
+          actionCount={feedbackActionCount}
+          busy={busy}
+          pendingAction={isFeedbackAction(pending) ? pending : null}
+          errorKey={feedbackErrorKey}
+          onSave={saveFeedback}
+          onPublish={(text) => {
+            setNotice(null)
+            setFeedbackErrorKey(null)
+            setPublishingText(text)
+          }}
+          onGenerate={requestGenerate}
+        />
+      ) : null}
+
       <div>
         <h2 id={skillsId} className="mb-2 text-lg font-semibold text-fg">
           {t('recruiterApplications.detail.declaredSkills')}
@@ -452,6 +593,22 @@ export function ApplicationDetailPage() {
             <StageBadge stage={confirmingStage} />
           </p>
         </ConfirmDialog>
+      ) : null}
+
+      {publishingText !== null ? (
+        <PublishFeedbackDialog
+          busy={pending === 'publish'}
+          onConfirm={() => publishFeedback(publishingText)}
+          onCancel={() => setPublishingText(null)}
+        />
+      ) : null}
+
+      {confirmingDiscard ? (
+        <DiscardEditsDialog
+          busy={pending === 'generate'}
+          onConfirm={() => generateFeedback(true)}
+          onCancel={() => setConfirmingDiscard(false)}
+        />
       ) : null}
 
       {rejecting ? (
