@@ -32,6 +32,7 @@ NEXOTECH centraliza el proceso de reclutamiento: publicación de vacantes, recep
 - **Base de datos:** PostgreSQL
 - **Frontend:** React
 - **Infraestructura:** Docker Compose, GitLab CI
+- **LLM (servicio de terceros):** DeepSeek, por su API compatible con la de OpenAI, para redactar la retroalimentación al candidato descartado (F6). Solo recibe datos no personales y, si falla o no hay clave, se usa una plantilla. Se configura con `LLM_API_KEY`, `LLM_MODEL` y `LLM_BASE_URL`.
 
 ## Estructura del repositorio
 

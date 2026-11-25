@@ -29,6 +29,7 @@ import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -334,6 +335,55 @@ def debug_logging(caplog) -> dict[str, int]:
     return defaults
 
 
+class NetworkBlockedError(httpx.ConnectError):
+    """A test tried to open a real HTTP connection (plan 005 §8, CA-F6-T-02)."""
+
+
+@pytest.fixture(scope="session", autouse=True)
+def network_attempts() -> Iterator[list[str]]:
+    """Makes any real ``httpx`` connection fail, for the whole suite.
+
+    Only ``httpx.MockTransport`` (and ``ASGITransport``, which never leaves the
+    process) can answer; the two real transports raise ``NetworkBlockedError``.
+    The error is an ``httpx.ConnectError`` so code that handles network failures
+    behaves as in production, which would also hide the attempt: that is why every
+    attempt is recorded here and ``fail_on_network_attempt`` fails the test.
+    Database connections use asyncpg and are not affected.
+    """
+    attempts: list[str] = []
+
+    def blocked(request: httpx.Request) -> NetworkBlockedError:
+        attempts.append(f"{request.method} {request.url.host}")
+        return NetworkBlockedError(
+            "real network access is blocked in tests: use httpx.MockTransport",
+            request=request,
+        )
+
+    async def handle_async_request(self, request):
+        raise blocked(request)
+
+    def handle_request(self, request):
+        raise blocked(request)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            httpx.AsyncHTTPTransport, "handle_async_request", handle_async_request
+        )
+        patch.setattr(httpx.HTTPTransport, "handle_request", handle_request)
+        yield attempts
+
+
+@pytest.fixture(autouse=True)
+def fail_on_network_attempt(network_attempts: list[str]) -> Iterator[None]:
+    """A test that reached for the network fails, even if the code swallowed the
+    error. A test that provokes the block on purpose clears the list itself."""
+    network_attempts.clear()
+    yield
+    attempts = list(network_attempts)
+    network_attempts.clear()
+    assert not attempts, f"real network access attempted: {attempts}"
+
+
 @pytest.fixture(autouse=True)
 def reset_login_rate_limiter() -> Iterator[None]:
     yield
@@ -446,3 +496,20 @@ async def claimed_application(committed_session_factory):
         "started": started,
         "factory": committed_session_factory,
     }
+
+
+@pytest.fixture(autouse=True)
+def no_llm_from_the_environment() -> Iterator[None]:
+    """A developer's exported ``LLM_*`` must not turn the suite into real calls.
+
+    Tests that need an LLM override ``get_llm_provider`` or set the variables
+    themselves with ``monkeypatch``. It restores ``os.environ`` by hand instead
+    of taking ``monkeypatch``: requesting it here would create it before the
+    test's own fixtures and change their teardown order.
+    """
+    names = ("LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL")
+    saved = {name: os.environ.pop(name) for name in names if name in os.environ}
+    yield
+    for name in names:
+        os.environ.pop(name, None)
+    os.environ.update(saved)

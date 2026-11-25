@@ -1,7 +1,9 @@
 """Test doubles for the external ports (T-BE-01.01, spec 002-postulaciones §6.1)."""
 
 import asyncio
+import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -9,7 +11,9 @@ from uuid import UUID
 from app.core.ports import (
     AccountCheck,
     AccountCheckOutcome,
+    FeedbackPromptInput,
     LanguageShares,
+    LLMProviderError,
     RepositoryInfo,
     TreeEntry,
 )
@@ -165,3 +169,49 @@ class RecordingLauncher:
 
     async def shutdown(self) -> None:
         return None
+
+
+class FakeLLMProvider:
+    """In-memory ``LLMProvider`` (plan 005 P-14): never touches the network.
+
+    Modes: ``ok``, ``error`` (``LLMProviderError``), ``crash`` (``RuntimeError``
+    whose message holds the prompt, to prove it is never logged), ``wait``
+    (blocks on ``release``; ``started`` is set on entry), ``invalid_json``,
+    ``url`` and ``foreign_skill`` (output the validator must reject).
+    """
+
+    def __init__(self, mode: str = "ok", response: str | None = None) -> None:
+        self.mode = mode
+        self.response = response
+        self.calls: list[FeedbackPromptInput] = []
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+
+    @staticmethod
+    def _parts(**overrides: str) -> str:
+        parts = {
+            "thanks": "Thank you for applying.",
+            "strengths_intro": "These are your strengths.",
+            "gaps_intro": "These are areas to grow.",
+            "learning_path_intro": "These resources can help.",
+        }
+        return json.dumps({**parts, **overrides})
+
+    async def write_feedback_prose(self, prompt_input: FeedbackPromptInput) -> str:
+        self.calls.append(prompt_input)
+        if self.mode == "error":
+            raise LLMProviderError("llm_http_error")
+        if self.mode == "crash":
+            raise RuntimeError(json.dumps(asdict(prompt_input), default=str))
+        if self.mode == "wait":
+            self.started.set()
+            await self.release.wait()
+        if self.mode == "invalid_json":
+            return "this is not json"
+        if self.mode == "url":
+            return self._parts(thanks="Visit https://example.com for more.")
+        if self.mode == "foreign_skill":
+            return self._parts(gaps_intro="You could learn Django.")
+        if self.response is not None:
+            return self.response
+        return self._parts()

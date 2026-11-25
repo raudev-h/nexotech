@@ -12,15 +12,20 @@ from app.core.openapi import install_openapi
 from app.core.timing import ServerTimingMiddleware
 from app.cors import configure_cors_from_env
 from app.db.session import dispose_engine, get_sessionmaker
+from app.integrations import llm
 from app.integrations.code_hosts import close_http_client
 from app.services import analysis as analysis_service
-from app.services import analysis_launcher, analysis_settings
+from app.services import analysis_launcher, analysis_settings, feedback_settings
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # An invalid analysis setting aborts startup (spec 003 §10.1, plan P-07).
     analysis_settings.validate_analysis_settings()
+    # Same for the feedback settings (spec 005 RF-F6-05.2, plan P-28).
+    feedback_settings.validate_feedback_settings()
+    # A key without model or https URL aborts startup (spec 005 D-01, plan P-17).
+    llm.validate_llm_settings()
     launcher = analysis_launcher.get_analysis_launcher()
     sweep_task = asyncio.create_task(
         analysis_service.run_sweep_loop(get_sessionmaker(), launcher)

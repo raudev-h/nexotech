@@ -37,6 +37,7 @@ ITEM_KEYS = {
     "fit_score",
     "covers_all_required_skills",
     "analysis_status",  # spec 003 §11.3
+    "feedback_overdue",  # spec 005 RF-F6-05.1
 }
 BASE = datetime(2026, 11, 1, tzinfo=UTC)
 

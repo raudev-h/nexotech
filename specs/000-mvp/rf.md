@@ -201,6 +201,10 @@ Prioridad: **I** = imprescindible (el MVP no se entrega sin él) · **D** = dese
 - El reclutador puede editar el borrador y tiene que aprobarlo. Hasta entonces, el candidato no lo ve.
 - Una vez publicada, la retroalimentación aparece en el seguimiento con su fecha y ya no se puede editar.
 
+#### RF-F6-05 · Descartes sin publicar · I
+- Si una retroalimentación lleva más de N días sin publicarse desde el descarte (`FEEDBACK_OVERDUE_DAYS`, 3 por defecto), el panel marca la postulación como pendiente en el listado y en el detalle.
+- El sistema nunca la publica ni la cambia por el plazo (constitución IV). Derivado de H-05; detalle en `specs/005-retroalimentacion/spec.md`.
+
 ## 5. Fuera del alcance del MVP
 
 Esto **no** se construye, aunque un agente lo sugiera:
@@ -271,12 +275,8 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 
 | Requisito | Cubierto en | Queda para | Qué falta | Origen |
 |---|---|---|---|---|
-| RF-B-08 | 002, 003 | F6 | La retroalimentación publicada en el seguimiento, campo `feedback`. Se añade a la respuesta como cambio aditivo | spec 002 §6.1; H-08 |
 | RF-F3-01 | 004 | Después del MVP | La caché de la puntuación no se refresca sola con el paso del tiempo: un repo deja de ser "reciente" sin que cambie la puntuación. Se refresca con el comando `app.scripts.recompute_fit_scores` | spec 003 §9; H-20; spec 004 §7.3 |
 | RF-F3-05 | — | Después de F6 | La explicación del encaje en lenguaje natural (deseable). Necesita `LLMProvider` y `TemplateProvider`, que creará F6 | spec 004, Q-02 |
-| RF-F6-02 | — | F6 | Rellenar `on_application_rejected` (generar el borrador de retroalimentación) | spec 002 §3 |
-| RF-F6-02 | 003 | F6 | Si el análisis de F1 estaba fallido al descartar, el borrador se genera sin datos de F1. Decidir cómo avisar al reclutador. Relanzar el análisis después no cambia una retroalimentación ya publicada | spec 003 §6.4; H-34 |
-| RF-F6-04 | — | F6 | Si el reclutador nunca aprueba la retroalimentación, el candidato ve "en revisión" para siempre. Mitigarlo sin publicarla sola (constitución IV), p. ej. con un aviso en el panel de los descartes sin publicar desde hace más de N días | H-05 |
 | RF-B-08 | 002 | Después del MVP | Recuperar un enlace de seguimiento perdido por correo (endpoint de reenvío que genera un token nuevo y lo envía solo al email registrado). Solo si hay dominio propio y un proveedor viable desde Cuba | H-01; `docs/decisions.md`, 19 nov |
 | RF-F1-01 | 003 | Después del MVP | Volver a analizar un análisis `completed`, p. ej. tras cambiar los alias del catálogo o cuando el candidato publica repos nuevos. Hoy solo se relanzan los fallidos | spec 003 §3; H-24 |
 | RF-F1-01, RF-F1-06 | 002, 003 | Después del MVP | Volver a añadir las cuentas de GitLab. Salieron porque GitLab.com no deja leer la bio sin token (`GET /api/v4/users/{id}` responde `403` sin autenticar, comprobado el 23 nov), así que no se podían verificar. Opciones: leer el código del **estado** del usuario (`GET /api/v4/users/{usuario}/status`, campo `message`, público y de una petición) o un `GITLAB_TOKEN` para leer la bio. Hay que devolver el campo al formulario, la columna `gitlab_username`, el cliente y un `accounts` en lista en el perfil (spec 003 §11) | spec 002 v0.5; spec 003 v0.4; `docs/decisions.md`, 23 nov |
@@ -284,4 +284,4 @@ Lo que una spec dejó para otra, para que no se pierda. **Al escribir la spec de
 
 Los códigos H-NN remiten a `specs/002-postulaciones/archive/findings-r1.md`.
 
-Las filas de RF-F1-01, RF-F1-06, la cuota de GitHub (RNF-BE-11, RNF-BE-15), el seed de demo y la parte de F1 de RF-B-08 y RF-B-09 se incorporaron a la spec 003 (§19) y se borraron de esta tabla.
+Las filas de RF-F1-01, RF-F1-06, la cuota de GitHub (RNF-BE-11, RNF-BE-15), el seed de demo y la parte de F1 de RF-B-08 y RF-B-09 se incorporaron a la spec 003 (§19) y se borraron de esta tabla. Las de F6 (RF-B-08 campo `feedback`, RF-F6-02 `on_application_rejected` y H-34, RF-F6-04 H-05) se incorporaron a la spec 005 (§9) y se borraron; M-67 no llegó a tener fila y la cubre RF-F6-04.7.

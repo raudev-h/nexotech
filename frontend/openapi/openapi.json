@@ -1771,6 +1771,306 @@
           }
         }
       }
+    },
+    "/v1/recruiter/applications/{application_id}/feedback": {
+      "put": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Save Feedback",
+        "description": "Saves the feedback text as sent (RF-F6-04.1, .2).",
+        "operationId": "save_feedback_v1_recruiter_applications__application_id__feedback_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackTextRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}/feedback/generate": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Generate Feedback",
+        "description": "Generates or regenerates the draft (RF-F6-02.10, .20, .21).",
+        "operationId": "generate_feedback_v1_recruiter_applications__application_id__feedback_generate_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackGenerateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
+    "/v1/recruiter/applications/{application_id}/feedback/publish": {
+      "post": {
+        "tags": [
+          "recruiter applications"
+        ],
+        "summary": "Publish Feedback",
+        "description": "Publishes the sent text to the candidate (RF-F6-04.4, .6, .8).",
+        "operationId": "publish_feedback_v1_recruiter_applications__application_id__feedback_publish_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Application id (UUID)",
+              "title": "Application Id"
+            },
+            "description": "Application id (UUID)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackTextRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1999,6 +2299,20 @@
                 "type": "null"
               }
             ]
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecruiterFeedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback_overdue": {
+            "type": "boolean",
+            "title": "Feedback Overdue"
           }
         },
         "type": "object",
@@ -2020,7 +2334,9 @@
           "analysis_error",
           "analysis_finished_at",
           "verified_profile",
-          "fit"
+          "fit",
+          "feedback",
+          "feedback_overdue"
         ],
         "title": "ApplicationDetail",
         "description": "Recruiter detail (spec 002 §9.2): personal data, real stage and rejection\nreasons, unlike what the candidate sees in tracking."
@@ -2098,6 +2414,10 @@
           },
           "analysis_status": {
             "$ref": "#/components/schemas/AnalysisStatus"
+          },
+          "feedback_overdue": {
+            "type": "boolean",
+            "title": "Feedback Overdue"
           }
         },
         "type": "object",
@@ -2109,7 +2429,8 @@
           "github_username",
           "fit_score",
           "covers_all_required_skills",
-          "analysis_status"
+          "analysis_status",
+          "feedback_overdue"
         ],
         "title": "ApplicationSummary",
         "description": "Row of the recruiter list (spec 002 §9.2). No email: it is in the detail."
@@ -2160,6 +2481,16 @@
           },
           "verified_profile": {
             "$ref": "#/components/schemas/CandidateVerifiedProfile"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublishedFeedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2171,7 +2502,8 @@
           "analysis_status",
           "analysis_error",
           "ownership_challenge_code",
-          "verified_profile"
+          "verified_profile",
+          "feedback"
         ],
         "title": "ApplicationTracking",
         "description": "What the candidate sees with the tracking token (spec 002 §9.1): no\npersonal data, reasons, notes or scores."
@@ -2378,6 +2710,56 @@
           "weak"
         ],
         "title": "EvidenceLevel"
+      },
+      "FeedbackFallbackReason": {
+        "type": "string",
+        "enum": [
+          "no_llm_configured",
+          "llm_error",
+          "llm_timeout",
+          "output_rejected"
+        ],
+        "title": "FeedbackFallbackReason",
+        "description": "Why the draft came from the template instead of the LLM (RF-F6-02.17).\n\n``output_rejected`` does not say which rule failed: that only goes to the log."
+      },
+      "FeedbackGenerateRequest": {
+        "properties": {
+          "discard_edits": {
+            "type": "boolean",
+            "title": "Discard Edits",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FeedbackGenerateRequest",
+        "description": "Generate or regenerate the draft (spec 005 §10, plan P-24)."
+      },
+      "FeedbackSource": {
+        "type": "string",
+        "enum": [
+          "llm",
+          "template"
+        ],
+        "title": "FeedbackSource",
+        "description": "Who wrote the prose of the feedback draft (spec 005 §6, RF-F6-02.14)."
+      },
+      "FeedbackTextRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "FeedbackTextRequest",
+        "description": "Save or publish the feedback text (spec 005 §10, plan P-24)."
       },
       "FitCount": {
         "properties": {
@@ -2896,6 +3278,16 @@
           "verified_profile": {
             "$ref": "#/components/schemas/CandidateVerifiedProfile"
           },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublishedFeedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ownership_check": {
             "anyOf": [
               {
@@ -2917,6 +3309,7 @@
           "analysis_error",
           "ownership_challenge_code",
           "verified_profile",
+          "feedback",
           "ownership_check"
         ],
         "title": "OwnershipVerification",
@@ -3014,6 +3407,26 @@
         ],
         "title": "ProfileSkill"
       },
+      "PublishedFeedback": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Published At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "published_at"
+        ],
+        "title": "PublishedFeedback",
+        "description": "What the candidate sees once the feedback is published (spec 005 RF-F6-04.10):\nthe text and the date, nothing about how it was made."
+      },
       "RecruiterAccount": {
         "properties": {
           "username": {
@@ -3097,6 +3510,90 @@
           "evidence"
         ],
         "title": "RecruiterDetectedSkill"
+      },
+      "RecruiterFeedback": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackFallbackReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_without_analysis": {
+            "type": "boolean",
+            "title": "Generated Without Analysis"
+          },
+          "learning_path_shortened": {
+            "type": "boolean",
+            "title": "Learning Path Shortened"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "edited": {
+            "type": "boolean",
+            "title": "Edited"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "source",
+          "fallback_reason",
+          "generated_without_analysis",
+          "learning_path_shortened",
+          "generated_at",
+          "edited",
+          "published_at"
+        ],
+        "title": "RecruiterFeedback",
+        "description": "Draft and warnings of a rejected application (spec 005 §6, plan P-26). The\nbooleans are ``false`` when there is no draft."
       },
       "RecruiterOut": {
         "properties": {

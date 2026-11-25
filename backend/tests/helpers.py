@@ -221,6 +221,9 @@ DETAIL_KEYS = {
     "verified_profile",
     # spec 004 §8.2
     "fit",
+    # spec 005 §6, plan P-26
+    "feedback",
+    "feedback_overdue",
 }
 
 
@@ -481,3 +484,51 @@ async def stored(db_session, job_opening_id=None) -> list[Application]:
     if job_opening_id is not None:
         query = query.where(Application.job_opening_id == job_opening_id)
     return list((await db_session.scalars(query)).all())
+
+
+# --- rejected application with a feedback draft (plan 005, T-BE-05.*) ----------------
+
+FEEDBACK_NOTE = "NOTA_INTERNA_SENTINELA"
+FEEDBACK_COLUMNS = (
+    "feedback_text",
+    "feedback_published_at",
+    "feedback_source",
+    "feedback_fallback_reason",
+    "feedback_generated_without_analysis",
+    "feedback_learning_path_shortened",
+    "feedback_edited",
+    "feedback_generated_at",
+)
+
+
+async def seed_rejected_application(factory, **columns) -> str:
+    """Committed rejected application (with ``columns`` set on it) in a new
+    published opening; needs the recruiter to exist already."""
+    async with factory() as session:
+        opening, slugs = await seed_published_opening(session)
+        row = await add_application(
+            session,
+            opening.id,
+            stage=ApplicationStage.REJECTED,
+            rejection_internal_note=FEEDBACK_NOTE,
+            declared_skill_ids=[slugs["fastapi"]],
+        )
+        if columns:
+            await session.execute(
+                update(Application).where(Application.id == row.id).values(**columns)
+            )
+        await session.commit()
+        return str(row.id)
+
+
+async def feedback_state(factory, application_id) -> dict:
+    """The feedback columns as stored, read with a fresh session."""
+    if isinstance(application_id, str):
+        application_id = uuid.UUID(application_id)
+    async with factory() as session:
+        row = await session.scalar(
+            select(Application)
+            .where(Application.id == application_id)
+            .execution_options(populate_existing=True)
+        )
+        return {name: getattr(row, name) for name in FEEDBACK_COLUMNS}

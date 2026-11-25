@@ -49,6 +49,7 @@ export function trackingWire(
     analysis_error: null,
     ownership_challenge_code: TRACKING_TEST_CODE,
     verified_profile: candidateProfileWire(),
+    feedback: null,
     ...overrides,
   }
 }

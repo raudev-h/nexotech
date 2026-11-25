@@ -105,6 +105,7 @@ Servicios de terceros que se usan como plataforma, no como código integrado en 
 |---|---|---|---|
 | FastAPI Cloud | FastAPI Labs | Términos de servicio del proveedor | Alojamiento y ejecución de la API (`fastapi deploy`) |
 | Supabase | Supabase Inc. | Términos de servicio del proveedor | Base de datos PostgreSQL gestionada en producción |
+| DeepSeek API | Hangzhou DeepSeek Artificial Intelligence Co., Ltd. | Términos de servicio del proveedor | Redacta la prosa del borrador de retroalimentación (F6) a través de su API compatible con la de OpenAI. No recibe datos personales; sin clave o si falla, se usa la plantilla propia |
 
 ## Frontend
 
