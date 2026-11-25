@@ -160,17 +160,17 @@ Ciclo agrupado: T-BE-04.01 + T-BE-04.02.
 
 ## Fase 5 · Concurrencia, congelación y cierre
 
-- [ ] **T-BE-05.01 · Concurrencia**
+- [x] **T-BE-05.01 · Concurrencia**
   - RF: RF-F6-02.23, RF-F6-04.6, CA-F6-02-18, CA-F6-04-06 (simultáneas); plan P-18, P-22, §10.
   - Depende de: T-BE-04.05.
   - Hecho cuando: con `committed_client`, una regeneración cuyo `FakeLLMProvider` espera un `asyncio.Event` mientras otra petición publica termina en `409 feedback_already_published` y el texto publicado no cambia; dos publicaciones simultáneas: una `200` y otra `409`, y queda el texto de la primera; la regeneración no retiene la conexión mientras espera (el pool de test no se agota con una espera larga y una lectura a la vez).
 
-- [ ] **T-BE-05.02 · Congelación**
+- [x] **T-BE-05.02 · Congelación**
   - RF: RF-F6-02.22, RF-F6-04.7, CA-F6-02-17, CA-F6-04-07; plan §10.
   - Depende de: T-BE-04.05.
   - Hecho cuando: con un borrador sin publicar, guardar un análisis por `save_analysis_result` y ejecutar `recompute_fit_scores` no cambian `feedback_text` ni los avisos; con la retroalimentación publicada, eso mismo y cambiar `learning_resources` de una habilidad del catálogo no cambian texto ni fecha.
 
-- [ ] **T-BE-05.03 · Logs y suite sin red**
+- [x] **T-BE-05.03 · Logs y suite sin red**
   - RF: RF-F6-T.2, T.3, CA-F6-T-02, CA-F6-T-03; plan §8.
   - Depende de: T-BE-05.01.
   - Hecho cuando: con `debug_logging`, un `/reject` y un `/feedback/generate` con un doble que falla con un mensaje que contiene el prompt no dejan en el log el texto, la prosa, la nota, el prompt ni ese mensaje, solo id, origen, motivo, regla y código; un fixture de sesión hace fallar cualquier conexión de `httpx` fuera de `MockTransport` y la suite de F6 pasa con él.
