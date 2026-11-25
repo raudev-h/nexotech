@@ -438,6 +438,7 @@ async def test_tracking_response_has_no_fit_fields(
         "analysis_error",
         "verified_profile",
         "ownership_challenge_code",
+        "feedback",  # spec 005 RF-F6-04.10
     }
     assert "fit" not in tracking.text.lower()
     assert "covers" not in tracking.text.lower()

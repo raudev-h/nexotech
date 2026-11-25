@@ -284,22 +284,32 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 Estas tareas cambian el contrato simulado (T-FE-113) por el `/openapi.json` real cuando el backend de la 005 lo publique.
 
-- [ ] **T-FE-139 · Regenerar los tipos reales con F6 y medir las diferencias** ⛔
+Hechas el 24 de noviembre de 2026 en la rama del backend (`feat/005-retroalimentacion-backend`), a la vez que T-BE-04.01 a T-BE-04.05. Diferencias con T-FE-113: ninguna en rutas, forma de la respuesta (detalle completo), nulabilidad, enums ni códigos de error. Solo cambian los nombres de los cuerpos: `FeedbackTextRequest` (guardar y publicar) y `FeedbackGenerateRequest`; `pendingContract.ts` les da los nombres de antes. `feedback`, `feedback_overdue` y los campos de `RecruiterFeedback` son obligatorios, así que `wire.ts` deja de rellenar `feedback_overdue`. `PENDING_FEEDBACK_OPERATIONS` se retira y `applicationsContract.test.ts` comprueba las tres rutas sobre el `openapi.json` real. `applications.mock.json` ya no existía.
+
+- [x] **T-FE-139 · Regenerar los tipos reales con F6 y medir las diferencias** ⛔
   - RF: constitución XI.
   - Depende de: backend de la 005 en `main` con `frontend/openapi/openapi.json` actualizado.
   - Hecho cuando: `npm run generate:api` añade a `types.gen.ts` el bloque `feedback`, `feedback_overdue`, las tres rutas y los códigos de error, y una segunda ejecución no produce diff. El MR lista cada diferencia con T-FE-113 (rutas, nombres, nulabilidad, enums y forma de la respuesta). Si la respuesta no es el detalle completo, se para y se revisa D-FE-58.
 
-- [ ] **T-FE-140 · `wire.ts` y MSW sobre los tipos reales** ⛔
+- [x] **T-FE-140 · `wire.ts` y MSW sobre los tipos reales** ⛔
   - RF: RF-F6-02, RF-F6-04, RF-F6-05.
   - Depende de: T-FE-139.
   - Hecho cuando: los tipos de F6 de `wire.ts` y los handlers de MSW se derivan de `types.gen.ts`, y cada diferencia de T-FE-139 tiene su cambio. Los tests de `applicationWire`, `applicationsContract`, `applicationHandlers` y `recruiterApplicationsApi` pasan sin cambiar los tipos de dominio, salvo lo que obligue la spec.
 
-- [ ] **T-FE-141 · Retirar F6 del contrato simulado** ⛔
+- [x] **T-FE-141 · Retirar F6 del contrato simulado** ⛔
   - RF: constitución XI.
   - Depende de: T-FE-140.
   - Hecho cuando: lo que T-FE-113 añadió a `applications.mock.json` desaparece y `npm run generate:api:mock` no deja rastro de F6. Pasan `npm run test`, `npm run lint`, `npm run build` y el job `frontend-contract`, sin avisos nuevos (RNF-FE-02).
 
-- [ ] **T-FE-142 · Revisión adaptable y Lighthouse**
+Evidencia de T-FE-142 y T-FE-143 (24 nov), contra el backend real de esta rama en local (base `nexotech_005` aparte, seed de demo, `VITE_ENABLE_MOCKS` vacío), con Chrome sin interfaz:
+
+- **Adaptable:** capturas a 360, 768 y 1280 px del borrador con el aviso de plantilla, el diálogo de publicar, la vista publicada, la marca de pendiente en el listado y en el detalle, y la retroalimentación del seguimiento, en `es` y en `en`. Ninguna tiene scroll horizontal. Capturas en el MR.
+- **Lighthouse** sobre `vite preview` (build de producción): detalle con borrador, listado con la marca y seguimiento publicado dan Accessibility 100 y Performance 96–98, en móvil y en escritorio.
+- **Contraste:** la marca de pendiente y el aviso de plantilla, 7,24:1 sobre el fondo (tema claro).
+- **Pasos 6 y 7 sin LLM**, en `es` y en `en`: descartar (`/reject` 100–126 ms, borrador de plantilla con el aviso `no_llm_configured`), editar y guardar (`edited = true`), publicar desde el diálogo y leer en el seguimiento el texto editado exacto, con la etapa "Finalizada" / "Closed". Un descarte con `rejected_at` de hace 4 días muestra la marca de pendiente solo en esa fila.
+- **Con LLM:** pendiente. La clave de DeepSeek solo está en FastAPI Cloud; se completa tras desplegar.
+
+- [x] **T-FE-142 · Revisión adaptable y Lighthouse**
   - RF: RNF-FE-03 a RNF-FE-07.
   - Depende de: T-FE-141.
   - Hecho cuando: el MR adjunta capturas a 360, 768 y 1280 px del editor, los avisos, el diálogo de publicar, la marca del listado y la retroalimentación del seguimiento, sin scroll horizontal. Lighthouse sobre `vite preview` da Accessibility ≥ 95 y Performance ≥ 90, y los avisos y la marca tienen un contraste de al menos 4,5:1.

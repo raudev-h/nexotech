@@ -541,6 +541,7 @@ async def test_tracking_returns_200_with_the_exact_shape_and_values(
         "analysis_error",
         "ownership_challenge_code",
         "verified_profile",
+        "feedback",  # spec 005 RF-F6-04.10
     }
     assert set(data["job_opening"]) == {"id", "title", "status"}
     assert data["job_opening"] == {
@@ -549,6 +550,7 @@ async def test_tracking_returns_200_with_the_exact_shape_and_values(
         "status": "published",
     }
     assert datetime.fromisoformat(data["applied_at"]) == created_at
+    assert data["feedback"] is None
     assert data["stage"] == "received"
     assert all(set(item) == {"slug", "name"} for item in data["declared_skills"])
     assert {(i["slug"], i["name"]) for i in data["declared_skills"]} == expected_skills

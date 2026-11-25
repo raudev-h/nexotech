@@ -1,6 +1,7 @@
 # Spec 005 · Retroalimentación al candidato descartado (F6)
 
-Versión 0.2 (borrador) · 24 de noviembre de 2026 · Aniel, revisa Raúl
+Versión 0.3 (borrador) · 24 de noviembre de 2026 · Aniel, revisa Raúl
+Cambios de la v0.3 (Raúl, desde el plan de backend): los estados de F3 son los de la 004 v0.3 (Q-09: todas las detecciones, verificadas o no), así que desaparece "sin evidencia verificada"; D-01 pasa a un proveedor compatible con la API de OpenAI elegido por configuración.
 Ruta en el repo: `specs/005-retroalimentacion/spec.md` (plan y tareas irán en `specs/005-retroalimentacion/backend/` y `specs/005-retroalimentacion/frontend/`)
 
 Estado: **borrador**. Pasa a *aprobada* cuando los dos la aprueben en el MR (constitución I).
@@ -21,7 +22,7 @@ Cero *ghosting*. Cuando la reclutadora descarta a un candidato, el sistema le pr
 
 - Borrador generado al descartar, dentro de la misma petición, en el idioma preferido del candidato, a partir de los datos de F1 y F3.
 - Borrador **montado por el sistema**: las listas de fortalezas, brechas, motivos y recursos salen de los datos; el LLM solo redacta la prosa que las acompaña (R-09).
-- Redacción con un LLM real (DeepSeek) detrás de `LLMProvider`, con una plantilla bilingüe (`TemplateProvider`) de respaldo.
+- Redacción con un LLM real (compatible con la API de OpenAI; DeepSeek previsto, D-01) detrás de `LLMProvider`, con una plantilla bilingüe (`TemplateProvider`) de respaldo.
 - Ruta de aprendizaje con los recursos del catálogo (RF-B-02).
 - Validación de la prosa del LLM: si trae una URL, nombra una habilidad ajena a sus datos, no respeta el formato o desborda el límite, se descarta.
 - Avisos al reclutador sobre la última generación (plantilla y motivo, sin datos de F1, ruta acortada), y opción de generar o regenerar el borrador mientras no esté publicado.
@@ -56,7 +57,7 @@ Esto **no** se construye en la 005:
 | 001 | Catálogo de habilidades con sus 1 a 3 recursos `{title, url, language}` (RF-B-02); requisitos de la vacante (máximo 20, obligatorios y deseables); autorización: todo reclutador autenticado gestiona todas las vacantes (Q1) |
 | 002 | Descarte con motivos y nota interna (RF-F6-01), punto de extensión `on_application_rejected`, etapa visible para el candidato (`candidate_visible_stage`: `rejected` solo con la retroalimentación publicada), idioma preferido y enlace de seguimiento. **Cambio:** `/reject` fija además `rejected_at` (§9) |
 | 003 | Estado del análisis de F1 (`analysis_status`), detecciones por cuenta y su propiedad (`OwnershipStatus`) |
-| 004 | Explicación por requisito de F3 (`met` / `partial` / `declared` / `no_evidence`, calculada con `verified_evidence_level`), con `repository_count` y `last_activity_at` |
+| 004 | Explicación por requisito de F3 (`met` / `partial` / `declared` / `no_evidence`, calculada con `evidence_level` sobre todas las detecciones, verificadas o no: spec 004 v0.3, Q-09), con `repository_count` y `last_activity_at` |
 
 ## 5. Definiciones
 
@@ -64,7 +65,6 @@ Todas se calculan sobre los requisitos de la vacante y la explicación de F3 (R-
 
 - **Fortaleza:** requisito con estado `met` en F3.
 - **Brecha:** requisito con estado `partial` o `no_evidence` en F3. Entran obligatorios y deseables, señalados como tales (R-17).
-- **Sin evidencia verificada:** brecha `no_evidence` que sí tiene código detectado en una cuenta **no verificada**. Se redacta así, no como "sin evidencia", y sugiere verificar la cuenta (R-15).
 - **Solo declarado:** requisito con estado `declared` en F3. No es ni fortaleza ni brecha (RF-F6-02).
 - **Orden:** en fortalezas, brechas y ruta, primero los obligatorios y luego los deseables; dentro de cada grupo, en el orden en que la API de la 001 devuelve los requisitos de la vacante.
 - **Sin datos de F1:** el análisis está `pending`, `running` o `failed` en el momento de generar. `not_applicable` (sin cuentas) **no** cuenta: se genera de forma normal, porque sus brechas son ciertas (R-14).
@@ -86,9 +86,9 @@ El borrador tiene siempre cinco partes en este orden. El sistema monta las lista
 |---|---|---|
 | 1. Agradecimiento | — | Agradecimiento |
 | 2. Fortalezas | Requisitos `met` (nombre del catálogo, obligatorio/deseable), o la frase fija de "no hay" / "no se pudo analizar" | Introducción |
-| 3. Brechas | Requisitos `partial` (con nº de repos y última actividad) y `no_evidence` ("sin evidencia" o "sin evidencia verificada"), o la frase fija | Introducción |
+| 3. Brechas | Requisitos `partial` (con nº de repos y última actividad) y `no_evidence` ("sin evidencia"), o la frase fija | Introducción |
 | 4. Motivo | Una frase fija por motivo, en el orden del enum (`missing_required_skills`, `seniority_mismatch`, `position_filled`, `other`) | — |
-| 5. Ruta de aprendizaje | Recursos del catálogo por brecha (o del puesto sin F1), la sugerencia de publicar evidencia de lo solo declarado y la de verificar la cuenta, o la frase fija de "no hay brechas" | Introducción o cierre |
+| 5. Ruta de aprendizaje | Recursos del catálogo por brecha (o del puesto sin F1), la sugerencia de publicar evidencia de lo solo declarado, o la frase fija de "no hay brechas" | Introducción o cierre |
 
 **Lista blanca de la entrada del LLM** (R-02, R-03, R-10, R-33): idioma de redacción; título y nivel de la vacante; por requisito, el nombre de catálogo de la habilidad, si es obligatorio o deseable, el estado de F3, `repository_count` y `last_activity_at`; los motivos como valores del enum; y si el borrador va sin datos de F1. **Nunca**: nombre, email, usuarios de GitHub/GitLab, nombres de repos, rutas de archivo, URLs, puntuación, descripción de la vacante, nota interna ni ningún otro texto libre.
 
@@ -103,7 +103,7 @@ El borrador tiene siempre cinco partes en este orden. El sistema monta las lista
 - **RF-F6-02.3** · El sistema debe incluir siempre en el borrador, sea cual sea el motivo del descarte, las cinco partes de §6.1, en ese orden.
 - **RF-F6-02.4** · El sistema debe montar las fortalezas, las brechas, el motivo y los recursos solo a partir de los datos de F1 y F3 y de los motivos elegidos al descartar. El LLM solo redacta la prosa de §6.1.
 - **RF-F6-02.5** · El sistema no debe presentar como fortaleza ni como brecha un requisito solo declarado. En su lugar, la ruta de aprendizaje debe sugerir al candidato que publique evidencia de esa habilidad.
-- **RF-F6-02.6** · El sistema debe redactar una brecha `no_evidence` como "sin evidencia" (o "sin evidencia verificada", §5) y nunca como que el candidato no tiene la habilidad (constitución IV, RF-F3-02).
+- **RF-F6-02.6** · El sistema debe redactar una brecha `no_evidence` como "sin evidencia" y nunca como que el candidato no tiene la habilidad (constitución IV, RF-F3-02).
 - **RF-F6-02.7** · Si no hay fortalezas o no hay brechas, el sistema debe mantener esa parte con una frase fija que lo diga, en lugar de omitirla o inventar contenido.
 - **RF-F6-02.8** · El sistema no debe incluir nunca en el borrador la nota interna del descarte.
 - **RF-F6-02.9** · El sistema debe enviar al LLM solo los datos de la lista blanca de §6.1.
@@ -142,7 +142,7 @@ El borrador tiene siempre cinco partes en este orden. El sistema monta las lista
 - **RF-F6-03.1** · El sistema debe incluir en la ruta, por cada brecha y en el orden de §5, los recursos que el catálogo tiene para esa habilidad (título y URL).
 - **RF-F6-03.2** · El sistema debe tomar todos los enlaces de la ruta del catálogo (RF-B-02). Ni el LLM ni la plantilla pueden añadir otros.
 - **RF-F6-03.3** · Donde una habilidad tenga recursos en el idioma del candidato y en otro, el sistema debe mostrar primero los del idioma del candidato. Los recursos en el otro idioma se incluyen igualmente, marcados con su idioma (`ES`/`EN`) (R-35).
-- **RF-F6-03.4** · Si no hay brechas, entonces la ruta de aprendizaje debe decirlo en una frase, sin enlaces (salvo las sugerencias de RF-F6-02.5 y de verificar la cuenta, que no llevan enlace).
+- **RF-F6-03.4** · Si no hay brechas, entonces la ruta de aprendizaje debe decirlo en una frase, sin enlaces (salvo la sugerencia de RF-F6-02.5, que no lleva enlace).
 - **RF-F6-03.5** · Si el borrador montado con la plantilla supera los 8 000 caracteres, entonces el sistema debe acortar la ruta: primero, un solo recurso por habilidad (el del idioma del candidato si lo hay); después, sin recursos para las brechas deseables. Debe marcarlo (`feedback_learning_path_shortened`) y avisar al reclutador (R-25).
 
 ### RF-F6-04 · Revisión y publicación
@@ -200,7 +200,7 @@ Columnas nuevas en `applications`, en una migración compatible con la versión 
 | Motivo `missing_required_skills` con todos los obligatorios `met` | Se genera igual; lo revisa el reclutador | RF-F6-02.13 |
 | El candidato cumple todos los requisitos con evidencia | Brechas y ruta con una frase que dice que no hay | RF-F6-02.7, RF-F6-03.4 |
 | Todo es solo declarado | Sin fortalezas ni brechas; la ruta sugiere publicar evidencia | RF-F6-02.5 |
-| Código detectado en una cuenta sin verificar | Brecha "sin evidencia verificada" y sugerencia de verificar la cuenta. El perfil del seguimiento puede mostrar otro nivel (limitación aceptada, R-13) | RF-F6-02.6 |
+| Código detectado en una cuenta sin verificar | Cuenta como evidencia, igual que en F3 (spec 004 v0.3, Q-09): el borrador coincide con el encaje del panel y con el perfil del seguimiento | §4 |
 | Análisis `pending`, `running` o `failed` al generar | Borrador sin F1, aviso y opción de regenerar | RF-F6-02.18 a .20 |
 | Candidato sin cuentas (`not_applicable`) | Generación normal | §5 |
 | El análisis termina después del descarte | El borrador no cambia solo; el reclutador puede regenerarlo | RF-F6-02.22 |
@@ -221,7 +221,7 @@ Columnas nuevas en `applications`, en una migración compatible con la versión 
 
 | # | Pregunta | Decisión |
 |---|---|---|
-| D-01 | ¿Entra un LLM real en la 005? | Sí, **DeepSeek**, detrás de `LLMProvider`, con la plantilla bilingüe de respaldo. La integración (endpoint, modelo, variables de entorno, viabilidad desde Cuba y comprobación de dependencias, constitución X) la decide el plan de backend: **pendiente** (R-23) |
+| D-01 | ¿Entra un LLM real en la 005? | Sí, un proveedor **compatible con la API de OpenAI** detrás de `LLMProvider`, elegido por configuración (URL, modelo y clave), con la plantilla bilingüe de respaldo. Previsto: **DeepSeek**; de emergencia, los modelos gratuitos de NVIDIA, porque el pago de DeepSeek depende de alguien fuera de Cuba. La integración la define el plan de backend y el proveedor final se elige al terminar la feature (R-23) |
 | D-02 | ¿Qué pasa si F1 está incompleto o el LLM falla al descartar? (H-34) | Se genera el borrador igualmente, se avisa al reclutador y este puede regenerarlo mientras no esté publicado. Regenerar sustituye sus ediciones tras confirmarlo |
 | D-03 | ¿Qué contiene el borrador si el motivo no tiene que ver con las habilidades? | Siempre las cinco partes, sea cual sea el motivo |
 | D-04 | ¿Cómo se edita y qué se congela? (M-67) | Un único texto plano, no vacío, de 8 000 caracteres como máximo. Publicar envía el texto y congela texto y fecha |
@@ -242,7 +242,7 @@ Columnas nuevas en `applications`, en una migración compatible con la versión 
 - `docs/producto.md`, paso 6 de la demo: añadir que, si no se publica en N días, el panel marca el descarte como pendiente (R-04, constitución II).
 - `specs/000-mvp/data-model.md` §3.5: añadir las columnas de §6 ("Datos que añade la 005").
 - `specs/002-postulaciones/spec.md` §8: `/reject` fija también `rejected_at`.
-- `README.md`: declarar DeepSeek como servicio de terceros (constitución XIII), cuando el plan cierre D-01.
+- `README.md`: declarar el proveedor LLM elegido como servicio de terceros (constitución XIII), cuando se cierre D-01.
 
 ## 10. Errores nuevos
 
@@ -264,7 +264,7 @@ Cada criterio se implementa con al menos un test que lleva su id en el nombre o 
 - CA-F6-02-02 · El sistema debe redactar el borrador en el `preferred_language` del candidato, para `es` y para `en`.
 - CA-F6-02-03 · Para cada combinación de motivos, el borrador debe contener las cinco partes en el orden de §6.1, y los motivos en el orden del enum.
 - CA-F6-02-04 · Con requisitos `met`, `partial`, `declared` y `no_evidence`, las fortalezas deben ser exactamente los `met`, las brechas los `partial` y `no_evidence`, y los `declared` solo deben aparecer como sugerencia en la ruta; todos en el orden de §5.
-- CA-F6-02-05 · Una brecha `no_evidence` debe decir "sin evidencia", o "sin evidencia verificada" con la sugerencia de verificar si hay código en una cuenta no verificada; nunca un texto equivalente a "no sabe".
+- CA-F6-02-05 · Una brecha `no_evidence` debe decir "sin evidencia"; nunca un texto equivalente a "no sabe".
 - CA-F6-02-06 · Sin fortalezas o sin brechas, la parte correspondiente debe llevar su frase fija.
 - CA-F6-02-07 · El borrador no debe contener la nota interna, aunque esta se repita en otros campos.
 - CA-F6-02-08 · Un `FakeProvider` que registra lo que recibe debe comprobar que la entrada es exactamente la lista blanca de §6.1 y que no contiene nombre, email, usuarios, nombres de repos, rutas, URLs, puntuación, descripción ni nota interna.
