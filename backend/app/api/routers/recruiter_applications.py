@@ -11,10 +11,13 @@ from app.api.dependencies import (
     SessionDep,
     get_current_recruiter,
 )
+from app.models import Application
 from app.models.enums import ApplicationSort, ApplicationStage
 from app.schemas.applications import (
     ApplicationDetail,
     ApplicationSummary,
+    FeedbackGenerateRequest,
+    FeedbackTextRequest,
     RejectRequest,
     StageChangeRequest,
 )
@@ -147,4 +150,62 @@ async def relaunch_application_analysis(
         applications_service.recruiter_verified_profile(application),
         applications_service.fit_detail(application),
         applications_service.feedback_overdue(application),
+    )
+
+
+def _detail(application: Application) -> ApplicationDetail:
+    return ApplicationDetail.from_model(
+        application,
+        applications_service.recruiter_verified_profile(application),
+        applications_service.fit_detail(application),
+        applications_service.feedback_overdue(application),
+    )
+
+
+@router.put(
+    "/applications/{application_id}/feedback",
+    responses=error_responses(401, 404, 409, 422, 503),
+)
+async def save_feedback(
+    application_id: ApplicationId,
+    body: FeedbackTextRequest,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Saves the feedback text as sent (RF-F6-04.1, .2)."""
+    return _detail(
+        await applications_service.save_feedback(session, application_id, body.text)
+    )
+
+
+@router.post(
+    "/applications/{application_id}/feedback/generate",
+    responses=error_responses(401, 404, 409, 422, 503),
+)
+async def generate_feedback(
+    application_id: ApplicationId,
+    session: SessionDep,
+    provider: LLMProviderDep,
+    body: FeedbackGenerateRequest,
+) -> ApplicationDetail:
+    """Generates or regenerates the draft (RF-F6-02.10, .20, .21)."""
+    discard_edits = body.discard_edits
+    return _detail(
+        await applications_service.generate_feedback(
+            session, application_id, provider, discard_edits=discard_edits
+        )
+    )
+
+
+@router.post(
+    "/applications/{application_id}/feedback/publish",
+    responses=error_responses(401, 404, 409, 422, 503),
+)
+async def publish_feedback(
+    application_id: ApplicationId,
+    body: FeedbackTextRequest,
+    session: SessionDep,
+) -> ApplicationDetail:
+    """Publishes the sent text to the candidate (RF-F6-04.4, .6, .8)."""
+    return _detail(
+        await applications_service.publish_feedback(session, application_id, body.text)
     )

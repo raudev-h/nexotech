@@ -251,3 +251,39 @@ async def generate_draft(
     application.feedback_generated_at = func.now()
     application.feedback_edited = False
     await session.commit()
+
+
+async def _lock_rejected_unpublished(
+    session: AsyncSession, application_id: uuid.UUID
+) -> Application:
+    application = await applications_repository.lock(session, application_id)
+    if application is None:
+        raise ApplicationNotFoundException()
+    if application.stage != ApplicationStage.REJECTED:
+        raise ApplicationNotRejectedException()
+    if application.feedback_published_at is not None:
+        raise FeedbackAlreadyPublishedException()
+    return application
+
+
+async def save_text(
+    session: AsyncSession, application_id: uuid.UUID, text: str
+) -> None:
+    """Saves the recruiter text as sent, under ``FOR UPDATE`` (plan P-21).
+    ``feedback_edited`` becomes true only when the text changes. Commits."""
+    application = await _lock_rejected_unpublished(session, application_id)
+    if text != application.feedback_text:
+        application.feedback_text = text
+        application.feedback_edited = True
+    await session.commit()
+
+
+async def publish(session: AsyncSession, application_id: uuid.UUID, text: str) -> None:
+    """Stores the sent text and the database time as publication, in one
+    transaction (plan P-22). Commits."""
+    application = await _lock_rejected_unpublished(session, application_id)
+    if text != application.feedback_text:
+        application.feedback_text = text
+        application.feedback_edited = True
+    application.feedback_published_at = func.now()
+    await session.commit()

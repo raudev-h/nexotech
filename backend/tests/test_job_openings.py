@@ -401,7 +401,8 @@ def recruiter_operations() -> list[tuple[str, str]]:
     ]
     # + spec 002 §9.2 applications list, detail, stage change and reject (CA-API-32)
     # + spec 003 §6.4 relaunch of the analysis (CA-API-36)
-    assert len(operations) == 12
+    # + spec 005 PUT feedback, POST feedback/generate and /publish (CA-F6-04-11)
+    assert len(operations) == 15
     return operations
 
 

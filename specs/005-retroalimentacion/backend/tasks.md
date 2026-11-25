@@ -143,17 +143,17 @@ Ciclo agrupado: T-BE-04.01 + T-BE-04.02.
   - Depende de: T-BE-04.01, T-BE-00.03.
   - Hecho cuando: `Application.database_now` es un `query_expression` que el listado y `get` cargan con `func.now()` sin consulta extra (test con el contador de consultas de `db_timing` o `echo`); `is_feedback_overdue` es pura y sus tests cubren: 72 h + 1 min → `true`, exactamente 72 h → `false`, sin `rejected_at` → `false`, publicada → `false`, no `rejected` → `false`, con N leído de `FEEDBACK_OVERDUE_DAYS`; `ApplicationSummary` y `ApplicationDetail` llevan `feedback_overdue`, también en una vacante cerrada; ningún camino escribe `feedback_text` ni `feedback_published_at` por el plazo.
 
-- [ ] **T-BE-04.03 · Guardar el texto (contrato, ruta nueva)**
+- [x] **T-BE-04.03 · Guardar el texto (contrato, ruta nueva)**
   - RF: RF-F6-04.1, .2, .6, .11, .12, RF-F6-02.11, CA-F6-02-10, CA-F6-04-01, 02, 06 (guardar), 11, 12 (API); plan P-21, P-23, P-24.
   - Depende de: T-BE-04.01.
   - Hecho cuando: `PUT /v1/recruiter/applications/{id}/feedback` con `FeedbackTextRequest` guarda el texto tal cual (saltos de línea y espacios iniciales incluidos) bajo `FOR UPDATE`; `feedback_edited = true` solo si cambia; un texto sobre un borrador vacío se acepta; vacío, solo espacios, 8 001 caracteres, con `<b>` o con `\x00` → `422` (`validation_error` o `html_not_allowed`) y el texto anterior sigue; 8 000 caracteres con emojis (puntos de código) se acepta; `409 application_not_rejected` y `409 feedback_already_published` sin cambios; `401` sin token; otro reclutador puede guardar; los avisos (`source`, `fallback_reason`, marcas) siguen tras editar; ruta añadida a `contract.test.ts`.
 
-- [ ] **T-BE-04.04 · Generar y regenerar (contrato, ruta nueva)**
+- [x] **T-BE-04.04 · Generar y regenerar (contrato, ruta nueva)**
   - RF: RF-F6-02.10, .20, .21, RF-F6-04.6, .11, .12, CA-F6-02-09 (Generar), 15, 16, CA-F6-04-06 (generar), 11, 12 (cambian al regenerar); plan P-18, P-20, P-23.
   - Depende de: T-BE-04.03.
   - Hecho cuando: `POST …/feedback/generate` con `{discard_edits}` (por defecto `false`) llama a `generate_draft` con `LLMProviderDep`; sobre un borrador vacío (tras el fallo total de `/reject`) genera; sobre uno editado sin confirmar, `409 feedback_has_edits` y el texto no cambia; confirmando, regenera con `feedback_edited = false`, avisos y `generated_at` nuevos; un cuerpo con claves de más → `422`; `409` de no descartada y de publicada; `401`; ruta añadida a `contract.test.ts`.
 
-- [ ] **T-BE-04.05 · Publicar (contrato, ruta nueva)**
+- [x] **T-BE-04.05 · Publicar (contrato, ruta nueva)**
   - RF: RF-F6-04.2, .4, .6, .8, CA-F6-04-02 (publicar), 04, 06 (publicar), 08 (API); plan P-22, P-23.
   - Depende de: T-BE-04.03.
   - Hecho cuando: `POST …/feedback/publish` con `{text}` valida, bloquea, guarda **el texto enviado** (distinto del guardado) y `feedback_published_at = now()` de la base en una transacción; después, el seguimiento muestra `rejected`, ese texto y la fecha; volver a publicar, guardar o generar → `409 feedback_already_published` sin cambiar texto ni fecha; un texto inválido → `422` y nada publicado; `401`; ruta añadida a `contract.test.ts`.

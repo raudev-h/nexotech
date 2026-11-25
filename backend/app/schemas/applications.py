@@ -48,6 +48,7 @@ from app.schemas.common import (
     name_sort_key,
     reject_html,
 )
+from app.services.feedback import MAX_FEEDBACK_LENGTH
 
 CANDIDATE_NAME_MAX_LENGTH = 100
 CANDIDATE_EMAIL_MAX_LENGTH = 254
@@ -162,6 +163,38 @@ class RejectRequest(BaseModel):
 
     reasons: Annotated[list[RejectionReason], AfterValidator(_reject_duplicate_reasons)]
     internal_note: InternalNote = None
+
+
+def _reject_blank_feedback(value: str) -> str:
+    # Kept as-is (no strip), but a text of only whitespace is empty (P-24).
+    if not value.strip():
+        raise ValueError("The feedback text cannot be empty")
+    return value
+
+
+FeedbackText = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=MAX_FEEDBACK_LENGTH),
+    NoNullCharacter,
+    AfterValidator(reject_html),
+    AfterValidator(_reject_blank_feedback),
+]
+
+
+class FeedbackTextRequest(BaseModel):
+    """Save or publish the feedback text (spec 005 §10, plan P-24)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: FeedbackText
+
+
+class FeedbackGenerateRequest(BaseModel):
+    """Generate or regenerate the draft (spec 005 §10, plan P-24)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    discard_edits: bool = False
 
 
 class JobOpeningRef(BaseModel):

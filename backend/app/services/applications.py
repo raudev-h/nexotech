@@ -342,6 +342,34 @@ async def reject(
     return await _get_or_404(session, raw_id)
 
 
+async def save_feedback(session: AsyncSession, raw_id: str, text: str) -> Application:
+    """Spec 005 §10 (plan P-21): saves the text of the feedback."""
+    await feedback_drafts.save_text(session, _parse_application_id(raw_id), text)
+    return await _get_or_404(session, raw_id)
+
+
+async def generate_feedback(
+    session: AsyncSession,
+    raw_id: str,
+    provider: LLMProvider | None,
+    *,
+    discard_edits: bool,
+) -> Application:
+    """Spec 005 §10 (plan P-18, P-20): generates or regenerates the draft."""
+    await feedback_drafts.generate_draft(
+        session, _parse_application_id(raw_id), provider, discard_edits=discard_edits
+    )
+    return await _get_or_404(session, raw_id)
+
+
+async def publish_feedback(
+    session: AsyncSession, raw_id: str, text: str
+) -> Application:
+    """Spec 005 §10 (plan P-22): publishes the sent text."""
+    await feedback_drafts.publish(session, _parse_application_id(raw_id), text)
+    return await _get_or_404(session, raw_id)
+
+
 async def list_for_job_opening(
     session: AsyncSession,
     raw_job_opening_id: str,

@@ -284,17 +284,19 @@ Fuente: `specs/005-retroalimentacion/frontend/plan.md` (v0.1) y `specs/005-retro
 
 Estas tareas cambian el contrato simulado (T-FE-113) por el `/openapi.json` real cuando el backend de la 005 lo publique.
 
-- [ ] **T-FE-139 · Regenerar los tipos reales con F6 y medir las diferencias** ⛔
+Hechas el 24 de noviembre de 2026 en la rama del backend (`feat/005-retroalimentacion-backend`), a la vez que T-BE-04.01 a T-BE-04.05. Diferencias con T-FE-113: ninguna en rutas, forma de la respuesta (detalle completo), nulabilidad, enums ni códigos de error. Solo cambian los nombres de los cuerpos: `FeedbackTextRequest` (guardar y publicar) y `FeedbackGenerateRequest`; `pendingContract.ts` les da los nombres de antes. `feedback`, `feedback_overdue` y los campos de `RecruiterFeedback` son obligatorios, así que `wire.ts` deja de rellenar `feedback_overdue`. `PENDING_FEEDBACK_OPERATIONS` se retira y `applicationsContract.test.ts` comprueba las tres rutas sobre el `openapi.json` real. `applications.mock.json` ya no existía.
+
+- [x] **T-FE-139 · Regenerar los tipos reales con F6 y medir las diferencias** ⛔
   - RF: constitución XI.
   - Depende de: backend de la 005 en `main` con `frontend/openapi/openapi.json` actualizado.
   - Hecho cuando: `npm run generate:api` añade a `types.gen.ts` el bloque `feedback`, `feedback_overdue`, las tres rutas y los códigos de error, y una segunda ejecución no produce diff. El MR lista cada diferencia con T-FE-113 (rutas, nombres, nulabilidad, enums y forma de la respuesta). Si la respuesta no es el detalle completo, se para y se revisa D-FE-58.
 
-- [ ] **T-FE-140 · `wire.ts` y MSW sobre los tipos reales** ⛔
+- [x] **T-FE-140 · `wire.ts` y MSW sobre los tipos reales** ⛔
   - RF: RF-F6-02, RF-F6-04, RF-F6-05.
   - Depende de: T-FE-139.
   - Hecho cuando: los tipos de F6 de `wire.ts` y los handlers de MSW se derivan de `types.gen.ts`, y cada diferencia de T-FE-139 tiene su cambio. Los tests de `applicationWire`, `applicationsContract`, `applicationHandlers` y `recruiterApplicationsApi` pasan sin cambiar los tipos de dominio, salvo lo que obligue la spec.
 
-- [ ] **T-FE-141 · Retirar F6 del contrato simulado** ⛔
+- [x] **T-FE-141 · Retirar F6 del contrato simulado** ⛔
   - RF: constitución XI.
   - Depende de: T-FE-140.
   - Hecho cuando: lo que T-FE-113 añadió a `applications.mock.json` desaparece y `npm run generate:api:mock` no deja rastro de F6. Pasan `npm run test`, `npm run lint`, `npm run build` y el job `frontend-contract`, sin avisos nuevos (RNF-FE-02).

@@ -325,10 +325,9 @@ export interface OwnershipVerificationResponse extends ApplicationTracking {
 // ---------------------------------------------------------------------------
 // 005 · Retroalimentación al candidato descartado (F6)
 //
-// PROVISIONALES (T-FE-108, plan 005 §4.1): el backend de la 005 aún no publica
-// su contrato; los enums salen de `pendingContract.ts` (T-FE-113). Se derivan
-// de `types.gen.ts` en T-FE-139/T-FE-140. Ningún tipo de F6 lleva la nota interna
-// (RF-F6-02.8): sigue solo en `ApplicationDetail.rejectionInternalNote`.
+// Tipos de dominio (`camelCase`) sobre el contrato real de la 005 (T-FE-140).
+// Ningún tipo de F6 lleva la nota interna (RF-F6-02.8): sigue solo en
+// `ApplicationDetail.rejectionInternalNote`.
 // ---------------------------------------------------------------------------
 
 export type FeedbackSource = AppSchemas['FeedbackSource']
@@ -627,7 +626,7 @@ export function fromWireApplicationSummary(
     analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
     fitScore: summary.fit_score,
     coversAllRequiredSkills: summary.covers_all_required_skills,
-    feedbackOverdue: summary.feedback_overdue ?? false,
+    feedbackOverdue: summary.feedback_overdue,
   }
 }
 
@@ -680,7 +679,7 @@ export function fromWireApplicationDetail(
     fitScore: detail.fit?.score ?? null,
     coversAllRequiredSkills: detail.fit?.covers_all_required_skills ?? null,
     fit: fromWireFit(detail.fit),
-    feedbackOverdue: detail.feedback_overdue ?? false,
+    feedbackOverdue: detail.feedback_overdue,
     feedback: fromWireRecruiterFeedback(detail.feedback),
   }
 }
