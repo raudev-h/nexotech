@@ -78,7 +78,7 @@ Lo que la spec deja al plan. Cada fila dice si es algo nuevo frente a la spec y,
 | ID | Qué | Cómo | Si falla |
 |---|---|---|---|
 | C-01 | La 004 al día | Antes de las fases 3 y 5: `git log feat/004-matching-backend` o `main`. Lo que la 004 añada después de `42e1da3` (su fase 6) se fusiona | Si la 004 cambia `services/applications.py` o `repositories/applications.py`, resolver al fusionar; la fase 5 de este plan espera a la 004 en `main` |
-| C-02 | Proveedor LLM (D-01, R-23) — **al terminar la feature** (decidido 24 nov) | Si alguien fuera de Cuba puede pagar DeepSeek: clave y `curl` a `/chat/completions` con `response_format` JSON. Si no, un modelo gratuito de NVIDIA con el mismo `curl` (comprobar que devuelve JSON y su límite de peticiones). La llamada sale de FastAPI Cloud y no lleva datos personales (P-04). Se anota en `docs/decisions.md` | Sin ninguno, la demo va solo con la plantilla (spec §12, punto 5). El código no cambia |
+| C-02 | Proveedor LLM (D-01, R-23) — **decidido (24 nov): DeepSeek** (`docs/decisions.md`) | Si alguien fuera de Cuba puede pagar DeepSeek: clave y `curl` a `/chat/completions` con `response_format` JSON. Si no, un modelo gratuito de NVIDIA con el mismo `curl` (comprobar que devuelve JSON y su límite de peticiones). La llamada sale de FastAPI Cloud y no lleva datos personales (P-04). Se anota en `docs/decisions.md` | Sin ninguno, la demo va solo con la plantilla (spec §12, punto 5). El código no cambia |
 | C-04 | Postulaciones ya descartadas en producción | `SELECT count(*) FROM applications WHERE stage = 'rejected'` | Solo informa: la migración les rellena `rejected_at` con `updated_at` (spec §6) y quedan sin borrador hasta que alguien pulse **Generar** |
 
 ## 4. Preguntas sobre la spec
