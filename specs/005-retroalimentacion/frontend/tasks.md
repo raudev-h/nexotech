@@ -301,7 +301,15 @@ Hechas el 24 de noviembre de 2026 en la rama del backend (`feat/005-retroaliment
   - Depende de: T-FE-140.
   - Hecho cuando: lo que T-FE-113 añadió a `applications.mock.json` desaparece y `npm run generate:api:mock` no deja rastro de F6. Pasan `npm run test`, `npm run lint`, `npm run build` y el job `frontend-contract`, sin avisos nuevos (RNF-FE-02).
 
-- [ ] **T-FE-142 · Revisión adaptable y Lighthouse**
+Evidencia de T-FE-142 y T-FE-143 (24 nov), contra el backend real de esta rama en local (base `nexotech_005` aparte, seed de demo, `VITE_ENABLE_MOCKS` vacío), con Chrome sin interfaz:
+
+- **Adaptable:** capturas a 360, 768 y 1280 px del borrador con el aviso de plantilla, el diálogo de publicar, la vista publicada, la marca de pendiente en el listado y en el detalle, y la retroalimentación del seguimiento, en `es` y en `en`. Ninguna tiene scroll horizontal. Capturas en el MR.
+- **Lighthouse** sobre `vite preview` (build de producción): detalle con borrador, listado con la marca y seguimiento publicado dan Accessibility 100 y Performance 96–98, en móvil y en escritorio.
+- **Contraste:** la marca de pendiente y el aviso de plantilla, 7,24:1 sobre el fondo (tema claro).
+- **Pasos 6 y 7 sin LLM**, en `es` y en `en`: descartar (`/reject` 100–126 ms, borrador de plantilla con el aviso `no_llm_configured`), editar y guardar (`edited = true`), publicar desde el diálogo y leer en el seguimiento el texto editado exacto, con la etapa "Finalizada" / "Closed". Un descarte con `rejected_at` de hace 4 días muestra la marca de pendiente solo en esa fila.
+- **Con LLM:** pendiente. La clave de DeepSeek solo está en FastAPI Cloud; se completa tras desplegar.
+
+- [x] **T-FE-142 · Revisión adaptable y Lighthouse**
   - RF: RNF-FE-03 a RNF-FE-07.
   - Depende de: T-FE-141.
   - Hecho cuando: el MR adjunta capturas a 360, 768 y 1280 px del editor, los avisos, el diálogo de publicar, la marca del listado y la retroalimentación del seguimiento, sin scroll horizontal. Lighthouse sobre `vite preview` da Accessibility ≥ 95 y Performance ≥ 90, y los avisos y la marca tienen un contraste de al menos 4,5:1.
