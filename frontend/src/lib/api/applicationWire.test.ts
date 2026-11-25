@@ -84,8 +84,6 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   analysis_error: null,
   analysis_finished_at: '2026-11-18T10:01:00Z',
   verified_profile: wireProfile,
-  fit_score: null,
-  covers_all_required_skills: null,
   fit: null,
 }
 
@@ -397,9 +395,8 @@ const wireFit: Schemas['ApplicationFit'] = {
       requirement_type: 'required',
       status: 'met',
       repository_count: 3,
-      last_activity_at: '2026-10-02T08:00:00Z',
+      latest_activity_at: '2026-10-02T08:00:00Z',
       evidence_count: 7,
-      unverified_evidence_count: 0,
       evidence: [
         {
           repository_full_name: 'laura-dev/tasks-api',
@@ -414,9 +411,8 @@ const wireFit: Schemas['ApplicationFit'] = {
       requirement_type: 'preferred',
       status: 'declared',
       repository_count: 0,
-      last_activity_at: null,
+      latest_activity_at: null,
       evidence_count: 0,
-      unverified_evidence_count: 2,
       evidence: [],
     },
   ],
@@ -445,8 +441,6 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
   it('el detalle traduce fit completo de snake_case a camelCase, en el orden recibido', () => {
     const detail = fromWireApplicationDetail({
       ...wireDetail,
-      fit_score: 67.86,
-      covers_all_required_skills: true,
       fit: wireFit,
     })
 
@@ -466,7 +460,6 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
           repositoryCount: 3,
           lastActivityAt: '2026-10-02T08:00:00Z',
           evidenceCount: 7,
-          unverifiedEvidenceCount: 0,
           evidence: [
             {
               repositoryFullName: 'laura-dev/tasks-api',
@@ -483,7 +476,6 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
           repositoryCount: 0,
           lastActivityAt: null,
           evidenceCount: 0,
-          unverifiedEvidenceCount: 2,
           evidence: [],
         },
       ],

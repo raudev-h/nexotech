@@ -57,10 +57,6 @@ describe('fixtures de encaje de la spec §7.1 (T-FE-73)', () => {
     expect(fastapi?.evidence).toHaveLength(5)
   })
 
-  it('E tiene un requisito con 2 evidencias sin verificar', () => {
-    expect(FIT_E.requirements[0]?.unverifiedEvidenceCount).toBe(2)
-  })
-
   it('el caso "sin calcular" es null y hay una vacante sin deseables', () => {
     expect(FIT_NOT_COMPUTED).toBeNull()
     expect(FIT_WITHOUT_PREFERRED.preferred.total).toBe(0)

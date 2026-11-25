@@ -209,20 +209,19 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
 })
 
 /**
- * 003 ya está en el `/openapi.json` del backend (`pendingContract.ts` solo le da
- * alias). 004 aún no: sus esquemas viven escritos a mano (spec 004 §8).
+ * 003 y 004 ya están en el `/openapi.json` del backend: `pendingContract.ts`
+ * solo les da alias (T-FE-101).
  */
 describe('esquemas pendientes del backend (pendingContract.ts)', () => {
-  it('ninguno está ya en el contrato real: si aparece, se quita de pendingContract', () => {
-    const pendingOnly: (keyof PendingSchemas)[] = [
-      'ApplicationSort',
-      'MatchExplanation',
-      'FitCoverageCount',
-      'FitRequirement',
-      'ApplicationFit',
-    ]
-    expect(pendingOnly.filter((name) => name in schemas)).toEqual([])
-    expect(properties('ApplicationDetail')).not.toContain('fit')
+  it('F3 viene del contrato real con los nombres del backend (T-FE-101)', () => {
+    for (const name of ['ApplicationSort', 'MatchExplanation', 'FitCount', 'FitRequirement', 'FitDetail']) {
+      expect(schemas, name).toHaveProperty(name)
+    }
+    expect(properties('ApplicationDetail')).toContain('fit')
+    expect(properties('ApplicationDetail')).not.toContain('fit_score')
+    expectTypeOf<Pending['ApplicationFit']>().toEqualTypeOf<Schemas['FitDetail']>()
+    expectTypeOf<Pending['FitRequirement']>().toHaveProperty('latest_activity_at')
+    expectTypeOf<Pending['FitRequirement']>().not.toHaveProperty('unverified_evidence_count')
   })
 
   it('el perfil del candidato no incluye usuarios, fechas ni evidencia (H-16, §11.2)', () => {
@@ -264,20 +263,15 @@ describe('esquemas pendientes del backend (pendingContract.ts)', () => {
     expect(schemas.RequirementType?.enum).toEqual(['required', 'preferred'])
   })
 
-  // Opcionales mientras el backend responda con la forma de 002 (wire.ts los rellena).
-  it('el resumen añade fit_score y covers_all_required_skills nulables', () => {
-    expectTypeOf<Api['ApplicationSummary']['fit_score']>().toEqualTypeOf<
-      number | null | undefined
-    >()
+  it('el resumen trae fit_score y covers_all_required_skills obligatorios y nulables', () => {
+    expectTypeOf<Api['ApplicationSummary']['fit_score']>().toEqualTypeOf<number | null>()
     expectTypeOf<Api['ApplicationSummary']['covers_all_required_skills']>().toEqualTypeOf<
-      boolean | null | undefined
+      boolean | null
     >()
   })
 
   it('el detalle añade fit nulable y el seguimiento no tiene nada de F3 (RF-B-08)', () => {
-    expectTypeOf<Api['ApplicationDetail']['fit']>().toEqualTypeOf<
-      Api['ApplicationFit'] | null | undefined
-    >()
+    expectTypeOf<Api['ApplicationDetail']['fit']>().toEqualTypeOf<Api['ApplicationFit'] | null>()
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit')
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit_score')
   })

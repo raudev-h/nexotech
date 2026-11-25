@@ -270,9 +270,8 @@ describe('el seguimiento no muestra nada de F3 (T-FE-97, RF-B-08)', () => {
           requirement_type: 'required',
           status: 'met',
           repository_count: 4,
-          last_activity_at: '2026-10-02T12:00:00Z',
+          latest_activity_at: '2026-10-02T12:00:00Z',
           evidence_count: 7,
-          unverified_evidence_count: 0,
           evidence: [
             {
               repository_full_name: 'laura-dev/fastapi-1',

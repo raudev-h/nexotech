@@ -499,7 +499,6 @@
     "statusNoEvidence": "Sin evidencia",
     "provisionalScoreNotice": "Provisional: el análisis de código sigue en curso",
     "analysisFailedScoreNotice": "Análisis fallido: solo cuentan las habilidades declaradas",
-    "unverifiedEvidenceNotice": "Hay código en una cuenta sin verificar; no cuenta para el encaje",
     "evidenceTruncated": "Mostrando 5 de {{count}} enlaces",
     "computedAt": "Calculada el {{date}}",
     "notComputed": "Encaje sin calcular",

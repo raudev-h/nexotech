@@ -633,7 +633,6 @@ function fitRequirement(
     repositoryCount: 0,
     lastActivityAt: null,
     evidenceCount: 0,
-    unverifiedEvidenceCount: 0,
     evidence: [],
     ...extra,
   }

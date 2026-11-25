@@ -499,7 +499,6 @@
     "statusNoEvidence": "No evidence",
     "provisionalScoreNotice": "Provisional: the code analysis is still in progress",
     "analysisFailedScoreNotice": "Analysis failed: only declared skills count",
-    "unverifiedEvidenceNotice": "There is code in an unverified account; it does not count towards the fit",
     "evidenceTruncated": "Showing 5 of {{count}} links",
     "computedAt": "Calculated on {{date}}",
     "notComputed": "Fit not calculated",

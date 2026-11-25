@@ -56,8 +56,6 @@ function detailWire(text = DRAFT, name = candidateName): AppSchemas['Application
       detected_skills: [],
       declared_only_skills: [],
     },
-    fit_score: null,
-    covers_all_required_skills: null,
     fit: null,
     feedback_overdue: false,
     feedback: {

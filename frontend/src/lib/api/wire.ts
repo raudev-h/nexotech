@@ -387,7 +387,6 @@ export interface FitRequirement {
   repositoryCount: number
   lastActivityAt: string | null
   evidenceCount: number
-  unverifiedEvidenceCount: number
   /** Como mucho 5, en el orden de la API (spec §7.1); el cliente no reordena. */
   evidence: SkillEvidence[]
 }
@@ -626,8 +625,8 @@ export function fromWireApplicationSummary(
     stage: summary.stage,
     githubUsername: summary.github_username ?? null,
     analysisStatus: summary.analysis_status ?? NO_ANALYSIS,
-    fitScore: summary.fit_score ?? null,
-    coversAllRequiredSkills: summary.covers_all_required_skills ?? null,
+    fitScore: summary.fit_score,
+    coversAllRequiredSkills: summary.covers_all_required_skills,
     feedbackOverdue: summary.feedback_overdue ?? false,
   }
 }
@@ -638,9 +637,8 @@ function fromWireFitRequirement(requirement: AppSchemas['FitRequirement']): FitR
     requirementType: requirement.requirement_type,
     status: requirement.status,
     repositoryCount: requirement.repository_count,
-    lastActivityAt: requirement.last_activity_at ?? null,
+    lastActivityAt: requirement.latest_activity_at,
     evidenceCount: requirement.evidence_count,
-    unverifiedEvidenceCount: requirement.unverified_evidence_count,
     evidence: requirement.evidence.map(fromWireEvidence),
   }
 }
@@ -679,8 +677,8 @@ export function fromWireApplicationDetail(
     analysisError: detail.analysis_error ?? null,
     analysisFinishedAt: detail.analysis_finished_at ?? null,
     verifiedProfile: fromWireVerifiedProfileRecruiter(detail.verified_profile),
-    fitScore: detail.fit_score ?? null,
-    coversAllRequiredSkills: detail.covers_all_required_skills ?? null,
+    fitScore: detail.fit?.score ?? null,
+    coversAllRequiredSkills: detail.fit?.covers_all_required_skills ?? null,
     fit: fromWireFit(detail.fit),
     feedbackOverdue: detail.feedback_overdue ?? false,
     feedback: fromWireRecruiterFeedback(detail.feedback),

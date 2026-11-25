@@ -415,9 +415,8 @@ function toWireFitRequirement(requirement: FitRequirement): AppSchemas['FitRequi
     requirement_type: requirement.requirementType,
     status: requirement.status,
     repository_count: requirement.repositoryCount,
-    last_activity_at: requirement.lastActivityAt,
+    latest_activity_at: requirement.lastActivityAt,
     evidence_count: requirement.evidenceCount,
-    unverified_evidence_count: requirement.unverifiedEvidenceCount,
     evidence: requirement.evidence.slice(0, 5).map(toWireEvidence),
   }
 }
