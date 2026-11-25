@@ -592,6 +592,9 @@ async def test_list_items_have_the_analysis_status(
         "stage",
         "github_username",
         "analysis_status",
+        # spec 004 §8.1
+        "fit_score",
+        "covers_all_required_skills",
     }
 
 

@@ -3,9 +3,11 @@
 ``_with_detail_relations()`` stops filtering ``source == declared``; the
 ``declared_skills`` of tracking, detail and ``/stage`` still hold only the
 declared ones (spec 002 §9.1, §9.2). The query count must not grow with the
-number of evidence rows (spec 003 §21, no N+1) and must not get worse than
-T-BE-07.03 (002 fixed 1 round trip; P-14 keeps T-BE-07.03's single statement,
-joinedload).
+number of evidence rows (spec 003 §21, no N+1): 2 statements, the application
+with its opening (id, title and status only) and the evidence with its skill
+(selectinload, P-14's alternative, applied after measuring in production).
+The single joinedload of T-BE-07.03 repeated the whole rows on each evidence
+row and cost ~3 network round trips.
 """
 
 import pytest
@@ -19,8 +21,9 @@ from app.repositories import applications as applications_repository
 from tests.helpers import add_application, count_statements, published_opening
 
 TOKEN = "token-for-the-all-evidence-tests"
-# P-14 keeps T-BE-07.03's single statement (joinedload)
-EXPECTED_STATEMENTS = 1
+# P-14's alternative: application + opening, then the evidence (selectinload);
+# spec 004 plan P-14 adds the opening's requirements: one more statement, no more.
+EXPECTED_STATEMENTS = 3
 
 
 def declared_row(application_id, skill_id) -> SkillEvidence:
@@ -168,12 +171,12 @@ async def test_load_overwrites_a_narrower_collection_already_in_the_session(
 
 
 @pytest.mark.parametrize("how", LOADERS)
-async def test_load_runs_the_same_statements_with_1_and_with_20_evidence_rows(
+async def test_load_runs_the_same_statements_with_1_20_and_100_evidence_rows(
     db_session, recruiter, skills, how
 ):
     # spec 003 §21, plan P-14: constant number of statements
     counts = []
-    for total in (1, 20):
+    for total in (1, 20, 100):
         application_id = await make_application(db_session, recruiter, skills, total)
         with count_statements(db_session) as statements:
             found = await fetch(db_session, how, application_id)
@@ -186,18 +189,20 @@ async def test_load_runs_the_same_statements_with_1_and_with_20_evidence_rows(
             .where(Application.id == application_id)
             .values(tracking_token_hash=hash_session_token(f"old-{total}"))
         )
-    assert counts[0] == counts[1], counts
+    assert len(set(counts)) == 1, counts
 
 
 @pytest.mark.parametrize("how", LOADERS)
-async def test_load_does_not_get_worse_than_the_002_performance_fix(
+async def test_load_runs_a_fixed_number_of_statements(
     db_session, recruiter, skills, how
 ):
-    # T-BE-07.03 fixed 1 round trip; P-14 keeps it (joinedload, not selectinload)
+    # P-14 alternative (measured in production): 2 statements; 004 P-14 adds one
     application_id = await make_application(db_session, recruiter, skills, 20)
     with count_statements(db_session) as statements:
         await fetch(db_session, how, application_id)
-    assert len(statements) == EXPECTED_STATEMENTS, statements
+    # tracking does not load the requirements (spec 004 §8.3): one statement less
+    expected = EXPECTED_STATEMENTS - 1 if how == "tracking" else EXPECTED_STATEMENTS
+    assert len(statements) == expected, statements
 
 
 # --- API: declared_skills holds only the declared ones ----------------------------

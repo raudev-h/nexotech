@@ -75,7 +75,9 @@ async def verify(
         await session.commit()
         logger.info("ownership check %s for application %s", result, application_id)
         # Reloaded to return the winning date (the first verification wins).
-        fresh = await applications_repository.get(session, application_id)
+        fresh = await applications_repository.get(
+            session, application_id, with_requirements=False
+        )
         return OwnershipVerificationOutcome(fresh or application, result)
     else:
         result = OwnershipCheckResult.CODE_NOT_FOUND

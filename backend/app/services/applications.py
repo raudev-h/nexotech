@@ -28,6 +28,7 @@ from app.models import Application, Skill, SkillEvidence
 from app.models.application import UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT
 from app.models.enums import (
     AnalysisStatus,
+    ApplicationSort,
     ApplicationStage,
     EvidenceSource,
     JobOpeningStatus,
@@ -38,14 +39,18 @@ from app.schemas.applications import (
     ApplicationCreate,
     CandidateVerifiedProfile,
     CandidateVisibleStage,
+    FitCount,
+    FitDetail,
+    FitRequirement,
     RecruiterVerifiedProfile,
     RejectRequest,
 )
-from app.services import analysis_launcher, analysis_settings
+from app.services import analysis_launcher, analysis_settings, fit_scores
 from app.services import job_openings as job_openings_service
+from app.services.fit import RequirementFit, calculate_fit
 from app.services.verified_profile import (
+    MAX_EVIDENCE_LINKS,
     ProfileEvidence,
-    ProfileSkill,
     VerifiedProfile,
     build_verified_profile,
 )
@@ -155,20 +160,7 @@ def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
 
 def _profile_evidences(application: Application) -> list[ProfileEvidence]:
     """Domain rows of the profile. Needs ``skill_evidence`` with its skill loaded."""
-    return [
-        ProfileEvidence(
-            skill=ProfileSkill(
-                evidence.skill.slug, evidence.skill.name, evidence.skill.category
-            ),
-            source=evidence.source,
-            repository_full_name=evidence.repository_full_name,
-            repository_url=evidence.repository_url,
-            file_path=evidence.file_path,
-            evidence_url=evidence.evidence_url,
-            last_activity_at=evidence.last_activity_at,
-        )
-        for evidence in application.skill_evidence
-    ]
+    return [fit_scores.profile_evidence(row) for row in application.skill_evidence]
 
 
 def _build_profile(application: Application) -> VerifiedProfile:
@@ -191,6 +183,49 @@ def candidate_verified_profile(application: Application) -> CandidateVerifiedPro
 def recruiter_verified_profile(application: Application) -> RecruiterVerifiedProfile:
     """Profile the recruiter sees, with evidence links (spec 003 §11.1)."""
     return RecruiterVerifiedProfile.model_validate(_build_profile(application))
+
+
+def _fit_requirement(item: RequirementFit) -> FitRequirement:
+    """``evidence_count`` is the total; only the first 5 links go out (spec 004 §8.2)."""
+    return FitRequirement(
+        skill=item.skill,
+        requirement_type=item.requirement_type,
+        status=item.status,
+        repository_count=item.repository_count,
+        latest_activity_at=item.latest_activity_at,
+        evidence_count=item.evidence_count,
+        evidence=item.evidence[:MAX_EVIDENCE_LINKS],
+    )
+
+
+def fit_detail(application: Application) -> FitDetail | None:
+    """Fit of the recruiter detail (spec 004 §8.2, §7.3). ``None`` without a cached
+    score. ``score`` and ``covers_all_required_skills`` are the cached ones; the
+    rest is calculated with ``reference_time = fit_computed_at`` so the states are
+    the ones the score was computed with. Needs the opening's requirements and
+    the evidence loaded (``applications_repository.get``)."""
+    if (
+        application.fit_score is None
+        or application.covers_all_required_skills is None
+        or application.fit_computed_at is None
+    ):
+        return None
+    result = calculate_fit(
+        fit_scores.requirements_input(application.job_opening.requirements),
+        [fit_scores.profile_evidence(row) for row in application.skill_evidence],
+        reference_time=application.fit_computed_at,
+        thresholds=fit_scores.thresholds(),
+    )
+    return FitDetail(
+        score=float(application.fit_score),
+        covers_all_required_skills=application.covers_all_required_skills,
+        computed_at=application.fit_computed_at,
+        required=FitCount(covered=result.required_covered, total=result.required_total),
+        preferred=FitCount(
+            covered=result.preferred_covered, total=result.preferred_total
+        ),
+        requirements=[_fit_requirement(item) for item in result.requirements],
+    )
 
 
 async def get_for_tracking(session: AsyncSession, token: str | None) -> Application:
@@ -284,6 +319,8 @@ async def list_for_job_opening(
     offset: int,
     limit: int,
     stage: ApplicationStage | None = None,
+    sort: ApplicationSort = ApplicationSort.NEWEST,
+    only_covering: bool = False,
 ) -> tuple[list[Application], int]:
     """Spec §9.2: any opening status (a draft just has none); only a missing or
     malformed id is a 404."""
@@ -291,7 +328,13 @@ async def list_for_job_opening(
         session, raw_job_opening_id
     )
     return await applications_repository.list_for_job_opening(
-        session, job_opening_id, stage=stage, offset=offset, limit=limit
+        session,
+        job_opening_id,
+        stage=stage,
+        offset=offset,
+        limit=limit,
+        sort=sort,
+        only_covering=only_covering,
     )
 
 
@@ -304,12 +347,21 @@ async def on_application_created(application_id: uuid.UUID) -> None:
 
 
 async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) -> None:
-    """Extension point for F3: ``recompute_fit`` goes here. Does nothing yet.
-    ``save_analysis_result`` calls it inside the save transaction, before the
-    commit, with ``completed`` and ``failed`` outcomes; if it raises, the whole
-    save is rolled back (spec 003 §4, spec 004 Q-10). It must not raise with
+    """Recompute the application's fit cache (spec 004 §7.2) with
+    ``analysis_finished_at`` as the reference time. ``save_analysis_result``
+    calls it inside the save transaction, before the commit, with ``completed``
+    and ``failed`` outcomes; if it raises, the whole save is rolled back (spec
+    003 §4, spec 004 Q-10). It must not raise with
     candidate data in the message, nor let a DB error carrying it bubble up:
-    ``run_analysis`` logs the traceback (spec 003 §14)."""
+    ``run_analysis`` logs the id, the exception type and the stack without the
+    message (plan 004 §8)."""
+    # Identity map hit: the save already loaded the row, so this is not a query.
+    application = await session.get(Application, application_id)
+    if application is None:
+        raise ValueError("application not found")
+    await fit_scores.recompute_fit(
+        session, application_id, now=application.analysis_finished_at
+    )
 
 
 async def on_application_rejected(application_id: uuid.UUID) -> None:
@@ -326,7 +378,7 @@ async def create(
     verifier: CodeHostVerifier,
 ) -> CreatedApplication:
     """Steps 2 to 11 of plan §7.3 (order of spec §10.2): checks, then the application and its declared
-    skills in one transaction, then the post-commit hook when there are accounts.
+    skills and provisional fit score in one transaction, then the post-commit hook when there are accounts.
     The tracking token is returned in plain only here."""
     # Step 2: a malformed id, a missing opening and a draft are all a 404.
     # Requirements are not needed here: two round trips less on the endpoint
@@ -374,15 +426,25 @@ async def create(
             for skill in skills
         ],
     )
-    # Step 10: one transaction for the application and its evidence.
+    # Step 10: one transaction for the application, its evidence and its
+    # provisional fit score (spec 004 §7.2). ``created_at`` comes back from the
+    # flush (RETURNING), so the score needs no extra SELECT. A failure of the
+    # score rolls everything back and becomes a 500 (nothing saved, no hook).
     try:
         await applications_repository.add(session, application)
+        await fit_scores.recompute_fit(
+            session, application.id, now=application.created_at
+        )
         await session.commit()
     except IntegrityError as error:
         await session.rollback()
         # Not logged: the Postgres DETAIL contains the candidate's email.
         if _violated_constraint(error) == UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT:
             raise ApplicationAlreadyExistsException() from None
+        raise
+    except Exception:
+        # Not only IntegrityError: do not leave the failed transaction open.
+        await session.rollback()
         raise
     # Step 11. The application is already saved: a failure here must not become
     # a 500, or the candidate would lose the tracking token (spec §4).
