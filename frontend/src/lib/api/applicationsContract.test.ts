@@ -132,6 +132,7 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
       'analysis_status',
       'applied_at',
       'declared_skills',
+      'feedback',
       'job_opening',
       'ownership_challenge_code',
       'stage',
@@ -189,6 +190,7 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
       'candidate_name',
       'covers_all_required_skills',
       'created_at',
+      'feedback_overdue',
       'fit_score',
       'github_username',
       'id',
@@ -305,25 +307,25 @@ describe('esquemas pendientes del backend (pendingContract.ts)', () => {
 })
 
 /**
- * 005 · F6 tampoco está en el `/openapi.json` real (T-FE-113). Sus esquemas y
- * rutas viven en `pendingContract.ts`, con el mismo patrón que 003 y 004.
+ * 005 · F6: el backend ya publica los esquemas de respuesta (T-BE-04.01) y
+ * `pendingContract.ts` solo les da alias. Los cuerpos y las tres rutas siguen
+ * pendientes hasta T-BE-04.03 a T-BE-04.05.
  */
 describe('F6 en el contrato pendiente (T-FE-113)', () => {
-  const F6_SCHEMAS: (keyof PendingSchemas)[] = [
-    'FeedbackSource',
-    'FeedbackFallbackReason',
-    'RecruiterFeedback',
-    'PublishedFeedback',
+  const F6_PENDING: (keyof PendingSchemas)[] = [
     'SaveFeedbackRequest',
     'PublishFeedbackRequest',
     'GenerateFeedbackRequest',
   ]
 
-  it('ningún esquema de F6 está ya en el contrato real: si aparece, se quita de pendingContract', () => {
-    expect(F6_SCHEMAS.filter((name) => name in schemas)).toEqual([])
-    expect(properties('ApplicationDetail')).not.toContain('feedback')
-    expect(properties('ApplicationSummary')).not.toContain('feedback_overdue')
-    expect(properties('ApplicationTracking')).not.toContain('feedback')
+  it('los esquemas de respuesta de F6 vienen del contrato real; los cuerpos aún no', () => {
+    for (const name of ['FeedbackSource', 'FeedbackFallbackReason', 'RecruiterFeedback', 'PublishedFeedback']) {
+      expect(schemas, name).toHaveProperty(name)
+    }
+    expect(F6_PENDING.filter((name) => name in schemas)).toEqual([])
+    expect(properties('ApplicationDetail')).toContain('feedback')
+    expect(properties('ApplicationSummary')).toContain('feedback_overdue')
+    expect(properties('ApplicationTracking')).toContain('feedback')
   })
 
   it('declara las tres rutas nuevas y ninguna está aún en el contrato real', () => {
@@ -410,19 +412,14 @@ describe('F6 en el contrato pendiente (T-FE-113)', () => {
     expectTypeOf<Pending['GenerateFeedbackRequest']>().toEqualTypeOf<{ discard_edits: boolean }>()
   })
 
-  // Opcionales mientras el backend responda sin F6 (wire.ts los rellena).
-  it('resumen, detalle y seguimiento añaden sus campos de F6 como opcionales', () => {
-    expectTypeOf<Api['ApplicationSummary']['feedback_overdue']>().toEqualTypeOf<
-      boolean | undefined
-    >()
-    expectTypeOf<Api['ApplicationDetail']['feedback_overdue']>().toEqualTypeOf<
-      boolean | undefined
-    >()
+  it('resumen, detalle y seguimiento traen sus campos de F6 obligatorios (T-BE-04.01, 04.02)', () => {
+    expectTypeOf<Api['ApplicationSummary']['feedback_overdue']>().toEqualTypeOf<boolean>()
+    expectTypeOf<Api['ApplicationDetail']['feedback_overdue']>().toEqualTypeOf<boolean>()
     expectTypeOf<Api['ApplicationDetail']['feedback']>().toEqualTypeOf<
-      Pending['RecruiterFeedback'] | null | undefined
+      Pending['RecruiterFeedback'] | null
     >()
     expectTypeOf<Api['ApplicationTracking']['feedback']>().toEqualTypeOf<
-      Pending['PublishedFeedback'] | null | undefined
+      Pending['PublishedFeedback'] | null
     >()
   })
 })

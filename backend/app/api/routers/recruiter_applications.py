@@ -57,7 +57,12 @@ async def list_applications(
         only_covering=only_covering_required_skills == "true",
     )
     return Page[ApplicationSummary](
-        items=[ApplicationSummary.from_model(item) for item in items],
+        items=[
+            ApplicationSummary.from_model(
+                item, applications_service.feedback_overdue(item)
+            )
+            for item in items
+        ],
         total=total,
         page=pagination.page,
         page_size=pagination.page_size,
@@ -78,6 +83,7 @@ async def get_application(
         application,
         applications_service.recruiter_verified_profile(application),
         applications_service.fit_detail(application),
+        applications_service.feedback_overdue(application),
     )
 
 
@@ -98,6 +104,7 @@ async def change_application_stage(
         application,
         applications_service.recruiter_verified_profile(application),
         applications_service.fit_detail(application),
+        applications_service.feedback_overdue(application),
     )
 
 
@@ -119,6 +126,7 @@ async def reject_application(
         application,
         applications_service.recruiter_verified_profile(application),
         applications_service.fit_detail(application),
+        applications_service.feedback_overdue(application),
     )
 
 
@@ -138,4 +146,5 @@ async def relaunch_application_analysis(
         application,
         applications_service.recruiter_verified_profile(application),
         applications_service.fit_detail(application),
+        applications_service.feedback_overdue(application),
     )

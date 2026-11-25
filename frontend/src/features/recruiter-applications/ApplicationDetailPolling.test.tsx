@@ -61,6 +61,8 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
     fit_score: fitScore,
     covers_all_required_skills: fitScore === null ? null : completed,
     fit: fitScore === null ? null : fitWire(fitScore, completed),
+    feedback: null,
+    feedback_overdue: false,
   } as AppSchemas['ApplicationDetail']
 }
 

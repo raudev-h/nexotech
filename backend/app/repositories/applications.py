@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import joinedload, selectinload, with_expression
 
 from app.models import (
     Application,
@@ -36,6 +36,9 @@ ANALYSIS_MAX_ATTEMPTS = 3
 ANALYSIS_SWEEP_BATCH = 20
 
 ClaimMode = Literal["created", "sweep"]
+
+# The database clock that travels with the row (plan P-25).
+_DATABASE_NOW = func.now()
 
 
 def _with_detail_relations(
@@ -68,6 +71,7 @@ def _with_detail_relations(
     if with_seniority:
         opening_columns.append(JobOpening.seniority_level)
     options: list[Any] = [
+        with_expression(Application.database_now, _DATABASE_NOW),
         joinedload(Application.job_opening).load_only(*opening_columns),
         selectinload(Application.skill_evidence).joinedload(SkillEvidence.skill),
     ]
@@ -200,6 +204,8 @@ async def list_for_job_opening(
         await session.execute(
             select(Application, func.count().over())
             .where(*filters)
+            .options(with_expression(Application.database_now, _DATABASE_NOW))
+            .execution_options(populate_existing=True)
             .order_by(*order)
             .offset(offset)
             .limit(limit)

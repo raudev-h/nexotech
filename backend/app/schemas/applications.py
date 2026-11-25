@@ -31,6 +31,8 @@ from app.models.enums import (
     ApplicationStage,
     EvidenceLevel,
     EvidenceSource,
+    FeedbackFallbackReason,
+    FeedbackSource,
     JobOpeningStatus,
     MatchExplanation,
     OwnershipCheckResult,
@@ -226,6 +228,58 @@ def _declared_skills(application: Application) -> list[DeclaredSkill]:
     return [DeclaredSkill(slug=skill.slug, name=skill.name) for skill in skills]
 
 
+class PublishedFeedback(BaseModel):
+    """What the candidate sees once the feedback is published (spec 005 RF-F6-04.10):
+    the text and the date, nothing about how it was made."""
+
+    text: str
+    published_at: datetime
+
+
+def _published_feedback(application: Application) -> PublishedFeedback | None:
+    if (
+        application.stage != ApplicationStage.REJECTED
+        or application.feedback_published_at is None
+        or application.feedback_text is None
+    ):
+        return None
+    return PublishedFeedback(
+        text=application.feedback_text,
+        published_at=application.feedback_published_at,
+    )
+
+
+class RecruiterFeedback(BaseModel):
+    """Draft and warnings of a rejected application (spec 005 §6, plan P-26). The
+    booleans are ``false`` when there is no draft."""
+
+    text: str | None
+    source: FeedbackSource | None
+    fallback_reason: FeedbackFallbackReason | None
+    generated_without_analysis: bool
+    learning_path_shortened: bool
+    generated_at: datetime | None
+    edited: bool
+    published_at: datetime | None
+
+    @classmethod
+    def from_model(cls, application: Application) -> Self | None:
+        if application.stage != ApplicationStage.REJECTED:
+            return None
+        return cls(
+            text=application.feedback_text,
+            source=application.feedback_source,  # type: ignore[arg-type]
+            fallback_reason=application.feedback_fallback_reason,  # type: ignore[arg-type]
+            generated_without_analysis=bool(
+                application.feedback_generated_without_analysis
+            ),
+            learning_path_shortened=bool(application.feedback_learning_path_shortened),
+            generated_at=application.feedback_generated_at,
+            edited=bool(application.feedback_edited),
+            published_at=application.feedback_published_at,
+        )
+
+
 class ApplicationTracking(BaseModel):
     """What the candidate sees with the tracking token (spec 002 §9.1): no
     personal data, reasons, notes or scores."""
@@ -238,6 +292,7 @@ class ApplicationTracking(BaseModel):
     analysis_error: AnalysisError | None
     ownership_challenge_code: str | None
     verified_profile: "CandidateVerifiedProfile"
+    feedback: PublishedFeedback | None
 
     @classmethod
     def from_model(
@@ -257,6 +312,7 @@ class ApplicationTracking(BaseModel):
             analysis_error=application.analysis_error,
             ownership_challenge_code=_visible_ownership_code(application),
             verified_profile=verified_profile,
+            feedback=_published_feedback(application),
         )
 
 
@@ -271,9 +327,10 @@ class ApplicationSummary(BaseModel):
     fit_score: float | None
     covers_all_required_skills: bool | None
     analysis_status: AnalysisStatus
+    feedback_overdue: bool
 
     @classmethod
-    def from_model(cls, application: Application) -> Self:
+    def from_model(cls, application: Application, feedback_overdue: bool) -> Self:
         return cls(
             id=application.id,
             candidate_name=application.candidate_name,
@@ -285,6 +342,7 @@ class ApplicationSummary(BaseModel):
             ),
             covers_all_required_skills=application.covers_all_required_skills,
             analysis_status=application.analysis_status,
+            feedback_overdue=feedback_overdue,
         )
 
 
@@ -310,6 +368,8 @@ class ApplicationDetail(BaseModel):
     analysis_finished_at: datetime | None
     verified_profile: "RecruiterVerifiedProfile"
     fit: "FitDetail | None"
+    feedback: RecruiterFeedback | None
+    feedback_overdue: bool
 
     @classmethod
     def from_model(
@@ -317,9 +377,10 @@ class ApplicationDetail(BaseModel):
         application: Application,
         verified_profile: "RecruiterVerifiedProfile",
         fit: "FitDetail | None",
+        feedback_overdue: bool,
     ) -> Self:
-        """``verified_profile`` and ``fit`` come built from the service (schemas
-        do not import services)."""
+        """``verified_profile``, ``fit`` and ``feedback_overdue`` come built from
+        the service (schemas do not import services)."""
         return cls(
             id=application.id,
             job_opening=TrackedJobOpening.from_model(application.job_opening),
@@ -339,6 +400,8 @@ class ApplicationDetail(BaseModel):
             analysis_finished_at=application.analysis_finished_at,
             verified_profile=verified_profile,
             fit=fit,
+            feedback=RecruiterFeedback.from_model(application),
+            feedback_overdue=feedback_overdue,
         )
 
 

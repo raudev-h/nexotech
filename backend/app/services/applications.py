@@ -58,6 +58,7 @@ from app.services import (
     fit_scores,
 )
 from app.services import job_openings as job_openings_service
+from app.services.feedback_settings import get_feedback_overdue_days
 from app.services.fit import RequirementFit, calculate_fit
 from app.services.verified_profile import (
     MAX_EVIDENCE_LINKS,
@@ -169,6 +170,16 @@ def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
     ):
         return CandidateVisibleStage.REJECTED
     return CandidateVisibleStage.IN_REVIEW
+
+
+def feedback_overdue(application: Application) -> bool:
+    """Spec 005 §5: ``N`` is read from ``FEEDBACK_OVERDUE_DAYS`` on each use and
+    the clock is the database's, loaded with the row (``database_now``)."""
+    if application.database_now is None:
+        return False
+    return feedback_drafts.is_feedback_overdue(
+        application, application.database_now, get_feedback_overdue_days()
+    )
 
 
 def _profile_evidences(application: Application) -> list[ProfileEvidence]:

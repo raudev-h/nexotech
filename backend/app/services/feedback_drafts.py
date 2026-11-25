@@ -11,7 +11,7 @@ import logging
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +55,20 @@ from app.services.fit import calculate_fit
 LLM_TIMEOUT_SECONDS: float = 15
 
 logger = logging.getLogger(__name__)
+
+
+def is_feedback_overdue(
+    application: Application, database_now: datetime, days: int
+) -> bool:
+    """Rejected, never published and rejected more than ``days`` x 24 h before
+    ``database_now`` (spec 005 §5, RF-F6-05; plan P-25). Pure: reads nothing else."""
+    if (
+        application.stage != ApplicationStage.REJECTED
+        or application.rejected_at is None
+        or application.feedback_published_at is not None
+    ):
+        return False
+    return database_now - application.rejected_at > timedelta(days=days)
 
 
 @dataclass(frozen=True)

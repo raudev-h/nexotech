@@ -16,7 +16,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 
 from app.db.base import Base, TimestampMixin
 from app.models.enums import (
@@ -198,6 +198,10 @@ class Application(TimestampMixin, Base):
     feedback_generated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
+
+    # Spec 005 plan P-25: the database clock, loaded with ``func.now()`` in the
+    # same statement as the row (``with_expression``). Not a column.
+    database_now: Mapped[datetime | None] = query_expression()
 
     job_opening: Mapped[JobOpening] = relationship(lazy="raise")
     skill_evidence: Mapped[list["SkillEvidence"]] = relationship(  # noqa: F821

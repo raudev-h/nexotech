@@ -59,31 +59,15 @@ export type ApplicationFit = Generated['FitDetail']
 // en T-FE-139 a T-FE-141.
 // ---------------------------------------------------------------------------
 
-export type FeedbackSource = 'llm' | 'template'
-export type FeedbackFallbackReason =
-  | 'no_llm_configured'
-  | 'llm_error'
-  | 'llm_timeout'
-  | 'output_rejected'
-
-/** Bloque `feedback` del detalle (spec 005 §6, "Datos que añade la 005"). Sin la nota interna. */
-export interface RecruiterFeedback {
-  text: string | null
-  source: FeedbackSource | null
-  fallback_reason: FeedbackFallbackReason | null
-  generated_without_analysis: boolean
-  learning_path_shortened: boolean
-  generated_at: string | null
-  edited: boolean
-  published_at: string | null
-}
-
+// Publicados ya por el backend (T-BE-04.01): alias de `types.gen.ts`.
+export type FeedbackSource = Generated['FeedbackSource']
+export type FeedbackFallbackReason = Generated['FeedbackFallbackReason']
+/** Bloque `feedback` del detalle (spec 005 §6). Sin la nota interna. */
+export type RecruiterFeedback = Generated['RecruiterFeedback']
 /** Lo único que recibe el seguimiento del candidato (RF-F6-04.10). */
-export interface PublishedFeedback {
-  text: string
-  published_at: string
-}
+export type PublishedFeedback = Generated['PublishedFeedback']
 
+// Pendientes: los cuerpos y las tres rutas llegan con T-BE-04.03 a T-BE-04.05.
 export interface SaveFeedbackRequest {
   text: string
 }
@@ -155,26 +139,17 @@ export const PENDING_FEEDBACK_OPERATIONS = {
 
 export type ApplicationCreated = Generated['ApplicationCreated']
 
-export type ApplicationTracking = Generated['ApplicationTracking'] & {
-  feedback?: PublishedFeedback | null
-}
+export type ApplicationTracking = Generated['ApplicationTracking']
 
 /**
  * §11.4: el seguimiento más el resultado; `null` si no se llamó a GitHub.
  * Lleva el mismo `feedback` publicado que el seguimiento (005, RF-F6-04.10).
  */
-export type OwnershipVerificationResponse = Generated['OwnershipVerification'] & {
-  feedback?: PublishedFeedback | null
-}
+export type OwnershipVerificationResponse = Generated['OwnershipVerification']
 
-export type ApplicationSummary = Generated['ApplicationSummary'] & {
-  feedback_overdue?: boolean
-}
+export type ApplicationSummary = Generated['ApplicationSummary']
 
-export type ApplicationDetail = Generated['ApplicationDetail'] & {
-  feedback_overdue?: boolean
-  feedback?: RecruiterFeedback | null
-}
+export type ApplicationDetail = Generated['ApplicationDetail']
 
 export interface ApplicationPage extends Omit<Generated['Page_ApplicationSummary_'], 'items'> {
   items: ApplicationSummary[]

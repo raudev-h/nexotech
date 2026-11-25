@@ -221,6 +221,9 @@ DETAIL_KEYS = {
     "verified_profile",
     # spec 004 §8.2
     "fit",
+    # spec 005 §6, plan P-26
+    "feedback",
+    "feedback_overdue",
 }
 
 

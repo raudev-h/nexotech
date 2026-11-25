@@ -512,6 +512,9 @@ export interface components {
             analysis_finished_at: string | null;
             verified_profile: components["schemas"]["RecruiterVerifiedProfile"];
             fit: components["schemas"]["FitDetail"] | null;
+            feedback: components["schemas"]["RecruiterFeedback"] | null;
+            /** Feedback Overdue */
+            feedback_overdue: boolean;
         };
         /**
          * ApplicationSort
@@ -548,6 +551,8 @@ export interface components {
             /** Covers All Required Skills */
             covers_all_required_skills: boolean | null;
             analysis_status: components["schemas"]["AnalysisStatus"];
+            /** Feedback Overdue */
+            feedback_overdue: boolean;
         };
         /**
          * ApplicationTracking
@@ -569,6 +574,7 @@ export interface components {
             /** Ownership Challenge Code */
             ownership_challenge_code: string | null;
             verified_profile: components["schemas"]["CandidateVerifiedProfile"];
+            feedback: components["schemas"]["PublishedFeedback"] | null;
         };
         /** CandidateAccount */
         CandidateAccount: {
@@ -645,6 +651,20 @@ export interface components {
          * @enum {string}
          */
         EvidenceLevel: "strong" | "weak";
+        /**
+         * FeedbackFallbackReason
+         * @description Why the draft came from the template instead of the LLM (RF-F6-02.17).
+         *
+         *     ``output_rejected`` does not say which rule failed: that only goes to the log.
+         * @enum {string}
+         */
+        FeedbackFallbackReason: "no_llm_configured" | "llm_error" | "llm_timeout" | "output_rejected";
+        /**
+         * FeedbackSource
+         * @description Who wrote the prose of the feedback draft (spec 005 §6, RF-F6-02.14).
+         * @enum {string}
+         */
+        FeedbackSource: "llm" | "template";
         /** FitCount */
         FitCount: {
             /** Covered */
@@ -847,6 +867,7 @@ export interface components {
             /** Ownership Challenge Code */
             ownership_challenge_code: string | null;
             verified_profile: components["schemas"]["CandidateVerifiedProfile"];
+            feedback: components["schemas"]["PublishedFeedback"] | null;
             ownership_check: components["schemas"]["OwnershipCheck"] | null;
         };
         /** Page[ApplicationSummary] */
@@ -885,6 +906,20 @@ export interface components {
             category: components["schemas"]["SkillCategory"];
         };
         /**
+         * PublishedFeedback
+         * @description What the candidate sees once the feedback is published (spec 005 RF-F6-04.10):
+         *     the text and the date, nothing about how it was made.
+         */
+        PublishedFeedback: {
+            /** Text */
+            text: string;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+        };
+        /**
          * RecruiterAccount
          * @description GitHub account in the profile; not ``schemas/auth.py:RecruiterAccount``
          *     (recruiter sign-up).
@@ -907,6 +942,27 @@ export interface components {
             last_activity_at: string | null;
             /** Evidence */
             evidence: components["schemas"]["EvidenceItem"][];
+        };
+        /**
+         * RecruiterFeedback
+         * @description Draft and warnings of a rejected application (spec 005 §6, plan P-26). The
+         *     booleans are ``false`` when there is no draft.
+         */
+        RecruiterFeedback: {
+            /** Text */
+            text: string | null;
+            source: components["schemas"]["FeedbackSource"] | null;
+            fallback_reason: components["schemas"]["FeedbackFallbackReason"] | null;
+            /** Generated Without Analysis */
+            generated_without_analysis: boolean;
+            /** Learning Path Shortened */
+            learning_path_shortened: boolean;
+            /** Generated At */
+            generated_at: string | null;
+            /** Edited */
+            edited: boolean;
+            /** Published At */
+            published_at: string | null;
         };
         /** RecruiterOut */
         RecruiterOut: {

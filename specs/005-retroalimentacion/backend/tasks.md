@@ -133,12 +133,12 @@ Ciclo agrupado: T-BE-02.01 + T-BE-02.02.
 
 Ciclo agrupado: T-BE-04.01 + T-BE-04.02.
 
-- [ ] **T-BE-04.01 · `feedback` en el detalle y en el seguimiento (contrato)**
+- [x] **T-BE-04.01 · `feedback` en el detalle y en el seguimiento (contrato)**
   - RF: RF-F6-04.3, .8, .10, .12 (API), CA-F6-02-01, CA-F6-04-03, 08 (API), 10; plan P-26.
   - Depende de: T-BE-03.03.
   - Hecho cuando: `RecruiterFeedback` y `PublishedFeedback` existen; `ApplicationDetail.feedback` es `null` si la postulación no está `rejected` y lleva los 8 campos si lo está (también en `/stage` y `/reject`); la respuesta de `/reject` trae el borrador y `generated_at`; `ApplicationTracking.feedback` (y `OwnershipVerification`) es `null` antes de publicar, con `stage = in_review`, y tras publicar (fila preparada en el test) `{text, published_at}` con `stage = rejected`; el bloque del seguimiento tiene exactamente esas dos claves; `FeedbackSource` y `FeedbackFallbackReason` aparecen como enums en OpenAPI.
 
-- [ ] **T-BE-04.02 · `feedback_overdue` (contrato)**
+- [x] **T-BE-04.02 · `feedback_overdue` (contrato)**
   - RF: RF-F6-05.1, .3, .4, CA-F6-05-01, 03, 04; plan P-25.
   - Depende de: T-BE-04.01, T-BE-00.03.
   - Hecho cuando: `Application.database_now` es un `query_expression` que el listado y `get` cargan con `func.now()` sin consulta extra (test con el contador de consultas de `db_timing` o `echo`); `is_feedback_overdue` es pura y sus tests cubren: 72 h + 1 min → `true`, exactamente 72 h → `false`, sin `rejected_at` → `false`, publicada → `false`, no `rejected` → `false`, con N leído de `FEEDBACK_OVERDUE_DAYS`; `ApplicationSummary` y `ApplicationDetail` llevan `feedback_overdue`, también en una vacante cerrada; ningún camino escribe `feedback_text` ni `feedback_published_at` por el plazo.
