@@ -17,7 +17,9 @@ import App from './App'
 /**
  * Recorrido de la demo, pasos 3 y 4 (T-FE-56): postular con una cuenta →
  * copiar el código → verificar la cuenta en el seguimiento → ver el perfil
- * verificado en el panel. En los dos idiomas, y comprobando en cada paso que
+ * verificado en el panel. Pasos 6 y 7 (T-FE-138, spec 005 §12.4 y §12.6):
+ * descartar, editar, publicar y leer la retroalimentación en el seguimiento,
+ * que antes de publicar sigue en "En revisión". En los dos idiomas, y comprobando en cada paso que
  * ni el token de seguimiento ni el código de verificación quedan en la URL,
  * el almacenamiento, el título o los logs (RNF-FE-09, RF-B-08).
  *
@@ -92,12 +94,12 @@ afterEach(() => {
   window.history.replaceState({}, '', '/')
 })
 
-describe.each(['es', 'en'] as const)('recorrido de la demo en %s (T-FE-56)', (locale: Locale) => {
+describe.each(['es', 'en'] as const)('recorrido de la demo en %s (T-FE-56, T-FE-138)', (locale: Locale) => {
   const text = (key: TranslationKey) => translate(locale, key)
   const candidateName = `Nora Demo ${locale.toUpperCase()}`
 
   it(
-    'postular → copiar código → verificar → ver el perfil en el panel, sin filtrar token ni código',
+    'postular → verificar → ver el perfil → descartar → editar y publicar → leer la retroalimentación, sin filtrar token ni código',
     async () => {
       localStorage.setItem(LOCALE_STORAGE_KEY, locale)
 
@@ -172,7 +174,7 @@ describe.each(['es', 'en'] as const)('recorrido de la demo en %s (T-FE-56)', (lo
         expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         recruiter: { id: MOCK_RECRUITER_ID, email: MOCK_CREDENTIALS.email },
       })
-      renderAt(`/panel/jobs/${MOCK_PUBLISHED_JOB_OPENING_ID}/applications`)
+      const panel = renderAt(`/panel/jobs/${MOCK_PUBLISHED_JOB_OPENING_ID}/applications`)
       const candidateLink = await screen.findByRole('link', { name: candidateName })
       const row = candidateLink.closest('tr')
       expect(row).toHaveTextContent(text('analysis.status.completed'))
@@ -197,7 +199,58 @@ describe.each(['es', 'en'] as const)('recorrido de la demo en %s (T-FE-56)', (lo
       expect(document.body).not.toHaveTextContent(code)
       expect(document.documentElement.lang).toBe(locale)
       expectNoSecretsLeaked(secrets, 'panel')
+
+      // Paso 6a · el reclutador descarta y ve el borrador de F6 (spec 005 §12.4).
+      await user.click(screen.getByRole('button', { name: text('recruiterApplications.actions.reject') }))
+      const rejectDialog = await screen.findByRole('dialog', { name: text('recruiterApplications.rejectDialog.title') })
+      await user.click(
+        within(rejectDialog).getByRole('checkbox', {
+          name: text('recruiterApplications.rejectionReasons.position_filled'),
+        }),
+      )
+      await user.click(
+        within(rejectDialog).getByRole('button', { name: text('recruiterApplications.rejectDialog.confirm') }),
+      )
+      const editor = await screen.findByRole('textbox', { name: text('feedback.editorLabel') })
+      expect((editor as HTMLTextAreaElement).value).not.toBe('')
+      const heading = screen.getByRole('heading', { level: 1, name: candidateName })
+      expect(heading.closest('header')).toHaveTextContent(text('recruiterApplications.stages.rejected'))
+      panel.unmount()
+
+      // Antes de publicar, el candidato sigue viendo "En revisión" y nada de F6.
+      const trackingBefore = renderAt(`/tracking#${token}`)
+      expect(await screen.findByText(text('tracking.stages.in_review'))).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { level: 2, name: text('tracking.feedback.title') })).toBeNull()
+      expectNoSecretsLeaked(secrets, 'seguimiento antes de publicar')
+      trackingBefore.unmount()
+
+      // Paso 6b · el reclutador edita y publica (spec 005 §12.4).
+      const finalText = `${candidateName}: ${text('feedback.title')}.\nhttps://www.postgresql.org/docs/`
+      renderAt(`/panel/applications/${application!.id}`)
+      const draft = await screen.findByRole('textbox', { name: text('feedback.editorLabel') })
+      await user.clear(draft)
+      await user.type(draft, finalText)
+      await user.click(screen.getByRole('button', { name: text('feedback.actions.publish') }))
+      const publishDialog = await screen.findByRole('dialog', { name: text('feedback.publishDialog.title') })
+      expect(within(publishDialog).getByText(text('feedback.publishDialog.irreversible'))).toBeVisible()
+      await user.click(within(publishDialog).getByRole('button', { name: text('feedback.publishDialog.confirm') }))
+      expect(await screen.findByText(text('feedback.publishedReadOnly'))).toBeVisible()
+      expect(screen.queryByRole('textbox', { name: text('feedback.editorLabel') })).toBeNull()
+      expect(screen.queryByText(text('feedback.overdueBadge'))).toBeNull()
+      expectNoSecretsLeaked(secrets, 'panel tras publicar')
+
+      // Paso 7 · el candidato abre su enlace y lee la retroalimentación (spec 005 §12.6).
+      renderAt(`/tracking#${token}`)
+      const section = await screen.findByRole('region', { name: text('tracking.feedback.title') })
+      expect(screen.getByText(text('tracking.stages.rejected'))).toBeInTheDocument()
+      expect(within(section).getByTestId('published-feedback-text').textContent).toBe(finalText)
+      expect(within(section).getByRole('link', { name: 'https://www.postgresql.org/docs/' })).toHaveAttribute(
+        'rel',
+        'noopener noreferrer',
+      )
+      expect(document.documentElement.lang).toBe(locale)
+      expectNoSecretsLeaked(secrets, 'seguimiento tras publicar')
     },
-    30_000,
+    60_000,
   )
 })

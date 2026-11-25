@@ -60,9 +60,6 @@ export function FitRequirementRow({ requirement }: FitRequirementRowProps) {
           ) : null}
         </dl>
       ) : null}
-      {requirement.unverifiedEvidenceCount > 0 ? (
-        <p className="text-sm font-medium text-warning-fg">{t('fit.unverifiedEvidenceNotice')}</p>
-      ) : null}
       {requirement.evidence.length > 0 ? <EvidenceLinkList evidence={requirement.evidence} /> : null}
       {requirement.evidenceCount > requirement.evidence.length ? (
         <p className="text-sm text-fg-muted">

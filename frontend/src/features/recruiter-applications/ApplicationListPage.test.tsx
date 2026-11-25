@@ -15,6 +15,7 @@ import {
   MOCK_JOB_POSTING_DETAILS,
   MOCK_CREDENTIALS,
   MOCK_DRAFT_JOB_OPENING_ID,
+  MOCK_PUBLISHED_FEEDBACK_APPLICATION,
   MOCK_PUBLISHED_JOB_OPENING_ID,
   MOCK_TOKEN,
   type MockApplication,
@@ -676,5 +677,69 @@ describe('el listado guarda su búsqueda al abrir un detalle (T-FE-90, CA-F3-03-
     await user.click(link)
 
     expect(window.history.state).toEqual({ listSearch: '' })
+  })
+})
+
+describe('marca de pendiente en el listado (T-FE-126, D-FE-64)', () => {
+  const IVAN = MOCK_APPLICATIONS[3] // rejected hace más de N días, sin publicar
+  const stageCell = (row: HTMLElement) =>
+    within(row).getByText(label('recruiterApplications.stages.rejected')).closest('td')!
+
+  function rowOf(name: string) {
+    const row = rows().find((item) => item.textContent?.includes(name))
+    if (!row) throw new Error(`Falta la fila de ${name}`)
+    return row
+  }
+
+  it('CA-F6-05-01 la fila con feedbackOverdue muestra la marca en la celda de etapa', async () => {
+    renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
+    await waitFor(() => expect(rows().length).toBeGreaterThan(1))
+
+    const cell = stageCell(rowOf(IVAN.candidateName))
+    expect(cell).toHaveAttribute('data-label', label('recruiterApplications.columns.stage'))
+    expect(within(cell).getByText(label('feedback.overdueBadge'))).toBeVisible()
+  })
+
+  it('CA-F6-05-03 las filas con feedbackOverdue = false no la muestran', async () => {
+    renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
+    await waitFor(() => expect(rows().length).toBeGreaterThan(1))
+
+    const withBadge = rows().filter((row) => within(row).queryByText(label('feedback.overdueBadge')))
+    expect(withBadge).toEqual([rowOf(IVAN.candidateName)])
+  })
+
+  it('CA-F6-05-03 una descartada con la retroalimentación publicada no la muestra', async () => {
+    addMockApplication(structuredClone(MOCK_PUBLISHED_FEEDBACK_APPLICATION))
+    renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
+    await waitFor(() => expect(rows().length).toBeGreaterThan(1))
+
+    const row = rowOf(MOCK_PUBLISHED_FEEDBACK_APPLICATION.candidateName)
+    expect(within(row).queryByText(label('feedback.overdueBadge'))).toBeNull()
+  })
+
+  it('CA-F6-05-01 también en una vacante cerrada', async () => {
+    addMockApplication({
+      ...structuredClone(IVAN),
+      id: '20000000-0000-4000-8000-000000000126',
+      jobOpeningId: MOCK_CLOSED_JOB_OPENING_ID,
+      candidateName: 'Rita Cerrada',
+      candidateEmail: 'rita@example.com',
+      trackingToken: 'mock-tracking-closed-overdue-000000000000000000126',
+    })
+    renderAt(listPath(MOCK_CLOSED_JOB_OPENING_ID))
+    await waitFor(() => expect(rows()).toHaveLength(2))
+
+    expect(within(stageCell(rowOf('Rita Cerrada'))).getByText(label('feedback.overdueBadge'))).toBeVisible()
+    expect(within(rowOf('Elena Martín')).queryByText(label('feedback.overdueBadge'))).toBeNull()
+  })
+
+  it('RNF-FE-03 la marca se apila bajo la etapa dentro de la celda (sin columna nueva)', async () => {
+    renderAt(listPath(MOCK_PUBLISHED_JOB_OPENING_ID))
+    await waitFor(() => expect(rows().length).toBeGreaterThan(1))
+
+    const table = screen.getByRole('table', { name: label('recruiterApplications.title') })
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(6)
+    const wrapper = within(stageCell(rowOf(IVAN.candidateName))).getByText(label('feedback.overdueBadge')).parentElement!
+    expect(wrapper).toHaveClass('flex-col')
   })
 })

@@ -5,6 +5,8 @@ Ruta en el repo: `specs/004-matching/spec.md` (plan y tareas en `specs/004-match
 
 Estado: **borrador** (pasa a *aprobada* cuando los dos la aprueben en el MR; constitución I). Las 37 decisiones de `specs/004-matching/archive/findings-r1.md` quedan aplicadas el 22 de noviembre. Los cambios que afectan a documentos compartidos (`rf.md`, specs 001, 002 y 003) están planteados en §14 y se aplican en el MR de docs.
 
+> Pendiente: `specs/004-matching/archive/findings-r2.md` (ronda 2 de QA, 23 nov, decisiones Q-09 a Q-20) se escribió sobre una v0.3 paralela de la rama `feat/003-frontend-implementation`. Al fusionar con `main` se tomó esta versión; las decisiones de la ronda 2 que no recoja quedan por reconciliar.
+
 La v0.3 (24 nov, Raúl) alinea la spec con la 003, que ya tiene código en el MR !36: la 004 reutiliza el `evidence_level` de la 003 en lugar de implementar el suyo (Q-03 revisada, §6); la puntuación usa `evidence_level` y no `verified_evidence_level` (Q-09); `recompute_fit` se llama dentro de la transacción que guarda el análisis, también cuando falla (Q-10, §7.2); la marca de puntuación provisional usa el `analysis_status` que publica la 003 y la 004 se integra después de ella (Q-07 revisada); los criterios de API pasan a `CA-API-43` en adelante, porque la 003 usa del 36 al 42; se quita GitLab, que salió del MVP el 23 nov, y el campo `provider` de las evidencias, como en la 003; y se retira la exigencia de que el perfil de la 003 use `fit_computed_at` (§13).
 
 ## 1. Objetivo

@@ -8,6 +8,13 @@ const NEW_VERIFIED_PROFILE_CODES = [
   'too_many_ownership_checks',
 ] as const
 
+/** Los 3 códigos de 005 · Retroalimentación (T-FE-104). */
+const FEEDBACK_CODES = [
+  'feedback_already_published',
+  'feedback_has_edits',
+  'application_not_rejected',
+] as const
+
 const NEW_APPLICATION_CODES = [
   'application_requires_evidence_source',
   'repo_analysis_consent_required',
@@ -22,9 +29,10 @@ const NEW_APPLICATION_CODES = [
 ] as const
 
 describe('normalizeError', () => {
-  it('reconoce los 11 códigos de 001, los 10 de 002 y los 3 de 003 (T-FE-33)', () => {
+  it('reconoce los 11 códigos de 001, los 10 de 002, los 3 de 003 y los 3 de 005 (T-FE-33, T-FE-104)', () => {
     expect([...API_ERROR_CODES].sort()).toEqual(
       [
+        ...FEEDBACK_CODES,
         ...NEW_VERIFIED_PROFILE_CODES,
         ...NEW_APPLICATION_CODES,
         'authentication_required',
@@ -40,6 +48,12 @@ describe('normalizeError', () => {
         'validation_error',
       ].sort(),
     )
+  })
+
+  it.each(FEEDBACK_CODES)('T-FE-104 normalizeError reconoce el código de F6 %s', (code) => {
+    const failure = normalizeError(new ApiHttpError(409, { code, message: 'interno' }))
+
+    expect(failure).toEqual({ code, status: 409, fieldErrors: null })
   })
 
   it.each(['job_posting_not_found', 'job_posting_not_editable', 'job_posting_transition_conflict'])(

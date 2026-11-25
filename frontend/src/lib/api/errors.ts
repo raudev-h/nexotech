@@ -32,6 +32,10 @@ export const API_ERROR_CODES = [
   'analysis_not_relaunchable',
   'application_has_no_accounts',
   'too_many_ownership_checks',
+  // 005 · Retroalimentación (F6)
+  'feedback_already_published',
+  'feedback_has_edits',
+  'application_not_rejected',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]

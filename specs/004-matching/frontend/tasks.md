@@ -167,39 +167,43 @@ Hecha el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers d
 
 ## Fase 5 · Detalle del panel ⛔
 
-- [ ] **T-FE-91 · Bloque de encaje en el detalle** ⛔
+Hecha el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers de MSW, igual que las Fases 3 y 4: el backend de la 004 aún no existe. El ⛔ sigue vigente: T-FE-98 vuelve a pasar estos tests contra el contrato real tras la Fase 7. El título del bloque va en `recruiterApplications.detail.fitTitle`, fuera de la lista cerrada `fit.*`. Un fallo de carga del detalle que no sea `404` muestra `fit.errorState` y `fit.retry` en lugar del mensaje por código de error. "Volver" relee `history.state.listSearch` con `parseApplicationListParams` y solo conserva los cuatro parámetros válidos.
+
+- [x] **T-FE-91 · Bloque de encaje en el detalle** ⛔
   - RF: RF-F3-02 (CA-F3-02-04, CA-F3-02-05, CA-F3-02-06). D-FE-44.
   - Depende de: T-FE-77, T-FE-82.
   - Hecho cuando: `ApplicationDetailPage.test.tsx` muestra `FitExplanation` con los fixtures A y D y la marca según `analysisStatus`; con `fit: null` muestra `fit.notComputed` y el perfil, la etapa y los botones de la 002 se ven igual que antes.
 
-- [ ] **T-FE-92 · Error del detalle distinto de "sin calcular"** ⛔
+- [x] **T-FE-92 · Error del detalle distinto de "sin calcular"** ⛔
   - RF: RF-F3-02 (CA-F3-02-09).
   - Depende de: T-FE-91.
   - Hecho cuando: el test `CA-F3-02-09` con MSW respondiendo `500` muestra `fit.errorState` con reintento y no muestra `fit.notComputed`; el reintento carga el detalle con su bloque de encaje.
 
-- [ ] **T-FE-93 · Detalle sustituido tras `/stage` y `/reject`** ⛔
+- [x] **T-FE-93 · Detalle sustituido tras `/stage` y `/reject`** ⛔
   - RF: RF-F3-02 (CA-F3-02-14), RF-F3-04. D-FE-53.
   - Depende de: T-FE-91.
   - Hecho cuando: el test `CA-F3-02-14` avanza una etapa y descarta otra postulación: el bloque de encaje sigue visible con el `fit` de la respuesta y MSW registra solo la petición de la acción, sin un `GET` del detalle después.
 
-- [ ] **T-FE-94 · El encaje se actualiza con el sondeo del análisis** ⛔
+- [x] **T-FE-94 · El encaje se actualiza con el sondeo del análisis** ⛔
   - RF: RF-F3-02 (CA-F3-02-06). D-FE-54.
   - Depende de: T-FE-91.
   - Hecho cuando: `ApplicationDetailPolling.test.tsx` con relojes falsos pasa de `running` a `completed`: la marca provisional desaparece y la puntuación cambia a la nueva sin recargar; no se añade ninguna petición aparte de las del sondeo de la 003.
 
-- [ ] **T-FE-95 · "Volver" al listado con sus parámetros** ⛔
+- [x] **T-FE-95 · "Volver" al listado con sus parámetros** ⛔
   - RF: RF-F3-03 (CA-F3-03-04). D-FE-47.
   - Depende de: T-FE-90, T-FE-91.
   - Hecho cuando: el test `CA-F3-03-04` abre un detalle desde `?sort=newest&only_covering_required_skills=true&stage=in_review&page=2`, pulsa "Volver" y recupera esa URL y esa misma petición; el botón Atrás del navegador da el mismo resultado; un detalle abierto directamente vuelve al listado sin parámetros, que pide `best_fit`.
 
 ## Fase 6 · Garantías y cierre
 
-- [ ] **T-FE-96 · Nada cambia la etapa por sí solo** ⛔
+Avanzada el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers de MSW: T-FE-96 y T-FE-97 hechas. Son tests de garantía y pasan sin cambiar código de producción; una mutación temporal (el detalle haciendo un `POST` a `/stage` al cargar) los pone en rojo. El ciclo de sondeo de T-FE-96 se comprueba en `ApplicationDetailPolling.test.tsx` con relojes falsos y el resto en `NoAutomaticStageChange.test.tsx`. T-FE-98 a T-FE-100 siguen pendientes porque no se pueden cerrar todavía: T-FE-98 y T-FE-100 dependen de la Fase 7 y del backend real de la 004, y T-FE-99 de T-FE-98 y de capturas y Lighthouse en el MR. Sobre el simulado ya pasan `npm run test` (1431 tests), `npm run lint` y `npm run build`, y `npm run generate:api` no cambia el contenido de los tipos.
+
+- [x] **T-FE-96 · Nada cambia la etapa por sí solo** ⛔
   - RF: RF-F3-04, constitución IV.
   - Depende de: T-FE-89, T-FE-94.
   - Hecho cuando: un test abre el listado y el detalle, cambia orden y casilla y deja pasar un ciclo de sondeo, y MSW no registra ninguna petición a `/stage` ni a `/reject`; los botones de etapa son los mismos que en la 002.
 
-- [ ] **T-FE-97 · El seguimiento no muestra nada de F3**
+- [x] **T-FE-97 · El seguimiento no muestra nada de F3**
   - RF: RF-B-08 (CA-API-45).
   - Depende de: T-FE-67.
   - Hecho cuando: el test `CA-API-45` de `TrackingPage` con MSW devolviendo por error `fit_score`, `covers_all_required_skills` y `fit` comprueba que el DOM no contiene la puntuación, estados por requisito ni ningún texto `fit.*`.
@@ -223,17 +227,19 @@ Hecha el 24 de noviembre de 2026 sobre el contrato **simulado** y los handlers d
 
 Añadida el 23 de noviembre de 2026. Las Fases 3 a 6 se construyen contra el contrato simulado `frontend/openapi/applications.mock.json` (ampliado con F3 en T-FE-81) y contra los handlers de MSW. Esta fase lo cambia por el `/openapi.json` real cuando el backend de la 004 lo publique. Requiere antes la Fase 6 de la 003 (T-FE-58 a T-FE-61), que trae los endpoints de postulaciones al contrato real. Ninguna tarea se cierra antes.
 
-- [ ] **T-FE-101 · Regenerar los tipos reales con F3 y medir las diferencias** ⛔
+Hecha el 24 de noviembre de 2026 con el backend de la 004 en `main`, siguiendo la tabla de diferencias de `backend/plan.md` §6.3. `pendingContract.ts` solo da alias a `FitDetail`, `FitCount`, `FitRequirement`, `ApplicationSort` y `MatchExplanation`; los tipos de dominio conservan sus nombres. Diferencias aplicadas: `latest_activity_at` en lugar de `last_activity_at`; sin `unverified_evidence_count` (Q-09: el código de una cuenta sin verificar cuenta con su `evidence_level`), por lo que se retira `fit.unverifiedEvidenceNotice`; la puntuación del detalle se lee de `fit`; `fit_score`, `covers_all_required_skills` y `fit` son obligatorios y nulables. `applications.mock.json` ya no existía (T-FE-61 de la 003).
+
+- [x] **T-FE-101 · Regenerar los tipos reales con F3 y medir las diferencias** ⛔
   - RF: transversal, constitución XI (CA-API-47).
   - Depende de: backend de la 004 en `main` con `frontend/openapi/openapi.json` actualizado y T-FE-61 de la 003.
   - Hecho cuando: `npm run generate:api` deja en `types.gen.ts` `ApplicationSort`, `MatchExplanation`, `fit` en el detalle, `/stage` y `/reject`, y `fit_score` y `covers_all_required_skills` en el resumen; una segunda ejecución no produce diff; el MR lista cada diferencia entre esos esquemas y los del simulado de T-FE-81 (nombres, nulabilidad, enums, parámetros y códigos de error).
 
-- [ ] **T-FE-102 · `wire.ts`, handlers y fixtures sobre los tipos reales** ⛔
+- [x] **T-FE-102 · `wire.ts`, handlers y fixtures sobre los tipos reales** ⛔
   - RF: RF-F3-01, RF-F3-02, RF-F3-03.
   - Depende de: T-FE-101.
   - Hecho cuando: los tipos de F3 de `wire.ts` y los handlers de MSW se derivan de `types.gen.ts` en lugar de `applications.mock.gen.ts`; cada diferencia de T-FE-101 tiene su cambio en `wire.ts`, en los handlers o en `fitFixtures.ts`; `applicationWire.test.ts`, `applicationsContract.test.ts`, `applicationHandlers.test.ts` y `recruiterApplicationsApi.test.ts` pasan contra los tipos reales y los tipos de dominio (`camelCase`) no cambian, salvo lo que la spec obligue.
 
-- [ ] **T-FE-103 · Retirar F3 del contrato simulado** ⛔
+- [x] **T-FE-103 · Retirar F3 del contrato simulado** ⛔
   - RF: constitución XI.
   - Depende de: T-FE-102.
   - Hecho cuando: los esquemas y parámetros de F3 añadidos en T-FE-81 desaparecen de `applications.mock.json` (o el archivo entero, si T-FE-61 de la 003 ya lo retiró), `npm run generate:api:mock` no deja rastro de F3 y `npm run test`, `npm run lint` y `npm run build` pasan.
