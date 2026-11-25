@@ -23,7 +23,12 @@ from app.core.exceptions import (
     RejectionReasonRequiredException,
     RepoAnalysisConsentRequiredException,
 )
-from app.core.ports import AccountCheck, AccountCheckOutcome, CodeHostVerifier
+from app.core.ports import (
+    AccountCheck,
+    AccountCheckOutcome,
+    CodeHostVerifier,
+    LLMProvider,
+)
 from app.core.security import hash_session_token, new_session_token
 from app.models import Application, Skill, SkillEvidence
 from app.models.application import UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT
@@ -46,7 +51,12 @@ from app.schemas.applications import (
     RecruiterVerifiedProfile,
     RejectRequest,
 )
-from app.services import analysis_launcher, analysis_settings, fit_scores
+from app.services import (
+    analysis_launcher,
+    analysis_settings,
+    feedback_drafts,
+    fit_scores,
+)
 from app.services import job_openings as job_openings_service
 from app.services.fit import RequirementFit, calculate_fit
 from app.services.verified_profile import (
@@ -70,6 +80,8 @@ STAGE_ORDER = (
 )
 
 logger = logging.getLogger(__name__)
+
+FEEDBACK_DRAFT_HOOK_FAILED = "feedback_draft_on_reject_failed"
 
 
 @dataclass(frozen=True)
@@ -287,7 +299,10 @@ async def change_stage(
 
 
 async def reject(
-    session: AsyncSession, raw_id: str, body: RejectRequest
+    session: AsyncSession,
+    raw_id: str,
+    body: RejectRequest,
+    provider: LLMProvider | None = None,
 ) -> Application:
     """Spec §8, §10.5: from any active stage; ``rejected`` is final. Order: body
     (no query), application with ``FOR UPDATE``, transition. Neither the note nor
@@ -308,11 +323,11 @@ async def reject(
     # The rejection is already saved: a failure in the hook must not become a
     # 500 (spec §12). Same protection as ``on_application_created``.
     try:
-        await on_application_rejected(application_id)
-    except Exception:
-        logger.exception(
-            "on_application_rejected failed for application %s", application_id
-        )
+        await on_application_rejected(session, application_id, provider)
+    except Exception:  # noqa: BLE001 - any failure leaves the rejection saved (spec §12)
+        # No exc_info and no message: they may carry candidate data (P-19).
+        logger.error("%s application=%s", FEEDBACK_DRAFT_HOOK_FAILED, application_id)
+        await session.rollback()
     return await _get_or_404(session, raw_id)
 
 
@@ -368,11 +383,14 @@ async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) ->
     )
 
 
-async def on_application_rejected(application_id: uuid.UUID) -> None:
-    """Extension point for F6: generate the feedback draft for the rejection. Does
-    nothing yet. It must not raise with candidate data or the internal note in the
-    message, nor let a DB error carrying them bubble up: ``reject`` logs the
-    traceback (spec §12)."""
+async def on_application_rejected(
+    session: AsyncSession, application_id: uuid.UUID, provider: LLMProvider | None
+) -> None:
+    """F6 hook: generate the feedback draft for the rejection (spec 005 RF-F6-02).
+    ``reject`` catches anything it raises and logs only the id and a stable code."""
+    await feedback_drafts.generate_draft(
+        session, application_id, provider, discard_edits=False
+    )
 
 
 async def create(

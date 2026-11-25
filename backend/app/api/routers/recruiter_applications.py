@@ -5,7 +5,12 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
-from app.api.dependencies import PaginationDep, SessionDep, get_current_recruiter
+from app.api.dependencies import (
+    LLMProviderDep,
+    PaginationDep,
+    SessionDep,
+    get_current_recruiter,
+)
 from app.models.enums import ApplicationSort, ApplicationStage
 from app.schemas.applications import (
     ApplicationDetail,
@@ -104,9 +109,12 @@ async def reject_application(
     application_id: ApplicationId,
     body: RejectRequest,
     session: SessionDep,
+    provider: LLMProviderDep,
 ) -> ApplicationDetail:
     """Rejects with at least one reason; rejected is final (RF-B-09, RF-F6-01)."""
-    application = await applications_service.reject(session, application_id, body)
+    application = await applications_service.reject(
+        session, application_id, body, provider
+    )
     return ApplicationDetail.from_model(
         application,
         applications_service.recruiter_verified_profile(application),
