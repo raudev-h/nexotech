@@ -105,6 +105,25 @@ class MatchExplanation(StrEnum):
     NO_EVIDENCE = "no_evidence"
 
 
+class FeedbackSource(StrEnum):
+    """Who wrote the prose of the feedback draft (spec 005 §6, RF-F6-02.14)."""
+
+    LLM = "llm"
+    TEMPLATE = "template"
+
+
+class FeedbackFallbackReason(StrEnum):
+    """Why the draft came from the template instead of the LLM (RF-F6-02.17).
+
+    ``output_rejected`` does not say which rule failed: that only goes to the log.
+    """
+
+    NO_LLM_CONFIGURED = "no_llm_configured"
+    LLM_ERROR = "llm_error"
+    LLM_TIMEOUT = "llm_timeout"
+    OUTPUT_REJECTED = "output_rejected"
+
+
 class OwnershipStatus(StrEnum):
     VERIFIED = "verified"
     NOT_VERIFIED = "not_verified"

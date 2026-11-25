@@ -64,6 +64,7 @@ const wireSummary: Schemas['ApplicationSummary'] = {
   analysis_status: 'completed',
   fit_score: null,
   covers_all_required_skills: null,
+  feedback_overdue: false,
 }
 
 const wireDetail: Schemas['ApplicationDetail'] = {
@@ -85,6 +86,8 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   analysis_finished_at: '2026-11-18T10:01:00Z',
   verified_profile: wireProfile,
   fit: null,
+  feedback: null,
+  feedback_overdue: false,
 }
 
 describe('mapeo de la postulación (T-FE-20.03)', () => {
@@ -225,6 +228,7 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
         ],
         declared_only_skills: [{ slug: 'docker', name: 'Docker', category: 'tool' }],
       },
+      feedback: null,
     })
 
     expect(tracking).toEqual({
@@ -263,6 +267,7 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
       analysis_error: 'rate_limited',
       ownership_challenge_code: null,
       verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
+      feedback: null,
     })
     expect(tracking.analysisStatus).toBe('failed')
     expect(tracking.analysisError).toBe('rate_limited')
@@ -283,6 +288,7 @@ describe('mapeo del seguimiento (T-FE-20.06)', () => {
         declared_only_skills: [],
       },
       ownership_check: { result: 'verified' },
+      feedback: null,
     })
     expect(response.ownershipCheck).toEqual({ result: 'verified' })
     expect(response.verifiedProfile.account?.ownershipStatus).toBe('verified')
@@ -497,6 +503,7 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
       ownership_challenge_code: null,
       verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
       ...({ fit_score: 67.86, covers_all_required_skills: true, fit: wireFit } as object),
+      feedback: null,
     } as Schemas['ApplicationTracking'])
 
     expect(tracking).not.toHaveProperty('fitScore')
@@ -527,6 +534,7 @@ describe('mapeo de F6 (T-FE-114)', () => {
     analysis_error: null,
     ownership_challenge_code: null,
     verified_profile: { account: null, detected_skills: [], declared_only_skills: [] },
+    feedback: null,
   }
 
   it('el detalle traduce el bloque feedback y feedback_overdue a camelCase', () => {

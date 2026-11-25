@@ -8,10 +8,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AuthenticationRequiredException
-from app.core.ports import CodeHostVerifier, GitHubReader
+from app.core.ports import CodeHostVerifier, GitHubReader, LLMProvider
 from app.db.session import get_session
 from app.integrations.code_hosts import HttpCodeHostVerifier, get_http_client
 from app.integrations.github import new_github_reader
+from app.integrations.llm import OpenAICompatibleProvider, get_llm_settings
 from app.models import Recruiter
 from app.services import auth as auth_service
 from app.services.auth import AuthenticatedSession
@@ -89,3 +90,12 @@ def get_github_reader() -> GitHubReader:
 
 
 GitHubReaderDep = Annotated[GitHubReader, Depends(get_github_reader)]
+
+
+def get_llm_provider() -> LLMProvider | None:
+    """``None`` without ``LLM_API_KEY``: the draft then uses the template only."""
+    settings = get_llm_settings()
+    return OpenAICompatibleProvider(settings) if settings else None
+
+
+LLMProviderDep = Annotated[LLMProvider | None, Depends(get_llm_provider)]

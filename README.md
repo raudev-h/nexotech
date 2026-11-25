@@ -47,6 +47,7 @@ Las credenciales del reclutador de la demo se entregan aparte, no se publican en
 - **Base de datos:** PostgreSQL 17 (Supabase en producción).
 - **Frontend:** React 19, TypeScript, Vite y Tailwind CSS 4. Tests con Vitest, Testing Library y MSW. Los tipos de la API se generan desde su OpenAPI con `openapi-typescript`.
 - **Infraestructura:** Docker Compose, GitLab CI con runner propio, FastAPI Cloud (API) y Cloudflare Pages (frontend).
+- **LLM (servicio de terceros):** DeepSeek, por su API compatible con la de OpenAI, para redactar la retroalimentación al candidato descartado (F6). Solo recibe datos no personales y, si falla o no hay clave, se usa una plantilla. Se configura con `LLM_API_KEY`, `LLM_MODEL` y `LLM_BASE_URL`.
 
 ## Estructura del repositorio
 

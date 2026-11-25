@@ -125,6 +125,14 @@ async def http() -> AsyncIterator[AsyncClient]:
             "application_has_no_accounts",
         ),
         (exc.TooManyOwnershipChecksException, 429, "too_many_ownership_checks"),
+        # T-BE-00.04, spec 005 §10
+        (exc.ApplicationNotRejectedException, 409, "application_not_rejected"),
+        (
+            exc.FeedbackAlreadyPublishedException,
+            409,
+            "feedback_already_published",
+        ),
+        (exc.FeedbackHasEditsException, 409, "feedback_has_edits"),
     ],
 )
 def test_every_exception_has_a_stable_code(exception_class, status_code, code):

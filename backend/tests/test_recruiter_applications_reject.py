@@ -430,7 +430,7 @@ async def test_reject_without_a_session_does_not_call_the_hook(
     # spec 002 §4
     calls = []
 
-    async def spy(application_id):
+    async def spy(session, application_id, provider):
         calls.append(application_id)
 
     monkeypatch.setattr(applications_service, "on_application_rejected", spy)
@@ -450,7 +450,7 @@ async def test_reject_calls_on_application_rejected_once_with_the_id_after_the_c
     row_id = await make(db_session, opening)
     calls = []
 
-    async def spy(application_id):
+    async def spy(session, application_id, provider):
         calls.append((application_id, db_session.in_transaction()))
 
     monkeypatch.setattr(applications_service, "on_application_rejected", spy)
@@ -477,7 +477,7 @@ async def test_reject_errors_do_not_call_the_hook(
     row_id = await make(db_session, opening, stage=current)
     calls = []
 
-    async def spy(application_id):
+    async def spy(session, application_id, provider):
         calls.append(application_id)
 
     monkeypatch.setattr(applications_service, "on_application_rejected", spy)
@@ -489,7 +489,7 @@ async def test_reject_errors_do_not_call_the_hook(
 async def test_reject_404_does_not_call_the_hook(client, auth_headers, monkeypatch):
     calls = []
 
-    async def spy(application_id):
+    async def spy(session, application_id, provider):
         calls.append(application_id)
 
     monkeypatch.setattr(applications_service, "on_application_rejected", spy)
@@ -506,7 +506,7 @@ async def test_reject_returns_200_and_logs_no_data_when_the_hook_fails(
     # spec 002 §4, §12 · CA-B-07-12 precedent
     row_id = await make(db_session, opening, github_username="lucia-gh")
 
-    async def failing(application_id):
+    async def failing(session, application_id, provider):
         raise RuntimeError("zq-hook-failure")
 
     monkeypatch.setattr(applications_service, "on_application_rejected", failing)

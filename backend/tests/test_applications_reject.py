@@ -7,7 +7,6 @@ Service-level tests, without HTTP.
 
 import asyncio
 import logging
-import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -352,7 +351,7 @@ def rejected_hook(monkeypatch, db_session):
     """
     calls: list[tuple] = []
 
-    async def spy(application_id):
+    async def spy(session, application_id, provider):
         in_transaction = db_session.in_transaction()
         calls.append((application_id, in_transaction))
 
@@ -388,7 +387,7 @@ async def test_on_application_rejected_sees_the_rejection_already_saved(
     application_id = application.id
     seen = []
 
-    async def spy(received_id):
+    async def spy(session, received_id, provider):
         await db_session.rollback()
         seen.append(await stored(db_session, received_id))
 
@@ -453,7 +452,7 @@ async def test_a_failing_on_application_rejected_still_returns_the_detail(
     application = await add_application(db_session, opening.id)
     application_id = application.id
 
-    async def failing(received_id):
+    async def failing(session, received_id, provider):
         raise error
 
     monkeypatch.setattr(applications_service, "on_application_rejected", failing)
@@ -469,7 +468,7 @@ async def test_a_failing_on_application_rejected_still_returns_the_detail(
     assert row.rejection_internal_note == "nota"
 
 
-async def test_a_failing_on_application_rejected_logs_the_id_and_traceback_without_data(
+async def test_a_failing_on_application_rejected_logs_the_id_and_code_without_traceback_or_data(
     db_session, opening, monkeypatch, caplog
 ):
     # spec 002 §4 "el error se registra sin datos del candidato", §12
@@ -478,7 +477,7 @@ async def test_a_failing_on_application_rejected_logs_the_id_and_traceback_witho
     )
     application_id = application.id
 
-    async def failing(received_id):
+    async def failing(session, received_id, provider):
         raise RuntimeError("zq-hook-failure")
 
     monkeypatch.setattr(applications_service, "on_application_rejected", failing)
@@ -494,10 +493,12 @@ async def test_a_failing_on_application_rejected_logs_the_id_and_traceback_witho
     ]
     assert len(records) == 1
     [record] = records
-    assert record.exc_info is not None
-    assert record.exc_info[0] is RuntimeError
-    assert str(application_id) in record.getMessage() + " " + str(record.args)
-    assert "Traceback" in logging.Formatter().format(record)
+    # plan 005 P-19: no traceback (it could carry the prose or the note)
+    assert record.exc_info is None
+    assert str(application_id) in record.getMessage()
+    assert "feedback_draft_on_reject_failed" in record.getMessage()
+    assert "Traceback" not in logging.Formatter().format(record)
+    assert "zq-hook-failure" not in caplog.text
     all_text = "\n".join(
         r.getMessage() + " " + str(r.args) + " " + logging.Formatter().format(r)
         for r in caplog.records
@@ -512,7 +513,7 @@ async def test_a_cancelled_on_application_rejected_is_not_swallowed(
     # plan §7.4: same protection as on_application_created (``except Exception``)
     application = await add_application(db_session, opening.id)
 
-    async def cancelled(received_id):
+    async def cancelled(session, received_id, provider):
         raise asyncio.CancelledError
 
     monkeypatch.setattr(applications_service, "on_application_rejected", cancelled)
@@ -522,9 +523,19 @@ async def test_a_cancelled_on_application_rejected_is_not_swallowed(
         )
 
 
-async def test_the_default_on_application_rejected_does_nothing():
-    # spec 002 §4: the extension point is a no-op for now and takes only the id
+async def test_the_default_on_application_rejected_generates_the_draft(
+    db_session, opening
+):
+    # spec 005 P-19: the extension point now generates the draft (no provider: template)
+    application = await add_application(db_session, opening.id, stage=Stage.REJECTED)
+    application_id = application.id
+    await db_session.commit()
     assert (
-        await applications_service.on_application_rejected(uuid.UUID(MISSING_ID))
+        await applications_service.on_application_rejected(
+            db_session, application_id, None
+        )
         is None
     )
+    await db_session.rollback()
+    row = await db_session.get(Application, application_id, populate_existing=True)
+    assert row.feedback_text

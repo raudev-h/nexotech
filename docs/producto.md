@@ -64,7 +64,7 @@ El mini-reto técnico (**F2**) queda fuera hasta que F1, F3 y F6 estén terminad
 
 5. La reclutadora ve las postulaciones ordenadas por encaje y, en cada una, qué requisitos cumple, con qué evidencia y qué falta. Pasa a la candidata a entrevista (la puntuación ordena, pero decide ella) y filtra la lista para ver solo las postulaciones en entrevista.
 
-6. Descarta a otro candidato. El sistema propone una retroalimentación con ruta de aprendizaje; ella la revisa y la publica.
+6. Descarta a otro candidato. El sistema propone una retroalimentación con ruta de aprendizaje; ella la revisa y la publica. Si no la publica en N días, el panel marca el descarte como pendiente; nunca se publica sola.
 
 7. El candidato descartado abre su enlace de seguimiento y lee la retroalimentación.
 

@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +23,12 @@ from app.core.exceptions import (
     RejectionReasonRequiredException,
     RepoAnalysisConsentRequiredException,
 )
-from app.core.ports import AccountCheck, AccountCheckOutcome, CodeHostVerifier
+from app.core.ports import (
+    AccountCheck,
+    AccountCheckOutcome,
+    CodeHostVerifier,
+    LLMProvider,
+)
 from app.core.security import hash_session_token, new_session_token
 from app.models import Application, Skill, SkillEvidence
 from app.models.application import UNIQUE_JOB_OPENING_EMAIL_CONSTRAINT
@@ -45,8 +51,14 @@ from app.schemas.applications import (
     RecruiterVerifiedProfile,
     RejectRequest,
 )
-from app.services import analysis_launcher, analysis_settings, fit_scores
+from app.services import (
+    analysis_launcher,
+    analysis_settings,
+    feedback_drafts,
+    fit_scores,
+)
 from app.services import job_openings as job_openings_service
+from app.services.feedback_settings import get_feedback_overdue_days
 from app.services.fit import RequirementFit, calculate_fit
 from app.services.verified_profile import (
     MAX_EVIDENCE_LINKS,
@@ -69,6 +81,8 @@ STAGE_ORDER = (
 )
 
 logger = logging.getLogger(__name__)
+
+FEEDBACK_DRAFT_HOOK_FAILED = "feedback_draft_on_reject_failed"
 
 
 @dataclass(frozen=True)
@@ -156,6 +170,16 @@ def candidate_visible_stage(application: Application) -> CandidateVisibleStage:
     ):
         return CandidateVisibleStage.REJECTED
     return CandidateVisibleStage.IN_REVIEW
+
+
+def feedback_overdue(application: Application) -> bool:
+    """Spec 005 §5: ``N`` is read from ``FEEDBACK_OVERDUE_DAYS`` on each use and
+    the clock is the database's, loaded with the row (``database_now``)."""
+    if application.database_now is None:
+        return False
+    return feedback_drafts.is_feedback_overdue(
+        application, application.database_now, get_feedback_overdue_days()
+    )
 
 
 def _profile_evidences(application: Application) -> list[ProfileEvidence]:
@@ -286,7 +310,10 @@ async def change_stage(
 
 
 async def reject(
-    session: AsyncSession, raw_id: str, body: RejectRequest
+    session: AsyncSession,
+    raw_id: str,
+    body: RejectRequest,
+    provider: LLMProvider | None = None,
 ) -> Application:
     """Spec §8, §10.5: from any active stage; ``rejected`` is final. Order: body
     (no query), application with ``FOR UPDATE``, transition. Neither the note nor
@@ -299,16 +326,47 @@ async def reject(
     application.stage = ApplicationStage.REJECTED
     application.rejection_reasons = [reason.value for reason in body.reasons]
     application.rejection_internal_note = body.internal_note
+    # Database clock, like ``updated_at``: the overdue mark compares it with
+    # the database ``now()`` (spec 005 §5, RF-F6-05).
+    application.rejected_at = func.now()
     application_id = application.id
     await session.commit()
     # The rejection is already saved: a failure in the hook must not become a
     # 500 (spec §12). Same protection as ``on_application_created``.
     try:
-        await on_application_rejected(application_id)
-    except Exception:
-        logger.exception(
-            "on_application_rejected failed for application %s", application_id
-        )
+        await on_application_rejected(session, application_id, provider)
+    except Exception:  # noqa: BLE001 - any failure leaves the rejection saved (spec §12)
+        # No exc_info and no message: they may carry candidate data (P-19).
+        logger.error("%s application=%s", FEEDBACK_DRAFT_HOOK_FAILED, application_id)
+        await session.rollback()
+    return await _get_or_404(session, raw_id)
+
+
+async def save_feedback(session: AsyncSession, raw_id: str, text: str) -> Application:
+    """Spec 005 §10 (plan P-21): saves the text of the feedback."""
+    await feedback_drafts.save_text(session, _parse_application_id(raw_id), text)
+    return await _get_or_404(session, raw_id)
+
+
+async def generate_feedback(
+    session: AsyncSession,
+    raw_id: str,
+    provider: LLMProvider | None,
+    *,
+    discard_edits: bool,
+) -> Application:
+    """Spec 005 §10 (plan P-18, P-20): generates or regenerates the draft."""
+    await feedback_drafts.generate_draft(
+        session, _parse_application_id(raw_id), provider, discard_edits=discard_edits
+    )
+    return await _get_or_404(session, raw_id)
+
+
+async def publish_feedback(
+    session: AsyncSession, raw_id: str, text: str
+) -> Application:
+    """Spec 005 §10 (plan P-22): publishes the sent text."""
+    await feedback_drafts.publish(session, _parse_application_id(raw_id), text)
     return await _get_or_404(session, raw_id)
 
 
@@ -364,11 +422,14 @@ async def on_analysis_saved(session: AsyncSession, application_id: uuid.UUID) ->
     )
 
 
-async def on_application_rejected(application_id: uuid.UUID) -> None:
-    """Extension point for F6: generate the feedback draft for the rejection. Does
-    nothing yet. It must not raise with candidate data or the internal note in the
-    message, nor let a DB error carrying them bubble up: ``reject`` logs the
-    traceback (spec §12)."""
+async def on_application_rejected(
+    session: AsyncSession, application_id: uuid.UUID, provider: LLMProvider | None
+) -> None:
+    """F6 hook: generate the feedback draft for the rejection (spec 005 RF-F6-02).
+    ``reject`` catches anything it raises and logs only the id and a stable code."""
+    await feedback_drafts.generate_draft(
+        session, application_id, provider, discard_edits=False
+    )
 
 
 async def create(

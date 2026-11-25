@@ -38,6 +38,7 @@ TRACKING_KEYS = {
     "analysis_error",
     "ownership_challenge_code",
     "verified_profile",
+    "feedback",  # spec 005 RF-F6-04.10
 }
 
 
