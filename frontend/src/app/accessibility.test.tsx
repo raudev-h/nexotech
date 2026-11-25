@@ -141,6 +141,7 @@ describe('foco, aria-live y teclado (T-FE-12.02, RNF-FE-05, CA-10-06)', () => {
       const user = userEvent.setup()
       const email = await screen.findByLabelText(label('auth.email'))
       const password = screen.getByLabelText(label('auth.password'))
+      const showPassword = screen.getByRole('button', { name: label('auth.showPassword') })
       const remember = screen.getByRole('checkbox', { name: label('auth.rememberMe') })
       const submit = screen.getByRole('button', { name: label('auth.submit') })
 
@@ -149,6 +150,9 @@ describe('foco, aria-live y teclado (T-FE-12.02, RNF-FE-05, CA-10-06)', () => {
       await user.tab()
       expect(password).toHaveFocus()
       await user.keyboard(MOCK_CREDENTIALS.password)
+      // El botón para ver la contraseña va justo después de su campo.
+      await user.tab()
+      expect(showPassword).toHaveFocus()
       await user.tab()
       expect(remember).toHaveFocus()
       await user.keyboard(' ')

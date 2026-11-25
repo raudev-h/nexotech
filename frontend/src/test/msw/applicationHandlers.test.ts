@@ -771,17 +771,28 @@ describe('handlers MSW: orden, filtro y encaje de F3 (T-FE-83, spec 004 §8)', (
   })
 
   it.each([
-    ['?sort=foo', 'sort'],
-    ['?sort=', 'sort'],
-    ['?only_covering_required_skills=1', 'only_covering_required_skills'],
-    ['?only_covering_required_skills=yes', 'only_covering_required_skills'],
-  ])('%s responde 422 validation_error con el campo', async (query, field) => {
+    ['?sort=foo', 'sort', 'enum'],
+    ['?sort=', 'sort', 'enum'],
+    ['?only_covering_required_skills=1', 'only_covering_required_skills', 'literal_error'],
+    ['?only_covering_required_skills=yes', 'only_covering_required_skills', 'literal_error'],
+  ])('%s responde 422 validation_error con el campo', async (query, field, code) => {
     seedF3Job()
 
     const { status, body } = await list(query)
 
     expect(status).toBe(422)
-    expect(body).toMatchObject({ code: 'validation_error', fields: { [field]: ['validation_error'] } })
+    expect(body).toMatchObject({ code: 'validation_error', fields: { [field]: [code] } })
+  })
+
+  it('con los dos valores no válidos informa de los dos campos, como el backend', async () => {
+    seedF3Job()
+
+    const { status, body } = await list('?sort=x&only_covering_required_skills=1')
+
+    expect(status).toBe(422)
+    expect(body).toMatchObject({
+      fields: { sort: ['enum'], only_covering_required_skills: ['literal_error'] },
+    })
   })
 
   it('el resumen lleva fit_score y covers_all_required_skills, null si no está calculado', async () => {

@@ -33,18 +33,6 @@ export type VerifiedProfileRecruiter = Generated['RecruiterVerifiedProfile']
 export type OwnershipCheck = Generated['OwnershipCheck']
 
 // ---------------------------------------------------------------------------
-// 004 · Matching explicable (spec 004 §8)
-//
-// Publicados por el backend (T-FE-101): alias con los nombres del frontend.
-// ---------------------------------------------------------------------------
-
-export type ApplicationSort = Generated['ApplicationSort']
-export type MatchExplanation = Generated['MatchExplanation']
-export type FitCoverageCount = Generated['FitCount']
-export type FitRequirement = Generated['FitRequirement']
-export type ApplicationFit = Generated['FitDetail']
-
-// ---------------------------------------------------------------------------
 // 005 · Retroalimentación al candidato descartado (plan frontend 005 §3)
 // ---------------------------------------------------------------------------
 
@@ -97,11 +85,6 @@ export interface PendingSchemas {
   VerifiedProfileRecruiter: VerifiedProfileRecruiter
   OwnershipCheck: OwnershipCheck
   OwnershipVerificationResponse: OwnershipVerificationResponse
-  ApplicationSort: ApplicationSort
-  MatchExplanation: MatchExplanation
-  FitCoverageCount: FitCoverageCount
-  FitRequirement: FitRequirement
-  ApplicationFit: ApplicationFit
   FeedbackSource: FeedbackSource
   FeedbackFallbackReason: FeedbackFallbackReason
   RecruiterFeedback: RecruiterFeedback

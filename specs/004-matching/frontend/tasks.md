@@ -227,7 +227,19 @@ Avanzada el 24 de noviembre de 2026 sobre el contrato **simulado** y los handler
 
 Añadida el 23 de noviembre de 2026. Las Fases 3 a 6 se construyen contra el contrato simulado `frontend/openapi/applications.mock.json` (ampliado con F3 en T-FE-81) y contra los handlers de MSW. Esta fase lo cambia por el `/openapi.json` real cuando el backend de la 004 lo publique. Requiere antes la Fase 6 de la 003 (T-FE-58 a T-FE-61), que trae los endpoints de postulaciones al contrato real. Ninguna tarea se cierra antes.
 
-Hecha el 24 de noviembre de 2026 con el backend de la 004 en `main`, siguiendo la tabla de diferencias de `backend/plan.md` §6.3. `pendingContract.ts` solo da alias a `FitDetail`, `FitCount`, `FitRequirement`, `ApplicationSort` y `MatchExplanation`; los tipos de dominio conservan sus nombres. Diferencias aplicadas: `latest_activity_at` en lugar de `last_activity_at`; sin `unverified_evidence_count` (Q-09: el código de una cuenta sin verificar cuenta con su `evidence_level`), por lo que se retira `fit.unverifiedEvidenceNotice`; la puntuación del detalle se lee de `fit`; `fit_score`, `covers_all_required_skills` y `fit` son obligatorios y nulables. `applications.mock.json` ya no existía (T-FE-61 de la 003).
+Hecha el 24 de noviembre de 2026, con el backend de la 004 ya en `main` (!44). El contrato simulado ya lo había retirado `0705e24`: F3 vivía escrito a mano en `src/lib/api/pendingContract.ts`, así que esta fase sustituye esos tipos por los generados. Exportar `/openapi.json` desde `backend/` y regenerar `types.gen.ts` no cambia nada respecto a lo que hay en el repo. Diferencias con el provisional (las de `backend/plan.md` §6.3, más dos de validación) y su cambio:
+
+| Diferencia | Contrato real | Provisional | Cambio |
+|---|---|---|---|
+| Nombres de esquema | `FitDetail`, `FitCount`, `FitRequirement` | `ApplicationFit`, `FitCoverageCount`, `FitRequirement` | Fuera de `pendingContract.ts`; `wire.ts`, MSW y tests usan `AppSchemas['FitDetail']`. Los tipos de dominio conservan sus nombres |
+| Última actividad del requisito | `latest_activity_at` | `last_activity_at` | `wire.ts` lo lee como `lastActivityAt` (mismo nombre de dominio que la 003); handlers y tests lo escriben con el nombre real |
+| Evidencias de cuentas sin verificar | No hay campo: la puntuación usa `evidence_level` (spec Q-09) | `unverified_evidence_count` | Se quitan `unverifiedEvidenceCount`, el aviso de `FitRequirementRow` y la clave `fit.unverifiedEvidenceNotice` (quedan 20 claves `fit.*`, las de la spec §10.2). `FIT_E` pasa a ser "solo Docker declarado", que da los mismos 3,57 |
+| Puntuación en el detalle | Solo dentro de `fit` | También `fit_score` y `covers_all_required_skills` en el nivel superior, opcionales | `fromWireApplicationDetail` los lee de `fit` |
+| Obligatoriedad | `fit_score`, `covers_all_required_skills` (resumen) y `fit` (detalle) obligatorios y nulables | Opcionales | Sin valores por defecto en `wire.ts` |
+| `sort` por defecto en la API | `newest` (spec Q-05) | — | Nada: el panel siempre envía `sort`; MSW ya usaba `newest` |
+| Códigos de `422` del listado | `fields.sort = ['enum']`, `fields.only_covering_required_skills = ['literal_error']`, los dos si fallan los dos | `validation_error` en cada campo, solo el primero | MSW devuelve los códigos reales y los dos campos |
+
+Sin rutas ni códigos de error nuevos.
 
 - [x] **T-FE-101 · Regenerar los tipos reales con F3 y medir las diferencias** ⛔
   - RF: transversal, constitución XI (CA-API-47).

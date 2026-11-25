@@ -21,6 +21,8 @@
     "email": "Email",
     "password": "Contraseña",
     "rememberMe": "Recuérdame",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
     "submit": "Login",
     "submitting": "Entrando…",
     "noAccount": "¿No tienes una cuenta?",

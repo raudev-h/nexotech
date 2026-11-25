@@ -116,7 +116,7 @@ export const FIT_D = fit(0.0, 0, 0, [
   requirement(DOCKER, 'preferred', 'no_evidence'),
 ])
 
-/** E: sin evidencia en los obligatorios; solo Docker declarado. */
+/** E: solo Docker declarado (0,25 / 7). La puntuación más baja distinta de 0. */
 export const FIT_E = fit(3.57, 0, 0, [
   requirement(FASTAPI, 'required', 'no_evidence'),
   requirement(POSTGRESQL, 'required', 'no_evidence'),

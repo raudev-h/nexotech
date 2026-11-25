@@ -28,13 +28,13 @@
  */
 
 :root {
-  --canvas-light: #f2f0e9;
+  --canvas-light: #e7e2d6;
   --canvas-dark: #010405;
-  --surface-light: #f9f8f4;
+  --surface-light: #efebe1;
   --surface-dark: #0b1717;
-  --sunken-light: #e8e5db;
+  --sunken-light: #e1dccf;
   --sunken-dark: #070c0b;
-  --hover-light: #dedad0;
+  --hover-light: #d8d2c3;
   --hover-dark: #162728;
   --fg-light: #010405;
   --fg-dark: #f2f0e9;
@@ -42,7 +42,7 @@
   --fg-muted-dark: #a0a69c;
   --fg-subtle-light: #3b4a48;
   --fg-subtle-dark: #a0a69c;
-  --line-light: #d3cfc3;
+  --line-light: #cdc6b6;
   --line-dark: #263738;
   --line-strong-light: #575d55;
   --line-strong-dark: #7a8075;
@@ -66,19 +66,19 @@
   --on-danger-dark: #ffffff;
   --danger-fg-light: #b91c1c;
   --danger-fg-dark: #fca5a5;
-  --danger-soft-light: #fdecec;
+  --danger-soft-light: #f3e1dc;
   --danger-soft-dark: #2a1518;
   --success-light: #047857;
   --success-dark: #10b981;
   --success-fg-light: #046c4e;
   --success-fg-dark: #6ee7b7;
-  --success-soft-light: #e7f6ef;
+  --success-soft-light: #dcebe1;
   --success-soft-dark: #0f2a22;
   --warning-light: #b45309;
   --warning-dark: #f59e0b;
   --warning-fg-light: #8a3c06;
   --warning-fg-dark: #fcd34d;
-  --warning-soft-light: #fdf3e1;
+  --warning-soft-light: #f1e6cf;
   --warning-soft-dark: #2b2210;
 
   /* Velo para degradados sobre fotos: igual en ambos modos. */

@@ -366,8 +366,9 @@ export interface GenerateFeedbackRequest {
 // ---------------------------------------------------------------------------
 // 004 · Matching explicable (F3)
 //
-// Derivados del contrato SIMULADO ampliado con F3 (T-FE-81, spec 004 §8). En la
-// Fase 7 de la 004 (T-FE-102) pasan a `types.gen.ts`, como el resto de AppSchemas.
+// Dominio de F3 sobre el contrato real (`FitDetail`, `FitCount` y
+// `FitRequirement` de `types.gen.ts`, T-FE-102). Conservan sus nombres de
+// dominio; `latest_activity_at` se lee como `lastActivityAt`, igual que en la 003.
 // `null` significa "todavía sin calcular", nunca "sin encaje" (CA-F3-02-05).
 // ---------------------------------------------------------------------------
 
@@ -643,7 +644,7 @@ function fromWireFitRequirement(requirement: AppSchemas['FitRequirement']): FitR
 }
 
 /** El orden de `requirements` y de `evidence` es el de la API: no se reordena (spec §7.1). */
-export function fromWireFit(fit: AppSchemas['ApplicationFit'] | null | undefined): ApplicationFit | null {
+export function fromWireFit(fit: AppSchemas['FitDetail'] | null): ApplicationFit | null {
   if (!fit) return null
   return {
     score: fit.score,
