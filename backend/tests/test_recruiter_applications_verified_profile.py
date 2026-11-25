@@ -6,6 +6,7 @@ Real routes and database, authenticated as the recruiter. ``/stage`` and
 """
 
 from datetime import UTC, datetime, timedelta
+from urllib.parse import quote
 
 import pytest
 
@@ -61,7 +62,10 @@ def evidence_row(application_id, skill_id, repo, path, activity=ACTIVITY):
         repository_full_name=repo,
         repository_url=base,
         file_path=path,
-        evidence_url=base if path is None else f"{base}/blob/main/{path}",
+        # §7.4: encoded by segment; ``file_path`` stays as it is in the repo.
+        evidence_url=(
+            base if path is None else f"{base}/blob/main/{quote(path, safe='/')}"
+        ),
         last_activity_at=activity,
     )
 
@@ -284,7 +288,7 @@ async def test_detail_links_a_file_proof_to_the_file_and_a_language_to_the_repo(
             "repository_url": "https://github.com/zq-owner/zq-one",
             "file_path": "app/req uirements.txt",
             "evidence_url": (
-                "https://github.com/zq-owner/zq-one/blob/main/app/req uirements.txt"
+                "https://github.com/zq-owner/zq-one/blob/main/app/req%20uirements.txt"
             ),
         }
     ]
@@ -700,3 +704,38 @@ def test_openapi_recruiter_verified_profile_has_the_spec_shape():
         "ownership_status",
         "ownership_verified_at",
     }
+
+
+# --- /stage and /reject re-read the evidence after the commit -----------------------
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("stage", {"stage": "in_review"}),
+        ("reject", {"reasons": ["other"], "internal_note": None}),
+    ],
+)
+async def test_stage_and_reject_return_the_full_profile_after_the_commit(
+    client, auth_headers, db_session, opening, skills, path, body
+):
+    # The response is built from a re-read after the commit (spec 003 §11.1).
+    application_id = await make(
+        db_session,
+        opening,
+        skills,
+        verified_at=VERIFIED_AT,
+        rows=[("python", "zq-owner/zq-one", "requirements.txt")],
+    )
+    response = await client.post(
+        f"{detail_url(application_id)}/{path}", json=body, headers=auth_headers
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["analysis_status"] == "completed"
+    assert datetime.fromisoformat(data["analysis_finished_at"]) == FINISHED_AT
+    profile = data["verified_profile"]
+    assert profile["account"]["username"] == USERNAME
+    assert [p["file_path"] for p in profile["detected_skills"][0]["evidence"]] == [
+        "requirements.txt"
+    ]
