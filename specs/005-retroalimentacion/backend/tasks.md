@@ -175,7 +175,7 @@ Ciclo agrupado: T-BE-04.01 + T-BE-04.02.
   - Depende de: T-BE-05.01.
   - Hecho cuando: con `debug_logging`, un `/reject` y un `/feedback/generate` con un doble que falla con un mensaje que contiene el prompt no dejan en el log el texto, la prosa, la nota, el prompt ni ese mensaje, solo id, origen, motivo, regla y código; un fixture de sesión hace fallar cualquier conexión de `httpx` fuera de `MockTransport` y la suite de F6 pasa con él.
 
-- [ ] **T-BE-05.04 · Documentos compartidos (Q-02)**
+- [x] **T-BE-05.04 · Documentos compartidos (Q-02)**
   - RF: spec §9, criterio de finalización 8; plan §15.
   - Depende de: T-BE-04.05.
   - Hecho cuando: en un commit `docs:` aparte: `rf.md` §10 (borrar RF-B-08 `feedback`, RF-F6-02 `on_application_rejected`, RF-F6-02 H-34, RF-F6-04 H-05 y, si existe, M-67), `rf.md` §4.4 (añadir RF-F6-05), `producto.md` paso 6 (marca de pendiente), `data-model.md` §3.5 (las 7 columnas) y §5 (la migración), spec 002 §8 (`/reject` fija `rejected_at`).

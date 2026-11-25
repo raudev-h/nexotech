@@ -144,7 +144,7 @@ received → in_review → interview → offer
 | Las postulaciones de una vacante `closed` se siguen gestionando | — (RF-B-04 las conserva) |
 
 - **Concurrencia (H-02):** `/stage` y `/reject` leen la postulación con `SELECT … FOR UPDATE`, el mismo patrón que publicar y cerrar vacantes en 001 (`app/repositories/job_openings.py`), validan la transición contra la etapa leída y guardan. La segunda petición simultánea espera, ve la etapa ya cambiada y recibe `409`.
-- Descartar fija en la misma operación `stage = rejected`, `rejection_reasons` y `rejection_internal_note`, y después llama a `on_application_rejected`.
+- Descartar fija en la misma operación `stage = rejected`, `rejection_reasons`, `rejection_internal_note` y `rejected_at` (reloj de la base; añadido por la spec 005), y después llama a `on_application_rejected`.
 - No se guarda historial de etapas (decisión del 13 nov). `updated_at` se actualiza solo en cada cambio (`onupdate` de `TimestampMixin`).
 - Retroceder una etapa entre etapas activas queda para después del MVP (`rf.md` §10).
 
