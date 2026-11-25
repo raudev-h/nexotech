@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { FormError } from '../../components/ui/FormError'
+import { PasswordInput } from '../../components/ui/PasswordInput'
 import { focusFirstInvalid } from '../../components/ui/focusFirstInvalid'
 import { normalizeError, type ApiFailure } from '../../lib/api/errors'
 import { errorMessageKey, type ErrorMessageCode } from '../i18n/errorMessages'
@@ -109,15 +110,13 @@ export function LoginForm() {
         label={t('auth.password')}
         error={fieldErrors.password ? t(fieldErrors.password) : null}
       >
-        <input
+        <PasswordInput
           id="login-password"
           name="password"
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           aria-invalid={Boolean(fieldErrors.password)}
-          className={`${controlClassName} px-3 py-2`}
         />
       </Field>
 
