@@ -114,7 +114,7 @@ backend/app/
     applications.py               # database_now en listado y detalle; carga del catálogo para P-07
   main.py                         # validate_feedback_settings en el lifespan
 backend/migrations/versions/
-  2026_11_XX_XXXX-<rev>_add_feedback_columns.py
+  2026_11_24_1100-c4e8a1b25d97_add_feedback_columns.py
 backend/tests/
   fakes.py                        # + FakeLLMProvider
   test_feedback.py                # montaje, ruta, acortamiento, validación, plantilla, paridad

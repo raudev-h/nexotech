@@ -180,6 +180,8 @@ Ciclo agrupado: T-BE-04.01 + T-BE-04.02.
   - Depende de: T-BE-04.05.
   - Hecho cuando: en un commit `docs:` aparte: `rf.md` §10 (borrar RF-B-08 `feedback`, RF-F6-02 `on_application_rejected`, RF-F6-02 H-34, RF-F6-04 H-05 y, si existe, M-67), `rf.md` §4.4 (añadir RF-F6-05), `producto.md` paso 6 (marca de pendiente), `data-model.md` §3.5 (las 7 columnas) y §5 (la migración), spec 002 §8 (`/reject` fija `rejected_at`).
 
+Estado del cierre (24 nov): la 004 está en `main` y fusionada aquí (C-01); code-reviewer final de la rama y revisión de seguridad hechos, sin bloqueos (se corrigió una URL pegada a una palabra que pasaba la validación de la prosa); C-02 resuelto: **DeepSeek**, anotado en `docs/decisions.md`, README y `THIRD_PARTY.md`. Falta, después del merge y el despliegue: las variables `LLM_*` en FastAPI Cloud, la medición en producción (50 peticiones, `Server-Timing`), el aviso a Aniel y sacar el MR de borrador.
+
 - [ ] **T-BE-05.05 · Cierre**
   - RF: spec §12; RNF-BE-09; plan §11, §14, §15, C-01, C-02.
   - Depende de: todas.

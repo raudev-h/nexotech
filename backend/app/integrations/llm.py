@@ -8,7 +8,7 @@ switching is a matter of three variables, read on every use:
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 import httpx
 
@@ -51,7 +51,7 @@ Rules:
 
 @dataclass(frozen=True)
 class LLMSettings:
-    api_key: str
+    api_key: str = field(repr=False)
     model: str
     base_url: str
 

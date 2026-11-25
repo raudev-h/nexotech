@@ -496,3 +496,20 @@ async def claimed_application(committed_session_factory):
         "started": started,
         "factory": committed_session_factory,
     }
+
+
+@pytest.fixture(autouse=True)
+def no_llm_from_the_environment() -> Iterator[None]:
+    """A developer's exported ``LLM_*`` must not turn the suite into real calls.
+
+    Tests that need an LLM override ``get_llm_provider`` or set the variables
+    themselves with ``monkeypatch``. It restores ``os.environ`` by hand instead
+    of taking ``monkeypatch``: requesting it here would create it before the
+    test's own fixtures and change their teardown order.
+    """
+    names = ("LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL")
+    saved = {name: os.environ.pop(name) for name in names if name in os.environ}
+    yield
+    for name in names:
+        os.environ.pop(name, None)
+    os.environ.update(saved)

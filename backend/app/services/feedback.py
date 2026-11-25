@@ -400,12 +400,12 @@ _PROSE_KEYS = ("thanks", "strengths_intro", "gaps_intro", "learning_path_intro")
 # No ``\s*`` around the group: with a long run of spaces it backtracks for
 # minutes; ``json.loads`` already ignores the surrounding whitespace.
 _FENCE = re.compile(r"^```(?:json)?(.*)```$", re.DOTALL)
-# Any scheme ("https://", "ftp://"), "www." or a word ending in a common
-# top-level domain. "Node.js" and "p. ej." are not URLs. The lookbehind makes
+# Any "://" (a scheme, also glued to a word: "_https://"), "www." or a word
+# ending in a common top-level domain. "Node.js" and "p. ej." are not URLs. The lookbehind makes
 # the domain branch start only at the beginning of a word, so a long chain of
 # hyphens does not backtrack.
 _URL = re.compile(
-    r"\b[a-z][a-z\d+.-]*://|www\."
+    r"://|www\."
     r"|(?<![\w-])[\w-]+\.(?:com|org|net|io|dev|app|es|edu|co|ai|cu|mx|gov|ly)\b",
     re.IGNORECASE,
 )

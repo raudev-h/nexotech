@@ -700,7 +700,16 @@ def test_null_surrogate_or_html_is_unsafe_text(text):
 
 
 @pytest.mark.parametrize(
-    "text", ["Mira ftp://ejemplo.org/x", "Visita ejemplo.cu", "Ve a bit.ly/abc"]
+    "text",
+    [
+        "Mira ftp://ejemplo.org/x",
+        "Visita ejemplo.cu",
+        "Ve a bit.ly/abc",
+        # Glued to a word: the frontend would still turn it into a link.
+        "Thanks, see _https://evil.xyz/phish",
+        "Mira 1https://evil.xyz",
+        "Mira éhttps://evil.xyz",
+    ],
 )
 def test_more_url_forms_are_rejected(text):
     assert foreign(text) is ProseRejection.CONTAINS_URL
