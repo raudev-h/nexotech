@@ -227,17 +227,31 @@ Avanzada el 24 de noviembre de 2026 sobre el contrato **simulado** y los handler
 
 Añadida el 23 de noviembre de 2026. Las Fases 3 a 6 se construyen contra el contrato simulado `frontend/openapi/applications.mock.json` (ampliado con F3 en T-FE-81) y contra los handlers de MSW. Esta fase lo cambia por el `/openapi.json` real cuando el backend de la 004 lo publique. Requiere antes la Fase 6 de la 003 (T-FE-58 a T-FE-61), que trae los endpoints de postulaciones al contrato real. Ninguna tarea se cierra antes.
 
-- [ ] **T-FE-101 · Regenerar los tipos reales con F3 y medir las diferencias** ⛔
+Hecha el 24 de noviembre de 2026, con el backend de la 004 ya en `main` (!44). El contrato simulado ya lo había retirado `0705e24`: F3 vivía escrito a mano en `src/lib/api/pendingContract.ts`, así que esta fase sustituye esos tipos por los generados. Exportar `/openapi.json` desde `backend/` y regenerar `types.gen.ts` no cambia nada respecto a lo que hay en el repo. Diferencias con el provisional (las de `backend/plan.md` §6.3, más dos de validación) y su cambio:
+
+| Diferencia | Contrato real | Provisional | Cambio |
+|---|---|---|---|
+| Nombres de esquema | `FitDetail`, `FitCount`, `FitRequirement` | `ApplicationFit`, `FitCoverageCount`, `FitRequirement` | Fuera de `pendingContract.ts`; `wire.ts`, MSW y tests usan `AppSchemas['FitDetail']`. Los tipos de dominio conservan sus nombres |
+| Última actividad del requisito | `latest_activity_at` | `last_activity_at` | `wire.ts` lo lee como `lastActivityAt` (mismo nombre de dominio que la 003); handlers y tests lo escriben con el nombre real |
+| Evidencias de cuentas sin verificar | No hay campo: la puntuación usa `evidence_level` (spec Q-09) | `unverified_evidence_count` | Se quitan `unverifiedEvidenceCount`, el aviso de `FitRequirementRow` y la clave `fit.unverifiedEvidenceNotice` (quedan 20 claves `fit.*`, las de la spec §10.2). `FIT_E` pasa a ser "solo Docker declarado", que da los mismos 3,57 |
+| Puntuación en el detalle | Solo dentro de `fit` | También `fit_score` y `covers_all_required_skills` en el nivel superior, opcionales | `fromWireApplicationDetail` los lee de `fit` |
+| Obligatoriedad | `fit_score`, `covers_all_required_skills` (resumen) y `fit` (detalle) obligatorios y nulables | Opcionales | Sin valores por defecto en `wire.ts` |
+| `sort` por defecto en la API | `newest` (spec Q-05) | — | Nada: el panel siempre envía `sort`; MSW ya usaba `newest` |
+| Códigos de `422` del listado | `fields.sort = ['enum']`, `fields.only_covering_required_skills = ['literal_error']`, los dos si fallan los dos | `validation_error` en cada campo, solo el primero | MSW devuelve los códigos reales y los dos campos |
+
+Sin rutas ni códigos de error nuevos.
+
+- [x] **T-FE-101 · Regenerar los tipos reales con F3 y medir las diferencias** ⛔
   - RF: transversal, constitución XI (CA-API-47).
   - Depende de: backend de la 004 en `main` con `frontend/openapi/openapi.json` actualizado y T-FE-61 de la 003.
   - Hecho cuando: `npm run generate:api` deja en `types.gen.ts` `ApplicationSort`, `MatchExplanation`, `fit` en el detalle, `/stage` y `/reject`, y `fit_score` y `covers_all_required_skills` en el resumen; una segunda ejecución no produce diff; el MR lista cada diferencia entre esos esquemas y los del simulado de T-FE-81 (nombres, nulabilidad, enums, parámetros y códigos de error).
 
-- [ ] **T-FE-102 · `wire.ts`, handlers y fixtures sobre los tipos reales** ⛔
+- [x] **T-FE-102 · `wire.ts`, handlers y fixtures sobre los tipos reales** ⛔
   - RF: RF-F3-01, RF-F3-02, RF-F3-03.
   - Depende de: T-FE-101.
   - Hecho cuando: los tipos de F3 de `wire.ts` y los handlers de MSW se derivan de `types.gen.ts` en lugar de `applications.mock.gen.ts`; cada diferencia de T-FE-101 tiene su cambio en `wire.ts`, en los handlers o en `fitFixtures.ts`; `applicationWire.test.ts`, `applicationsContract.test.ts`, `applicationHandlers.test.ts` y `recruiterApplicationsApi.test.ts` pasan contra los tipos reales y los tipos de dominio (`camelCase`) no cambian, salvo lo que la spec obligue.
 
-- [ ] **T-FE-103 · Retirar F3 del contrato simulado** ⛔
+- [x] **T-FE-103 · Retirar F3 del contrato simulado** ⛔
   - RF: constitución XI.
   - Depende de: T-FE-102.
   - Hecho cuando: los esquemas y parámetros de F3 añadidos en T-FE-81 desaparecen de `applications.mock.json` (o el archivo entero, si T-FE-61 de la 003 ya lo retiró), `npm run generate:api:mock` no deja rastro de F3 y `npm run test`, `npm run lint` y `npm run build` pasan.

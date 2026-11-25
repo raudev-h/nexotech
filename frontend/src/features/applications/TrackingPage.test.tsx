@@ -241,7 +241,6 @@ describe('el seguimiento no muestra nada de F3 (T-FE-97, RF-B-08)', () => {
       'fit.statusNoEvidence',
       'fit.provisionalScoreNotice',
       'fit.analysisFailedScoreNotice',
-      'fit.unverifiedEvidenceNotice',
       'fit.evidenceTruncated',
       'fit.computedAt',
       'fit.notComputed',

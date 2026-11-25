@@ -92,7 +92,6 @@ const FIT_KEYS = [
   'statusNoEvidence',
   'provisionalScoreNotice',
   'analysisFailedScoreNotice',
-  'unverifiedEvidenceNotice',
   'evidenceTruncated',
   'computedAt',
   'notComputed',
@@ -138,7 +137,7 @@ function findFitIssues(checked: LocaleDictionaries): string[] {
 }
 
 describe('claves fit.* (T-FE-67)', () => {
-  it('las 21 claves existen en los dos idiomas y no hay ninguna de más', () => {
+  it('las 20 claves existen en los dos idiomas y no hay ninguna de más', () => {
     for (const locale of ['es', 'en'] as const) {
       expect(Object.keys(dictionaries[locale].fit as Record<string, unknown>).sort()).toEqual(
         [...FIT_KEYS].sort(),

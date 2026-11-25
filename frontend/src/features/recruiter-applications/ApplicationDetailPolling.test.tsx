@@ -58,14 +58,12 @@ function detailWire(): AppSchemas['ApplicationDetail'] {
       detected_skills: [],
       declared_only_skills: [],
     },
-    fit_score: fitScore,
-    covers_all_required_skills: fitScore === null ? null : completed,
     fit: fitScore === null ? null : fitWire(fitScore, completed),
   } as AppSchemas['ApplicationDetail']
 }
 
-/** Encaje con la forma del contrato simulado: FastAPI obligatorio, cubierto solo al completarse. */
-function fitWire(score: number, covered: boolean): AppSchemas['ApplicationFit'] {
+/** Encaje con la forma del contrato real: FastAPI obligatorio, cubierto solo al completarse. */
+function fitWire(score: number, covered: boolean): AppSchemas['FitDetail'] {
   return {
     score,
     covers_all_required_skills: covered,
@@ -78,9 +76,8 @@ function fitWire(score: number, covered: boolean): AppSchemas['ApplicationFit'] 
         requirement_type: 'required',
         status: covered ? 'met' : 'declared',
         repository_count: covered ? 1 : 0,
-        last_activity_at: null,
+        latest_activity_at: null,
         evidence_count: 0,
-        unverified_evidence_count: 0,
         evidence: [],
       },
     ],

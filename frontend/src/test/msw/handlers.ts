@@ -415,14 +415,13 @@ function toWireFitRequirement(requirement: FitRequirement): AppSchemas['FitRequi
     requirement_type: requirement.requirementType,
     status: requirement.status,
     repository_count: requirement.repositoryCount,
-    last_activity_at: requirement.lastActivityAt,
+    latest_activity_at: requirement.lastActivityAt,
     evidence_count: requirement.evidenceCount,
-    unverified_evidence_count: requirement.unverifiedEvidenceCount,
     evidence: requirement.evidence.slice(0, 5).map(toWireEvidence),
   }
 }
 
-function toWireFit(fit: ApplicationFit | null): AppSchemas['ApplicationFit'] | null {
+function toWireFit(fit: ApplicationFit | null): AppSchemas['FitDetail'] | null {
   if (!fit) return null
   return {
     score: fit.score,
@@ -558,20 +557,20 @@ const APPLICATION_SORTS: readonly string[] = ['newest', 'best_fit']
 /**
  * `sort` y `only_covering_required_skills` como el backend (spec 004 §8.1): solo
  * los literales válidos; `1`, `yes`, etc. dan 422 con el campo (CA-API-44, CA-API-49).
+ * Los códigos son los de Pydantic que devuelve el backend real (`enum` y
+ * `literal_error`), y si fallan los dos se informan los dos.
  */
 function readFitQuery(
   query: URLSearchParams,
 ): { sort: MockApplicationSort; onlyCovering: boolean } | Response {
   const sort = query.get('sort') ?? 'newest'
-  if (!APPLICATION_SORTS.includes(sort)) {
-    return errorResponse('validation_error', 422, { sort: ['validation_error'] })
-  }
   const onlyCovering = query.get('only_covering_required_skills') ?? 'false'
+  const fields: Record<string, string[]> = {}
+  if (!APPLICATION_SORTS.includes(sort)) fields.sort = ['enum']
   if (onlyCovering !== 'true' && onlyCovering !== 'false') {
-    return errorResponse('validation_error', 422, {
-      only_covering_required_skills: ['validation_error'],
-    })
+    fields.only_covering_required_skills = ['literal_error']
   }
+  if (Object.keys(fields).length > 0) return errorResponse('validation_error', 422, fields)
   return { sort: sort as MockApplicationSort, onlyCovering: onlyCovering === 'true' }
 }
 

@@ -47,7 +47,6 @@ function requirement(
     repositoryCount: 0,
     lastActivityAt: null,
     evidenceCount: 0,
-    unverifiedEvidenceCount: 0,
     evidence: [],
     ...extra,
   }
@@ -117,10 +116,10 @@ export const FIT_D = fit(0.0, 0, 0, [
   requirement(DOCKER, 'preferred', 'no_evidence'),
 ])
 
-/** E: el código de A en una cuenta sin verificar; solo Docker declarado. */
+/** E: solo Docker declarado (0,25 / 7). La puntuación más baja distinta de 0. */
 export const FIT_E = fit(3.57, 0, 0, [
-  requirement(FASTAPI, 'required', 'no_evidence', { unverifiedEvidenceCount: 2 }),
-  requirement(POSTGRESQL, 'required', 'no_evidence', { unverifiedEvidenceCount: 1 }),
+  requirement(FASTAPI, 'required', 'no_evidence'),
+  requirement(POSTGRESQL, 'required', 'no_evidence'),
   requirement(DOCKER, 'preferred', 'declared'),
 ])
 

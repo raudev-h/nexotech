@@ -208,23 +208,8 @@ describe('contrato real de 002 (T-FE-20.01, T-FE-27.02)', () => {
   })
 })
 
-/**
- * 003 ya está en el `/openapi.json` del backend (`pendingContract.ts` solo le da
- * alias). 004 aún no: sus esquemas viven escritos a mano (spec 004 §8).
- */
-describe('esquemas pendientes del backend (pendingContract.ts)', () => {
-  it('ninguno está ya en el contrato real: si aparece, se quita de pendingContract', () => {
-    const pendingOnly: (keyof PendingSchemas)[] = [
-      'ApplicationSort',
-      'MatchExplanation',
-      'FitCoverageCount',
-      'FitRequirement',
-      'ApplicationFit',
-    ]
-    expect(pendingOnly.filter((name) => name in schemas)).toEqual([])
-    expect(properties('ApplicationDetail')).not.toContain('fit')
-  })
-
+/** 003 ya está en el `/openapi.json` del backend: `pendingContract.ts` solo le da alias. */
+describe('alias de 003 en pendingContract.ts', () => {
   it('el perfil del candidato no incluye usuarios, fechas ni evidencia (H-16, §11.2)', () => {
     expectTypeOf<Pending['VerifiedProfileCandidate']['account']>().toEqualTypeOf<{
       ownership_status: Pending['OwnershipStatus']
@@ -255,31 +240,100 @@ describe('esquemas pendientes del backend (pendingContract.ts)', () => {
     >()
     expectTypeOf<Pending['EvidenceLevel']>().toEqualTypeOf<'strong' | 'weak'>()
   })
+})
+
+/**
+ * 004 · Contrato real del encaje (spec 004 §8, backend plan §6.3, T-FE-101).
+ * Sustituye a los esquemas escritos a mano en `pendingContract.ts`.
+ */
+describe('contrato real de la 004 (T-FE-101)', () => {
+  const listParameters = () =>
+    paths['/v1/recruiter/job-openings/{job_opening_id}/applications']?.get?.parameters ?? []
+
+  it('los esquemas de F3 están en el contrato real y no en pendingContract', () => {
+    const f3 = ['ApplicationSort', 'MatchExplanation', 'FitCount', 'FitRequirement', 'FitDetail']
+    expect(f3.filter((name) => !(name in schemas))).toEqual([])
+    // Ni los nombres reales ni los provisionales de T-FE-70 quedan en pendingContract.
+    expectTypeOf<
+      Extract<
+        keyof PendingSchemas,
+        | 'ApplicationSort'
+        | 'MatchExplanation'
+        | 'FitCount'
+        | 'FitCoverageCount'
+        | 'FitRequirement'
+        | 'FitDetail'
+        | 'ApplicationFit'
+      >
+    >().toEqualTypeOf<never>()
+  })
 
   it('los enums de F3 coinciden con la spec 004', () => {
-    expectTypeOf<Pending['ApplicationSort']>().toEqualTypeOf<'newest' | 'best_fit'>()
-    expectTypeOf<Pending['MatchExplanation']>().toEqualTypeOf<
-      'met' | 'partial' | 'declared' | 'no_evidence'
-    >()
+    expect(schemas.ApplicationSort?.enum).toEqual(['newest', 'best_fit'])
+    expect(schemas.MatchExplanation?.enum).toEqual(['met', 'partial', 'declared', 'no_evidence'])
     expect(schemas.RequirementType?.enum).toEqual(['required', 'preferred'])
   })
 
-  // Opcionales mientras el backend responda con la forma de 002 (wire.ts los rellena).
-  it('el resumen añade fit_score y covers_all_required_skills nulables', () => {
-    expectTypeOf<Api['ApplicationSummary']['fit_score']>().toEqualTypeOf<
-      number | null | undefined
-    >()
-    expectTypeOf<Api['ApplicationSummary']['covers_all_required_skills']>().toEqualTypeOf<
-      boolean | null | undefined
-    >()
+  it('FitDetail, FitCount y FitRequirement tienen los campos de §8.2', () => {
+    expect(properties('FitDetail')).toEqual([
+      'computed_at',
+      'covers_all_required_skills',
+      'preferred',
+      'required',
+      'requirements',
+      'score',
+    ])
+    expect(properties('FitCount')).toEqual(['covered', 'total'])
+    // Sin `unverified_evidence_count`: cuenta todo el código (spec Q-09).
+    expect(properties('FitRequirement')).toEqual([
+      'evidence',
+      'evidence_count',
+      'latest_activity_at',
+      'repository_count',
+      'requirement_type',
+      'skill',
+      'status',
+    ])
   })
 
-  it('el detalle añade fit nulable y el seguimiento no tiene nada de F3 (RF-B-08)', () => {
-    expectTypeOf<Api['ApplicationDetail']['fit']>().toEqualTypeOf<
-      Api['ApplicationFit'] | null | undefined
+  it('el resumen lleva fit_score y covers_all_required_skills obligatorios y nulables', () => {
+    expectTypeOf<Api['ApplicationSummary']['fit_score']>().toEqualTypeOf<number | null>()
+    expectTypeOf<Api['ApplicationSummary']['covers_all_required_skills']>().toEqualTypeOf<
+      boolean | null
     >()
+    expect(schemas.ApplicationSummary?.required).toEqual(
+      expect.arrayContaining(['fit_score', 'covers_all_required_skills']),
+    )
+  })
+
+  it('el detalle lleva fit obligatorio y nulable, sin la puntuación en el nivel superior', () => {
+    expectTypeOf<Api['ApplicationDetail']['fit']>().toEqualTypeOf<Schemas['FitDetail'] | null>()
+    expect(schemas.ApplicationDetail?.required).toContain('fit')
+    expect(properties('ApplicationDetail')).not.toContain('fit_score')
+    expect(properties('ApplicationDetail')).not.toContain('covers_all_required_skills')
+  })
+
+  it('el seguimiento no tiene nada de F3 (RF-B-08)', () => {
+    expect(properties('ApplicationTracking')).not.toContain('fit')
+    expect(properties('ApplicationTracking')).not.toContain('fit_score')
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit')
     expectTypeOf<Api['ApplicationTracking']>().not.toHaveProperty('fit_score')
+  })
+
+  it('el listado acepta sort y only_covering_required_skills opcionales', () => {
+    const names = listParameters().map((parameter) => parameter.name)
+    expect(names).toEqual(
+      expect.arrayContaining(['stage', 'sort', 'only_covering_required_skills', 'page', 'page_size']),
+    )
+    const sort = listParameters().find((parameter) => parameter.name === 'sort')
+    const covering = listParameters().find(
+      (parameter) => parameter.name === 'only_covering_required_skills',
+    )
+    expect(sort?.required ?? false).toBe(false)
+    // La API sigue en `newest` (spec Q-05); el panel envía siempre `best_fit` o `newest`.
+    expect(sort?.schema).toMatchObject({ default: 'newest' })
+    expect(covering?.required ?? false).toBe(false)
+    expect(covering?.schema).toMatchObject({ enum: ['true', 'false'] })
   })
 })
 

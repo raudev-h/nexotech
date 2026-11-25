@@ -84,8 +84,6 @@ const wireDetail: Schemas['ApplicationDetail'] = {
   analysis_error: null,
   analysis_finished_at: '2026-11-18T10:01:00Z',
   verified_profile: wireProfile,
-  fit_score: null,
-  covers_all_required_skills: null,
   fit: null,
 }
 
@@ -385,7 +383,7 @@ describe('mapeo del panel (T-FE-20.07, T-FE-20.08)', () => {
   })
 })
 
-const wireFit: Schemas['ApplicationFit'] = {
+const wireFit: Schemas['FitDetail'] = {
   score: 67.86,
   covers_all_required_skills: true,
   computed_at: '2026-11-25T10:00:00Z',
@@ -397,9 +395,8 @@ const wireFit: Schemas['ApplicationFit'] = {
       requirement_type: 'required',
       status: 'met',
       repository_count: 3,
-      last_activity_at: '2026-10-02T08:00:00Z',
+      latest_activity_at: '2026-10-02T08:00:00Z',
       evidence_count: 7,
-      unverified_evidence_count: 0,
       evidence: [
         {
           repository_full_name: 'laura-dev/tasks-api',
@@ -414,9 +411,8 @@ const wireFit: Schemas['ApplicationFit'] = {
       requirement_type: 'preferred',
       status: 'declared',
       repository_count: 0,
-      last_activity_at: null,
+      latest_activity_at: null,
       evidence_count: 0,
-      unverified_evidence_count: 2,
       evidence: [],
     },
   ],
@@ -443,12 +439,8 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
   })
 
   it('el detalle traduce fit completo de snake_case a camelCase, en el orden recibido', () => {
-    const detail = fromWireApplicationDetail({
-      ...wireDetail,
-      fit_score: 67.86,
-      covers_all_required_skills: true,
-      fit: wireFit,
-    })
+    // La puntuación del detalle solo viene dentro de `fit` (backend plan §6.3).
+    const detail = fromWireApplicationDetail({ ...wireDetail, fit: wireFit })
 
     expect(detail.fitScore).toBe(67.86)
     expect(detail.coversAllRequiredSkills).toBe(true)
@@ -466,7 +458,6 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
           repositoryCount: 3,
           lastActivityAt: '2026-10-02T08:00:00Z',
           evidenceCount: 7,
-          unverifiedEvidenceCount: 0,
           evidence: [
             {
               repositoryFullName: 'laura-dev/tasks-api',
@@ -483,15 +474,26 @@ describe('mapeo de F3 (T-FE-82, spec 004 §8)', () => {
           repositoryCount: 0,
           lastActivityAt: null,
           evidenceCount: 0,
-          unverifiedEvidenceCount: 2,
           evidence: [],
         },
       ],
     })
   })
 
-  it('el detalle con fit: null lo deja en null', () => {
-    expect(fromWireApplicationDetail(wireDetail).fit).toBeNull()
+  it('el detalle con fit: null lo deja en null, y la puntuación y la cobertura también', () => {
+    const detail = fromWireApplicationDetail(wireDetail)
+
+    expect(detail.fit).toBeNull()
+    expect(detail.fitScore).toBeNull()
+    expect(detail.coversAllRequiredSkills).toBeNull()
+  })
+
+  it('latest_activity_at del contrato se lee como lastActivityAt, igual que en la 003', () => {
+    const detail = fromWireApplicationDetail({ ...wireDetail, fit: wireFit })
+
+    expect(detail.fit?.requirements[0]).toHaveProperty('lastActivityAt', '2026-10-02T08:00:00Z')
+    expect(detail.fit?.requirements[0]).not.toHaveProperty('latestActivityAt')
+    expect(detail.fit?.requirements[0]).not.toHaveProperty('unverifiedEvidenceCount')
   })
 
   it('el seguimiento no tiene campos de F3 aunque la API los enviara por error', () => {
