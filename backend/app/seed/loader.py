@@ -6,9 +6,12 @@ their natural key and nothing is ever deleted.
 
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_session_token, new_session_token
@@ -18,6 +21,7 @@ from app.models.enums import (
     ApplicationStage,
     EvidenceSource,
     PreferredLanguage,
+    RejectionReason,
     RequirementType,
     SeniorityLevel,
     WorkMode,
@@ -29,6 +33,7 @@ from app.schemas.applications import GitHubUsername
 from app.schemas.auth import RecruiterAccount
 from app.schemas.job_openings import JobOpeningCreate, RequirementIn
 from app.schemas.skills import SkillCatalogSeed, SkillSeed
+from app.services import fit_scores as fit_scores_service
 from app.services import job_openings as job_openings_service
 from app.services import recruiters as recruiters_service
 
@@ -238,3 +243,179 @@ async def seed_demo_applications(
     for token in tokens:
         print(f"{frontend_url}/tracking#{token}")
     return len(tokens)
+
+
+@dataclass(frozen=True)
+class DemoPipelineCandidate:
+    """One synthetic application of ``--with-demo-pipeline``.
+
+    ``applied_days_ago`` and ``updated_days_ago`` place it in time relative to
+    the seed run; ``reasons`` only for ``rejected`` (``rejected_has_reasons``).
+    """
+
+    name: str
+    email: str
+    language: PreferredLanguage
+    skills: tuple[str, ...]
+    stage: ApplicationStage
+    applied_days_ago: int
+    updated_days_ago: int
+    reasons: tuple[RejectionReason, ...] = ()
+    internal_note: str | None = None
+
+
+_ES = PreferredLanguage.ES
+_EN = PreferredLanguage.EN
+_Stage = ApplicationStage
+_Reason = RejectionReason
+
+# Synthetic people (RNF-BE-31): invented names of varied origins, reserved
+# example domains and no GitHub account, so nothing is analysed and nobody real
+# is involved. Only declared skills: on the demo opening the fit goes from 0 to
+# 25 (spec 004 §7.1), with different scores to see the best_fit order.
+DEMO_PIPELINE_CANDIDATES = (
+    DemoPipelineCandidate(
+        "Lucía Fernández Ortega", "lucia.fernandez@example.com", _ES,
+        ("python", "fastapi", "postgresql", "docker"), _Stage.OFFER, 27, 1,
+    ),
+    DemoPipelineCandidate(
+        "Mateo Rodríguez", "mateo.rodriguez@example.org", _ES,
+        ("fastapi", "postgresql"), _Stage.INTERVIEW, 24, 3,
+    ),
+    DemoPipelineCandidate(
+        "Valentina Gómez Ríos", "valentina.gomez@example.net", _EN,
+        ("fastapi", "postgresql", "docker"), _Stage.INTERVIEW, 21, 2,
+    ),
+    DemoPipelineCandidate(
+        "Tomás Ibarra", "tomas.ibarra@example.com", _ES,
+        ("postgresql", "redis", "docker"), _Stage.INTERVIEW, 19, 4,
+    ),
+    DemoPipelineCandidate(
+        "Aiyana Morales", "aiyana.morales@example.org", _ES,
+        ("python", "fastapi", "docker"), _Stage.IN_REVIEW, 16, 6,
+    ),
+    DemoPipelineCandidate(
+        "Kwame Mensah", "kwame.mensah@example.net", _EN,
+        ("postgresql", "django"), _Stage.IN_REVIEW, 14, 5,
+    ),
+    DemoPipelineCandidate(
+        "Camila Duarte", "camila.duarte@example.com", _ES,
+        ("fastapi",), _Stage.IN_REVIEW, 11, 2,
+    ),
+    DemoPipelineCandidate(
+        "Elena Petrova", "elena.petrova@example.org", _EN,
+        ("fastapi", "postgresql", "aws"), _Stage.IN_REVIEW, 9, 1,
+    ),
+    DemoPipelineCandidate(
+        "Diego Alonso Pérez", "diego.alonso@example.net", _ES,
+        ("java", "spring-boot", "mysql"), _Stage.REJECTED, 25, 18,
+        (_Reason.MISSING_REQUIRED_SKILLS,),
+    ),
+    DemoPipelineCandidate(
+        "Priya Nair", "priya.nair@example.com", _EN,
+        ("python", "flask", "postgresql"), _Stage.REJECTED, 20, 12,
+        (_Reason.SENIORITY_MISMATCH, _Reason.OTHER),
+        "Perfil interesante para una vacante junior más adelante.",
+    ),
+    DemoPipelineCandidate(
+        "Joaquín Silva", "joaquin.silva@example.org", _ES,
+        ("fastapi", "postgresql", "docker"), _Stage.REJECTED, 13, 2,
+        (_Reason.POSITION_FILLED,),
+    ),
+    DemoPipelineCandidate(
+        "Sofía Herrera", "sofia.herrera@example.net", _ES,
+        ("fastapi", "react"), _Stage.RECEIVED, 6, 6,
+    ),
+    DemoPipelineCandidate(
+        "Wei Chen", "wei.chen@example.com", _EN,
+        ("postgresql", "docker", "go"), _Stage.RECEIVED, 4, 4,
+    ),
+    DemoPipelineCandidate(
+        "Fatima Zahra El Idrissi", "fatima.elidrissi@example.org", _ES,
+        ("docker", "kubernetes"), _Stage.RECEIVED, 3, 3,
+    ),
+    DemoPipelineCandidate(
+        "Amara Okafor", "amara.okafor@example.net", _EN,
+        ("javascript", "nodejs", "mongodb"), _Stage.RECEIVED, 2, 2,
+    ),
+    DemoPipelineCandidate(
+        "Noor Haddad", "noor.haddad@example.com", _EN,
+        ("python", "pytest"), _Stage.RECEIVED, 0, 0,
+    ),
+)  # fmt: skip
+
+
+async def seed_demo_pipeline(session: AsyncSession, environ: Mapping[str, str]) -> int:
+    """Synthetic applications in every stage of the demo opening.
+
+    For trying the recruiter panel with real data: each stage, rejection
+    reasons, staggered dates and the fit cache computed as on creation (spec 004
+    §7.2). Idempotent by email. Prints the tracking links like
+    ``seed_demo_applications``. Returns how many were created.
+    """
+    frontend_url = (environ.get(SEED_FRONTEND_URL) or "").strip().rstrip(
+        "/"
+    ) or DEFAULT_FRONTEND_URL
+    job_opening_id = await job_openings_repository.get_id_by_title(
+        session, DEMO_JOB_OPENING_TITLE
+    )
+    if job_opening_id is None:
+        logger.warning("No demo job opening: the demo pipeline was not created")
+        return 0
+
+    present = await applications_repository.existing_emails(
+        session, job_opening_id, [c.email for c in DEMO_PIPELINE_CANDIDATES]
+    )
+    pending = [c for c in DEMO_PIPELINE_CANDIDATES if c.email not in present]
+    if len(pending) < len(DEMO_PIPELINE_CANDIDATES):
+        logger.warning(
+            "%d demo pipeline applications already existed: their tracking links "
+            "cannot be recovered",
+            len(DEMO_PIPELINE_CANDIDATES) - len(pending),
+        )
+    if not pending:
+        return 0
+
+    skills = await skills_repository.get_by_slugs(
+        session, {slug for candidate in pending for slug in candidate.skills}
+    )
+    # Database clock, like recompute_fit's callers (spec 004 §7.2, M-24).
+    now: datetime = await session.scalar(select(func.now()))
+    created: list[tuple[Application, DemoPipelineCandidate, str]] = []
+    for candidate in pending:
+        token = new_session_token()
+        application = Application(
+            job_opening_id=job_opening_id,
+            candidate_name=candidate.name,
+            candidate_email=candidate.email,
+            github_username=None,
+            repo_analysis_consent=False,
+            preferred_language=candidate.language,
+            stage=candidate.stage,
+            rejection_reasons=[reason.value for reason in candidate.reasons],
+            rejection_internal_note=candidate.internal_note,
+            tracking_token_hash=hash_session_token(token),
+            analysis_status=AnalysisStatus.NOT_APPLICABLE,
+            created_at=now - timedelta(days=candidate.applied_days_ago),
+            updated_at=now - timedelta(days=candidate.updated_days_ago),
+            skill_evidence=[
+                SkillEvidence(skill_id=skills[slug].id, source=EvidenceSource.DECLARED)
+                for slug in candidate.skills
+            ],
+        )
+        await applications_repository.add(session, application)
+        created.append((application, candidate, token))
+    await session.flush()
+
+    for application, _, _ in created:
+        await fit_scores_service.recompute_fit(session, application.id, now=now)
+    # Writing the cache moves updated_at to now (onupdate); put back the date of
+    # the last stage change so the list shows a real timeline. In a second flush:
+    # reassigning the value it had before the cache write is not a change.
+    await session.flush()
+    for application, candidate, _ in created:
+        application.updated_at = now - timedelta(days=candidate.updated_days_ago)
+    await session.commit()
+    for *_, token in created:
+        print(f"{frontend_url}/tracking#{token}")
+    return len(created)
