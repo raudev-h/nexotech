@@ -8,7 +8,7 @@
 > copia ni distribución. Autoría: **Raúl Hechavarría** (backend, CI/CD y despliegue) y
 > **Aniel Varela** (frontend).
 
-**Stack:** Python · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL · React 19 · TypeScript · Vite · Docker Compose · GitLab CI · FastAPI Cloud · Cloudflare Pages · LLM compatible con la API de OpenAI (DeepSeek).
+**Stack:** Python · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL · React 19 · TypeScript · Vite · Docker Compose · GitLab CI · FastAPI Cloud · Cloudflare Workers · LLM compatible con la API de OpenAI (DeepSeek).
 
 ## Descripción
 
@@ -42,7 +42,7 @@ La visión completa del MVP y el recorrido de la demo están en [docs/producto.m
 
 | Qué | URL |
 |---|---|
-| Aplicación (landing y panel del reclutador) | <https://nexotech-3ii.pages.dev> |
+| Aplicación (landing y panel del reclutador) | <https://nexotech.anielvarela64.workers.dev> |
 | API | <https://nexotech-backend.fastapicloud.dev> |
 | Documentación de la API (Swagger UI) | <https://nexotech-backend.fastapicloud.dev/docs> |
 
@@ -53,7 +53,7 @@ Las credenciales del reclutador de la demo se entregan aparte, no se publican en
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy con asyncpg, Alembic y uv.
 - **Base de datos:** PostgreSQL 17 (Supabase en producción).
 - **Frontend:** React 19, TypeScript, Vite y Tailwind CSS 4. Tests con Vitest, Testing Library y MSW. Los tipos de la API se generan desde su OpenAPI con `openapi-typescript`.
-- **Infraestructura:** Docker Compose, GitLab CI con runner propio, FastAPI Cloud (API) y Cloudflare Pages (frontend).
+- **Infraestructura:** Docker Compose, GitLab CI con runner propio, FastAPI Cloud (API) y Cloudflare Workers (frontend).
 - **LLM (servicio de terceros):** DeepSeek, por su API compatible con la de OpenAI, para redactar la retroalimentación al candidato descartado (F6). Solo recibe datos no personales y, si falla o no hay clave, se usa una plantilla. Se configura con `LLM_API_KEY`, `LLM_MODEL` y `LLM_BASE_URL`.
 
 ## Estructura del repositorio
@@ -215,9 +215,9 @@ Cada merge a `main` despliega la API con el job `deploy`:
 
 La configuración de la API en ejecución (`DATABASE_URL`, `GITHUB_TOKEN`, `CORS_ORIGINS` y las opcionales de `.env.example`) vive en las variables de entorno de FastAPI Cloud, no en GitLab.
 
-### Frontend (Cloudflare Pages)
+### Frontend (Cloudflare Workers)
 
-El frontend se compila y se sube a mano a Cloudflare Pages con `wrangler`; no hay job de CI para ello. Las cabeceras de seguridad de las rutas públicas están en `frontend/public/_headers`.
+El frontend se compila y se sube a mano a un Worker de Cloudflare, en la cuenta de Aniel (de ahí el subdominio `anielvarela64.workers.dev`); no hay job de CI para ello. El Worker sirve la SPA y reenvía `/api` a la API de FastAPI Cloud, por lo que el navegador no hace peticiones de origen cruzado. Las cabeceras de seguridad de las rutas públicas están en `frontend/public/_headers`.
 
 ## Componentes de terceros
 
