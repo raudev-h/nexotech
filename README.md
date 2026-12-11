@@ -3,6 +3,13 @@
 > Módulo de reclutamiento técnico, con una landing pública para captar candidatos.
 > Proyecto presentado en el **AvanCode Challenge 2026** (Avangenio · Yarey Tech).
 
+> **Nota de portafolio.** Código publicado con consentimiento de Avangenio con fines de portafolio.
+> Todos los derechos pertenecen a **Avangenio / Yarey Tech**; no se concede licencia de uso,
+> copia ni distribución. Autoría: **Raúl Hechavarría** (backend, CI/CD y despliegue) y
+> **Aniel Varela** (frontend).
+
+**Stack:** Python · FastAPI · SQLAlchemy 2 (async) · Alembic · PostgreSQL · React 19 · TypeScript · Vite · Docker Compose · GitLab CI · FastAPI Cloud · Cloudflare Pages · LLM compatible con la API de OpenAI (DeepSeek).
+
 ## Descripción
 
 Los procesos de selección técnica se deciden con CV que nadie puede comprobar, y el candidato descartado casi nunca sabe por qué. NEXOTECH parte de una tesis: **contratar por evidencia, no por CV.** Sobre una base mínima de ATS (vacantes, postulaciones y etapas del proceso), añade tres funcionalidades diferenciadoras:
@@ -76,8 +83,8 @@ Las credenciales del reclutador de la demo se entregan aparte, no se publican en
 ### Levantar el proyecto
 
 ```bash
-git clone git@gitlab.avancode.yareytech.com:avancodechallange-2026/nexotech-17dd4586.git
-cd nexotech-17dd4586
+git clone git@github.com:raudev-h/nexotech.git
+cd nexotech
 cp .env.example .env
 docker compose up --build
 ```
