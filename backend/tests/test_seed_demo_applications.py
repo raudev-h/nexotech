@@ -21,7 +21,7 @@ from tests.helpers import logged
 
 USERNAME = "team-member-zq"
 FRONTEND = "https://front.example.test"
-DEFAULT_FRONTEND = "https://nexotech-3ii.pages.dev"
+DEFAULT_FRONTEND = "https://nexotech.anielvarela64.workers.dev"
 LINK = re.compile(r"^(?P<base>\S+)/tracking#(?P<token>\S+)$", re.MULTILINE)
 
 
@@ -193,7 +193,7 @@ async def test_seed_printed_tokens_match_the_stored_hashes(
 async def test_seed_frontend_url_defaults_when_missing(
     db_session, demo_opening, capsys
 ):
-    # plan P-17: default https://nexotech-3ii.pages.dev
+    # plan P-17: default https://nexotech.anielvarela64.workers.dev
     await seed_demo_applications(db_session, env(SEED_FRONTEND_URL=None))
     found = links(capsys.readouterr().out)
     assert len(found) == 4

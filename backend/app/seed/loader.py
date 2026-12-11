@@ -134,7 +134,7 @@ async def seed_demo_job_opening(
 
 SEED_DEMO_GITHUB_USERNAME = "SEED_DEMO_GITHUB_USERNAME"
 SEED_FRONTEND_URL = "SEED_FRONTEND_URL"
-DEFAULT_FRONTEND_URL = "https://nexotech-3ii.pages.dev"
+DEFAULT_FRONTEND_URL = "https://nexotech.anielvarela64.workers.dev"
 _github_username_adapter = TypeAdapter(GitHubUsername)
 
 # Synthetic candidates (spec 003 §13.2; RNF-BE-31): invented names, reserved
